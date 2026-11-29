@@ -15,7 +15,7 @@
 
   <groupId>com.withruntime</groupId>
   <artifactId>withruntime</artifactId>
-  <version>0.32.85</version>
+  <version>0.32.86</version>
   <packaging>jar</packaging>
 
   <name>Runtime Cloud</name>
