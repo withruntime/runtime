@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
 module Withruntime
-  VERSION = "1.3.9"
+  VERSION = "1.3.10"
 end
