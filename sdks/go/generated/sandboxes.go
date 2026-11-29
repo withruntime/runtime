@@ -583,7 +583,7 @@ type MetricsBase struct {
 	MemoryLimitBytes int64 `json:"memoryLimitBytes"`
 	// DiskLimitBytes Its disk, in bytes.
 	DiskLimitBytes int64 `json:"diskLimitBytes"`
-	// Latest The reading taken now; none when it is not running or its host could not read it.
+	// Latest The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute).
 	Latest *MetricPoint `json:"latest,omitempty"`
 	// Points The window's steps, oldest first, each averaged over the time the machine ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading.
 	Points []MetricPoint `json:"points"`

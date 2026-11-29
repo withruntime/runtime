@@ -2733,7 +2733,7 @@ public final class Sandboxes {
     /** Its disk, in bytes. */
     public Long diskLimitBytes;
 
-    /** The reading taken now; none when it is not running or its host could not read it. */
+    /** The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute). */
     public MetricPoint latest;
 
     /** The window's steps, oldest first, each averaged over the time the machine ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading. */
@@ -2847,7 +2847,7 @@ public final class Sandboxes {
     /** Its disk, in bytes. */
     public Long diskLimitBytes;
 
-    /** The reading taken now; none when it is not running or its host could not read it. */
+    /** The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute). */
     public MetricPoint latest;
 
     /** The window's steps, oldest first, each averaged over the time the machine ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading. */

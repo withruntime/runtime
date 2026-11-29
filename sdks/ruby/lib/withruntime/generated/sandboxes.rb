@@ -1233,7 +1233,7 @@ module Withruntime
   # - +vcpu+: Its vCPUs.
   # - +memory_limit_bytes+: Its memory, in bytes.
   # - +disk_limit_bytes+: Its disk, in bytes.
-  # - +latest+: The reading taken now; none when it is not running or its host could not read it.
+  # - +latest+: The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute).
   # - +points+: The window's steps, oldest first, each averaged over the time the machine ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading.
   MetricsBase = Struct.new(:state, :range, :step_seconds, :since, :until, :vcpu, :memory_limit_bytes, :disk_limit_bytes, :latest, :points, keyword_init: true) do
     def self.from(h)
@@ -1278,7 +1278,7 @@ module Withruntime
   # - +vcpu+: Its vCPUs.
   # - +memory_limit_bytes+: Its memory, in bytes.
   # - +disk_limit_bytes+: Its disk, in bytes.
-  # - +latest+: The reading taken now; none when it is not running or its host could not read it.
+  # - +latest+: The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute).
   # - +points+: The window's steps, oldest first, each averaged over the time the machine ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading.
   # - +id+: The machine's ID.
   SandboxMetrics = Struct.new(:state, :range, :step_seconds, :since, :until, :vcpu, :memory_limit_bytes, :disk_limit_bytes, :latest, :points, :id, keyword_init: true) do

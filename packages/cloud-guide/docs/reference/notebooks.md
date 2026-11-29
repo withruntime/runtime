@@ -2441,7 +2441,7 @@ A machine's CPU and memory over a time window, in steps, and its current reading
 | `vcpu` | integer | Yes | Its vCPUs. |
 | `memoryLimitBytes` | integer | Yes | Its memory, in bytes. |
 | `diskLimitBytes` | integer | Yes | Its disk, in bytes. |
-| `latest` | [MetricPoint](#metricpoint) | No | The reading taken now; none when it is not running or its host could not read it. |
+| `latest` | [MetricPoint](#metricpoint) | No | The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute). |
 | `points` | list of [MetricPoint](#metricpoint) | Yes | The window's steps, oldest first, each averaged over the time the machine ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading. |
 
 ### SandboxMetrics
@@ -2458,7 +2458,7 @@ A machine's metrics.
 | `vcpu` | integer | Yes | Its vCPUs. |
 | `memoryLimitBytes` | integer | Yes | Its memory, in bytes. |
 | `diskLimitBytes` | integer | Yes | Its disk, in bytes. |
-| `latest` | [MetricPoint](#metricpoint) | No | The reading taken now; none when it is not running or its host could not read it. |
+| `latest` | [MetricPoint](#metricpoint) | No | The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute). |
 | `points` | list of [MetricPoint](#metricpoint) | Yes | The window's steps, oldest first, each averaged over the time the machine ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading. |
 | `id` | string | Yes | The machine's ID. |
 
