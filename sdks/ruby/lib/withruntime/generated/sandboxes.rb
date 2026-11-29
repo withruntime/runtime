@@ -1410,6 +1410,27 @@ module Withruntime
     end
   end
 
+  # A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted.
+  # - +every_seconds+: Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000.
+  # - +keep+: How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365.
+  SnapshotSchedule = Struct.new(:every_seconds, :keep, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        every_seconds: h["everySeconds"],
+        keep: h["keep"],
+      )
+    end
+
+    def to_wire
+      {
+        "everySeconds" => self.every_seconds,
+        "keep" => self.keep,
+      }.compact
+    end
+  end
+
   # Stored data: a snapshot, an image or a volume.
   # - +id+: Its ID.
   # - +object+: Its kind: `snapshot`, `image` or `volume`.
@@ -1428,7 +1449,8 @@ module Withruntime
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
   # - +delete_waits_for+: Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
-  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :created_at, :version, :tags, :error, :deleted_at, :delete_at, :delete_waits_for, :delete_protection, keyword_init: true) do
+  # - +snapshot_schedule+: A volume's snapshot schedule; none: off.
+  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :created_at, :version, :tags, :error, :deleted_at, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -1450,6 +1472,7 @@ module Withruntime
         delete_at: h["deleteAt"],
         delete_waits_for: h["deleteWaitsFor"],
         delete_protection: h["deleteProtection"],
+        snapshot_schedule: SnapshotSchedule.from(h["snapshotSchedule"]),
       )
     end
 
@@ -1472,6 +1495,7 @@ module Withruntime
         "deleteAt" => self.delete_at,
         "deleteWaitsFor" => self.delete_waits_for,
         "deleteProtection" => self.delete_protection,
+        "snapshotSchedule" => self.snapshot_schedule&.to_wire,
       }.compact
     end
   end

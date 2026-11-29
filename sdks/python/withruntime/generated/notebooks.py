@@ -54,6 +54,7 @@ from .sandboxes import SandboxMetrics
 from .sandboxes import ForkRequest
 from .sandboxes import Forked
 from .sandboxes import SnapshotRequest
+from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import MachineUpdate
 from .sandboxes import Action

@@ -6,9 +6,10 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 
-/** A machine's memory and disk as they were, kept to start new machines from. */
+/** A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume. */
 public final class Snapshots {
   private final Transport t;
 
@@ -64,6 +65,9 @@ public final class Snapshots {
     /** Only those taken of this machine, by its ID; a deleted one's snapshots too. */
     public String sandbox;
 
+    /** Only those taken of this volume, by its ID; a deleted one's snapshots too. */
+    public String volume;
+
     /** Where the page starts: a page's `next`. */
     public String cursor;
 
@@ -90,6 +94,11 @@ public final class Snapshots {
       return this;
     }
 
+    public SnapshotListQuery volume(String v) {
+      this.volume = v;
+      return this;
+    }
+
     public SnapshotListQuery cursor(String v) {
       this.cursor = v;
       return this;
@@ -106,6 +115,7 @@ public final class Snapshots {
       if (state != null) q.put("state", String.valueOf(state));
       if (label != null) q.put("label", label);
       if (sandbox != null) q.put("sandbox", String.valueOf(sandbox));
+      if (volume != null) q.put("volume", String.valueOf(volume));
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
       return q;

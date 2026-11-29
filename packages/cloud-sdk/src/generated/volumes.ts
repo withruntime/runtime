@@ -3,21 +3,36 @@
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
 import { Paginated, Transport } from "./runtime.js";
+import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
 
+/** A volume's settings. */
+export interface VolumeSettings {
+  /** Its snapshots on a timer; off when omitted. */
+  snapshotSchedule?: SnapshotSchedule;
+}
+
 /** A volume to create: an empty disk, formatted ext4 at its first mount. */
-export interface VolumeCreate {
+export interface VolumeCreate extends VolumeSettings {
   /** Its name, unique in its project among volumes. */
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
-  /** Its size in MiB, 64 to 409600 (400 GiB). */
-  sizeMiB: number;
+  /** Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. */
+  sizeMiB?: number;
+  /** A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
+  from?: string;
   /** Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached to a machine is deleted once that machine ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
+}
+
+/** A change to a volume: each field left out stays as it is. */
+export interface VolumeUpdate extends StoredUpdate {
+  /** Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off. */
+  snapshotSchedule?: SnapshotSchedule;
 }
 
 /** What list takes in its query. */
@@ -136,8 +151,13 @@ export class Volume {
     return this.info.deleteProtection;
   }
 
+  /** A volume's snapshot schedule; none: off. */
+  get snapshotSchedule(): SnapshotSchedule | undefined {
+    return this.info.snapshotSchedule;
+  }
+
   /** Makes one and returns it, as `new Runtime().volumes.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: VolumeCreate, options: ClientOptions & RequestOptions = {}): Promise<Volume> {
+  static async create(input: VolumeCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Volume> {
     return new Volumes(new Transport(options)).create(input, options);
   }
 
@@ -147,13 +167,19 @@ export class Volume {
     return this;
   }
 
-  /** Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. */
+  /** Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted. */
   delete(options?: RequestOptions): Promise<Stored> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is. */
-  async update(input: StoredUpdate = {}, options?: RequestOptions): Promise<this> {
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  async snapshot(options?: RequestOptions): Promise<this> {
+    this.info = await this.#c.snapshot(this.id, options);
+    return this;
+  }
+
+  /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
+  async update(input: VolumeUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
   }
@@ -172,7 +198,7 @@ export class Volumes {
   }
 
   /** Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one. */
-  async create(input: VolumeCreate, options?: RequestOptions): Promise<Volume> {
+  async create(input: VolumeCreate = {}, options?: RequestOptions): Promise<Volume> {
     return new Volume(this, await this.transport.request<Stored>("POST", `/v2/volumes`, { body: input, options, idempotent: true }));
   }
 
@@ -186,13 +212,18 @@ export class Volumes {
     return new Volume(this, await this.transport.request<Stored>("GET", `/v2/volumes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. */
+  /** Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("DELETE", `/v2/volumes/${encodeURIComponent(id)}`, { options });
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is. */
-  update(id: string, input: StoredUpdate = {}, options?: RequestOptions): Promise<Stored> {
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  snapshot(id: string, options?: RequestOptions): Promise<Stored> {
+    return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true });
+  }
+
+  /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
+  update(id: string, input: VolumeUpdate = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 }

@@ -22,7 +22,7 @@ Base URL: `https://api.withruntime.com/v2`.
 | [Build](./builds) | `/v2/builds` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as any machine is, for the CPU it uses and the memory it holds while it builds. |
 | [Job](./jobs) | `/v2/jobs` | A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. |
 | [JobRun](./job-runs) | `/v2/job-runs` | One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. |
-| [Snapshot](./snapshots) | `/v2/snapshots` | A machine's memory and disk as they were, kept to start new machines from. |
+| [Snapshot](./snapshots) | `/v2/snapshots` | A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume. |
 | [Image](./images) | `/v2/images` | What a machine boots: a root filesystem, its environment and its start. |
 | [Volume](./volumes) | `/v2/volumes` | A disk that outlives the machines it is attached to. |
 | [Session](./sessions) | `/v2/sessions` | A short-lived token a frontend holds to reach one machine directly: it reads the machine, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key. |

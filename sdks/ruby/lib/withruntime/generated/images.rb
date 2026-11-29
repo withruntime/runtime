@@ -450,6 +450,11 @@ module Withruntime
       @info.delete_protection
     end
 
+    # A volume's snapshot schedule; none: off.
+    def snapshot_schedule
+      @info.snapshot_schedule
+    end
+
     def inspect
       "#<Image #{@info.inspect}>"
     end

@@ -63992,6 +63992,15 @@
             }
           },
           {
+            "name": "volume",
+            "in": "query",
+            "required": false,
+            "description": "Only those taken of this volume, by its ID; a deleted one's snapshots too.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -66185,7 +66194,7 @@
       },
       "delete": {
         "operationId": "volumes.delete",
-        "summary": "Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first.",
+        "summary": "Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted.",
         "tags": [
           "volumes"
         ],
@@ -66320,10 +66329,149 @@
         "x-mcp-tool": "runtime_volumes_delete"
       }
     },
+    "/v2/volumes/{id}:snapshot": {
+      "post": {
+        "operationId": "volumes.snapshot",
+        "summary": "Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "tags": [
+          "volumes"
+        ],
+        "x-action": "volumes:create",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Its ID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "An error: invalid_request.",
+            "x-error-codes": [
+              "invalid_request"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An error: unauthorized.",
+            "x-error-codes": [
+              "unauthorized"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An error: forbidden.",
+            "x-error-codes": [
+              "forbidden"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "An error: not_found.",
+            "x-error-codes": [
+              "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An error: conflict.",
+            "x-error-codes": [
+              "conflict"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "An error: rate_limited.",
+            "x-error-codes": [
+              "rate_limited"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error: internal.",
+            "x-error-codes": [
+              "internal"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "An error: unavailable.",
+            "x-error-codes": [
+              "unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Stored data: a snapshot, an image or a volume.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stored"
+                }
+              }
+            }
+          }
+        },
+        "x-mcp-tool": "runtime_volumes_snapshot",
+        "x-idempotent": true
+      }
+    },
     "/v2/volumes/{id}:update": {
       "post": {
         "operationId": "volumes.update",
-        "summary": "Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.",
+        "summary": "Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.",
         "tags": [
           "volumes"
         ],
@@ -66462,7 +66610,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StoredUpdate"
+                "$ref": "#/components/schemas/VolumeUpdate"
               }
             }
           }
@@ -75364,6 +75512,28 @@
           }
         }
       },
+      "SnapshotSchedule": {
+        "type": "object",
+        "description": "A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted.",
+        "properties": {
+          "everySeconds": {
+            "type": "integer",
+            "description": "Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set.",
+            "minimum": 0,
+            "maximum": 31536000
+          },
+          "keep": {
+            "type": "integer",
+            "description": "How many of its newest scheduled snapshots are kept, 1 to 365.",
+            "minimum": 1,
+            "maximum": 365
+          }
+        },
+        "required": [
+          "everySeconds",
+          "keep"
+        ]
+      },
       "Stored": {
         "type": "object",
         "description": "Stored data: a snapshot, an image or a volume.",
@@ -75455,6 +75625,9 @@
           "deleteProtection": {
             "type": "boolean",
             "description": "Whether its delete is refused (409 `delete_protected`) until an update turns this off."
+          },
+          "snapshotSchedule": {
+            "$ref": "#/components/schemas/SnapshotSchedule"
           }
         },
         "required": [
@@ -77297,10 +77470,22 @@
           "done"
         ]
       },
+      "VolumeSettings": {
+        "type": "object",
+        "description": "A volume's settings.",
+        "properties": {
+          "snapshotSchedule": {
+            "$ref": "#/components/schemas/SnapshotSchedule"
+          }
+        }
+      },
       "VolumeCreate": {
         "type": "object",
         "description": "A volume to create: an empty disk, formatted ext4 at its first mount.",
         "properties": {
+          "snapshotSchedule": {
+            "$ref": "#/components/schemas/SnapshotSchedule"
+          },
           "name": {
             "type": "string",
             "description": "Its name, unique in its project among volumes."
@@ -77314,7 +77499,11 @@
           },
           "sizeMiB": {
             "type": "integer",
-            "description": "Its size in MiB, 64 to 409600 (400 GiB)."
+            "description": "Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes."
+          },
+          "from": {
+            "type": "string",
+            "description": "A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite."
           },
           "deleteAfterSeconds": {
             "type": "integer",
@@ -77326,10 +77515,26 @@
             "type": "boolean",
             "description": "Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`."
           }
-        },
-        "required": [
-          "sizeMiB"
-        ]
+        }
+      },
+      "VolumeUpdate": {
+        "type": "object",
+        "description": "A change to a volume: each field left out stays as it is.",
+        "properties": {
+          "deleteAfterSeconds": {
+            "type": "integer",
+            "description": "Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted).",
+            "minimum": 0,
+            "maximum": 315360000
+          },
+          "deleteProtection": {
+            "type": "boolean",
+            "description": "true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0."
+          },
+          "snapshotSchedule": {
+            "$ref": "#/components/schemas/SnapshotSchedule"
+          }
+        }
       },
       "SessionCreate": {
         "type": "object",

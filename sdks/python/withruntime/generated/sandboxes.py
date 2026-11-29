@@ -1675,6 +1675,29 @@ class SnapshotRequest:
 
 
 @dataclass
+class SnapshotSchedule:
+    """A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted."""
+
+    #: Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000.
+    every_seconds: int
+    #: How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365.
+    keep: int
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "SnapshotSchedule":
+        return cls(
+            every_seconds=d["everySeconds"],
+            keep=d["keep"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "everySeconds": self.every_seconds,
+            "keep": self.keep,
+        })
+
+
+@dataclass
 class Stored:
     """Stored data: a snapshot, an image or a volume."""
 
@@ -1712,6 +1735,8 @@ class Stored:
     delete_waits_for: Optional[str] = None
     #: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
     delete_protection: Optional[bool] = None
+    #: A volume's snapshot schedule; none: off.
+    snapshot_schedule: Optional["SnapshotSchedule"] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Stored":
@@ -1733,6 +1758,7 @@ class Stored:
             delete_at=d.get("deleteAt"),
             delete_waits_for=d.get("deleteWaitsFor"),
             delete_protection=d.get("deleteProtection"),
+            snapshot_schedule=SnapshotSchedule.from_dict(d["snapshotSchedule"]) if d.get("snapshotSchedule") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1754,6 +1780,7 @@ class Stored:
             "deleteAt": self.delete_at,
             "deleteWaitsFor": self.delete_waits_for,
             "deleteProtection": self.delete_protection,
+            "snapshotSchedule": self.snapshot_schedule,
         })
 
 
@@ -3145,4 +3172,4 @@ class AsyncSandboxes:
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 
-__all__ = ["MachineStart", "VolumeMount", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineReady", "SandboxInfo", "Terminal", "ExecRequest", "Process", "ExecEventError", "ExecEvent", "FileWritten", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "SnapshotRequest", "Stored", "MachineUpdate", "Action", "ActRequest", "Point", "ScreenSize", "Acted", "RunCode", "CodeResult", "CodeError", "CodeRun", "Sandboxes", "Sandbox", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]
+__all__ = ["MachineStart", "VolumeMount", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineReady", "SandboxInfo", "Terminal", "ExecRequest", "Process", "ExecEventError", "ExecEvent", "FileWritten", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "Action", "ActRequest", "Point", "ScreenSize", "Acted", "RunCode", "CodeResult", "CodeError", "CodeRun", "Sandboxes", "Sandbox", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]

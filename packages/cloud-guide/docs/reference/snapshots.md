@@ -1,6 +1,6 @@
 # Snapshot API reference
 
-A machine's memory and disk as they were, kept to start new machines from.
+A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
 
 Base URL: `https://api.withruntime.com`. [Authentication, idempotency and errors](./overview) work the same way for every product.
 
@@ -31,6 +31,7 @@ Query:
 | `state` | string | No | Only those in these states, comma-separated. |
 | `label` | list of string | No | Only those with every label given (repeat it for several): key:value, or a key for any value. |
 | `sandbox` | string | No | Only those taken of this machine, by its ID; a deleted one's snapshots too. |
+| `volume` | string | No | Only those taken of this volume, by its ID; a deleted one's snapshots too. |
 | `cursor` | string | No | Where the page starts: a page's `next`. |
 | `limit` | integer | No | The most items the page holds. At least 1. At most 200. Default: 50. |
 
@@ -235,6 +236,15 @@ runtime snapshots update SNAPSHOT_ID
 
 ## Objects
 
+### SnapshotSchedule
+
+A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `everySeconds` | integer | Yes | Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000. |
+| `keep` | integer | Yes | How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365. |
+
 ### Stored
 
 Stored data: a snapshot, an image or a volume.
@@ -258,6 +268,7 @@ Stored data: a snapshot, an image or a volume.
 | `deleteAt` | string (RFC 3339) | No | When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. |
 | `deleteWaitsFor` | string | No | Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does. |
 | `deleteProtection` | boolean | No | Whether its delete is refused (409 `delete_protected`) until an update turns this off. |
+| `snapshotSchedule` | [SnapshotSchedule](#snapshotschedule) | No | A volume's snapshot schedule; none: off. |
 
 ### StoredUpdate
 

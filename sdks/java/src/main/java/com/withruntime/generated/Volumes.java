@@ -6,6 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Snapshots.StoredUpdate;
 
@@ -17,22 +18,57 @@ public final class Volumes {
     this.t = t;
   }
 
+  /** A volume's settings. */
+  public static final class VolumeSettings {
+    /** Its snapshots on a timer; off when omitted. */
+    public SnapshotSchedule snapshotSchedule;
+
+    public VolumeSettings snapshotSchedule(SnapshotSchedule v) {
+      this.snapshotSchedule = v;
+      return this;
+    }
+
+    static VolumeSettings of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      VolumeSettings o = new VolumeSettings();
+      o.snapshotSchedule = (m.get("snapshotSchedule") == null ? null : SnapshotSchedule.of(m.get("snapshotSchedule")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (snapshotSchedule != null) m.put("snapshotSchedule", snapshotSchedule.toMap());
+      return m;
+    }
+  }
+
   /** A volume to create: an empty disk, formatted ext4 at its first mount. */
   public static final class VolumeCreate {
+    /** Its snapshots on a timer; off when omitted. */
+    public SnapshotSchedule snapshotSchedule;
+
     /** Its name, unique in its project among volumes. */
     public String name;
 
     /** Labels to find it by. */
     public Map<String, String> labels;
 
-    /** Its size in MiB, 64 to 409600 (400 GiB). */
+    /** Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. */
     public Long sizeMiB;
+
+    /** A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
+    public String from;
 
     /** Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached to a machine is deleted once that machine ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
     public Boolean deleteProtection;
+
+    public VolumeCreate snapshotSchedule(SnapshotSchedule v) {
+      this.snapshotSchedule = v;
+      return this;
+    }
 
     public VolumeCreate name(String v) {
       this.name = v;
@@ -49,6 +85,11 @@ public final class Volumes {
       return this;
     }
 
+    public VolumeCreate from(String v) {
+      this.from = v;
+      return this;
+    }
+
     public VolumeCreate deleteAfterSeconds(Long v) {
       this.deleteAfterSeconds = v;
       return this;
@@ -62,9 +103,11 @@ public final class Volumes {
     static VolumeCreate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       VolumeCreate o = new VolumeCreate();
+      o.snapshotSchedule = (m.get("snapshotSchedule") == null ? null : SnapshotSchedule.of(m.get("snapshotSchedule")));
       o.name = KitJson.asString(m.get("name"));
       o.labels = KitJson.asStringMap(m.get("labels"));
       o.sizeMiB = KitJson.asLong(m.get("sizeMiB"));
+      o.from = KitJson.asString(m.get("from"));
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       return o;
@@ -72,11 +115,57 @@ public final class Volumes {
 
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
+      if (snapshotSchedule != null) m.put("snapshotSchedule", snapshotSchedule.toMap());
       if (name != null) m.put("name", name);
       if (labels != null) m.put("labels", labels);
       if (sizeMiB != null) m.put("sizeMiB", sizeMiB);
+      if (from != null) m.put("from", from);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      return m;
+    }
+  }
+
+  /** A change to a volume: each field left out stays as it is. */
+  public static final class VolumeUpdate {
+    /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
+    public Long deleteAfterSeconds;
+
+    /** true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
+    public Boolean deleteProtection;
+
+    /** Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off. */
+    public SnapshotSchedule snapshotSchedule;
+
+    public VolumeUpdate deleteAfterSeconds(Long v) {
+      this.deleteAfterSeconds = v;
+      return this;
+    }
+
+    public VolumeUpdate deleteProtection(Boolean v) {
+      this.deleteProtection = v;
+      return this;
+    }
+
+    public VolumeUpdate snapshotSchedule(SnapshotSchedule v) {
+      this.snapshotSchedule = v;
+      return this;
+    }
+
+    static VolumeUpdate of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      VolumeUpdate o = new VolumeUpdate();
+      o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
+      o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.snapshotSchedule = (m.get("snapshotSchedule") == null ? null : SnapshotSchedule.of(m.get("snapshotSchedule")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
+      if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (snapshotSchedule != null) m.put("snapshotSchedule", snapshotSchedule.toMap());
       return m;
     }
   }
@@ -175,13 +264,18 @@ public final class Volumes {
     return Stored.of(t.request("GET", "/v2/volumes/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. */
+  /** Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted. */
   public Stored delete(String id, Transport.RequestOptions opts) {
     return Stored.of(t.request("DELETE", "/v2/volumes/" + Transport.path(id), null, null, new Transport.Call(false, null), opts));
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is. */
-  public Stored update(String id, StoredUpdate input, Transport.RequestOptions opts) {
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  public Stored snapshot(String id, Transport.RequestOptions opts) {
+    return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
+  public Stored update(String id, VolumeUpdate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 

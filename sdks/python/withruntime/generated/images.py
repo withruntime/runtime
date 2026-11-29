@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from ._runtime import (AsyncPage, AsyncStream, AsyncTransport, Page, Stream, Transport, async_page, compact, open_enum, page,
                        to_bytes)
+from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import MachineStart
 from .snapshots import StoredUpdate
@@ -513,6 +514,11 @@ class Image:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
         return self.info.delete_protection
 
+    @property
+    def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
+        """A volume's snapshot schedule; none: off."""
+        return self.info.snapshot_schedule
+
     def __repr__(self) -> str:
         return f"Image({self.info!r})"
 
@@ -679,6 +685,11 @@ class AsyncImage:
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
         return self.info.delete_protection
+
+    @property
+    def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
+        """A volume's snapshot schedule; none: off."""
+        return self.info.snapshot_schedule
 
     def __repr__(self) -> str:
         return f"AsyncImage({self.info!r})"

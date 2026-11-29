@@ -7,20 +7,42 @@ require_relative "sandboxes"
 require_relative "snapshots"
 
 module Withruntime
-  # A volume to create: an empty disk, formatted ext4 at its first mount.
-  # - +name+: Its name, unique in its project among volumes.
-  # - +labels+: Labels to find it by.
-  # - +size_mib+: Its size in MiB, 64 to 409600 (400 GiB).
-  # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached to a machine is deleted once that machine ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
-  # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-  VolumeCreate = Struct.new(:name, :labels, :size_mib, :delete_after_seconds, :delete_protection, keyword_init: true) do
+  # A volume's settings.
+  # - +snapshot_schedule+: Its snapshots on a timer; off when omitted.
+  VolumeSettings = Struct.new(:snapshot_schedule, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
+        snapshot_schedule: SnapshotSchedule.from(h["snapshotSchedule"]),
+      )
+    end
+
+    def to_wire
+      {
+        "snapshotSchedule" => self.snapshot_schedule&.to_wire,
+      }.compact
+    end
+  end
+
+  # A volume to create: an empty disk, formatted ext4 at its first mount.
+  # - +snapshot_schedule+: Its snapshots on a timer; off when omitted.
+  # - +name+: Its name, unique in its project among volumes.
+  # - +labels+: Labels to find it by.
+  # - +size_mib+: Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes.
+  # - +from+: A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
+  # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached to a machine is deleted once that machine ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
+  VolumeCreate = Struct.new(:snapshot_schedule, :name, :labels, :size_mib, :from, :delete_after_seconds, :delete_protection, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        snapshot_schedule: SnapshotSchedule.from(h["snapshotSchedule"]),
         name: h["name"],
         labels: h["labels"],
         size_mib: h["sizeMiB"],
+        from: h["from"],
         delete_after_seconds: h["deleteAfterSeconds"],
         delete_protection: h["deleteProtection"],
       )
@@ -28,11 +50,37 @@ module Withruntime
 
     def to_wire
       {
+        "snapshotSchedule" => self.snapshot_schedule&.to_wire,
         "name" => self.name,
         "labels" => self.labels,
         "sizeMiB" => self.size_mib,
+        "from" => self.from,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "deleteProtection" => self.delete_protection,
+      }.compact
+    end
+  end
+
+  # A change to a volume: each field left out stays as it is.
+  # - +delete_after_seconds+: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+  # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
+  # - +snapshot_schedule+: Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
+  VolumeUpdate = Struct.new(:delete_after_seconds, :delete_protection, :snapshot_schedule, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        delete_after_seconds: h["deleteAfterSeconds"],
+        delete_protection: h["deleteProtection"],
+        snapshot_schedule: SnapshotSchedule.from(h["snapshotSchedule"]),
+      )
+    end
+
+    def to_wire
+      {
+        "deleteAfterSeconds" => self.delete_after_seconds,
+        "deleteProtection" => self.delete_protection,
+        "snapshotSchedule" => self.snapshot_schedule&.to_wire,
       }.compact
     end
   end
@@ -132,6 +180,11 @@ module Withruntime
       @info.delete_protection
     end
 
+    # A volume's snapshot schedule; none: off.
+    def snapshot_schedule
+      @info.snapshot_schedule
+    end
+
     def inspect
       "#<Volume #{@info.inspect}>"
     end
@@ -142,14 +195,20 @@ module Withruntime
       self
     end
 
-    # Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first.
+    # Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.
-    def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key)
+    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+    def snapshot(idempotency_key: nil)
+      @info = @c.snapshot(@info.id, idempotency_key: idempotency_key)
+      self
+    end
+
+    # Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
+    def update(delete_after_seconds: nil, delete_protection: nil, snapshot_schedule: nil, idempotency_key: nil)
+      @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, snapshot_schedule: snapshot_schedule, idempotency_key: idempotency_key)
       self
     end
   end
@@ -163,8 +222,8 @@ module Withruntime
     end
 
     # Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(name: nil, labels: nil, size_mib:, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Volume.new(self, Stored.from(@transport.request("POST", "/v2/volumes", body: { "name" => name, "labels" => labels, "sizeMiB" => size_mib, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(snapshot_schedule: nil, name: nil, labels: nil, size_mib: nil, from: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
+      Volume.new(self, Stored.from(@transport.request("POST", "/v2/volumes", body: { "snapshotSchedule" => snapshot_schedule, "name" => name, "labels" => labels, "sizeMiB" => size_mib, "from" => from, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists the project's volumes, newest first.
@@ -177,14 +236,19 @@ module Withruntime
       Volume.new(self, Stored.from(@transport.request("GET", "/v2/volumes/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
-    # Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first.
+    # Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/volumes/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key))
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.
-    def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Stored.from(@transport.request("POST", "/v2/volumes/#{URI.encode_www_form_component(id)}:update", body: { "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+    def snapshot(id, idempotency_key: nil)
+      Stored.from(@transport.request("POST", "/v2/volumes/#{URI.encode_www_form_component(id)}:snapshot", idempotency_key: idempotency_key, idempotent: true))
+    end
+
+    # Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
+    def update(id, delete_after_seconds: nil, delete_protection: nil, snapshot_schedule: nil, idempotency_key: nil)
+      Stored.from(@transport.request("POST", "/v2/volumes/#{URI.encode_www_form_component(id)}:update", body: { "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "snapshotSchedule" => snapshot_schedule }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

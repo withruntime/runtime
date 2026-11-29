@@ -28,6 +28,8 @@ type SnapshotListQuery struct {
 	Label []string
 	// Sandbox Only those taken of this machine, by its ID; a deleted one's snapshots too.
 	Sandbox *string
+	// Volume Only those taken of this volume, by its ID; a deleted one's snapshots too.
+	Volume *string
 	// Cursor Where the page starts: a page's `next`.
 	Cursor *string
 	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
@@ -47,6 +49,9 @@ func (q SnapshotListQuery) values() url.Values {
 	}
 	if q.Sandbox != nil {
 		v.Set("sandbox", *q.Sandbox)
+	}
+	if q.Volume != nil {
+		v.Set("volume", *q.Volume)
 	}
 	if q.Cursor != nil {
 		v.Set("cursor", *q.Cursor)
@@ -76,7 +81,7 @@ func (q SnapshotGetQuery) values() url.Values {
 	return v
 }
 
-// Snapshots A machine's memory and disk as they were, kept to start new machines from.
+// Snapshots A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
 type Snapshots struct {
 	t *Transport
 }
@@ -125,7 +130,7 @@ func (c *Snapshots) Update(ctx context.Context, id string, in StoredUpdate, opts
 	return out, nil
 }
 
-// Snapshot is one of snapshots: A machine's memory and disk as they were, kept to start new machines from.
+// Snapshot is one of snapshots: A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
 type Snapshot struct {
 	c *Snapshots
 	// Info is what it was when last read.

@@ -3,6 +3,7 @@
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated } from "./runtime.js";
+import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 
 /** A change to a snapshot, an image version or a volume: each field left out stays as it is. */
@@ -23,6 +24,8 @@ export type SnapshotListQuery = {
   label?: string[];
   /** Only those taken of this machine, by its ID; a deleted one's snapshots too. */
   sandbox?: string;
+  /** Only those taken of this volume, by its ID; a deleted one's snapshots too. */
+  volume?: string;
   /** The most items the page holds. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
@@ -35,7 +38,7 @@ export type SnapshotGetQuery = {
   ifState?: string;
 };
 
-/** One of snapshots: A machine's memory and disk as they were, kept to start new machines from. */
+/** One of snapshots: A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume. */
 export class Snapshot {
   readonly #c: Snapshots;
   /** What it was when last read. */
@@ -131,6 +134,11 @@ export class Snapshot {
     return this.info.deleteProtection;
   }
 
+  /** A volume's snapshot schedule; none: off. */
+  get snapshotSchedule(): SnapshotSchedule | undefined {
+    return this.info.snapshotSchedule;
+  }
+
   /** Returns a snapshot. */
   async refresh(query: SnapshotGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
@@ -154,7 +162,7 @@ export class Snapshot {
   }
 }
 
-/** A machine's memory and disk as they were, kept to start new machines from. */
+/** A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume. */
 export class Snapshots {
   readonly transport: Transport;
   constructor(transport: Transport) {

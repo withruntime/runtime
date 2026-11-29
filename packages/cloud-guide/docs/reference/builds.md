@@ -2499,6 +2499,15 @@ A snapshot of a machine to take.
 | `deleteAfterSeconds` | integer | No | Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. |
 | `deleteProtection` | boolean | No | Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. |
 
+### SnapshotSchedule
+
+A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `everySeconds` | integer | Yes | Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000. |
+| `keep` | integer | Yes | How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365. |
+
 ### Stored
 
 Stored data: a snapshot, an image or a volume.
@@ -2522,6 +2531,7 @@ Stored data: a snapshot, an image or a volume.
 | `deleteAt` | string (RFC 3339) | No | When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. |
 | `deleteWaitsFor` | string | No | Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does. |
 | `deleteProtection` | boolean | No | Whether its delete is refused (409 `delete_protected`) until an update turns this off. |
+| `snapshotSchedule` | [SnapshotSchedule](#snapshotschedule) | No | A volume's snapshot schedule; none: off. |
 
 ### MachineUpdate
 

@@ -27,7 +27,7 @@ module Withruntime
     end
   end
 
-  # One of snapshots: A machine's memory and disk as they were, kept to start new machines from.
+  # One of snapshots: A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
   class Snapshot
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -122,6 +122,11 @@ module Withruntime
       @info.delete_protection
     end
 
+    # A volume's snapshot schedule; none: off.
+    def snapshot_schedule
+      @info.snapshot_schedule
+    end
+
     def inspect
       "#<Snapshot #{@info.inspect}>"
     end
@@ -144,7 +149,7 @@ module Withruntime
     end
   end
 
-  # A machine's memory and disk as they were, kept to start new machines from.
+  # A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
   class Snapshots
     attr_reader :transport
 
@@ -153,8 +158,8 @@ module Withruntime
     end
 
     # Lists the project's snapshots, newest first.
-    def list(name: nil, state: nil, label: nil, sandbox: nil, cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/snapshots", query: { "name" => name, "state" => state, "label" => label, "sandbox" => sandbox, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Stored.from(i) }
+    def list(name: nil, state: nil, label: nil, sandbox: nil, volume: nil, cursor: nil, limit: nil)
+      Withruntime.page(@transport.request("GET", "/v2/snapshots", query: { "name" => name, "state" => state, "label" => label, "sandbox" => sandbox, "volume" => volume, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Stored.from(i) }
     end
 
     # Returns a snapshot.

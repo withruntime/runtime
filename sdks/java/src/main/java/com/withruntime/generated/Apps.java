@@ -49,6 +49,7 @@ import com.withruntime.generated.Sandboxes.SandboxMetrics;
 import com.withruntime.generated.Sandboxes.ForkRequest;
 import com.withruntime.generated.Sandboxes.Forked;
 import com.withruntime.generated.Sandboxes.SnapshotRequest;
+import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 import com.withruntime.generated.Sandboxes.Action;

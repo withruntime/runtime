@@ -3,6 +3,7 @@
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
 import { Paginated, Transport, toBytes } from "./runtime.js";
+import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
@@ -291,6 +292,11 @@ export class Image {
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
   get deleteProtection(): boolean | undefined {
     return this.info.deleteProtection;
+  }
+
+  /** A volume's snapshot schedule; none: off. */
+  get snapshotSchedule(): SnapshotSchedule | undefined {
+    return this.info.snapshotSchedule;
   }
 
   /** Makes one and returns it, as `new Runtime().images.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */

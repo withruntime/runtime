@@ -46,6 +46,7 @@ import type { SandboxMetrics } from "./sandboxes.js";
 import type { ForkRequest } from "./sandboxes.js";
 import type { Forked } from "./sandboxes.js";
 import type { SnapshotRequest } from "./sandboxes.js";
+import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { MachineUpdate } from "./sandboxes.js";
 import type { Action } from "./sandboxes.js";

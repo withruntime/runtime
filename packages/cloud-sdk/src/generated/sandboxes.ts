@@ -631,6 +631,14 @@ export interface SnapshotRequest {
   deleteProtection?: boolean;
 }
 
+/** A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted. */
+export interface SnapshotSchedule {
+  /** Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000. */
+  everySeconds: number;
+  /** How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365. */
+  keep: number;
+}
+
 /** Stored data: a snapshot, an image or a volume. */
 export interface Stored {
   /** Its ID. */
@@ -667,6 +675,8 @@ export interface Stored {
   deleteWaitsFor?: string;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
   deleteProtection?: boolean;
+  /** A volume's snapshot schedule; none: off. */
+  snapshotSchedule?: SnapshotSchedule;
 }
 
 /** A change to a machine's settings: each field left out stays as it is. */

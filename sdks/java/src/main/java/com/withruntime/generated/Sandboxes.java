@@ -3147,6 +3147,40 @@ public final class Sandboxes {
     }
   }
 
+  /** A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted. */
+  public static final class SnapshotSchedule {
+    /** Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000. */
+    public Long everySeconds;
+
+    /** How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365. */
+    public Long keep;
+
+    public SnapshotSchedule everySeconds(Long v) {
+      this.everySeconds = v;
+      return this;
+    }
+
+    public SnapshotSchedule keep(Long v) {
+      this.keep = v;
+      return this;
+    }
+
+    static SnapshotSchedule of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      SnapshotSchedule o = new SnapshotSchedule();
+      o.everySeconds = KitJson.asLong(m.get("everySeconds"));
+      o.keep = KitJson.asLong(m.get("keep"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (everySeconds != null) m.put("everySeconds", everySeconds);
+      if (keep != null) m.put("keep", keep);
+      return m;
+    }
+  }
+
   /** Stored data: a snapshot, an image or a volume. */
   public static final class Stored {
     /** Its ID. */
@@ -3199,6 +3233,9 @@ public final class Sandboxes {
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
     public Boolean deleteProtection;
+
+    /** A volume's snapshot schedule; none: off. */
+    public SnapshotSchedule snapshotSchedule;
 
     public Stored id(String v) {
       this.id = v;
@@ -3285,6 +3322,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Stored snapshotSchedule(SnapshotSchedule v) {
+      this.snapshotSchedule = v;
+      return this;
+    }
+
     static Stored of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Stored o = new Stored();
@@ -3305,6 +3347,7 @@ public final class Sandboxes {
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
       o.deleteWaitsFor = KitJson.asString(m.get("deleteWaitsFor"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.snapshotSchedule = (m.get("snapshotSchedule") == null ? null : SnapshotSchedule.of(m.get("snapshotSchedule")));
       return o;
     }
 
@@ -3327,6 +3370,7 @@ public final class Sandboxes {
       if (deleteAt != null) m.put("deleteAt", deleteAt);
       if (deleteWaitsFor != null) m.put("deleteWaitsFor", deleteWaitsFor);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (snapshotSchedule != null) m.put("snapshotSchedule", snapshotSchedule.toMap());
       return m;
     }
   }
