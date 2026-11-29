@@ -7,8 +7,8 @@ A development environment: a machine running VS Code in the browser (code-server
 | Default | Value |
 | --- | --- |
 | vCPUs | 4 |
-| Memory | 8 GB |
-| Disk | 16 GB, or its image's size when larger |
+| Memory | 8 GiB |
+| Disk | 16 GiB, or its image's size when larger |
 | Image | `runtime/workspaces` |
 | Pauses when idle | After 30 minutes |
 
@@ -41,6 +41,10 @@ try {
 
 - Every call on a workspace: [Workspace](./reference/workspaces).
 - Pause it overnight and pick up where you left off: [pause and resume](./pause-and-resume).
+
+## Over MCP
+
+An agent with [Runtime's MCP server](./mcp) makes one with `runtime_machines_create` and `"product": "workspaces"`, runs a command in it with `runtime_machines_exec` (`cmd`: text, run by `bash -lc`, or `sh -lc` in an image without bash), and puts a file in it with `runtime_machines_write` (`path`, and `text`, or `data` in base64). It serves port 8080, and its create and get answer `url`, a link that opens it for 10 minutes. Another port is shared with `runtime_call_tool`, `"name": "runtime_previews_create"`, `"arguments": {"id": "<its id>", "port": <port>}`. `runtime_machines_delete` deletes it.
 
 ## Give this to your agent
 

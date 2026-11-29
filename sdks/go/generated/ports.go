@@ -16,6 +16,8 @@ type PortCreate struct {
 	SandboxID string `json:"sandboxId"`
 	// Port The port inside the machine, 1 to 65535.
 	Port int64 `json:"port"`
+	// Protocol `tcp`, the only one a public port carries: any other is refused, never made as TCP.
+	Protocol *string `json:"protocol,omitempty"`
 }
 
 // PortSettings A public TCP port's settings, as it keeps them.

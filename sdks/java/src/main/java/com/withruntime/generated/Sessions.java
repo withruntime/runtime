@@ -205,7 +205,7 @@ public final class Sessions {
     /** When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`. */
     public String deletedAt;
 
-    /** The token, to send as `Authorization: Bearer <token>` from the frontend. */
+    /** The token, to send as `Authorization: Bearer &lt;token&gt;` from the frontend. */
     public String token;
 
     public SessionCreated id(String v) {

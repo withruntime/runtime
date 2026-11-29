@@ -11,6 +11,7 @@ Its states: `active`, `deleted`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v2/projects` | [List projects](#list-projects) |
+| `GET` | `/v2/projects/{id}` | [Get a project](#get-a-project) |
 | `POST` | `/v2/projects` | [Create a project](#create-a-project) |
 | `POST` | `/v2/projects/{id}:limits` | [limits](#limits) |
 | `POST` | `/v2/projects/{id}:update` | [update](#update) |
@@ -67,6 +68,61 @@ runtime projects list
 
 ```json title="MCP"
 { "method": "tools/call", "params": { "name": "runtime_projects_list", "arguments": {  } } }
+```
+
+## Get a project
+
+`GET /v2/projects/{id}`
+
+Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+
+Its action, for a key's grant: `projects:get`.
+
+Path: `id`.
+
+Query:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `wait` | number | No | Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. |
+| `ifState` | string | No | The state the caller last read, which `wait` waits for it to leave. |
+
+Returns a [Project](#project).
+
+Examples:
+
+```bash title="curl"
+curl -X GET "https://api.withruntime.com/v2/projects/PROJECT_ID" \
+  -H "Authorization: Bearer $RUNTIME_API_KEY"
+```
+
+```ts title="TypeScript"
+import { Runtime } from "withruntime";
+
+const runtime = new Runtime(); // RUNTIME_API_KEY from the environment
+const result = await runtime.projects.get("PROJECT_ID");
+```
+
+```python title="Python"
+from withruntime import Runtime
+
+runtime = Runtime()  # RUNTIME_API_KEY from the environment
+result = runtime.projects.get("PROJECT_ID")
+```
+
+```ruby title="Ruby"
+require "withruntime"
+
+runtime = Withruntime::Runtime.new # RUNTIME_API_KEY from the environment
+result = runtime.projects.get("PROJECT_ID")
+```
+
+```bash title="CLI"
+runtime projects get PROJECT_ID
+```
+
+```json title="MCP"
+{ "method": "tools/call", "params": { "name": "runtime_projects_get", "arguments": { "id": "PROJECT_ID" } } }
 ```
 
 ## Create a project

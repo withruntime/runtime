@@ -7,8 +7,8 @@ A machine running a Linux desktop with Chromium, for agents that use a computer:
 | Default | Value |
 | --- | --- |
 | vCPUs | 2 |
-| Memory | 4 GB |
-| Disk | 4 GB, or its image's size when larger |
+| Memory | 4 GiB |
+| Disk | 4 GiB, or its image's size when larger |
 | Image | `runtime/desktops` |
 | Pauses when idle | After 300 seconds |
 
@@ -79,6 +79,10 @@ try {
 
 - Every call on a desktop: [Desktop](./reference/desktops).
 - A browser alone, driven over CDP: [browsers](./browsers).
+
+## Over MCP
+
+An agent with [Runtime's MCP server](./mcp) makes one with `runtime_machines_create` and `"product": "desktops"`, runs a command in it with `runtime_machines_exec` (`cmd`: text, run by `bash -lc`, or `sh -lc` in an image without bash), and puts a file in it with `runtime_machines_write` (`path`, and `text`, or `data` in base64). `runtime_machines_screenshot` returns what its screen shows, and `runtime_machines_act` drives it with `actions` (`click`, `type`, `key`). It serves port 6080, and its create and get answer `url`, a link that opens it for 10 minutes. Another port is shared with `runtime_call_tool`, `"name": "runtime_previews_create"`, `"arguments": {"id": "<its id>", "port": <port>}`. `runtime_machines_delete` deletes it.
 
 ## Give this to your agent
 

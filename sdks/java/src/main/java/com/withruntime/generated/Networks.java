@@ -39,7 +39,7 @@ public final class Networks {
     }
   }
 
-  /** A private network: its members reach each other at `<id>.sandbox.internal`, over TCP. */
+  /** A private network: its members reach each other at `&lt;id&gt;.sandbox.internal`, over TCP. */
   public static final class Network {
     /** The machines in it, by ID; none for every machine of the org. */
     public List<String> members;

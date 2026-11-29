@@ -1,6 +1,6 @@
 # EgressIp API reference
 
-A static egress IP: a public address every machine of the org sends from, the same every time, for others' allow-lists.
+Deprecated: static egress IPs are no longer offered, and the list is always empty.
 
 Base URL: `https://api.withruntime.com`. [Authentication, idempotency and errors](./overview) work the same way for every product.
 
@@ -16,7 +16,7 @@ Its states: `making`, `ready`, `deleted`.
 
 `GET /v2/egress-ips`
 
-Lists the org's static egress IPs.
+Deprecated: always answers an empty page, as static egress IPs are no longer offered.
 
 Its action, for a key's grant: `egressIps:list`.
 

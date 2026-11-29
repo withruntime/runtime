@@ -34,14 +34,14 @@ export type EgressIpListQuery = {
   limit?: number;
 };
 
-/** A static egress IP: a public address every machine of the org sends from, the same every time, for others' allow-lists. */
+/** Deprecated: static egress IPs are no longer offered, and the list is always empty. */
 export class EgressIps {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Lists the org's static egress IPs. */
+  /** Deprecated: always answers an empty page, as static egress IPs are no longer offered. */
   list(query: EgressIpListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<EgressIp> {
     return new Paginated<EgressIp>((cursor) => this.transport.request<Page<EgressIp>>("GET", `/v2/egress-ips`, { query: { ...query, cursor }, options, idempotent: true }));
   }

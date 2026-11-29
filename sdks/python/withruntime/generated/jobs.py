@@ -100,7 +100,7 @@ class JobSettings:
     retry: Optional["JobRetry"] = None
     #: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
     secrets: Optional["JobSecrets"] = None
-    #: Each run's vCPUs; a job's default (1) when omitted. At least 1.
+    #: Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2.
     vcpu: Optional[int] = None
     #: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
     memory_gb: Optional[float] = None
@@ -159,7 +159,7 @@ class JobCreate:
     retry: Optional["JobRetry"] = None
     #: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
     secrets: Optional["JobSecrets"] = None
-    #: Each run's vCPUs; a job's default (1) when omitted. At least 1.
+    #: Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2.
     vcpu: Optional[int] = None
     #: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
     memory_gb: Optional[float] = None
@@ -269,7 +269,7 @@ class JobInfo:
     retry: Optional["JobRetry"] = None
     #: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
     secrets: Optional["JobSecrets"] = None
-    #: Each run's vCPUs; a job's default (1) when omitted. At least 1.
+    #: Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2.
     vcpu: Optional[int] = None
     #: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
     memory_gb: Optional[float] = None
@@ -378,7 +378,7 @@ class Job:
 
     @property
     def vcpu(self) -> Optional[int]:
-        """Each run's vCPUs; a job's default (1) when omitted."""
+        """Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted."""
         return self.info.vcpu
 
     @property
@@ -571,7 +571,7 @@ class AsyncJob:
 
     @property
     def vcpu(self) -> Optional[int]:
-        """Each run's vCPUs; a job's default (1) when omitted."""
+        """Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted."""
         return self.info.vcpu
 
     @property

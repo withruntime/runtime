@@ -65,7 +65,7 @@ module Withruntime
     end
   end
 
-  # A static egress IP: a public address every machine of the org sends from, the same every time, for others' allow-lists.
+  # Deprecated: static egress IPs are no longer offered, and the list is always empty.
   class EgressIps
     attr_reader :transport
 
@@ -73,7 +73,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Lists the org's static egress IPs.
+    # Deprecated: always answers an empty page, as static egress IPs are no longer offered.
     def list(cursor: nil, limit: nil)
       Withruntime.page(@transport.request("GET", "/v2/egress-ips", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| EgressIp.from(i) }
     end

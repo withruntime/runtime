@@ -567,7 +567,7 @@ public final class Apps {
     return FolderUploadReceived.of(t.requestData("PUT", "/v2/apps/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.request("POST", "/v2/apps/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
   }
@@ -587,7 +587,7 @@ public final class Apps {
     return FileRenamed.of(t.request("POST", "/v2/apps/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its app. A paused app is woken for it unless wake is false. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its app. A paused app is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
     return FileLink.of(t.request("POST", "/v2/apps/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

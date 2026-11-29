@@ -87,7 +87,7 @@ export function sitePage(link: string, baseUrl: string): string | undefined {
 /** Opens `url`, a checked https page ([`sitePage`]), in this computer's
  * browser, as one argument and never through a shell; a computer without a
  * browser has the link printed. */
-function openBrowser(url: string): void {
+export function openBrowser(url: string): void {
   const [cmd, args]: [string, string[]] =
     process.platform === "darwin"
       ? ["open", ["--", url]]

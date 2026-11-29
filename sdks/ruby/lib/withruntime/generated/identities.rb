@@ -14,7 +14,7 @@ module Withruntime
   # - +created_at+: When it was made.
   # - +state+: `active`; `deleted` once deleted: a delete's answer.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
-  Identity = Struct.new(:id, :object, :kind, :name, :created_at, :state, :deleted_at, keyword_init: true) do
+  IdentityInfo = Struct.new(:id, :object, :kind, :name, :created_at, :state, :deleted_at, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -42,6 +42,73 @@ module Withruntime
     end
   end
 
+  # One of identities: An agent or CI pipeline: who a key acts as besides a person, holding grants of its own.
+  class Identity
+    # What it was when last read, and what is under it.
+    attr_reader :info
+
+    def initialize(client, info)
+      @c = client
+      @info = info
+    end
+
+    # Its id.
+    def id
+      @info.id
+    end
+
+    # Always `identity`.
+    def object
+      @info.object
+    end
+
+    # `agent` or `ci`.
+    def kind
+      @info.kind
+    end
+
+    # Its name, unique in the organization for its kind.
+    def name
+      @info.name
+    end
+
+    # When it was made.
+    def created_at
+      @info.created_at
+    end
+
+    # `active`; `deleted` once deleted: a delete's answer.
+    def state
+      @info.state
+    end
+
+    # When it was deleted: a delete's answer, its state `deleted`.
+    def deleted_at
+      @info.deleted_at
+    end
+
+    def inspect
+      "#<Identity #{@info.inspect}>"
+    end
+
+    # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+    def refresh(wait: nil, if_state: nil)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+      self
+    end
+
+    # Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409.
+    def update(name, idempotency_key: nil)
+      @info = @c.update(@info.id, name: name, idempotency_key: idempotency_key)
+      self
+    end
+
+    # Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns 404.
+    def delete(idempotency_key: nil)
+      @c.delete(@info.id, idempotency_key: idempotency_key)
+    end
+  end
+
   # An agent or CI pipeline: who a key acts as besides a person, holding grants of its own.
   class Identities
     attr_reader :transport
@@ -52,17 +119,22 @@ module Withruntime
 
     # Lists the organization's agents and CI pipelines, by name.
     def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/identities", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Identity.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/identities", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| IdentityInfo.from(i) }
+    end
+
+    # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+    def get(id, wait: nil, if_state: nil)
+      Identity.new(self, IdentityInfo.from(@transport.request("GET", "/v2/identities/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
     # Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409.
     def update(id, name:, idempotency_key: nil)
-      Identity.from(@transport.request("POST", "/v2/identities/#{URI.encode_www_form_component(id)}:update", body: { "name" => name }.compact, idempotency_key: idempotency_key, idempotent: true))
+      IdentityInfo.from(@transport.request("POST", "/v2/identities/#{URI.encode_www_form_component(id)}:update", body: { "name" => name }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns 404.
     def delete(id, idempotency_key: nil)
-      Identity.from(@transport.request("DELETE", "/v2/identities/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      IdentityInfo.from(@transport.request("DELETE", "/v2/identities/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

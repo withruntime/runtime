@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A static egress IP: a public address every machine of the org sends from, the same every time, for others' allow-lists. */
+/** Deprecated: static egress IPs are no longer offered, and the list is always empty. */
 public final class EgressIps {
   private final Transport t;
 
@@ -169,7 +169,7 @@ public final class EgressIps {
     }
   }
 
-  /** Lists the org's static egress IPs. */
+  /** Deprecated: always answers an empty page, as static egress IPs are no longer offered. */
   public Page<EgressIp> list(EgressIpListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/egress-ips", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), EgressIp::of);
   }

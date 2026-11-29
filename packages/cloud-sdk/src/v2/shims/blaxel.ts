@@ -74,7 +74,8 @@ export class SandboxInstance {
 
   static async get(nameOrId: string, o: RuntimeOptions = {}): Promise<SandboxInstance> {
     const k = client(o);
-    const s = await k.sandboxes.create({ name: nameOrId, getOrCreate: true }).catch(() => k.sandboxes.get(nameOrId));
+    // A get never creates: the spec's get takes an ID or a name, and a missing one is not found (as Blaxel's is).
+    const s = await k.sandboxes.get(nameOrId);
     return new SandboxInstance(k, s.id, { name: s.info.name ?? s.id });
   }
 

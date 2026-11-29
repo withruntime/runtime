@@ -282,7 +282,7 @@ export class AgentSessions {
     return this.transport.request<FolderUploadReceived>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
@@ -302,7 +302,7 @@ export class AgentSessions {
     return this.transport.request<FileRenamed>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:rename`, { body: input, options });
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its agent.session. A paused agent.session is woken for it unless wake is false. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its agent.session. A paused agent.session is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
     return this.transport.request<FileLink>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:link`, { body: input, options });
   }

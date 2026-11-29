@@ -17,7 +17,7 @@ public final class Sandboxes {
 
   /** A command a machine starts at every fresh boot. */
   public static final class MachineStart {
-    /** The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell. */
+    /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
     public Object cmd;
 
     /** The directory it runs in; the user's home when omitted. */
@@ -125,7 +125,7 @@ public final class Sandboxes {
 
   /** A command a machine runs once it starts: when it ends, the machine stops. */
   public static final class SandboxRun {
-    /** The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell. */
+    /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
     public Object cmd;
 
     /** The directory it runs in; the user's home when omitted. */
@@ -213,7 +213,7 @@ public final class Sandboxes {
 
   /** A machine's settings: what a create sets on it. */
   public static final class SandboxSettings {
-    /** Its vCPUs; its product's default when omitted. At least 1. */
+    /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. */
     public Long vcpu;
 
     /** Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. */
@@ -225,7 +225,7 @@ public final class Sandboxes {
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
 
-    /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. */
+    /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. */
     public List<String> secrets;
 
     /** The command it starts at every fresh boot and keeps running, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Its image's when omitted. */
@@ -297,7 +297,7 @@ public final class Sandboxes {
 
   /** A machine to create. */
   public static final class SandboxCreate {
-    /** Its vCPUs; its product's default when omitted. At least 1. */
+    /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. */
     public Long vcpu;
 
     /** Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. */
@@ -309,7 +309,7 @@ public final class Sandboxes {
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
 
-    /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. */
+    /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. */
     public List<String> secrets;
 
     /** The command it starts at every fresh boot and keeps running, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Its image's when omitted. */
@@ -356,6 +356,9 @@ public final class Sandboxes {
 
     /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy, snapshot or image made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
+
+    /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. */
+    public Map<String, String> files;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
     public Boolean deleteProtection;
@@ -460,6 +463,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate files(Map<String, String> v) {
+      this.files = v;
+      return this;
+    }
+
     public SandboxCreate deleteProtection(Boolean v) {
       this.deleteProtection = v;
       return this;
@@ -488,6 +496,7 @@ public final class Sandboxes {
       o.env = KitJson.asStringMap(m.get("env"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
+      o.files = KitJson.asStringMap(m.get("files"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       return o;
     }
@@ -514,6 +523,7 @@ public final class Sandboxes {
       if (env != null) m.put("env", env);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
+      if (files != null) m.put("files", files);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
       return m;
     }
@@ -555,7 +565,7 @@ public final class Sandboxes {
 
   /** A machine. */
   public static final class Sandbox {
-    /** Its vCPUs; its product's default when omitted. At least 1. */
+    /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. */
     public Long vcpu;
 
     /** Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. */
@@ -567,7 +577,7 @@ public final class Sandboxes {
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
 
-    /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. */
+    /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. */
     public List<String> secrets;
 
     /** The command it starts at every fresh boot and keeps running, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Its image's when omitted. */
@@ -620,6 +630,9 @@ public final class Sandboxes {
 
     /** A create's answer alone, for a start with a ready check: how its wait went. */
     public MachineReady ready;
+
+    /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on its image's, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, answered by its create, get and update, none for a key that may not share its ports. It works for 10 minutes; a browser that opens it is given a cookie for that address for a day and sent on to the address without it, so no history keeps a link that still opens it. Another port is shared with previews.create. */
+    public String url;
 
     /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
     public String deleteAt;
@@ -737,6 +750,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox url(String v) {
+      this.url = v;
+      return this;
+    }
+
     public Sandbox deleteAt(String v) {
       this.deleteAt = v;
       return this;
@@ -772,6 +790,7 @@ public final class Sandboxes {
       o.endedAt = KitJson.asString(m.get("endedAt"));
       o.pausedAt = KitJson.asString(m.get("pausedAt"));
       o.ready = (m.get("ready") == null ? null : MachineReady.of(m.get("ready")));
+      o.url = KitJson.asString(m.get("url"));
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       return o;
@@ -801,6 +820,7 @@ public final class Sandboxes {
       if (endedAt != null) m.put("endedAt", endedAt);
       if (pausedAt != null) m.put("pausedAt", pausedAt);
       if (ready != null) m.put("ready", ready.toMap());
+      if (url != null) m.put("url", url);
       if (deleteAt != null) m.put("deleteAt", deleteAt);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
       return m;
@@ -843,7 +863,7 @@ public final class Sandboxes {
 
   /** A command to run: to its end, or started and answered at once (`wait: false`). */
   public static final class ExecRequest {
-    /** The command: text, run by `bash -lc` (`"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). */
+    /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). */
     public Object cmd;
 
     /** The directory it runs in; the user's home when omitted. */
@@ -2945,7 +2965,7 @@ public final class Sandboxes {
     /** Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 300 for a sandbox. At least 0. At most 86400. */
     public Long idlePauseSeconds;
 
-    /** The vCPUs each copy may use, at most its source's; its source's when omitted. A copy keeps its source's vCPUs online and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 1. */
+    /** The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 2. */
     public Long vcpu;
 
     /** Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000. */
@@ -3322,7 +3342,7 @@ public final class Sandboxes {
     /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means no call or command running, no traffic, almost no CPU, and no outbound connection it opened still open. */
     public Long idlePauseSeconds;
 
-    /** Its vCPUs, grown while it runs; a running machine's vCPUs only grow. At least 1. */
+    /** Its vCPUs, grown while it runs; a running machine's vCPUs only grow. A number under every plan's least is taken as it. At least 2. */
     public Long vcpu;
 
     /** Its memory in GB (1 GB is 1,024 MiB), grown while it runs; a running machine's memory only grows. At least 1. */
@@ -3349,8 +3369,14 @@ public final class Sandboxes {
     /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
+    /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. */
+    public Map<String, String> files;
+
     /** true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
     public Boolean deleteProtection;
+
+    /** The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items. */
+    public List<String> secrets;
 
     public MachineUpdate name(String v) {
       this.name = v;
@@ -3412,8 +3438,18 @@ public final class Sandboxes {
       return this;
     }
 
+    public MachineUpdate files(Map<String, String> v) {
+      this.files = v;
+      return this;
+    }
+
     public MachineUpdate deleteProtection(Boolean v) {
       this.deleteProtection = v;
+      return this;
+    }
+
+    public MachineUpdate secrets(List<String> v) {
+      this.secrets = v;
       return this;
     }
 
@@ -3432,7 +3468,9 @@ public final class Sandboxes {
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
+      o.files = KitJson.asStringMap(m.get("files"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.secrets = KitJson.asStringList(m.get("secrets"));
       return o;
     }
 
@@ -3450,7 +3488,9 @@ public final class Sandboxes {
       if (maxCost != null) m.put("maxCost", maxCost);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
+      if (files != null) m.put("files", files);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (secrets != null) m.put("secrets", secrets);
       return m;
     }
   }
@@ -4529,7 +4569,7 @@ public final class Sandboxes {
     return FolderUploadReceived.of(t.requestData("PUT", "/v2/sandboxes/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
   }
@@ -4549,7 +4589,7 @@ public final class Sandboxes {
     return FileRenamed.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
     return FileLink.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

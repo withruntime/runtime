@@ -281,9 +281,40 @@ public final class Projects {
     }
   }
 
+  /** What get takes in its query. */
+  public static final class ProjectGetQuery {
+    /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    public Double wait;
+
+    /** The state the caller last read, which `wait` waits for it to leave. */
+    public String ifState;
+
+    public ProjectGetQuery wait(Double v) {
+      this.wait = v;
+      return this;
+    }
+
+    public ProjectGetQuery ifState(String v) {
+      this.ifState = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (wait != null) q.put("wait", String.valueOf(wait));
+      if (ifState != null) q.put("ifState", String.valueOf(ifState));
+      return q;
+    }
+  }
+
   /** Lists the organization's projects, the default first, then by name. */
   public Page<Project> list(ProjectListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/projects", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Project::of);
+  }
+
+  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  public Project get(String id, ProjectGetQuery query, Transport.RequestOptions opts) {
+    return Project.of(t.request("GET", "/v2/projects/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one. */

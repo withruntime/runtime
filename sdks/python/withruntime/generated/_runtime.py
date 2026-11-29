@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import dataclasses
+import datetime
 import json
 import os
 import time
@@ -65,13 +66,15 @@ class RuntimeApiError(Exception):
 
     def __init__(self, status: int, code: str, message: str, request_id: str, retry_after_ms: Optional[int],
                  hint: Optional[str] = None, param: Optional[str] = None,
-                 details: Optional[Dict[str, Any]] = None) -> None:
+                 details: Optional[Dict[str, Any]] = None, doc_url: Optional[str] = None) -> None:
         super().__init__(message)
         self.code = code
         self.status = status
         self.message = message
         self.request_id = request_id
         self.hint = hint
+        # Where the code is explained: its section of the errors guide.
+        self.doc_url = doc_url
         self.param = param
         self.details = details
         self.retry_after_ms = retry_after_ms
@@ -187,7 +190,7 @@ def _error(status: int, text: bytes, headers: httpx.Headers, said: Optional[Dict
     cls = _FAMILY.get(code, RuntimeApiError)
     return cls(status, code, err.get("message") or text.decode(errors="replace"),
                err.get("requestId") or headers.get("request-id", ""), _retry_after_ms(headers.get("retry-after")),
-               err.get("hint"), err.get("param"), err.get("details"))
+               err.get("hint"), err.get("param"), err.get("details"), err.get("docUrl"))
 
 
 T = TypeVar("T")
@@ -283,7 +286,7 @@ class _Request:
         # A list's parameter, once for each item.
         self.url = t.base_url + path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
         self.headers = {"accept": "application/octet-stream" if raw else "application/json",
-                        "runtime-version": API_VERSION}
+                        "runtime-version": API_VERSION, "x-runtime-client": "python"}
         # A malformed key pair's secret, or one with no project, is refused here.
         if t.api_key:
             signing_key_for(t.api_key, t.project)
@@ -337,15 +340,96 @@ class _Request:
         return -1 if isinstance(error.details, dict) and error.details.get("reason") == RUN_GOES_ON else attempt
 
 
+def _saved_key(base_url: str) -> Optional[str]:
+    """The key ``npx withruntime login`` saved for the API at ``base_url``
+    (``$XDG_CONFIG_HOME/runtime/key-<origin>``, ``~/.config`` when unset), only
+    for an API it may go to: over https, or over http to this computer."""
+    import urllib.parse
+    u = urllib.parse.urlsplit(base_url)
+    if u.scheme != "https" and not (u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1", "::1")):
+        return None
+    origin = f"{u.scheme}://{u.netloc}"
+    root = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    try:
+        with open(os.path.join(root, "runtime", "key-" + urllib.parse.quote(origin, safe="")), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+# The audience a GitHub Actions job asks its token for, to assume a key; an assumed key is assumed again this long
+# before its end.
+GITHUB_AUDIENCE = "withruntime.com"
+ASSUMED_MARGIN_MS = 300000
+
+# Keys assumed in this process, by API and key ID: each (secret, end in seconds) used until ASSUMED_MARGIN_MS
+# before its end.
+_ASSUMED: Dict[Tuple[str, str], Tuple[str, float]] = {}
+
+
+def _job_key_id() -> Optional[str]:
+    """In a GitHub Actions job, the key ``RUNTIME_KEY_ID`` names, which the job assumes with its OpenID Connect token
+    (``POST /v2/keys/{id}:assume``): no secret is stored anywhere. None outside such a job."""
+    key_id = os.environ.get("RUNTIME_KEY_ID")
+    return key_id if key_id and os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL") else None
+
+
+def _token_ask() -> Tuple[str, Dict[str, str]]:
+    """Where and how a job asks GitHub for its token for GITHUB_AUDIENCE."""
+    asking = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not asking:
+        raise ValueError("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or "
+                         "job `permissions: id-token: write`.")
+    url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+    url += ("&" if "?" in url else "?") + urllib.parse.urlencode({"audience": GITHUB_AUDIENCE})
+    return url, {"authorization": "bearer " + asking}
+
+
+def _token_of(status: int, content: bytes) -> str:
+    """The job's token in GitHub's answer."""
+    try:
+        token = json.loads(content).get("value") if 200 <= status < 300 else None
+    except ValueError:
+        token = None
+    if not token:
+        raise ValueError(f"GitHub did not give this job its token ({status}): check `permissions: id-token: write`.")
+    return token
+
+
 class _Base:
     def __init__(self, api_key: Optional[str], base_url: Optional[str], max_retries: int,
                  project: Optional[str]) -> None:
         # A bearer key, or a key pair's rtsk_ secret, which signs each request
         # for ``project`` (default RUNTIME_PROJECT) and is never sent.
-        self.api_key = api_key or os.environ.get("RUNTIME_API_KEY")
         self.project = project or os.environ.get("RUNTIME_PROJECT")
         self.base_url = (base_url or os.environ.get("RUNTIME_API_URL") or "https://api.withruntime.com").rstrip("/")
+        given = api_key or os.environ.get("RUNTIME_API_KEY")
+        # In a GitHub Actions job with RUNTIME_KEY_ID set, its key is assumed at the first call and again near its end.
+        self.key_id = None if given else _job_key_id()
+        self.api_key = given or (None if self.key_id else _saved_key(self.base_url))
         self.max_retries = max_retries
+
+    def _held(self) -> bool:
+        """Whether the key it sends needs no assuming now: there is none to assume, or the one assumed is not near
+        its end."""
+        if self.key_id is None:
+            return True
+        held = _ASSUMED.get((self.base_url, self.key_id))
+        if held and held[1] - ASSUMED_MARGIN_MS / 1000 > time.time():
+            self.api_key = held[0]
+            return True
+        return False
+
+    def _assumed(self, answer: Any) -> None:
+        """The key ``:assume`` answered with, held until near its end."""
+        end = time.time() + 3600
+        if answer.get("expiresAt"):
+            end = datetime.datetime.fromisoformat(answer["expiresAt"].replace("Z", "+00:00")).timestamp()
+        _ASSUMED[(self.base_url, self.key_id)] = (answer["secret"], end)
+        self.api_key = answer["secret"]
+
+    def _assume_path(self) -> str:
+        return "/v2/keys/" + urllib.parse.quote(self.key_id or "", safe="") + ":assume"
 
     def _wait(self, error: RuntimeApiError, attempt: int) -> Optional[float]:
         """Seconds to wait before sending again, or None to raise: a longer
@@ -372,6 +456,11 @@ class Transport(_Base):
     def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                 idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
                 idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None) -> Any:
+        if not self._held():
+            url, headers = _token_ask()
+            got = self.http.get(url, headers=headers, timeout=CALL_TIMEOUT_MS / 1000)
+            job = Transport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
+            self._assumed(job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
         attempt = 0
         while True:
@@ -410,6 +499,11 @@ class AsyncTransport(_Base):
     async def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                       idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
                       idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None) -> Any:
+        if not self._held():
+            url, headers = _token_ask()
+            got = await self.http.get(url, headers=headers, timeout=CALL_TIMEOUT_MS / 1000)
+            job = AsyncTransport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
+            self._assumed(await job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
         attempt = 0
         while True:

@@ -82,8 +82,9 @@ export class Daytona {
       ...(params.image ? { image: params.image } : {}),
       ...(params.labels ? { labels: params.labels } : {}),
       ...(params.resources?.cpu ? { vcpu: params.resources.cpu } : {}),
-      ...(params.resources?.memory ? { memoryMiB: params.resources.memory * 1024 } : {}),
-      ...(params.resources?.disk ? { diskMiB: params.resources.disk * 1024 } : {}),
+      // Daytona's sizes are in GiB, as the spec's memoryGB and diskGB are (1 GB is 1,024 MiB).
+      ...(params.resources?.memory ? { memoryGB: params.resources.memory } : {}),
+      ...(params.resources?.disk ? { diskGB: params.resources.disk } : {}),
     });
     return new Sandbox(this.#k, s.id, params.envVars);
   }

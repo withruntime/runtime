@@ -6,7 +6,7 @@
 
 | Field | |
 | --- | --- |
-| [`cmd`](./reference/sandboxes#execrequest) | The command: text, run by `bash -lc` (`"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). |
+| [`cmd`](./reference/sandboxes#execrequest) | The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). |
 | [`cwd`](./reference/sandboxes#execrequest) | The directory it runs in; the user's home when omitted. |
 | [`env`](./reference/sandboxes#execrequest) | Environment variables to add. |
 | [`stdin`](./reference/sandboxes#execrequest) | Bytes sent to its standard input. |

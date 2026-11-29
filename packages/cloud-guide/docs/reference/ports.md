@@ -180,6 +180,7 @@ A public TCP port to open.
 | --- | --- | --- | --- |
 | `sandboxId` | string | Yes | The machine to carry to. |
 | `port` | integer | Yes | The port inside the machine, 1 to 65535. |
+| `protocol` | one of `tcp` | No | `tcp`, the only one a public port carries: any other is refused, never made as TCP. |
 
 ### PortSettings
 

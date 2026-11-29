@@ -21,18 +21,22 @@ class PortCreate:
     sandbox_id: str
     #: The port inside the machine, 1 to 65535.
     port: int
+    #: `tcp`, the only one a public port carries: any other is refused, never made as TCP.
+    protocol: Optional[Literal["tcp", "unknown"]] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PortCreate":
         return cls(
             sandbox_id=d["sandboxId"],
             port=d["port"],
+            protocol=open_enum(d["protocol"], ("tcp",)) if d.get("protocol") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return compact({
             "sandboxId": self.sandbox_id,
             "port": self.port,
+            "protocol": self.protocol,
         })
 
 
@@ -120,9 +124,9 @@ class Ports:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, sandbox_id: str, port: int, idempotency_key: Optional[str] = None) -> Port:
+    def create(self, *, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Port:
         """Opens a public TCP port to a port of a machine: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same machine and port, it returns the same public port."""
-        return Port.from_dict(self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port}), idempotency_key=idempotency_key, idempotent=True))
+        return Port.from_dict(self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}), idempotency_key=idempotency_key, idempotent=True))
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Port]:
         """Lists the org's public TCP ports, or one machine's, by `connect`."""
@@ -139,9 +143,9 @@ class AsyncPorts:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, sandbox_id: str, port: int, idempotency_key: Optional[str] = None) -> Port:
+    async def create(self, *, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Port:
         """Opens a public TCP port to a port of a machine: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same machine and port, it returns the same public port."""
-        return Port.from_dict(await self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port}), idempotency_key=idempotency_key, idempotent=True))
+        return Port.from_dict(await self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}), idempotency_key=idempotency_key, idempotent=True))
 
     async def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Port]:
         """Lists the org's public TCP ports, or one machine's, by `connect`."""

@@ -22,7 +22,7 @@ public final class Jobs {
     /** The one time it runs. */
     public String at;
 
-    /** A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`. */
+    /** A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `&#64;hourly`, `&#64;daily`, `&#64;weekly`, `&#64;monthly` or `&#64;yearly`. */
     public String cron;
 
     /** The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted. */
@@ -143,7 +143,7 @@ public final class Jobs {
     /** Which of its org's secrets each run gets; every one whose scope admits it when omitted. */
     public JobSecrets secrets;
 
-    /** Each run's vCPUs; a job's default (1) when omitted. At least 1. */
+    /** Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. */
     public Long vcpu;
 
     /** Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1. */
@@ -267,7 +267,7 @@ public final class Jobs {
     /** Which of its org's secrets each run gets; every one whose scope admits it when omitted. */
     public JobSecrets secrets;
 
-    /** Each run's vCPUs; a job's default (1) when omitted. At least 1. */
+    /** Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. */
     public Long vcpu;
 
     /** Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1. */
@@ -475,7 +475,7 @@ public final class Jobs {
     /** Which of its org's secrets each run gets; every one whose scope admits it when omitted. */
     public JobSecrets secrets;
 
-    /** Each run's vCPUs; a job's default (1) when omitted. At least 1. */
+    /** Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. */
     public Long vcpu;
 
     /** Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1. */

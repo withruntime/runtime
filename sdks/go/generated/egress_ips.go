@@ -54,12 +54,12 @@ func (q EgressIpListQuery) values() url.Values {
 	return v
 }
 
-// EgressIps A static egress IP: a public address every machine of the org sends from, the same every time, for others' allow-lists.
+// EgressIps Deprecated: static egress IPs are no longer offered, and the list is always empty.
 type EgressIps struct {
 	t *Transport
 }
 
-// List Lists the org's static egress IPs.
+// List Deprecated: always answers an empty page, as static egress IPs are no longer offered.
 func (c *EgressIps) List(ctx context.Context, q EgressIpListQuery, opts *RequestOptions) (*Page[EgressIp], error) {
 	out := new(Page[EgressIp])
 	if err := c.t.Do(ctx, "GET", "/v2/egress-ips", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

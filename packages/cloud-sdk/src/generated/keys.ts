@@ -4,6 +4,20 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated } from "./runtime.js";
 
+/** The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers. */
+export interface KeyGitHubTrust {
+  /** The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change. */
+  repository?: string;
+  /** GitHub's number for the repository, which a rename keeps. */
+  repositoryId: number;
+  /** GitHub's number for the account that owns it. */
+  ownerId: number;
+  /** The workflow a job must run, as its path in the repository; any when omitted. */
+  workflow?: string;
+  /** The ref a job must run on; any when omitted. */
+  ref?: string;
+}
+
 /** An API key, without its secret. */
 export interface Key {
   /** Its ID. */
@@ -36,6 +50,8 @@ export interface Key {
   spent?: string;
   /** When it was revoked: a delete's answer, its state `deleted`. */
   deletedAt?: string;
+  /** The GitHub Actions jobs that may assume it: such a key has no secret. */
+  github?: KeyGitHubTrust;
 }
 
 /** An OAuth client's request for a key, as `/v2/oauth/authorize` received it. */
@@ -48,6 +64,16 @@ export interface KeyAuthorization {
   codeChallenge: string;
   /** Its `state`, sent back unchanged. */
   state?: string;
+}
+
+/** The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token. */
+export interface KeyGitHub {
+  /** The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does. */
+  repository: string;
+  /** The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted. */
+  workflow?: string;
+  /** The ref a job must run on (`refs/heads/main`); any when omitted. */
+  ref?: string;
 }
 
 /** A key to make. */
@@ -72,6 +98,8 @@ export interface KeyCreate {
   userCode?: string;
   /** An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer. */
   authorization?: KeyAuthorization;
+  /** The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's. */
+  github?: KeyGitHub;
 }
 
 /** A key just made, with its secret: shown this once, never again. */
@@ -117,6 +145,11 @@ export class Keys {
   /** Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. */
   create(input: KeyCreate, options?: RequestOptions): Promise<KeyCreated> {
     return this.transport.request<KeyCreated>("POST", `/v2/keys`, { body: input, options });
+  }
+
+  /** Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap. */
+  assume(id: string, options?: RequestOptions): Promise<KeyCreated> {
+    return this.transport.request<KeyCreated>("POST", `/v2/keys/${encodeURIComponent(id)}:assume`, { options });
   }
 
   /** Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own. */

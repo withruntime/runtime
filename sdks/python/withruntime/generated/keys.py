@@ -14,6 +14,41 @@ from ._runtime import (AsyncPage, AsyncStream, AsyncTransport, Page, Stream, Tra
 
 
 @dataclass
+class KeyGitHubTrust:
+    """The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers."""
+
+    #: GitHub's number for the repository, which a rename keeps.
+    repository_id: int
+    #: GitHub's number for the account that owns it.
+    owner_id: int
+    #: The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
+    repository: Optional[str] = None
+    #: The workflow a job must run, as its path in the repository; any when omitted.
+    workflow: Optional[str] = None
+    #: The ref a job must run on; any when omitted.
+    ref: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "KeyGitHubTrust":
+        return cls(
+            repository_id=d["repositoryId"],
+            owner_id=d["ownerId"],
+            repository=d.get("repository"),
+            workflow=d.get("workflow"),
+            ref=d.get("ref"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "repositoryId": self.repository_id,
+            "ownerId": self.owner_id,
+            "repository": self.repository,
+            "workflow": self.workflow,
+            "ref": self.ref,
+        })
+
+
+@dataclass
 class Key:
     """An API key, without its secret."""
 
@@ -47,6 +82,8 @@ class Key:
     spent: Optional[str] = None
     #: When it was revoked: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    #: The GitHub Actions jobs that may assume it: such a key has no secret.
+    github: Optional["KeyGitHubTrust"] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Key":
@@ -66,6 +103,7 @@ class Key:
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
             spent=d.get("spent"),
             deleted_at=d.get("deletedAt"),
+            github=KeyGitHubTrust.from_dict(d["github"]) if d.get("github") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -85,6 +123,7 @@ class Key:
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
             "spent": self.spent,
             "deletedAt": self.deleted_at,
+            "github": self.github,
         })
 
 
@@ -120,6 +159,33 @@ class KeyAuthorization:
 
 
 @dataclass
+class KeyGitHub:
+    """The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token."""
+
+    #: The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does.
+    repository: str
+    #: The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted.
+    workflow: Optional[str] = None
+    #: The ref a job must run on (`refs/heads/main`); any when omitted.
+    ref: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "KeyGitHub":
+        return cls(
+            repository=d["repository"],
+            workflow=d.get("workflow"),
+            ref=d.get("ref"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "repository": self.repository,
+            "workflow": self.workflow,
+            "ref": self.ref,
+        })
+
+
+@dataclass
 class KeyCreate:
     """A key to make."""
 
@@ -143,6 +209,8 @@ class KeyCreate:
     user_code: Optional[str] = None
     #: An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
     authorization: Optional["KeyAuthorization"] = None
+    #: The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
+    github: Optional["KeyGitHub"] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyCreate":
@@ -157,6 +225,7 @@ class KeyCreate:
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
             user_code=d.get("userCode"),
             authorization=KeyAuthorization.from_dict(d["authorization"]) if d.get("authorization") is not None else None,
+            github=KeyGitHub.from_dict(d["github"]) if d.get("github") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -171,6 +240,7 @@ class KeyCreate:
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
             "userCode": self.user_code,
             "authorization": self.authorization,
+            "github": self.github,
         })
 
 
@@ -208,6 +278,8 @@ class KeyCreated:
     spent: Optional[str] = None
     #: When it was revoked: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    #: The GitHub Actions jobs that may assume it: such a key has no secret.
+    github: Optional["KeyGitHubTrust"] = None
     #: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
     secret: Optional[str] = None
     #: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
@@ -231,6 +303,7 @@ class KeyCreated:
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
             spent=d.get("spent"),
             deleted_at=d.get("deletedAt"),
+            github=KeyGitHubTrust.from_dict(d["github"]) if d.get("github") is not None else None,
             secret=d.get("secret"),
             redirect_to=d.get("redirectTo"),
         )
@@ -252,6 +325,7 @@ class KeyCreated:
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
             "spent": self.spent,
             "deletedAt": self.deleted_at,
+            "github": self.github,
             "secret": self.secret,
             "redirectTo": self.redirect_to,
         })
@@ -302,9 +376,13 @@ class Keys:
         """Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise."""
         return page(self._transport.request("GET", f"/v2/keys", query={"cursor": cursor, "limit": limit}, idempotent=True), Key.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
-    def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, idempotency_key: Optional[str] = None) -> KeyCreated:
+    def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None) -> KeyCreated:
         """Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it."""
-        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization}), idempotency_key=idempotency_key))
+        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}), idempotency_key=idempotency_key))
+
+    def assume(self, id: str, *, idempotency_key: Optional[str] = None) -> KeyCreated:
+        """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
+        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:assume", idempotency_key=idempotency_key))
 
     def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None) -> Key:
         """Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own."""
@@ -325,9 +403,13 @@ class AsyncKeys:
         """Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise."""
         return async_page(await self._transport.request("GET", f"/v2/keys", query={"cursor": cursor, "limit": limit}, idempotent=True), Key.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
-    async def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, idempotency_key: Optional[str] = None) -> KeyCreated:
+    async def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None) -> KeyCreated:
         """Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it."""
-        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization}), idempotency_key=idempotency_key))
+        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}), idempotency_key=idempotency_key))
+
+    async def assume(self, id: str, *, idempotency_key: Optional[str] = None) -> KeyCreated:
+        """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
+        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:assume", idempotency_key=idempotency_key))
 
     async def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None) -> Key:
         """Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own."""
@@ -338,4 +420,4 @@ class AsyncKeys:
         return Key.from_dict(await self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["Key", "KeyAuthorization", "KeyCreate", "KeyCreated", "KeyUpdate", "Keys", "AsyncKeys"]
+__all__ = ["KeyGitHubTrust", "Key", "KeyAuthorization", "KeyGitHub", "KeyCreate", "KeyCreated", "KeyUpdate", "Keys", "AsyncKeys"]

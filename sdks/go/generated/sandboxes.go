@@ -12,7 +12,7 @@ import (
 
 // MachineStart A command a machine starts at every fresh boot.
 type MachineStart struct {
-	// Cmd The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell.
+	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
 	Cmd any `json:"cmd"`
 	// Cwd The directory it runs in; the user's home when omitted.
 	Cwd *string `json:"cwd,omitempty"`
@@ -36,7 +36,7 @@ type VolumeMount struct {
 
 // SandboxRun A command a machine runs once it starts: when it ends, the machine stops.
 type SandboxRun struct {
-	// Cmd The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell.
+	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
 	Cmd any `json:"cmd"`
 	// Cwd The directory it runs in; the user's home when omitted.
 	Cwd *string `json:"cwd,omitempty"`
@@ -56,7 +56,7 @@ type NetworkRules struct {
 
 // SandboxSettings A machine's settings: what a create sets on it.
 type SandboxSettings struct {
-	// Vcpu Its vCPUs; its product's default when omitted. At least 1.
+	// Vcpu Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2.
 	Vcpu *int64 `json:"vcpu,omitempty"`
 	// MemoryGb Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1.
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
@@ -64,7 +64,7 @@ type SandboxSettings struct {
 	DiskGb *float64 `json:"diskGB,omitempty"`
 	// Image The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
 	Image *string `json:"image,omitempty"`
-	// Secrets The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items.
+	// Secrets The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items.
 	Secrets []string `json:"secrets,omitempty"`
 	// Start The command it starts at every fresh boot and keeps running, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Its image's when omitted.
 	Start *MachineStart `json:"start,omitempty"`
@@ -101,6 +101,8 @@ type SandboxCreate struct {
 	AutoWake *bool `json:"autoWake,omitempty"`
 	// DeleteAfterSeconds Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy, snapshot or image made from it sets its own. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	// Files Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder.
+	Files map[string]string `json:"files,omitempty"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
 }
@@ -146,6 +148,8 @@ type SandboxInfo struct {
 	PausedAt *string `json:"pausedAt,omitempty"`
 	// Ready A create's answer alone, for a start with a ready check: how its wait went.
 	Ready *MachineReady `json:"ready,omitempty"`
+	// Url For a machine that serves a port of its own (an app, a site or a function on 8080, a container on its image's, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, answered by its create, get and update, none for a key that may not share its ports. It works for 10 minutes; a browser that opens it is given a cookie for that address for a day and sent on to the address without it, so no history keeps a link that still opens it. Another port is shared with previews.create.
+	Url *string `json:"url,omitempty"`
 	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
 	DeleteAt *string `json:"deleteAt,omitempty"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off.
@@ -162,7 +166,7 @@ type Terminal struct {
 
 // ExecRequest A command to run: to its end, or started and answered at once (`wait: false`).
 type ExecRequest struct {
-	// Cmd The command: text, run by `bash -lc` (`"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`).
+	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`).
 	Cmd any `json:"cmd"`
 	// Cwd The directory it runs in; the user's home when omitted.
 	Cwd *string `json:"cwd,omitempty"`
@@ -606,7 +610,7 @@ type ForkRequest struct {
 	MaxCost *string `json:"maxCost,omitempty"`
 	// IdlePauseSeconds Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 300 for a sandbox. At least 0. At most 86400.
 	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
-	// Vcpu The vCPUs each copy may use, at most its source's; its source's when omitted. A copy keeps its source's vCPUs online and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 1.
+	// Vcpu The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 2.
 	Vcpu *int64 `json:"vcpu,omitempty"`
 	// DeleteAfterSeconds Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
@@ -682,7 +686,7 @@ type MachineUpdate struct {
 	Labels map[string]string `json:"labels,omitempty"`
 	// IdlePauseSeconds Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means no call or command running, no traffic, almost no CPU, and no outbound connection it opened still open.
 	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
-	// Vcpu Its vCPUs, grown while it runs; a running machine's vCPUs only grow. At least 1.
+	// Vcpu Its vCPUs, grown while it runs; a running machine's vCPUs only grow. A number under every plan's least is taken as it. At least 2.
 	Vcpu *int64 `json:"vcpu,omitempty"`
 	// MemoryGb Its memory in GB (1 GB is 1,024 MiB), grown while it runs; a running machine's memory only grows. At least 1.
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
@@ -700,8 +704,12 @@ type MachineUpdate struct {
 	AutoWake *bool `json:"autoWake,omitempty"`
 	// DeleteAfterSeconds Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	// Files Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder.
+	Files map[string]string `json:"files,omitempty"`
 	// DeleteProtection true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	// Secrets The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items.
+	Secrets []string `json:"secrets,omitempty"`
 }
 
 // Action One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.
@@ -1295,7 +1303,7 @@ func (c *Sandboxes) WriteFolderUpload(ctx context.Context, id string, upload str
 	return out, nil
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (c *Sandboxes) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1331,7 +1339,7 @@ func (c *Sandboxes) Rename(ctx context.Context, id string, in FileRename, opts *
 	return out, nil
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false.
+// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (c *Sandboxes) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/files:link", nil, in, Call{}, opts, out); err != nil {
@@ -1524,7 +1532,7 @@ func (g *SandboxFiles) WriteFolderUpload(ctx context.Context, upload string, dat
 	return g.c.WriteFolderUpload(ctx, g.id, upload, data, qb, opts)
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (g *SandboxFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
@@ -1553,7 +1561,7 @@ func (g *SandboxFiles) Rename(ctx context.Context, in *FileRename, opts *Request
 	return g.c.Rename(ctx, g.id, b, opts)
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false.
+// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (g *SandboxFiles) Link(ctx context.Context, path string, in *FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	var b FileLinkCreate
 	if in != nil {

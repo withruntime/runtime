@@ -15,11 +15,6 @@ export function client(o: RuntimeOptions = {}): Runtime {
   return new Runtime({ ...(o.apiKey ? { apiKey: o.apiKey } : {}), ...(o.baseUrl ? { baseUrl: o.baseUrl } : {}) });
 }
 
-/** A shell command run as the rivals run theirs: text in bash, a login shell (the API's own `cmd`), a list as argv. */
-export function shell(cmd: string | string[]): string | string[] {
-  return cmd;
-}
-
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -32,10 +27,9 @@ export function bytes(data: string | Uint8Array | ArrayBuffer | ArrayBufferView)
 
 export const text = (b: Uint8Array): string => dec.decode(b);
 
-export function base64(data: string | Uint8Array): string {
-  const b = bytes(data);
+function base64(data: string | Uint8Array): string {
   let s = "";
-  for (const c of b) s += String.fromCharCode(c);
+  for (const c of bytes(data)) s += String.fromCharCode(c);
   return btoa(s);
 }
 

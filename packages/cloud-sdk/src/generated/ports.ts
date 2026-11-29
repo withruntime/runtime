@@ -10,6 +10,8 @@ export interface PortCreate {
   sandboxId: string;
   /** The port inside the machine, 1 to 65535. */
   port: number;
+  /** `tcp`, the only one a public port carries: any other is refused, never made as TCP. */
+  protocol?: "tcp" | (string & {});
 }
 
 /** A public TCP port's settings, as it keeps them. */

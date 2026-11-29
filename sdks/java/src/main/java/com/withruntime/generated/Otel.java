@@ -59,7 +59,7 @@ public final class Otel {
     }
   }
 
-  /** An OpenTelemetry export: the events as OTLP logs, POSTed to `<endpoint>/v1/logs`. */
+  /** An OpenTelemetry export: the events as OTLP logs, POSTed to `&lt;endpoint&gt;/v1/logs`. */
   public static final class Export {
     /** Its ID. */
     public String id;

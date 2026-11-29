@@ -15,7 +15,9 @@ During the trial, at most 5 new machines start each second. Enterprise sets its 
 
 ## When a limit is reached
 
-A create past a limit is refused with an error that names the limit. Pausing or deleting machines frees their vCPUs and memory. The SDKs retry an answer that names its wait; see [errors and retries](./errors).
+A create past the new machines a second is a rate: it is answered 429 `rate_limited` (`details.reason` `starts_per_second`) with `Retry-After`, and the same create sent again after that wait is made. The SDKs wait and send it again by themselves.
+
+A create past any other limit is refused 403 `limit_exceeded` with an error that names the limit: waiting does not clear it. Pausing or deleting machines frees their vCPUs and memory. See [errors and retries](./errors).
 
 ## Give this to your agent
 

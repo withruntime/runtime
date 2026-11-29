@@ -15,6 +15,70 @@ public final class Keys {
     this.t = t;
   }
 
+  /** The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers. */
+  public static final class KeyGitHubTrust {
+    /** The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change. */
+    public String repository;
+
+    /** GitHub's number for the repository, which a rename keeps. */
+    public Long repositoryId;
+
+    /** GitHub's number for the account that owns it. */
+    public Long ownerId;
+
+    /** The workflow a job must run, as its path in the repository; any when omitted. */
+    public String workflow;
+
+    /** The ref a job must run on; any when omitted. */
+    public String ref;
+
+    public KeyGitHubTrust repository(String v) {
+      this.repository = v;
+      return this;
+    }
+
+    public KeyGitHubTrust repositoryId(Long v) {
+      this.repositoryId = v;
+      return this;
+    }
+
+    public KeyGitHubTrust ownerId(Long v) {
+      this.ownerId = v;
+      return this;
+    }
+
+    public KeyGitHubTrust workflow(String v) {
+      this.workflow = v;
+      return this;
+    }
+
+    public KeyGitHubTrust ref(String v) {
+      this.ref = v;
+      return this;
+    }
+
+    static KeyGitHubTrust of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      KeyGitHubTrust o = new KeyGitHubTrust();
+      o.repository = KitJson.asString(m.get("repository"));
+      o.repositoryId = KitJson.asLong(m.get("repositoryId"));
+      o.ownerId = KitJson.asLong(m.get("ownerId"));
+      o.workflow = KitJson.asString(m.get("workflow"));
+      o.ref = KitJson.asString(m.get("ref"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (repository != null) m.put("repository", repository);
+      if (repositoryId != null) m.put("repositoryId", repositoryId);
+      if (ownerId != null) m.put("ownerId", ownerId);
+      if (workflow != null) m.put("workflow", workflow);
+      if (ref != null) m.put("ref", ref);
+      return m;
+    }
+  }
+
   /** An API key, without its secret. */
   public static final class Key {
     /** Its ID. */
@@ -61,6 +125,9 @@ public final class Keys {
 
     /** When it was revoked: a delete's answer, its state `deleted`. */
     public String deletedAt;
+
+    /** The GitHub Actions jobs that may assume it: such a key has no secret. */
+    public KeyGitHubTrust github;
 
     public Key id(String v) {
       this.id = v;
@@ -137,6 +204,11 @@ public final class Keys {
       return this;
     }
 
+    public Key github(KeyGitHubTrust v) {
+      this.github = v;
+      return this;
+    }
+
     static Key of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Key o = new Key();
@@ -155,6 +227,7 @@ public final class Keys {
       o.spendCapWindowSeconds = KitJson.asLong(m.get("spendCapWindowSeconds"));
       o.spent = KitJson.asString(m.get("spent"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
+      o.github = (m.get("github") == null ? null : KeyGitHubTrust.of(m.get("github")));
       return o;
     }
 
@@ -175,6 +248,7 @@ public final class Keys {
       if (spendCapWindowSeconds != null) m.put("spendCapWindowSeconds", spendCapWindowSeconds);
       if (spent != null) m.put("spent", spent);
       if (deletedAt != null) m.put("deletedAt", deletedAt);
+      if (github != null) m.put("github", github.toMap());
       return m;
     }
   }
@@ -233,6 +307,50 @@ public final class Keys {
     }
   }
 
+  /** The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token. */
+  public static final class KeyGitHub {
+    /** The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does. */
+    public String repository;
+
+    /** The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted. */
+    public String workflow;
+
+    /** The ref a job must run on (`refs/heads/main`); any when omitted. */
+    public String ref;
+
+    public KeyGitHub repository(String v) {
+      this.repository = v;
+      return this;
+    }
+
+    public KeyGitHub workflow(String v) {
+      this.workflow = v;
+      return this;
+    }
+
+    public KeyGitHub ref(String v) {
+      this.ref = v;
+      return this;
+    }
+
+    static KeyGitHub of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      KeyGitHub o = new KeyGitHub();
+      o.repository = KitJson.asString(m.get("repository"));
+      o.workflow = KitJson.asString(m.get("workflow"));
+      o.ref = KitJson.asString(m.get("ref"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (repository != null) m.put("repository", repository);
+      if (workflow != null) m.put("workflow", workflow);
+      if (ref != null) m.put("ref", ref);
+      return m;
+    }
+  }
+
   /** A key to make. */
   public static final class KeyCreate {
     /** Its name. At least 1 character. At most 64 characters. */
@@ -264,6 +382,9 @@ public final class Keys {
 
     /** An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer. */
     public KeyAuthorization authorization;
+
+    /** The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's. */
+    public KeyGitHub github;
 
     public KeyCreate name(String v) {
       this.name = v;
@@ -315,6 +436,11 @@ public final class Keys {
       return this;
     }
 
+    public KeyCreate github(KeyGitHub v) {
+      this.github = v;
+      return this;
+    }
+
     static KeyCreate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       KeyCreate o = new KeyCreate();
@@ -328,6 +454,7 @@ public final class Keys {
       o.spendCapWindowSeconds = KitJson.asLong(m.get("spendCapWindowSeconds"));
       o.userCode = KitJson.asString(m.get("userCode"));
       o.authorization = (m.get("authorization") == null ? null : KeyAuthorization.of(m.get("authorization")));
+      o.github = (m.get("github") == null ? null : KeyGitHub.of(m.get("github")));
       return o;
     }
 
@@ -343,6 +470,7 @@ public final class Keys {
       if (spendCapWindowSeconds != null) m.put("spendCapWindowSeconds", spendCapWindowSeconds);
       if (userCode != null) m.put("userCode", userCode);
       if (authorization != null) m.put("authorization", authorization.toMap());
+      if (github != null) m.put("github", github.toMap());
       return m;
     }
   }
@@ -394,7 +522,10 @@ public final class Keys {
     /** When it was revoked: a delete's answer, its state `deleted`. */
     public String deletedAt;
 
-    /** The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects. */
+    /** The GitHub Actions jobs that may assume it: such a key has no secret. */
+    public KeyGitHubTrust github;
+
+    /** The key itself, to send as `Authorization: Bearer &lt;secret&gt;`; omitted for a key a device or an OAuth client collects. */
     public String secret;
 
     /** For an OAuth client's key: where to send the person, with the code the client exchanges for it. */
@@ -475,6 +606,11 @@ public final class Keys {
       return this;
     }
 
+    public KeyCreated github(KeyGitHubTrust v) {
+      this.github = v;
+      return this;
+    }
+
     public KeyCreated secret(String v) {
       this.secret = v;
       return this;
@@ -503,6 +639,7 @@ public final class Keys {
       o.spendCapWindowSeconds = KitJson.asLong(m.get("spendCapWindowSeconds"));
       o.spent = KitJson.asString(m.get("spent"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
+      o.github = (m.get("github") == null ? null : KeyGitHubTrust.of(m.get("github")));
       o.secret = KitJson.asString(m.get("secret"));
       o.redirectTo = KitJson.asString(m.get("redirectTo"));
       return o;
@@ -525,6 +662,7 @@ public final class Keys {
       if (spendCapWindowSeconds != null) m.put("spendCapWindowSeconds", spendCapWindowSeconds);
       if (spent != null) m.put("spent", spent);
       if (deletedAt != null) m.put("deletedAt", deletedAt);
+      if (github != null) m.put("github", github.toMap());
       if (secret != null) m.put("secret", secret);
       if (redirectTo != null) m.put("redirectTo", redirectTo);
       return m;
@@ -629,6 +767,11 @@ public final class Keys {
   /** Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. */
   public KeyCreated create(KeyCreate input, Transport.RequestOptions opts) {
     return KeyCreated.of(t.request("POST", "/v2/keys", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap. */
+  public KeyCreated assume(String id, Transport.RequestOptions opts) {
+    return KeyCreated.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":assume", null, null, new Transport.Call(false, null), opts));
   }
 
   /** Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own. */

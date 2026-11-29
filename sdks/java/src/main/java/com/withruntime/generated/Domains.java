@@ -64,7 +64,7 @@ public final class Domains {
     /** The port inside the machine. At least 1. At most 65535. */
     public Long port;
 
-    /** The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`. */
+    /** The token the TXT record at `_runtime-challenge.&lt;hostname&gt;` holds as `runtime-verify=&lt;token&gt;`. */
     public String token;
 
     /** When the TXT record was last found to hold the token; none until it is. */
@@ -128,7 +128,7 @@ public final class Domains {
     /** The port inside the machine. At least 1. At most 65535. */
     public Long port;
 
-    /** The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`. */
+    /** The token the TXT record at `_runtime-challenge.&lt;hostname&gt;` holds as `runtime-verify=&lt;token&gt;`. */
     public String token;
 
     /** When the TXT record was last found to hold the token; none until it is. */

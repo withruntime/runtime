@@ -15,7 +15,7 @@ from .projects import Rename
 
 
 @dataclass
-class Role:
+class RoleInfo:
     """One of the organization's own roles: the actions a grant of it allows."""
 
     #: Its ID.
@@ -34,7 +34,7 @@ class Role:
     deleted_at: Optional[str] = None
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "Role":
+    def from_dict(cls, d: Dict[str, Any]) -> "RoleInfo":
         return cls(
             id=d["id"],
             object=open_enum(d["object"], ("role",)),
@@ -80,27 +80,167 @@ class RoleActionsChange:
         })
 
 
+class Role:
+    """One of roles: One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here."""
+
+    def __init__(self, client: "Roles", info: RoleInfo) -> None:
+        self._c = client
+        #: What it was when last read.
+        self.info = info
+
+    @property
+    def id(self) -> str:
+        """Its id."""
+        return self.info.id
+
+    @property
+    def object(self) -> Literal["role", "unknown"]:
+        """Always `role`."""
+        return self.info.object
+
+    @property
+    def name(self) -> str:
+        """Its name, unique in the organization."""
+        return self.info.name
+
+    @property
+    def created_at(self) -> str:
+        """When it was made."""
+        return self.info.created_at
+
+    @property
+    def state(self) -> Literal["active", "deleted", "unknown"]:
+        """`active`; `deleted` once deleted: a delete's answer."""
+        return self.info.state
+
+    @property
+    def deleted_at(self) -> Optional[str]:
+        """When it was deleted: a delete's answer, its state `deleted`."""
+        return self.info.deleted_at
+
+    def __repr__(self) -> str:
+        return f"Role({self.info!r})"
+
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Role":
+        """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
+        self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
+        return self
+
+    def actions(self, *, add: Optional[List[str]] = None, remove: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> "Role":
+        """Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, or one that removes an action the role still holds through a wildcard such as `images:*`. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed."""
+        self.info = self._c.actions(self.id, add=add, remove=remove, idempotency_key=idempotency_key)
+        return self
+
+    def update(self, name: str, *, idempotency_key: Optional[str] = None) -> "Role":
+        """Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409."""
+        self.info = self._c.update(self.id, name=name, idempotency_key=idempotency_key)
+        return self
+
+    def delete(self, *, idempotency_key: Optional[str] = None) -> RoleInfo:
+        """Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns 404."""
+        return self._c.delete(self.id, idempotency_key=idempotency_key)
+
+    def __enter__(self) -> "Role":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        """Deletes it when the ``with`` block that holds it ends."""
+        self.delete()
+
+
 class Roles:
     """One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here."""
 
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Role]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[RoleInfo]:
         """Lists the organization's own roles, by name."""
-        return page(self._transport.request("GET", f"/v2/roles", query={"cursor": cursor, "limit": limit}, idempotent=True), Role.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/roles", query={"cursor": cursor, "limit": limit}, idempotent=True), RoleInfo.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
-    def actions(self, id: str, *, add: Optional[List[str]] = None, remove: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Role:
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Role:
+        """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
+        return Role(self, RoleInfo.from_dict(self._transport.request("GET", f"/v2/roles/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+
+    def actions(self, id: str, *, add: Optional[List[str]] = None, remove: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> RoleInfo:
         """Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, or one that removes an action the role still holds through a wildcard such as `images:*`. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed."""
-        return Role.from_dict(self._transport.request("POST", f"/v2/roles/{quote(id, safe='')}:actions", body=compact({"add": add, "remove": remove}), idempotency_key=idempotency_key, idempotent=True))
+        return RoleInfo.from_dict(self._transport.request("POST", f"/v2/roles/{quote(id, safe='')}:actions", body=compact({"add": add, "remove": remove}), idempotency_key=idempotency_key, idempotent=True))
 
-    def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> Role:
+    def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> RoleInfo:
         """Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409."""
-        return Role.from_dict(self._transport.request("POST", f"/v2/roles/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True))
+        return RoleInfo.from_dict(self._transport.request("POST", f"/v2/roles/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True))
 
-    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Role:
+    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> RoleInfo:
         """Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns 404."""
-        return Role.from_dict(self._transport.request("DELETE", f"/v2/roles/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return RoleInfo.from_dict(self._transport.request("DELETE", f"/v2/roles/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+
+
+class AsyncRole:
+    """One of roles: One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here."""
+
+    def __init__(self, client: "AsyncRoles", info: RoleInfo) -> None:
+        self._c = client
+        #: What it was when last read.
+        self.info = info
+
+    @property
+    def id(self) -> str:
+        """Its id."""
+        return self.info.id
+
+    @property
+    def object(self) -> Literal["role", "unknown"]:
+        """Always `role`."""
+        return self.info.object
+
+    @property
+    def name(self) -> str:
+        """Its name, unique in the organization."""
+        return self.info.name
+
+    @property
+    def created_at(self) -> str:
+        """When it was made."""
+        return self.info.created_at
+
+    @property
+    def state(self) -> Literal["active", "deleted", "unknown"]:
+        """`active`; `deleted` once deleted: a delete's answer."""
+        return self.info.state
+
+    @property
+    def deleted_at(self) -> Optional[str]:
+        """When it was deleted: a delete's answer, its state `deleted`."""
+        return self.info.deleted_at
+
+    def __repr__(self) -> str:
+        return f"AsyncRole({self.info!r})"
+
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncRole":
+        """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
+        self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
+        return self
+
+    async def actions(self, *, add: Optional[List[str]] = None, remove: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> "AsyncRole":
+        """Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, or one that removes an action the role still holds through a wildcard such as `images:*`. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed."""
+        self.info = await self._c.actions(self.id, add=add, remove=remove, idempotency_key=idempotency_key)
+        return self
+
+    async def update(self, name: str, *, idempotency_key: Optional[str] = None) -> "AsyncRole":
+        """Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409."""
+        self.info = await self._c.update(self.id, name=name, idempotency_key=idempotency_key)
+        return self
+
+    async def delete(self, *, idempotency_key: Optional[str] = None) -> RoleInfo:
+        """Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns 404."""
+        return await self._c.delete(self.id, idempotency_key=idempotency_key)
+
+    async def __aenter__(self) -> "AsyncRole":
+        return self
+
+    async def __aexit__(self, *exc: Any) -> None:
+        """Deletes it when the ``async with`` block that holds it ends."""
+        await self.delete()
 
 
 class AsyncRoles:
@@ -109,21 +249,25 @@ class AsyncRoles:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Role]:
+    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[RoleInfo]:
         """Lists the organization's own roles, by name."""
-        return async_page(await self._transport.request("GET", f"/v2/roles", query={"cursor": cursor, "limit": limit}, idempotent=True), Role.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/roles", query={"cursor": cursor, "limit": limit}, idempotent=True), RoleInfo.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
-    async def actions(self, id: str, *, add: Optional[List[str]] = None, remove: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Role:
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncRole:
+        """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
+        return AsyncRole(self, RoleInfo.from_dict(await self._transport.request("GET", f"/v2/roles/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+
+    async def actions(self, id: str, *, add: Optional[List[str]] = None, remove: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> RoleInfo:
         """Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, or one that removes an action the role still holds through a wildcard such as `images:*`. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed."""
-        return Role.from_dict(await self._transport.request("POST", f"/v2/roles/{quote(id, safe='')}:actions", body=compact({"add": add, "remove": remove}), idempotency_key=idempotency_key, idempotent=True))
+        return RoleInfo.from_dict(await self._transport.request("POST", f"/v2/roles/{quote(id, safe='')}:actions", body=compact({"add": add, "remove": remove}), idempotency_key=idempotency_key, idempotent=True))
 
-    async def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> Role:
+    async def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> RoleInfo:
         """Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409."""
-        return Role.from_dict(await self._transport.request("POST", f"/v2/roles/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True))
+        return RoleInfo.from_dict(await self._transport.request("POST", f"/v2/roles/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True))
 
-    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Role:
+    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> RoleInfo:
         """Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns 404."""
-        return Role.from_dict(await self._transport.request("DELETE", f"/v2/roles/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return RoleInfo.from_dict(await self._transport.request("DELETE", f"/v2/roles/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["Role", "RoleActionsChange", "Roles", "AsyncRoles"]
+__all__ = ["RoleInfo", "RoleActionsChange", "Roles", "Role", "AsyncRoles", "AsyncRole"]

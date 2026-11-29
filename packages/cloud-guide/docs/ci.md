@@ -7,8 +7,8 @@ A machine that runs a repository's checks to their end (its `run`) with git, Doc
 | Default | Value |
 | --- | --- |
 | vCPUs | 4 |
-| Memory | 16 GB |
-| Disk | 16 GB, or its image's size when larger |
+| Memory | 16 GiB |
+| Disk | 16 GiB, or its image's size when larger |
 | Image | `runtime/ci` |
 
 [`POST /v2/ci`](./reference/ci#create-a-ci) takes the same [SandboxCreate](./reference/sandboxes#sandboxcreate) as a [sandbox](./sandboxes); every field overrides a default above. A run costs $0.001 per vCPU-minute while it runs, with 4 GB of memory per vCPU included, billed by the second, and nothing once it ends.
@@ -36,8 +36,17 @@ try {
 
 ## Run GitHub Actions jobs
 
-1. Signed in to the console, open [withruntime.com/v2/github/install](https://withruntime.com/v2/github/install), install Runtime's GitHub App on your GitHub account and choose its repositories. GitHub returns you to Runtime in the same browser: select **Connect**. You must be an owner of the GitHub account and able to create keys in the Runtime organization.
-2. In each workflow, set `runs-on` to a Runtime size:
+In a clone of a private GitHub repository, run:
+
+```bash
+npx withruntime ci connect
+```
+
+Or name the repository (`npx withruntime ci connect owner/name`), or select **Connect GitHub** in the console's Actions runners page. The command logs this computer in if it has no key, and opens each page that needs you in your browser: Runtime's GitHub App's install page on GitHub, with the repository to choose, and GitHub's approval that its jobs run in your Runtime organization. You must be an owner of the GitHub account and able to create keys in the Runtime organization.
+
+Runtime's GitHub App never changes a workflow file. The command commits the change with this computer's own git and pushes it as the branch `runtime/run-ci-on-runtime`, without touching your working tree or your branch; over HTTPS, your GitHub credentials need the `workflow` scope (`gh auth refresh -s workflow`). The console shows the same change as a patch to push yourself. Runtime then opens a pull request from that branch, **Run CI on Runtime**, that changes only `runs-on` lines: each GitHub-hosted Linux x64 runner (`ubuntu-latest`, `ubuntu-24.04`, `ubuntu-22.04`, `ubuntu-20.04`, `ubuntu-slim`) becomes `runtime`. macOS, Windows and ARM jobs, runner groups, and labels set by an expression are left as they are, and the pull request lists each with the reason. Its description gives the last 30 days of the repository's jobs that it moves, priced on GitHub and on Runtime. The pull request's own checks run on Runtime; the command prints its link and its first check's, then exits. Merge it to run every job on Runtime.
+
+To change a workflow by hand instead, set `runs-on` to a Runtime size:
 
 ```yaml
 jobs:
@@ -53,6 +62,32 @@ jobs:
 | `runtime-16cpu` | 16 | 64 GB | 160 GB |
 
 `self-hosted`, `linux` and `x64` may be listed beside the size, and a label of Blacksmith, BuildJet, Depot, WarpBuild, Ubicloud, Namespace or RunsOn for Linux on x64 runs unchanged on the nearest Runtime size. Jobs run only for private repositories: anyone can open a pull request on a public one. Each queued job gets a CI machine of its own, with none of your organization's secrets (the job's secrets come from GitHub), named `github-job-<random>`; it runs one job, whichever queued job of its labels GitHub gives it, and is deleted when that job completes. The connection is a key named `GitHub Actions (<account>)` in your organization, which may only create and delete CI machines and spends at most $100 in any 24 hours until you raise its cap ([keys](./keys)). Revoking it disconnects the account, as does removing the App on GitHub.
+
+A job that calls the Runtime API needs no Runtime key stored in the repository: give it `permissions: id-token: write` and a key's ID in `RUNTIME_KEY_ID`, and the CLI and SDKs get a key for an hour with the job's own OpenID Connect token ([keys for GitHub Actions jobs](./keys#keys-for-github-actions-jobs)).
+
+## Checks without a workflow
+
+In a repository with no workflow, Runtime's GitHub App runs the checks itself and reports them as a check run named `Runtime` on each pull request from the repository (not from a fork) and on each queue group. It runs them only if the pull request's base branch has a file `.runtime/checks.sh`, or has no files in `.github/workflows` and no configuration of another CI (such as `.circleci/`, `.travis.yml` or `Jenkinsfile`), so no change is checked twice.
+
+The checks run in a copy of the repository's warm machine, which is kept at the default branch's last commit with its dependencies installed, so a check builds only the change. In the copy, the App checks out the commit and runs `.runtime/checks.sh` from it. Without that file, it runs the commands the repository's files call for, stopping at the first that fails:
+
+| File | Commands |
+| --- | --- |
+| `Cargo.toml` | `cargo test --workspace` (`--locked` with a `Cargo.lock`) |
+| `package.json` with a `test` script | The install command of its lockfile's package manager (npm, pnpm, Yarn or Bun), then its `test` script |
+| `go.mod` | `go test ./...` |
+| A Python project with `tests/`, `test/`, `conftest.py` or `pytest.ini` | `uv run pytest` with a `uv.lock`; otherwise `python3 -m pytest`, after `pip3 install -r requirements.txt` if there is one |
+
+`.runtime/checks.sh` runs in the repository's root with these variables set:
+
+| Variable | Value |
+| --- | --- |
+| `RUNTIME_COMMIT` | The commit being checked. |
+| `RUNTIME_BASE` | The commit of the base branch it is compared to. |
+| `RUNTIME_CHANGED` | A file that lists the paths the commit changed from `RUNTIME_BASE`, one per line. |
+| `RUNTIME_TOUCH` | A path where the checks may write what the change touched, as `{"crates": [...], "files": [...]}`. The App publishes it as the check run `runtime/touch`, which the queue reads to land a group without testing it again after an unrelated change. |
+
+Exit status 0 passes the check; any other status fails it. The check run shows the commands, how long they took and the last lines of their output. When a command fails, the App runs each test that failed twice more (the whole command when its test names cannot be read from its output, as with `.runtime/checks.sh`): if every one passes both times, the check passes and names them as flaky. More than five failed tests are never run again. To run it again, select **Re-run** on the check in GitHub. A check runs for at most an hour. When no server has room, or your organization is at its running vCPU limit, the check stays queued and starts when there is room. Its copy is deleted when it ends, and its time is billed as any CI machine's.
 
 ## Merge pull requests in a queue
 
@@ -99,6 +134,10 @@ To run a job on a machine you create yourself, create a CI machine with [`run`](
 
 - Every call on a CI machine: [Ci](./reference/ci).
 - Run checks on a schedule: [jobs](./jobs).
+
+## Over MCP
+
+An agent with [Runtime's MCP server](./mcp) makes one with `runtime_machines_create` and `"product": "ci"`, runs a command in it with `runtime_machines_exec` (`cmd`: text, run by `bash -lc`, or `sh -lc` in an image without bash), and puts a file in it with `runtime_machines_write` (`path`, and `text`, or `data` in base64). `runtime_machines_delete` deletes it.
 
 ## Give this to your agent
 

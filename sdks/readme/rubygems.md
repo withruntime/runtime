@@ -15,8 +15,9 @@ Ruby 3.2 or later. The gem has no runtime dependencies.
 
 ## Authentication
 
-The client reads your API key from `RUNTIME_API_KEY`. Create a key at https://withruntime.com/account/keys and keep it
-in a secret manager, never in source code or a URL. A key pair's `rtsk_` secret also works: the client signs each
+The client reads your API key from `RUNTIME_API_KEY`, or else the key `npx withruntime login` saved on this computer
+(it prints a link to approve in your browser, and no key is copied). On a server or in CI, create a key at
+https://withruntime.com/account/keys and keep it in a secret manager, never in source code or a URL. A key pair's `rtsk_` secret also works: the client signs each
 request with it and never sends it.
 
 ## Quickstart
@@ -65,6 +66,7 @@ sandbox = runtime.sandboxes.create(vcpu: 4, memory_gb: 8)
 | `Job` | `runtime.jobs.create` | A command run in a fresh machine, once or on a cron schedule in a timezone. |
 | `Image` | `runtime.images.create` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `runtime.volumes.create` | A disk that outlives the machines it is attached to. |
+| `Project` | `runtime.projects.create` | A project: where machines, storage, addresses and keys sit, each in one. |
 | `Domain` | `runtime.domains.create` | Your own hostname serving a machine's port, with HTTPS. |
 
 Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, `resume`, `exec`, `metrics`, `fork`, `snapshot`, `update`, `screenshot`, `act`, `run_code`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.download_folder`, `files.upload_folder`, `files.begin_folder_upload`, `files.write_folder_upload`, `files.commit_folder_upload`, `files.abort_folder_upload`, `files.mkdir`, `files.rename`, `files.link`, `files.revoke_links`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `network.get`, `network.set`.
@@ -72,6 +74,7 @@ Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, 
 - `Sandbox` also has `exec_stream`, `previews.create`.
 - `Job` also has `run`.
 - `Image` also has `logs`.
+- `Project` also has `limits`.
 - `Domain` also has `verify`.
 
 The API's other resources (keys, projects, roles, secrets, snapshots, webhooks, usage and more) are clients on the

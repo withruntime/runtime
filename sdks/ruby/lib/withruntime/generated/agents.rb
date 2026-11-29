@@ -57,7 +57,7 @@ module Withruntime
   # - +tools+: Each tool's policy, by name; a tool none names is allowed. At most 128 items.
   # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
   # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
-  # - +vcpu+: Each session's vCPUs. At least 1. Default: 2.
+  # - +vcpu+: Each session's vCPUs. At least 2. Default: 2.
   # - +memory_gb+: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
   # - +disk_gb+: Each session's disk in GB, to the MiB. At least 1. Default: 20.
   # - +network+: Where each session may connect out; the open internet behind every machine's walls when omitted.
@@ -117,7 +117,7 @@ module Withruntime
   # - +tools+: Each tool's policy, by name; a tool none names is allowed. At most 128 items.
   # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
   # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
-  # - +vcpu+: Each session's vCPUs. At least 1. Default: 2.
+  # - +vcpu+: Each session's vCPUs. At least 2. Default: 2.
   # - +memory_gb+: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
   # - +disk_gb+: Each session's disk in GB, to the MiB. At least 1. Default: 20.
   # - +network+: Where each session may connect out; the open internet behind every machine's walls when omitted.
@@ -183,7 +183,7 @@ module Withruntime
   # - +tools+: Each tool's policy, by name; a tool none names is allowed. At most 128 items.
   # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
   # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
-  # - +vcpu+: Each session's vCPUs. At least 1. Default: 2.
+  # - +vcpu+: Each session's vCPUs. At least 2. Default: 2.
   # - +memory_gb+: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
   # - +disk_gb+: Each session's disk in GB, to the MiB. At least 1. Default: 20.
   # - +network+: Where each session may connect out; the open internet behind every machine's walls when omitted.

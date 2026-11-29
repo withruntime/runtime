@@ -69,6 +69,478 @@ public final class Ci {
     this.t = t;
   }
 
+  /** A repository to run GitHub Actions jobs on Runtime. */
+  public static final class CiConnect {
+    /** The GitHub repository, `owner/name`. At least 3 characters. At most 200 characters. */
+    public String repository;
+
+    public CiConnect repository(String v) {
+      this.repository = v;
+      return this;
+    }
+
+    static CiConnect of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiConnect o = new CiConnect();
+      o.repository = KitJson.asString(m.get("repository"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (repository != null) m.put("repository", repository);
+      return m;
+    }
+  }
+
+  /** What a person does before the connect goes on: open the page, then call again. */
+  public static final class CiNextStep {
+    /** The page to open, on Runtime's site. */
+    public String url;
+
+    /** What the page asks of them. */
+    public String message;
+
+    /** Seconds to wait before calling again. */
+    public Long againSeconds;
+
+    public CiNextStep url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    public CiNextStep message(String v) {
+      this.message = v;
+      return this;
+    }
+
+    public CiNextStep againSeconds(Long v) {
+      this.againSeconds = v;
+      return this;
+    }
+
+    static CiNextStep of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiNextStep o = new CiNextStep();
+      o.url = KitJson.asString(m.get("url"));
+      o.message = KitJson.asString(m.get("message"));
+      o.againSeconds = KitJson.asLong(m.get("againSeconds"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (url != null) m.put("url", url);
+      if (message != null) m.put("message", message);
+      if (againSeconds != null) m.put("againSeconds", againSeconds);
+      return m;
+    }
+  }
+
+  /** The `runs-on` change, for the caller's own git to commit and push. */
+  public static final class CiPush {
+    /** The branch to push it as. */
+    public String branch;
+
+    /** The default branch it is made on. */
+    public String base;
+
+    /** The default branch's commit it applies to, the new commit's parent. */
+    public String commit;
+
+    /** The commit's message. */
+    public String message;
+
+    /** The change, a unified diff of the workflow files against `commit` (`git apply` takes it). */
+    public String patch;
+
+    public CiPush branch(String v) {
+      this.branch = v;
+      return this;
+    }
+
+    public CiPush base(String v) {
+      this.base = v;
+      return this;
+    }
+
+    public CiPush commit(String v) {
+      this.commit = v;
+      return this;
+    }
+
+    public CiPush message(String v) {
+      this.message = v;
+      return this;
+    }
+
+    public CiPush patch(String v) {
+      this.patch = v;
+      return this;
+    }
+
+    static CiPush of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiPush o = new CiPush();
+      o.branch = KitJson.asString(m.get("branch"));
+      o.base = KitJson.asString(m.get("base"));
+      o.commit = KitJson.asString(m.get("commit"));
+      o.message = KitJson.asString(m.get("message"));
+      o.patch = KitJson.asString(m.get("patch"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (branch != null) m.put("branch", branch);
+      if (base != null) m.put("base", base);
+      if (commit != null) m.put("commit", commit);
+      if (message != null) m.put("message", message);
+      if (patch != null) m.put("patch", patch);
+      return m;
+    }
+  }
+
+  /** A pull request on GitHub. */
+  public static final class CiPullRequest {
+    /** Its number in the repository. */
+    public Long number;
+
+    /** Its page on GitHub. */
+    public String url;
+
+    public CiPullRequest number(Long v) {
+      this.number = v;
+      return this;
+    }
+
+    public CiPullRequest url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    static CiPullRequest of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiPullRequest o = new CiPullRequest();
+      o.number = KitJson.asLong(m.get("number"));
+      o.url = KitJson.asString(m.get("url"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (number != null) m.put("number", number);
+      if (url != null) m.put("url", url);
+      return m;
+    }
+  }
+
+  /** A check of the pull request, on GitHub. */
+  public static final class CiCheck {
+    /** The job's name. */
+    public String name;
+
+    /** Its page on GitHub, with its log as it runs. */
+    public String url;
+
+    public CiCheck name(String v) {
+      this.name = v;
+      return this;
+    }
+
+    public CiCheck url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    static CiCheck of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiCheck o = new CiCheck();
+      o.name = KitJson.asString(m.get("name"));
+      o.url = KitJson.asString(m.get("url"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (name != null) m.put("name", name);
+      if (url != null) m.put("url", url);
+      return m;
+    }
+  }
+
+  /** One `runs-on` line of a workflow. */
+  public static final class CiRunsOn {
+    /** The workflow's file, from the repository's root. */
+    public String file;
+
+    /** Its line number, from 1. */
+    public Long line;
+
+    /** Its labels as written. */
+    public String from;
+
+    /** Its labels in the pull request; omitted when it is left unchanged. */
+    public String to;
+
+    /** Why it is left unchanged. */
+    public String why;
+
+    public CiRunsOn file(String v) {
+      this.file = v;
+      return this;
+    }
+
+    public CiRunsOn line(Long v) {
+      this.line = v;
+      return this;
+    }
+
+    public CiRunsOn from(String v) {
+      this.from = v;
+      return this;
+    }
+
+    public CiRunsOn to(String v) {
+      this.to = v;
+      return this;
+    }
+
+    public CiRunsOn why(String v) {
+      this.why = v;
+      return this;
+    }
+
+    static CiRunsOn of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiRunsOn o = new CiRunsOn();
+      o.file = KitJson.asString(m.get("file"));
+      o.line = KitJson.asLong(m.get("line"));
+      o.from = KitJson.asString(m.get("from"));
+      o.to = KitJson.asString(m.get("to"));
+      o.why = KitJson.asString(m.get("why"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (file != null) m.put("file", file);
+      if (line != null) m.put("line", line);
+      if (from != null) m.put("from", from);
+      if (to != null) m.put("to", to);
+      if (why != null) m.put("why", why);
+      return m;
+    }
+  }
+
+  /** The repository's GitHub Actions jobs over the last days, priced on GitHub and on Runtime. */
+  public static final class CiUsage {
+    /** The days read, up to today. */
+    public Long days;
+
+    /** The workflow runs in those days. */
+    public Long runs;
+
+    /** The runs whose jobs were read: the newest, when there were more than are read. */
+    public Long read;
+
+    /** Minutes GitHub billed for the jobs this pull request moves (each job rounded up to a minute), counted over the runs read and scaled to every run. */
+    public Long minutes;
+
+    /** What those minutes cost on GitHub, at its published per-minute rates. */
+    public String githubCost;
+
+    /** What they cost on Runtime, by the second, at its per-vCPU-minute rate for each runner's size. */
+    public String runtimeCost;
+
+    /** Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners). */
+    public Long otherMinutes;
+
+    public CiUsage days(Long v) {
+      this.days = v;
+      return this;
+    }
+
+    public CiUsage runs(Long v) {
+      this.runs = v;
+      return this;
+    }
+
+    public CiUsage read(Long v) {
+      this.read = v;
+      return this;
+    }
+
+    public CiUsage minutes(Long v) {
+      this.minutes = v;
+      return this;
+    }
+
+    public CiUsage githubCost(String v) {
+      this.githubCost = v;
+      return this;
+    }
+
+    public CiUsage runtimeCost(String v) {
+      this.runtimeCost = v;
+      return this;
+    }
+
+    public CiUsage otherMinutes(Long v) {
+      this.otherMinutes = v;
+      return this;
+    }
+
+    static CiUsage of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiUsage o = new CiUsage();
+      o.days = KitJson.asLong(m.get("days"));
+      o.runs = KitJson.asLong(m.get("runs"));
+      o.read = KitJson.asLong(m.get("read"));
+      o.minutes = KitJson.asLong(m.get("minutes"));
+      o.githubCost = KitJson.asString(m.get("githubCost"));
+      o.runtimeCost = KitJson.asString(m.get("runtimeCost"));
+      o.otherMinutes = KitJson.asLong(m.get("otherMinutes"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (days != null) m.put("days", days);
+      if (runs != null) m.put("runs", runs);
+      if (read != null) m.put("read", read);
+      if (minutes != null) m.put("minutes", minutes);
+      if (githubCost != null) m.put("githubCost", githubCost);
+      if (runtimeCost != null) m.put("runtimeCost", runtimeCost);
+      if (otherMinutes != null) m.put("otherMinutes", otherMinutes);
+      return m;
+    }
+  }
+
+  /** A repository's connect: where it stands, and once done, its pull request. */
+  public static final class CiConnection {
+    /** Always `ci_connection`. */
+    public String object;
+
+    /** The repository, `owner/name`. */
+    public String repository;
+
+    /** Where it stands: `needs_card`, `needs_install` or `needs_authorization` until a person acts at `next.url`; `needs_push` until the caller's git pushes `push`; then `opened`, or `up_to_date` when nothing is left to change. */
+    public String status;
+
+    /** What it tells a person, with the links they open. */
+    public String message;
+
+    /** What a person does next, while one must. */
+    public CiNextStep next;
+
+    /** The change the caller's git commits and pushes, then calls again. */
+    public CiPush push;
+
+    /** The pull request that changes the `runs-on` lines. */
+    public CiPullRequest pullRequest;
+
+    /** Its first check, once GitHub has started one. */
+    public CiCheck check;
+
+    /** Each line the pull request changes. */
+    public List<CiRunsOn> changed;
+
+    /** Each `runs-on` line it leaves as it is, and why. */
+    public List<CiRunsOn> unchanged;
+
+    /** The last 30 days of the repository's jobs, priced on GitHub and on Runtime. */
+    public CiUsage usage;
+
+    public CiConnection object(String v) {
+      this.object = v;
+      return this;
+    }
+
+    public CiConnection repository(String v) {
+      this.repository = v;
+      return this;
+    }
+
+    public CiConnection status(String v) {
+      this.status = v;
+      return this;
+    }
+
+    public CiConnection message(String v) {
+      this.message = v;
+      return this;
+    }
+
+    public CiConnection next(CiNextStep v) {
+      this.next = v;
+      return this;
+    }
+
+    public CiConnection push(CiPush v) {
+      this.push = v;
+      return this;
+    }
+
+    public CiConnection pullRequest(CiPullRequest v) {
+      this.pullRequest = v;
+      return this;
+    }
+
+    public CiConnection check(CiCheck v) {
+      this.check = v;
+      return this;
+    }
+
+    public CiConnection changed(List<CiRunsOn> v) {
+      this.changed = v;
+      return this;
+    }
+
+    public CiConnection unchanged(List<CiRunsOn> v) {
+      this.unchanged = v;
+      return this;
+    }
+
+    public CiConnection usage(CiUsage v) {
+      this.usage = v;
+      return this;
+    }
+
+    static CiConnection of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiConnection o = new CiConnection();
+      o.object = KitJson.asString(m.get("object"));
+      o.repository = KitJson.asString(m.get("repository"));
+      o.status = KitJson.asString(m.get("status"));
+      o.message = KitJson.asString(m.get("message"));
+      o.next = (m.get("next") == null ? null : CiNextStep.of(m.get("next")));
+      o.push = (m.get("push") == null ? null : CiPush.of(m.get("push")));
+      o.pullRequest = (m.get("pullRequest") == null ? null : CiPullRequest.of(m.get("pullRequest")));
+      o.check = (m.get("check") == null ? null : CiCheck.of(m.get("check")));
+      o.changed = (m.get("changed") == null ? null : KitJson.array(m.get("changed")).stream().map(CiRunsOn::of).toList());
+      o.unchanged = (m.get("unchanged") == null ? null : KitJson.array(m.get("unchanged")).stream().map(CiRunsOn::of).toList());
+      o.usage = (m.get("usage") == null ? null : CiUsage.of(m.get("usage")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (object != null) m.put("object", object);
+      if (repository != null) m.put("repository", repository);
+      if (status != null) m.put("status", status);
+      if (message != null) m.put("message", message);
+      if (next != null) m.put("next", next.toMap());
+      if (push != null) m.put("push", push.toMap());
+      if (pullRequest != null) m.put("pullRequest", pullRequest.toMap());
+      if (check != null) m.put("check", check.toMap());
+      if (changed != null) m.put("changed", changed.stream().map(i -> i.toMap()).toList());
+      if (unchanged != null) m.put("unchanged", unchanged.stream().map(i -> i.toMap()).toList());
+      if (usage != null) m.put("usage", usage.toMap());
+      return m;
+    }
+  }
+
   /** What get takes in its query. */
   public static final class CiGetQuery {
     /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
@@ -567,7 +1039,7 @@ public final class Ci {
     return FolderUploadReceived.of(t.requestData("PUT", "/v2/ci/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
   }
@@ -587,7 +1059,7 @@ public final class Ci {
     return FileRenamed.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
     return FileLink.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
@@ -640,6 +1112,11 @@ public final class Ci {
   /** Runs a cell of Python in a CI machine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Runs a GitHub repository's Actions jobs on Runtime, by a pull request "Run CI on Runtime" that changes each `runs-on` line of a GitHub-hosted Linux x64 runner to the Runtime size of its vCPUs, and nothing else, so its own checks run on Runtime. Until Runtime's GitHub App is installed on the repository and connected to this organization, it answers `next`: a page a person opens, then the call is made again. Then it answers `push`, the change as a patch, which the caller's own git commits and pushes as its branch (Runtime's App never writes a workflow); called again, it opens the pull request from that branch. Asked again, it returns the same pull request while it is open. Refused for a public repository: Runtime runs Actions jobs for private repositories only. */
+  public CiConnection connect(CiConnect input, Transport.RequestOptions opts) {
+    return CiConnection.of(t.request("POST", "/v2/ci:connect", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
 }

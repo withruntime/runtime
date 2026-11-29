@@ -32,7 +32,7 @@ CPU is billed on the vCPU time a machine uses, and at least 0.1 vCPU while it ru
 | Custom roles, keys held to one project, grants narrower than the organization | None | Yes | Yes | Yes |
 | Running vCPU | 100 | 250 | 500 | Custom |
 | Running memory (GiB) | 200 | 500 | 1,024 | Custom |
-| Machine vCPU min | 1 | 1 | 1 | 1 |
+| Machine vCPU min | 2 | 2 | 2 | 2 |
 | Machine memory (GiB) min | 1 | 1 | 1 | 1 |
 | Machine vCPU | 8 | 16 | 32 | Custom |
 | Machine memory (GiB) | 32 | 64 | 96 | Custom |

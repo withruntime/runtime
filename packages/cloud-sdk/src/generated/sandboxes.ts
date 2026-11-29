@@ -7,7 +7,7 @@ import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./
 
 /** A command a machine starts at every fresh boot. */
 export interface MachineStart {
-  /** The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell. */
+  /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
   cmd: string | string[];
   /** The directory it runs in; the user's home when omitted. */
   cwd?: string;
@@ -31,7 +31,7 @@ export interface VolumeMount {
 
 /** A command a machine runs once it starts: when it ends, the machine stops. */
 export interface SandboxRun {
-  /** The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell. */
+  /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
   cmd: string | string[];
   /** The directory it runs in; the user's home when omitted. */
   cwd?: string;
@@ -51,7 +51,7 @@ export interface NetworkRules {
 
 /** A machine's settings: what a create sets on it. */
 export interface SandboxSettings {
-  /** Its vCPUs; its product's default when omitted. At least 1. */
+  /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. */
   vcpu?: number;
   /** Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. */
   memoryGB?: number;
@@ -59,7 +59,7 @@ export interface SandboxSettings {
   diskGB?: number;
   /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
   image?: string;
-  /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. */
+  /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. */
   secrets?: string[];
   /** The command it starts at every fresh boot and keeps running, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Its image's when omitted. */
   start?: MachineStart;
@@ -95,6 +95,8 @@ export interface SandboxCreate extends SandboxSettings {
   autoWake?: boolean;
   /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy, snapshot or image made from it sets its own. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
+  /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. */
+  files?: Record<string, string>;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
   deleteProtection?: boolean;
 }
@@ -139,6 +141,8 @@ export interface SandboxInfo extends SandboxSettings {
   pausedAt?: string;
   /** A create's answer alone, for a start with a ready check: how its wait went. */
   ready?: MachineReady;
+  /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on its image's, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, answered by its create, get and update, none for a key that may not share its ports. It works for 10 minutes; a browser that opens it is given a cookie for that address for a day and sent on to the address without it, so no history keeps a link that still opens it. Another port is shared with previews.create. */
+  url?: string;
   /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
   deleteAt?: string;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
@@ -155,7 +159,7 @@ export interface Terminal {
 
 /** A command to run: to its end, or started and answered at once (`wait: false`). */
 export interface ExecRequest {
-  /** The command: text, run by `bash -lc` (`"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). */
+  /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). */
   cmd: string | string[];
   /** The directory it runs in; the user's home when omitted. */
   cwd?: string;
@@ -597,7 +601,7 @@ export interface ForkRequest {
   maxCost?: string;
   /** Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 300 for a sandbox. At least 0. At most 86400. */
   idlePauseSeconds?: number;
-  /** The vCPUs each copy may use, at most its source's; its source's when omitted. A copy keeps its source's vCPUs online and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 1. */
+  /** The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 2. */
   vcpu?: number;
   /** Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
@@ -673,7 +677,7 @@ export interface MachineUpdate {
   labels?: Record<string, string>;
   /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means no call or command running, no traffic, almost no CPU, and no outbound connection it opened still open. */
   idlePauseSeconds?: number;
-  /** Its vCPUs, grown while it runs; a running machine's vCPUs only grow. At least 1. */
+  /** Its vCPUs, grown while it runs; a running machine's vCPUs only grow. A number under every plan's least is taken as it. At least 2. */
   vcpu?: number;
   /** Its memory in GB (1 GB is 1,024 MiB), grown while it runs; a running machine's memory only grows. At least 1. */
   memoryGB?: number;
@@ -691,8 +695,12 @@ export interface MachineUpdate {
   autoWake?: boolean;
   /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
+  /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. */
+  files?: Record<string, string>;
   /** true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
   deleteProtection?: boolean;
+  /** The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items. */
+  secrets?: string[];
 }
 
 /** One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait. */
@@ -987,7 +995,7 @@ export class SandboxFiles {
     return this.#c.writeFolderUpload(this.#id, upload, data, query, options);
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   commitFolderUpload(upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.#c.commitFolderUpload(this.#id, upload, options);
   }
@@ -1007,7 +1015,7 @@ export class SandboxFiles {
     return this.#c.rename(this.#id, input, options);
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(path: string, input: Omit<FileLinkCreate, "path"> = {}, options?: RequestOptions): Promise<FileLink> {
     return this.#c.link(this.#id, { ...input, path: path } as FileLinkCreate, options);
   }
@@ -1112,7 +1120,7 @@ export class Sandbox {
     return this.info.id;
   }
 
-  /** Its vCPUs; its product's default when omitted. At least 1. */
+  /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }
@@ -1132,7 +1140,7 @@ export class Sandbox {
     return this.info.image;
   }
 
-  /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. */
+  /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. */
   get secrets(): string[] | undefined {
     return this.info.secrets;
   }
@@ -1215,6 +1223,11 @@ export class Sandbox {
   /** A create's answer alone, for a start with a ready check: how its wait went. */
   get ready(): MachineReady | undefined {
     return this.info.ready;
+  }
+
+  /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on its image's, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, answered by its create, get and update, none for a key that may not share its ports. It works for 10 minutes; a browser that opens it is given a cookie for that address for a day and sent on to the address without it, so no history keeps a link that still opens it. Another port is shared with previews.create. */
+  get url(): string | undefined {
+    return this.info.url;
   }
 
   /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
@@ -1433,7 +1446,7 @@ export class Sandboxes {
     return this.transport.request<FolderUploadReceived>("PUT", `/v2/sandboxes/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
@@ -1453,7 +1466,7 @@ export class Sandboxes {
     return this.transport.request<FileRenamed>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/files:rename`, { body: input, options });
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
     return this.transport.request<FileLink>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/files:link`, { body: input, options });
   }

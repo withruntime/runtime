@@ -38,6 +38,10 @@ try {
 
 [`POST /v2/jobs/{id}:pause`](./reference/jobs#pause) stops its schedule and [`POST /v2/jobs/{id}:resume`](./reference/jobs#resume) starts it again. [`GET /v2/job-runs`](./reference/job-runs#list-jobruns) lists every run of a job.
 
+## Over MCP
+
+An agent with [Runtime's MCP server](./mcp) calls each of these with `runtime_call_tool`: `runtime_jobs_create` (`name`, `schedule`, and `run` with its `cmd`), `runtime_jobs_run` to run it now (`id`: its ID or its name), `runtime_job_runs_list` (`job`) for its runs, and `runtime_job_runs_output` (`id`: a run's) for what a run printed. `runtime_jobs_delete` deletes the job.
+
 ## Next steps
 
 - Every call on a job: [Job](./reference/jobs).

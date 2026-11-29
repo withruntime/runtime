@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// KeyGitHubTrust The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
+type KeyGitHubTrust struct {
+	// Repository The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
+	Repository *string `json:"repository,omitempty"`
+	// RepositoryID GitHub's number for the repository, which a rename keeps.
+	RepositoryID int64 `json:"repositoryId"`
+	// OwnerID GitHub's number for the account that owns it.
+	OwnerID int64 `json:"ownerId"`
+	// Workflow The workflow a job must run, as its path in the repository; any when omitted.
+	Workflow *string `json:"workflow,omitempty"`
+	// Ref The ref a job must run on; any when omitted.
+	Ref *string `json:"ref,omitempty"`
+}
+
 // Key An API key, without its secret.
 type Key struct {
 	// ID Its ID.
@@ -42,6 +56,8 @@ type Key struct {
 	Spent *string `json:"spent,omitempty"`
 	// DeletedAt When it was revoked: a delete's answer, its state `deleted`.
 	DeletedAt *string `json:"deletedAt,omitempty"`
+	// Github The GitHub Actions jobs that may assume it: such a key has no secret.
+	Github *KeyGitHubTrust `json:"github,omitempty"`
 }
 
 // KeyAuthorization An OAuth client's request for a key, as `/v2/oauth/authorize` received it.
@@ -54,6 +70,16 @@ type KeyAuthorization struct {
 	CodeChallenge string `json:"codeChallenge"`
 	// State Its `state`, sent back unchanged.
 	State *string `json:"state,omitempty"`
+}
+
+// KeyGitHub The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token.
+type KeyGitHub struct {
+	// Repository The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does.
+	Repository string `json:"repository"`
+	// Workflow The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted.
+	Workflow *string `json:"workflow,omitempty"`
+	// Ref The ref a job must run on (`refs/heads/main`); any when omitted.
+	Ref *string `json:"ref,omitempty"`
 }
 
 // KeyCreate A key to make.
@@ -78,6 +104,8 @@ type KeyCreate struct {
 	UserCode *string `json:"userCode,omitempty"`
 	// Authorization An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
 	Authorization *KeyAuthorization `json:"authorization,omitempty"`
+	// Github The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
+	Github *KeyGitHub `json:"github,omitempty"`
 }
 
 // KeyCreated A key just made, with its secret: shown this once, never again.
@@ -148,6 +176,15 @@ func (c *Keys) ListAll(ctx context.Context, q KeyListQuery, opts *RequestOptions
 func (c *Keys) Create(ctx context.Context, in KeyCreate, opts *RequestOptions) (*KeyCreated, error) {
 	out := new(KeyCreated)
 	if err := c.t.Do(ctx, "POST", "/v2/keys", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Assume Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.
+func (c *Keys) Assume(ctx context.Context, id string, opts *RequestOptions) (*KeyCreated, error) {
+	out := new(KeyCreated)
+	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":assume", nil, nil, Call{}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

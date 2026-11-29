@@ -6,6 +6,234 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
+  # A repository to run GitHub Actions jobs on Runtime.
+  # - +repository+: The GitHub repository, `owner/name`. At least 3 characters. At most 200 characters.
+  CiConnect = Struct.new(:repository, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        repository: h["repository"],
+      )
+    end
+
+    def to_wire
+      {
+        "repository" => self.repository,
+      }.compact
+    end
+  end
+
+  # What a person does before the connect goes on: open the page, then call again.
+  # - +url+: The page to open, on Runtime's site.
+  # - +message+: What the page asks of them.
+  # - +again_seconds+: Seconds to wait before calling again.
+  CiNextStep = Struct.new(:url, :message, :again_seconds, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        url: h["url"],
+        message: h["message"],
+        again_seconds: h["againSeconds"],
+      )
+    end
+
+    def to_wire
+      {
+        "url" => self.url,
+        "message" => self.message,
+        "againSeconds" => self.again_seconds,
+      }.compact
+    end
+  end
+
+  # The `runs-on` change, for the caller's own git to commit and push.
+  # - +branch+: The branch to push it as.
+  # - +base+: The default branch it is made on.
+  # - +commit+: The default branch's commit it applies to, the new commit's parent.
+  # - +message+: The commit's message.
+  # - +patch+: The change, a unified diff of the workflow files against `commit` (`git apply` takes it).
+  CiPush = Struct.new(:branch, :base, :commit, :message, :patch, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        branch: h["branch"],
+        base: h["base"],
+        commit: h["commit"],
+        message: h["message"],
+        patch: h["patch"],
+      )
+    end
+
+    def to_wire
+      {
+        "branch" => self.branch,
+        "base" => self.base,
+        "commit" => self.commit,
+        "message" => self.message,
+        "patch" => self.patch,
+      }.compact
+    end
+  end
+
+  # A pull request on GitHub.
+  # - +number+: Its number in the repository.
+  # - +url+: Its page on GitHub.
+  CiPullRequest = Struct.new(:number, :url, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        number: h["number"],
+        url: h["url"],
+      )
+    end
+
+    def to_wire
+      {
+        "number" => self.number,
+        "url" => self.url,
+      }.compact
+    end
+  end
+
+  # A check of the pull request, on GitHub.
+  # - +name+: The job's name.
+  # - +url+: Its page on GitHub, with its log as it runs.
+  CiCheck = Struct.new(:name, :url, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        name: h["name"],
+        url: h["url"],
+      )
+    end
+
+    def to_wire
+      {
+        "name" => self.name,
+        "url" => self.url,
+      }.compact
+    end
+  end
+
+  # One `runs-on` line of a workflow.
+  # - +file+: The workflow's file, from the repository's root.
+  # - +line+: Its line number, from 1.
+  # - +from+: Its labels as written.
+  # - +to+: Its labels in the pull request; omitted when it is left unchanged.
+  # - +why+: Why it is left unchanged.
+  CiRunsOn = Struct.new(:file, :line, :from, :to, :why, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        file: h["file"],
+        line: h["line"],
+        from: h["from"],
+        to: h["to"],
+        why: h["why"],
+      )
+    end
+
+    def to_wire
+      {
+        "file" => self.file,
+        "line" => self.line,
+        "from" => self.from,
+        "to" => self.to,
+        "why" => self.why,
+      }.compact
+    end
+  end
+
+  # The repository's GitHub Actions jobs over the last days, priced on GitHub and on Runtime.
+  # - +days+: The days read, up to today.
+  # - +runs+: The workflow runs in those days.
+  # - +read+: The runs whose jobs were read: the newest, when there were more than are read.
+  # - +minutes+: Minutes GitHub billed for the jobs this pull request moves (each job rounded up to a minute), counted over the runs read and scaled to every run.
+  # - +github_cost+: What those minutes cost on GitHub, at its published per-minute rates.
+  # - +runtime_cost+: What they cost on Runtime, by the second, at its per-vCPU-minute rate for each runner's size.
+  # - +other_minutes+: Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners).
+  CiUsage = Struct.new(:days, :runs, :read, :minutes, :github_cost, :runtime_cost, :other_minutes, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        days: h["days"],
+        runs: h["runs"],
+        read: h["read"],
+        minutes: h["minutes"],
+        github_cost: h["githubCost"],
+        runtime_cost: h["runtimeCost"],
+        other_minutes: h["otherMinutes"],
+      )
+    end
+
+    def to_wire
+      {
+        "days" => self.days,
+        "runs" => self.runs,
+        "read" => self.read,
+        "minutes" => self.minutes,
+        "githubCost" => self.github_cost,
+        "runtimeCost" => self.runtime_cost,
+        "otherMinutes" => self.other_minutes,
+      }.compact
+    end
+  end
+
+  # A repository's connect: where it stands, and once done, its pull request.
+  # - +object+: Always `ci_connection`.
+  # - +repository+: The repository, `owner/name`.
+  # - +status+: Where it stands: `needs_card`, `needs_install` or `needs_authorization` until a person acts at `next.url`; `needs_push` until the caller's git pushes `push`; then `opened`, or `up_to_date` when nothing is left to change.
+  # - +message+: What it tells a person, with the links they open.
+  # - +next+: What a person does next, while one must.
+  # - +push+: The change the caller's git commits and pushes, then calls again.
+  # - +pull_request+: The pull request that changes the `runs-on` lines.
+  # - +check+: Its first check, once GitHub has started one.
+  # - +changed+: Each line the pull request changes.
+  # - +unchanged+: Each `runs-on` line it leaves as it is, and why.
+  # - +usage+: The last 30 days of the repository's jobs, priced on GitHub and on Runtime.
+  CiConnection = Struct.new(:object, :repository, :status, :message, :next, :push, :pull_request, :check, :changed, :unchanged, :usage, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        object: h["object"],
+        repository: h["repository"],
+        status: h["status"],
+        message: h["message"],
+        next: CiNextStep.from(h["next"]),
+        push: CiPush.from(h["push"]),
+        pull_request: CiPullRequest.from(h["pullRequest"]),
+        check: CiCheck.from(h["check"]),
+        changed: h["changed"]&.map { |i| CiRunsOn.from(i) },
+        unchanged: h["unchanged"]&.map { |i| CiRunsOn.from(i) },
+        usage: CiUsage.from(h["usage"]),
+      )
+    end
+
+    def to_wire
+      {
+        "object" => self.object,
+        "repository" => self.repository,
+        "status" => self.status,
+        "message" => self.message,
+        "next" => self.next&.to_wire,
+        "push" => self.push&.to_wire,
+        "pullRequest" => self.pull_request&.to_wire,
+        "check" => self.check&.to_wire,
+        "changed" => self.changed&.map { |i| i&.to_wire },
+        "unchanged" => self.unchanged&.map { |i| i&.to_wire },
+        "usage" => self.usage&.to_wire,
+      }.compact
+    end
+  end
+
   # A cimachine's files.
   class CiMachineFiles
     def initialize(client, id)
@@ -58,7 +286,7 @@ module Withruntime
       @c.write_folder_upload(@id, upload, data, offset: offset, idempotency_key: idempotency_key)
     end
 
-    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
     def commit_folder_upload(upload, idempotency_key: nil)
       @c.commit_folder_upload(@id, upload, idempotency_key: idempotency_key)
     end
@@ -78,7 +306,7 @@ module Withruntime
       @c.rename(@id, from: from, to: to, overwrite: overwrite, sha256: sha256, size: size, idempotency_key: idempotency_key)
     end
 
-    # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false.
+    # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
     def link(path, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil)
       @c.link(@id, path: path, method: method, expires_in_seconds: expires_in_seconds, filename: filename, max_bytes: max_bytes, wake: wake, archive: archive, idempotency_key: idempotency_key)
     end
@@ -158,7 +386,7 @@ module Withruntime
       @info.id
     end
 
-    # Its vCPUs; its product's default when omitted.
+    # Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted.
     def vcpu
       @info.vcpu
     end
@@ -178,7 +406,7 @@ module Withruntime
       @info.image
     end
 
-    # The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it.
+    # The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it.
     def secrets
       @info.secrets
     end
@@ -263,6 +491,11 @@ module Withruntime
       @info.ready
     end
 
+    # For a machine that serves a port of its own (an app, a site or a function on 8080, a container on its image's, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, answered by its create, get and update, none for a key that may not share its ports. It works for 10 minutes; a browser that opens it is given a cookie for that address for a day and sent on to the address without it, so no history keeps a link that still opens it. Another port is shared with previews.create.
+    def url
+      @info.url
+    end
+
     # When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
     def delete_at
       @info.delete_at
@@ -321,8 +554,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key)
+    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, secrets: nil, idempotency_key: nil)
+      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, files: files, delete_protection: delete_protection, secrets: secrets, idempotency_key: idempotency_key)
       self
     end
 
@@ -351,8 +584,8 @@ module Withruntime
     end
 
     # Creates a CI machine. Asked again with the same Idempotency-Key, it returns the same ci.
-    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      CiMachine.new(self, SandboxInfo.from(@transport.request("POST", "/v2/ci", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, idempotency_key: nil)
+      CiMachine.new(self, SandboxInfo.from(@transport.request("POST", "/v2/ci", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns a CI machine.
@@ -455,7 +688,7 @@ module Withruntime
       FolderUploadReceived.from(@transport.request("PUT", "/v2/ci/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}", query: { "offset" => offset }, data: data, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
     def commit_folder_upload(id, upload, idempotency_key: nil)
       FolderUnpacked.from(@transport.request("POST", "/v2/ci/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:commit", idempotency_key: idempotency_key, idempotent: true))
     end
@@ -475,7 +708,7 @@ module Withruntime
       FileRenamed.from(@transport.request("POST", "/v2/ci/#{URI.encode_www_form_component(id)}/files:rename", body: { "from" => from, "to" => to, "overwrite" => overwrite, "sha256" => sha256, "size" => size }.compact, idempotency_key: idempotency_key))
     end
 
-    # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false.
+    # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
     def link(id, path:, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil)
       FileLink.from(@transport.request("POST", "/v2/ci/#{URI.encode_www_form_component(id)}/files:link", body: { "path" => path, "method" => method, "expiresInSeconds" => expires_in_seconds, "filename" => filename, "maxBytes" => max_bytes, "wake" => wake, "archive" => archive }.compact, idempotency_key: idempotency_key))
     end
@@ -511,8 +744,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/ci/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key))
+    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, secrets: nil, idempotency_key: nil)
+      SandboxInfo.from(@transport.request("POST", "/v2/ci/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "secrets" => secrets }.compact, idempotency_key: idempotency_key))
     end
 
     # Returns what a CI machine's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first.
@@ -528,6 +761,11 @@ module Withruntime
     # Runs a cell of Python in a CI machine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first.
     def run_code(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
       CodeRun.from(@transport.request("POST", "/v2/ci/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
+    end
+
+    # Runs a GitHub repository's Actions jobs on Runtime, by a pull request "Run CI on Runtime" that changes each `runs-on` line of a GitHub-hosted Linux x64 runner to the Runtime size of its vCPUs, and nothing else, so its own checks run on Runtime. Until Runtime's GitHub App is installed on the repository and connected to this organization, it answers `next`: a page a person opens, then the call is made again. Then it answers `push`, the change as a patch, which the caller's own git commits and pushes as its branch (Runtime's App never writes a workflow); called again, it opens the pull request from that branch. Asked again, it returns the same pull request while it is open. Refused for a public repository: Runtime runs Actions jobs for private repositories only.
+    def connect(repository:, idempotency_key: nil)
+      CiConnection.from(@transport.request("POST", "/v2/ci:connect", body: { "repository" => repository }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

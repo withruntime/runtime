@@ -172,10 +172,10 @@ public final class Images {
     /** Debian packages, each `name` or `name=version`. At most 500 items. */
     public List<String> apt;
 
-    /** Python packages, each as pip takes one: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items. */
+    /** Python packages, each as pip takes one: `pandas`, `numpy==2.1`, `uvicorn[standard]&gt;=0.30`. At most 500 items. */
     public List<String> pip;
 
-    /** npm packages, installed globally: `typescript`, `@scope/tool@1`. At most 500 items. */
+    /** npm packages, installed globally: `typescript`, `&#64;scope/tool&#64;1`. At most 500 items. */
     public List<String> npm;
 
     /** Shell commands, each run by `/bin/sh` in `workdir` after the packages and files. At most 500 items. */
@@ -455,7 +455,7 @@ public final class Images {
     /** Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items. */
     public List<String> tags;
 
-    /** An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one is named by its digest, `repo@sha256:<64 hex digits>`, with `pullSecret`. */
+    /** An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one is named by its digest, `repo&#64;sha256:&lt;64 hex digits&gt;`, with `pullSecret`. */
     public String image;
 
     /** The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no machine's requests carry it. Runtime's egress proxy signs in with it for this import's build machine alone, which never holds the login or a token. The caller needs the `secrets:use` permission. */

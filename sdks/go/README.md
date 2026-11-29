@@ -15,8 +15,9 @@ Go 1.23 or later. The module has no dependencies outside the standard library.
 
 ## Authentication
 
-The client reads your API key from `RUNTIME_API_KEY`. Create a key at https://withruntime.com/account/keys and keep it
-in a secret manager, never in source code or a URL. A key pair's `rtsk_` secret also works: the client signs each
+The client reads your API key from `RUNTIME_API_KEY`, or else the key `npx withruntime login` saved on this computer
+(it prints a link to approve in your browser, and no key is copied). On a server or in CI, create a key at
+https://withruntime.com/account/keys and keep it in a secret manager, never in source code or a URL. A key pair's `rtsk_` secret also works: the client signs each
 request with it and never sends it.
 
 ## Quickstart
@@ -84,6 +85,7 @@ rt := runtime.New(runtime.Options{
 | `Job` | `rt.Jobs.Create(ctx, …, nil)` | A command run in a fresh machine, once or on a cron schedule in a timezone. |
 | `Image` | `rt.Images.Create(ctx, …, nil)` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `rt.Volumes.Create(ctx, …, nil)` | A disk that outlives the machines it is attached to. |
+| `Project` | `rt.Projects.Create(ctx, …, nil)` | A project: where machines, storage, addresses and keys sit, each in one. |
 | `Domain` | `rt.Domains.Create(ctx, …, nil)` | Your own hostname serving a machine's port, with HTTPS. |
 
 Every machine (each class above with `files`) has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec`, `Metrics`, `Fork`, `Snapshot`, `Update`, `Screenshot`, `Act`, `RunCode`, `Files.Read`, `Files.Write`, `Files.Remove`, `Files.Stat`, `Files.List`, `Files.DownloadFolder`, `Files.UploadFolder`, `Files.BeginFolderUpload`, `Files.WriteFolderUpload`, `Files.CommitFolderUpload`, `Files.AbortFolderUpload`, `Files.Mkdir`, `Files.Rename`, `Files.Link`, `Files.RevokeLinks`, `Processes.Output`, `Processes.Write`, `Processes.Signal`, `Processes.Resize`, `Processes.List`, `Network.Get`, `Network.Set`.
@@ -91,6 +93,7 @@ Every machine (each class above with `files`) has `Refresh`, `Delete`, `Pause`, 
 - `Sandbox` also has `ExecStream`, `Previews.Create`.
 - `Job` also has `Run`.
 - `Image` also has `Logs`.
+- `Project` also has `Limits`.
 - `Domain` also has `Verify`.
 
 The API's other resources (keys, projects, roles, secrets, snapshots, webhooks, usage and more) are clients on the

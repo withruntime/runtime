@@ -7,8 +7,8 @@ The machine an image's build runs on: Docker's own builder (BuildKit), its run `
 | Build machine | Value |
 | --- | --- |
 | vCPUs | 2 |
-| Memory | 4 GB |
-| Disk | 16 GB, or its image's size when larger |
+| Memory | 4 GiB |
+| Disk | 16 GiB, or its image's size when larger |
 
 [`build`](./reference/images#imagecreate) names the build machine's own sizes; each one it names overrides a default above.
 
@@ -45,6 +45,8 @@ try {
 ```
 
 Read a build's output with [`GET /v2/images/{id}/logs`](./reference/images#logs). Each build of the same [`name`](./reference/images#imagecreate) is its next version; boot `name:version` to pin one.
+
+An image is `ready` once its copy in off-site storage is whole, so no server's loss can lose it: a build or a kept disk ([`POST /v2/sandboxes/{id}:snapshot`](./reference/sandboxes#snapshot) with `image`) is `making` until then, usually for seconds. A create that names an image that is not `ready` yet waits for it up to 30 seconds; if its server's off-site copy is further behind, the create answers `503 unavailable` with `details.reason` `image_not_ready` and `Retry-After`, and the SDKs send it again. A name that is not pinned waits for its newest version and never boots an older one in its place.
 
 ## Import a private image
 

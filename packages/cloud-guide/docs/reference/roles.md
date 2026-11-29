@@ -11,6 +11,7 @@ Its states: `active`, `deleted`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v2/roles` | [List roles](#list-roles) |
+| `GET` | `/v2/roles/{id}` | [Get a role](#get-a-role) |
 | `POST` | `/v2/roles/{id}:actions` | [actions](#actions) |
 | `POST` | `/v2/roles/{id}:update` | [update](#update) |
 | `DELETE` | `/v2/roles/{id}` | [Delete a role](#delete-a-role) |
@@ -66,6 +67,61 @@ runtime roles list
 
 ```json title="MCP"
 { "method": "tools/call", "params": { "name": "runtime_roles_list", "arguments": {  } } }
+```
+
+## Get a role
+
+`GET /v2/roles/{id}`
+
+Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+
+Its action, for a key's grant: `roles:get`.
+
+Path: `id`.
+
+Query:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `wait` | number | No | Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. |
+| `ifState` | string | No | The state the caller last read, which `wait` waits for it to leave. |
+
+Returns a [Role](#role).
+
+Examples:
+
+```bash title="curl"
+curl -X GET "https://api.withruntime.com/v2/roles/ROLE_ID" \
+  -H "Authorization: Bearer $RUNTIME_API_KEY"
+```
+
+```ts title="TypeScript"
+import { Runtime } from "withruntime";
+
+const runtime = new Runtime(); // RUNTIME_API_KEY from the environment
+const result = await runtime.roles.get("ROLE_ID");
+```
+
+```python title="Python"
+from withruntime import Runtime
+
+runtime = Runtime()  # RUNTIME_API_KEY from the environment
+result = runtime.roles.get("ROLE_ID")
+```
+
+```ruby title="Ruby"
+require "withruntime"
+
+runtime = Withruntime::Runtime.new # RUNTIME_API_KEY from the environment
+result = runtime.roles.get("ROLE_ID")
+```
+
+```bash title="CLI"
+runtime roles get ROLE_ID
+```
+
+```json title="MCP"
+{ "method": "tools/call", "params": { "name": "runtime_roles_get", "arguments": { "id": "ROLE_ID" } } }
 ```
 
 ## `actions`

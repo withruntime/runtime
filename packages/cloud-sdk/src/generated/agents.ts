@@ -44,7 +44,7 @@ export interface AgentSettings {
   mcpServers?: McpServer[];
   /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
   secrets?: string[];
-  /** Each session's vCPUs. At least 1. Default: 2. */
+  /** Each session's vCPUs. At least 2. Default: 2. */
   vcpu?: number;
   /** Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4. */
   memoryGB?: number;
@@ -178,7 +178,7 @@ export class Agent {
     return this.info.secrets;
   }
 
-  /** Each session's vCPUs. At least 1. Default: 2. */
+  /** Each session's vCPUs. At least 2. Default: 2. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }

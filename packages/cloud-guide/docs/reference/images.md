@@ -566,7 +566,7 @@ A command a machine starts at every fresh boot.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cmd` | string (run by `bash -lc`) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell. |
+| `cmd` | string (run by `bash -lc`, or `sh -lc` in an image without bash) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. |
 | `cwd` | string | No | The directory it runs in; the user's home when omitted. |
 | `env` | object of strings | No | Environment variables to add. |
 | `readyPort` | integer | No | A port it listens on once ready: a create answers once something listens there. At least 1. At most 65535. |

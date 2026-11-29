@@ -3,7 +3,6 @@
 require "digest"
 require "openssl"
 require "securerandom"
-require_relative "errors"
 
 module WithRuntime
   # API keys as key pairs (ARCHITECTURE.md section 11): the SDK holds the
@@ -125,9 +124,9 @@ module WithRuntime
     def bearer_key(key, what)
       return key unless signing_key?(key)
 
-      raise Error.new("#{what} sends the API key as a bearer token, and this key is a key pair's private key (rtsk_), " \
-                      "which is never sent. Nothing was sent.",
-                      code: "invalid_request", hint: "Use a bearer API key (rtkey_) here; the SDK's own calls sign with the rtsk_ key.")
+      raise ArgumentError, "#{what} sends the API key as a bearer token, and this key is a key pair's private key (rtsk_), " \
+                           "which is never sent. Nothing was sent. Use a bearer API key (rtkey_) here; the SDK's own calls " \
+                           "sign with the rtsk_ key."
     end
 
     # The key pair in +key+, or nil for a bearer key. Raises for a malformed
@@ -138,12 +137,12 @@ module WithRuntime
 
       signing = (@parsed ||= {})[key] ||= parse(key)
       unless signing
-        raise Error.new("The API key starts with rtsk_ but is not a key pair's secret (rtsk_<32 hex>_<64 hex>). Nothing was sent.",
-                        code: "invalid_request", hint: "Use the whole secret, as WithRuntime::Signing.secret wrote it.")
+        raise ArgumentError, "The API key starts with rtsk_ but is not a key pair's secret (rtsk_<32 hex>_<64 hex>). " \
+                             "Nothing was sent. Use the whole secret, as WithRuntime::Signing.secret wrote it."
       end
       unless ID.match?(project.to_s)
-        raise Error.new("A signing key (rtsk_) signs each request for one project, and none was given. Nothing was sent.",
-                        code: "invalid_request", hint: "Set RUNTIME_PROJECT to the project's 32-character ID, or pass project:.")
+        raise ArgumentError, "A signing key (rtsk_) signs each request for one project, and none was given. " \
+                             "Nothing was sent. Set RUNTIME_PROJECT to the project's 32-character ID, or pass project:."
       end
       signing
     end

@@ -4,6 +4,7 @@
 require "json"
 require "net/http"
 require "securerandom"
+require "time"
 require "uri"
 require_relative "../signing"
 
@@ -32,13 +33,15 @@ module Withruntime
   RUN_GOES_ON = "run_goes_on"
 
   # An error the API returned: its body's code, message and request ID,
-  # the answer's status, and whether it is sent again (the spec's retries).
+  # where the code is explained (doc_url), the answer's status, and whether
+  # it is sent again (the spec's retries).
   class ApiError < StandardError
-    attr_reader :code, :status, :request_id, :retryable, :retry_after_ms
+    attr_reader :code, :status, :request_id, :doc_url, :retryable, :retry_after_ms
 
-    def initialize(status:, code:, message:, request_id:, retry_after_ms:)
+    def initialize(status:, code:, message:, request_id:, retry_after_ms:, doc_url: nil)
       super(message.to_s)
       @code = code
+      @doc_url = doc_url
       @status = status
       @request_id = request_id
       @retry_after_ms = retry_after_ms
@@ -94,15 +97,78 @@ module Withruntime
     end
   end
 
+  # The audience a GitHub Actions job asks its OpenID Connect token for, to assume a key.
+  GITHUB_AUDIENCE = "withruntime.com"
+
+  # How long, in ms, before an assumed key's end it is assumed again.
+  ASSUMED_MARGIN_MS = 300000
+
   # HTTP, retries and errors, shared by every product's client.
   class Transport
+    # Keys assumed in this process, by API and key ID: each [secret, end] used until ASSUMED_MARGIN_MS before its end.
+    ASSUMED = {}
+    ASSUMING = Mutex.new
+
     # +api_key+: a bearer key, or a key pair's rtsk_ secret, which signs each
     # request for +project+ (default RUNTIME_PROJECT) and is never sent.
     def initialize(api_key: nil, base_url: nil, max_retries: MAX_RETRIES, project: nil)
-      @api_key = api_key || ENV["RUNTIME_API_KEY"]
       @project = project || ENV["RUNTIME_PROJECT"]
       @base_url = (base_url || ENV["RUNTIME_API_URL"] || "https://api.withruntime.com").chomp("/")
+      given = api_key || ENV["RUNTIME_API_KEY"].then { |k| k unless k.to_s.empty? }
+      # In a GitHub Actions job with RUNTIME_KEY_ID set, its key is assumed at the first call and again near its end.
+      @key_id = given ? nil : Transport.job_key_id
+      @api_key = given || (@key_id ? nil : Transport.saved_key(@base_url))
       @max_retries = max_retries
+    end
+
+    # In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
+    # secret is stored anywhere. Nil outside such a job.
+    def self.job_key_id
+      id = ENV["RUNTIME_KEY_ID"].to_s
+      id.empty? || ENV["ACTIONS_ID_TOKEN_REQUEST_URL"].to_s.empty? ? nil : id
+    end
+
+    # Key +@key_id+ assumed for this GitHub Actions job (POST /v2/keys/{id}:assume with the job's token for
+    # GITHUB_AUDIENCE, which needs +permissions: id-token: write+): a key of an hour, assumed again near its end.
+    def job_key
+      at = "#{@base_url}\n#{@key_id}"
+      held = ASSUMING.synchronize { ASSUMED[at] }
+      return held[0] if held && held[1] - ASSUMED_MARGIN_MS / 1000.0 > Time.now.to_f
+      asking = ENV["ACTIONS_ID_TOKEN_REQUEST_TOKEN"].to_s
+      if asking.empty?
+        raise ArgumentError, "RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`."
+      end
+      u = URI(ENV["ACTIONS_ID_TOKEN_REQUEST_URL"])
+      u.query = [u.query, URI.encode_www_form(audience: GITHUB_AUDIENCE)].compact.join("&")
+      timeout = CALL_TIMEOUT_MS / 1000.0
+      res = Net::HTTP.start(u.host, u.port, use_ssl: u.scheme == "https", open_timeout: timeout, read_timeout: timeout) do |http|
+        http.get(u.request_uri, "authorization" => "bearer #{asking}")
+      end
+      token = begin
+        res.code.to_i < 300 ? JSON.parse(res.body.to_s)["value"] : nil
+      rescue JSON::ParserError
+        nil
+      end
+      raise ArgumentError, "GitHub did not give this job its token (#{res.code}): check `permissions: id-token: write`." if token.to_s.empty?
+      made = Transport.new(api_key: token, base_url: @base_url, max_retries: @max_retries)
+                      .request("POST", "/v2/keys/#{URI.encode_www_form_component(@key_id)}:assume")
+      ends = made["expiresAt"] ? Time.iso8601(made["expiresAt"]).to_f : Time.now.to_f + 3600
+      ASSUMING.synchronize { ASSUMED[at] = [made["secret"], ends] }
+      made["secret"]
+    end
+
+    # The key +npx withruntime login+ saved for the API at +base_url+
+    # (+$XDG_CONFIG_HOME/runtime/key-<origin>+, +~/.config+ when unset), only for
+    # an API it may go to: over https, or over http to this computer.
+    def self.saved_key(base_url)
+      u = URI(base_url)
+      return nil unless u.scheme == "https" || (u.scheme == "http" && ["localhost", "127.0.0.1", "[::1]"].include?(u.host))
+      origin = "#{u.scheme}://#{u.host}#{":#{u.port}" unless u.port == u.default_port}"
+      root = ENV["XDG_CONFIG_HOME"].to_s.empty? ? File.join(Dir.home, ".config") : ENV["XDG_CONFIG_HOME"]
+      key = File.read(File.join(root, "runtime", "key-#{URI.encode_www_form_component(origin)}")).strip
+      key.empty? ? nil : key
+    rescue SystemCallError, ArgumentError, URI::Error
+      nil
     end
 
     # Never its key: inspecting a client, a group or a handle (irb, p, a logger) shows no secret.
@@ -123,7 +189,8 @@ module Withruntime
       uri = URI(@base_url + path)
       q = (query || {}).reject { |_, v| v.nil? }
       uri.query = URI.encode_www_form(q) unless q.empty?
-      headers = { "accept" => raw ? "application/octet-stream" : "application/json", "runtime-version" => API_VERSION }
+      headers = { "accept" => raw ? "application/octet-stream" : "application/json", "runtime-version" => API_VERSION, "x-runtime-client" => "ruby" }
+      @api_key = job_key if @key_id
       # A malformed key pair's secret, or one with no project, is refused here.
       ::WithRuntime::Signing.key_for(@api_key, @project) if @api_key
       headers["idempotency-key"] = idempotency_key || SecureRandom.uuid unless method == "GET"
@@ -168,6 +235,7 @@ module Withruntime
           code: err["code"] || "http_#{code}",
           message: err["message"] || res.body.to_s,
           request_id: err["requestId"] || res["request-id"].to_s,
+          doc_url: err["docUrl"],
           retry_after_ms: after.match?(/\A\d+\z/) ? after.to_i * 1000 : nil
         )
         # A run whose answer a release cut goes on: followed on under the

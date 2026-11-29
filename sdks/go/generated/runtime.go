@@ -25,6 +25,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -91,13 +92,14 @@ type RequestOptions struct {
 }
 
 // Error is an error the API returned: its body ({code, message,
-// requestId}), the answer's status and Retry-After, and whether the client
-// sends it again.
+// requestId, hint, docUrl}), the answer's status and Retry-After, and whether
+// the client sends it again. DocURL is where the code is explained.
 type Error struct {
 	Code         string         `json:"code"`
 	Message      string         `json:"message"`
 	RequestID    string         `json:"requestId"`
 	Hint         string         `json:"hint,omitempty"`
+	DocURL       string         `json:"docUrl,omitempty"`
 	Param        string         `json:"param,omitempty"`
 	Details      map[string]any `json:"details,omitempty"`
 	Status       int            `json:"-"`
@@ -252,11 +254,119 @@ func Ptr[T any](v T) *T { return &v }
 
 // Transport is HTTP, retries and errors, shared by every product's client.
 type Transport struct {
-	apiKey     string
+	apiKey string
+	// keyID, in a GitHub Actions job with RUNTIME_KEY_ID set: the key assumed at the first call and again near its
+	// end.
+	keyID      string
 	project    string
 	baseURL    string
 	maxRetries int
 	http       *http.Client
+}
+
+// savedKey is the key `npx withruntime login` saved for the API at baseURL
+// ($XDG_CONFIG_HOME/runtime/key-<origin>, ~/.config when unset), only for an
+// API it may go to: over https, or over http to this computer.
+func savedKey(baseURL string) string {
+	u, err := url.Parse(baseURL)
+	if err != nil || !(u.Scheme == "https" || (u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"))) {
+		return ""
+	}
+	root := os.Getenv("XDG_CONFIG_HOME")
+	if root == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		root = home + "/.config"
+	}
+	b, err := os.ReadFile(root + "/runtime/key-" + url.QueryEscape(u.Scheme+"://"+u.Host))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// GitHubAudience is the audience a GitHub Actions job asks its OpenID Connect token for, to assume a key.
+const GitHubAudience = "withruntime.com"
+
+// assumedMargin is how long before an assumed key's end it is assumed again.
+const assumedMargin = 300000 * time.Millisecond
+
+// assumed holds the keys assumed in this process, by API and key ID.
+var assumed = struct {
+	sync.Mutex
+	keys map[string]assumedKey
+}{keys: map[string]assumedKey{}}
+
+type assumedKey struct {
+	secret string
+	until  time.Time
+}
+
+// jobKeyID is, in a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect
+// token: no secret is stored anywhere. Empty outside such a job.
+func jobKeyID() string {
+	if os.Getenv("ACTIONS_ID_TOKEN_REQUEST_URL") == "" {
+		return ""
+	}
+	return os.Getenv("RUNTIME_KEY_ID")
+}
+
+// jobKey is key t.keyID assumed for this GitHub Actions job (POST /v2/keys/{id}:assume with the job's token for
+// GitHubAudience, which needs `permissions: id-token: write`): a key of an hour, assumed again near its end.
+func (t *Transport) jobKey(ctx context.Context) (string, error) {
+	at := t.baseURL + "\n" + t.keyID
+	assumed.Lock()
+	held, ok := assumed.keys[at]
+	assumed.Unlock()
+	if ok && time.Until(held.until) > assumedMargin {
+		return held.secret, nil
+	}
+	asking, tokenURL := os.Getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN"), os.Getenv("ACTIONS_ID_TOKEN_REQUEST_URL")
+	if asking == "" {
+		return "", errors.New("withruntime: RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`")
+	}
+	u, err := url.Parse(tokenURL)
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	q.Set("audience", GitHubAudience)
+	u.RawQuery = q.Encode()
+	actx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(actx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("authorization", "bearer "+asking)
+	res, err := t.http.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	var token struct {
+		Value string `json:"value"`
+	}
+	if res.StatusCode >= 300 || json.NewDecoder(res.Body).Decode(&token) != nil || token.Value == "" {
+		return "", fmt.Errorf("withruntime: GitHub did not give this job its token (%d): check `permissions: id-token: write`", res.StatusCode)
+	}
+	job := &Transport{apiKey: token.Value, baseURL: t.baseURL, maxRetries: t.maxRetries, http: t.http}
+	var made struct {
+		Secret    string    `json:"secret"`
+		ExpiresAt time.Time `json:"expiresAt"`
+	}
+	if err := job.Do(ctx, http.MethodPost, "/v2/keys/"+url.PathEscape(t.keyID)+":assume", nil, nil, Call{}, nil, &made); err != nil {
+		return "", err
+	}
+	if made.ExpiresAt.IsZero() {
+		made.ExpiresAt = time.Now().Add(time.Hour)
+	}
+	assumed.Lock()
+	assumed.keys[at] = assumedKey{made.Secret, made.ExpiresAt}
+	assumed.Unlock()
+	return made.Secret, nil
 }
 
 // NewTransport makes a Transport.
@@ -275,6 +385,12 @@ func NewTransport(o Options) *Transport {
 		t.baseURL = "https://api.withruntime.com"
 	}
 	t.baseURL = strings.TrimRight(t.baseURL, "/")
+	if t.apiKey == "" {
+		t.keyID = jobKeyID()
+	}
+	if t.apiKey == "" && t.keyID == "" {
+		t.apiKey = savedKey(t.baseURL)
+	}
 	if t.maxRetries == 0 {
 		t.maxRetries = 3
 	}
@@ -413,6 +529,13 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 	}
 	rawOut, wantsRaw := out.(*[]byte)
+	apiKey := t.apiKey
+	if t.keyID != "" {
+		var err error
+		if apiKey, err = t.jobKey(ctx); err != nil {
+			return err
+		}
+	}
 	key := ""
 	if method != http.MethodGet {
 		key = newKey()
@@ -440,10 +563,11 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			req.Header.Set("accept", "application/json")
 		}
 		req.Header.Set("runtime-version", APIVersion)
+		req.Header.Set("x-runtime-client", "go")
 		// Each attempt authorized anew: a key pair signs it, as the server
 		// takes a nonce once; a malformed rtsk_ secret is refused unsent.
-		if t.apiKey != "" {
-			if err := authorize(req, t.apiKey, t.project, key, payload); err != nil {
+		if apiKey != "" {
+			if err := authorize(req, apiKey, t.project, key, payload); err != nil {
 				cancel()
 				return err
 			}

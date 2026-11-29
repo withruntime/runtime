@@ -160,9 +160,40 @@ public final class Roles {
     }
   }
 
+  /** What get takes in its query. */
+  public static final class RoleGetQuery {
+    /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    public Double wait;
+
+    /** The state the caller last read, which `wait` waits for it to leave. */
+    public String ifState;
+
+    public RoleGetQuery wait(Double v) {
+      this.wait = v;
+      return this;
+    }
+
+    public RoleGetQuery ifState(String v) {
+      this.ifState = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (wait != null) q.put("wait", String.valueOf(wait));
+      if (ifState != null) q.put("ifState", String.valueOf(ifState));
+      return q;
+    }
+  }
+
   /** Lists the organization's own roles, by name. */
   public Page<Role> list(RoleListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/roles", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Role::of);
+  }
+
+  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  public Role get(String id, RoleGetQuery query, Transport.RequestOptions opts) {
+    return Role.of(t.request("GET", "/v2/roles/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, or one that removes an action the role still holds through a wildcard such as `images:*`. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed. */

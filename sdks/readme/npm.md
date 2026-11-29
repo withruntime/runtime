@@ -15,8 +15,9 @@ Node.js 22.12 or later, or Bun. The package has no runtime dependencies.
 
 ## Authentication
 
-The client reads your API key from `RUNTIME_API_KEY`. Create a key at https://withruntime.com/account/keys and keep it
-in a secret manager, never in source code or a URL. A key pair's `rtsk_` secret also works: the client signs each
+The client reads your API key from `RUNTIME_API_KEY`, or else the key `npx withruntime login` saved on this computer
+(it prints a link to approve in your browser, and no key is copied). On a server or in CI, create a key at
+https://withruntime.com/account/keys and keep it in a secret manager, never in source code or a URL. A key pair's `rtsk_` secret also works: the client signs each
 request with it and never sends it.
 
 ## Quickstart
@@ -65,6 +66,7 @@ const sbx = await runtime.sandboxes.create({ vcpu: 4, memoryGB: 8 });
 | `Job` | `await Job.create()` | A command run in a fresh machine, once or on a cron schedule in a timezone. |
 | `Image` | `await Image.create()` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `await Volume.create()` | A disk that outlives the machines it is attached to. |
+| `Project` | `await Project.create()` | A project: where machines, storage, addresses and keys sit, each in one. |
 | `Domain` | `await Domain.create()` | Your own hostname serving a machine's port, with HTTPS. |
 
 Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, `resume`, `exec`, `metrics`, `fork`, `snapshot`, `update`, `screenshot`, `act`, `runCode`, `spawn`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.downloadFolder`, `files.uploadFolder`, `files.beginFolderUpload`, `files.writeFolderUpload`, `files.commitFolderUpload`, `files.abortFolderUpload`, `files.mkdir`, `files.rename`, `files.link`, `files.revokeLinks`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `network.get`, `network.set`.
@@ -72,6 +74,7 @@ Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, 
 - `Sandbox` also has `execStream`, `previews.create`.
 - `Job` also has `run`.
 - `Image` also has `logs`.
+- `Project` also has `limits`.
 - `Domain` also has `verify`.
 
 The API's other resources (keys, projects, roles, secrets, snapshots, webhooks, usage and more) are clients on the

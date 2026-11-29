@@ -36,7 +36,7 @@ Base URL: `https://api.withruntime.com/v2`.
 | [Preview](./previews) | `/v2/previews` | A port of a machine at a public HTTPS address: private with a signed token, or public. |
 | [Domain](./domains) | `/v2/domains` | Your own hostname serving a machine's port, with HTTPS. |
 | [Port](./ports) | `/v2/ports` | A public TCP port carried to a port of a machine: a database, a game server, anything that is not HTTP. |
-| [EgressIp](./egress-ips) | `/v2/egress-ips` | A static egress IP: a public address every machine of the org sends from, the same every time, for others' allow-lists. |
+| [EgressIp](./egress-ips) | `/v2/egress-ips` | Deprecated: static egress IPs are no longer offered, and the list is always empty. |
 | [Tunnel](./tunnels) | `/v2/tunnels` | A WireGuard tunnel from your own network into your machines. |
 | [Network](./networks) | `/v2/networks` | A private network: its machines reach each other by name, over TCP. |
 | [Webhook](./webhooks) | `/v2/webhooks` | A signed POST to your URL for each event it names. |

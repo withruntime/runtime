@@ -31,13 +31,15 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/** The error body the API sends: `{"error": {code, message, requestId, hint, retryable, param?, details?}}`. */
+/** The error body the API sends: `{"error": {code, message, requestId, hint, retryable, docUrl, param?, details?}}`. */
 export interface ErrorBody {
   code: string;
   message: string;
   requestId: string;
   hint?: string;
   retryable?: boolean;
+  /** Where the code is explained: its section of the errors guide. */
+  docUrl?: string;
   param?: string;
   details?: Record<string, unknown>;
 }
@@ -148,6 +150,8 @@ export class RuntimeApiError extends Error {
   readonly status: number;
   readonly requestId: string;
   readonly hint: string | undefined;
+  /** Where the code is explained: its section of the errors guide. */
+  readonly docUrl: string | undefined;
   /** The request's field it is about. */
   readonly param: string | undefined;
   readonly details: Record<string, unknown> | undefined;
@@ -160,6 +164,7 @@ export class RuntimeApiError extends Error {
     this.status = status;
     this.requestId = body.requestId;
     this.hint = body.hint;
+    this.docUrl = body.docUrl;
     this.param = body.param;
     this.details = body.details;
     this.retryAfterMs = retryAfterMs;
@@ -262,6 +267,64 @@ type Query = Record<string, string | number | boolean | readonly string[] | unde
 const env = (name: string): string | undefined =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
 
+/** The key `npx withruntime login` saved for the API at `baseUrl`
+ * (`$XDG_CONFIG_HOME/runtime/key-<origin>`, `~/.config` when unset), read only where a file system is (Node.js,
+ * Bun) and only for an API it may go to: over https, or over http to this computer. */
+function savedKey(baseUrl: string): string | undefined {
+  type Fs = { readFileSync(p: string, e: "utf8"): string };
+  type Os = { homedir(): string };
+  const p = (globalThis as { process?: { getBuiltinModule?: (m: string) => unknown } }).process;
+  try {
+    const url = new URL(baseUrl);
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) return undefined;
+    const fs = p?.getBuiltinModule?.("node:fs") as Fs | undefined;
+    const os = p?.getBuiltinModule?.("node:os") as Os | undefined;
+    if (!fs || !os) return undefined;
+    const root = env("XDG_CONFIG_HOME") || `${os.homedir()}/.config`;
+    return fs.readFileSync(`${root}/runtime/key-${encodeURIComponent(url.origin)}`, "utf8").trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The API a client calls: `baseUrl`, else RUNTIME_API_URL, else https://api.withruntime.com. */
+const apiUrl = (baseUrl?: string): string => (baseUrl ?? env("RUNTIME_API_URL") ?? "https://api.withruntime.com").replace(/\/$/, "");
+
+/** The audience a GitHub Actions job asks its OpenID Connect token for, to assume a key. */
+export const GITHUB_AUDIENCE = "withruntime.com";
+/** An assumed key is assumed again this long before its end. */
+const ASSUMED_MARGIN_MS = 300000;
+/** Keys assumed in this process, by API and key ID, each used until ASSUMED_MARGIN_MS before its end. */
+const assumedKeys = new Map<string, { key: string; until: number }>();
+
+/** In a GitHub Actions job, the key `RUNTIME_KEY_ID` names, which the job assumes with its OpenID Connect token:
+ * no secret is stored anywhere. Undefined outside such a job. */
+export function jobKeyId(): string | undefined {
+  const id = env("RUNTIME_KEY_ID");
+  return id && env("ACTIONS_ID_TOKEN_REQUEST_URL") ? id : undefined;
+}
+
+/** Key `keyId` assumed for this GitHub Actions job (`POST /v2/keys/{id}:assume` with the job's token for
+ * GITHUB_AUDIENCE, which needs `permissions: id-token: write`): a key of an hour, assumed again near its end. */
+export async function assumeJobKey(keyId: string, options: Pick<ClientOptions, "baseUrl" | "fetch"> = {}): Promise<string> {
+  const at = `${apiUrl(options.baseUrl)}\n${keyId}`;
+  const held = assumedKeys.get(at);
+  if (held && held.until - ASSUMED_MARGIN_MS > Date.now()) return held.key;
+  const asking = env("ACTIONS_ID_TOKEN_REQUEST_TOKEN");
+  const tokenUrl = env("ACTIONS_ID_TOKEN_REQUEST_URL");
+  if (!asking || !tokenUrl)
+    throw new Error("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`.");
+  const url = new URL(tokenUrl);
+  url.searchParams.set("audience", GITHUB_AUDIENCE);
+  const asked = await (options.fetch ?? fetch)(url, { headers: { authorization: `bearer ${asking}` } });
+  const { value } = (asked.ok ? await asked.json().catch(() => ({})) : {}) as { value?: string };
+  if (!value) throw new Error(`GitHub did not give this job its token (${asked.status}): check \`permissions: id-token: write\`.`);
+  const job = new Transport({ ...options, apiKey: value });
+  const made = await job.request<{ secret: string; expiresAt?: string }>("POST", `/v2/keys/${encodeURIComponent(keyId)}:assume`);
+  assumedKeys.set(at, { key: made.secret, until: made.expiresAt ? Date.parse(made.expiresAt) : Date.now() + 3_600_000 });
+  return made.secret;
+}
+
 /** Waits `ms`, or until `signal` aborts: its reason then. */
 const sleep = async (ms: number, signal?: AbortSignal): Promise<void> => {
   signal?.throwIfAborted();
@@ -282,13 +345,100 @@ const sleep = async (ms: number, signal?: AbortSignal): Promise<void> => {
 const LONGEST_WAIT_MS = 60000;
 
 /** How long a call waits for its answer when it runs for no time its caller names. */
-const CALL_TIMEOUT_MS = 60000;
+export const CALL_TIMEOUT_MS = 60000;
 
 /** What a call waits past the time its caller lets it run: the answer's way back. */
 const WAIT_MARGIN_MS = 10000;
 
 /** The reason a run's answer was cut while the run goes on: followed on under the same key. */
 const RUN_GOES_ON = "run_goes_on";
+
+/** The longest an answer may be silent, its head and then each byte of its body: one quiet longer is a connection
+ * that stopped answering (a kept link whose path was lost), dropped as a lost one is. A call answers within it, and a
+ * run's answer sends a space at least every few seconds while it runs, so only a dead link is this quiet (24 Nov
+ * 2026: `runtime mcp` waited 30 minutes on a kept connection that answered nothing, and every tool call with it). */
+export const SILENT_MS = CALL_TIMEOUT_MS;
+
+/** An answer that was silent past its limit ([`SILENT_MS`]): its connection was dropped. */
+export class SilentError extends Error {
+  readonly silentMs: number;
+  constructor(ms: number) {
+    super(`The API sent nothing for ${ms / 1000} s, so its connection was dropped.`);
+    this.name = "SilentError";
+    this.silentMs = ms;
+  }
+}
+
+/** A deadline on one request's silence: `signal` aborts with a [`SilentError`] once `ms` pass with nothing heard.
+ * Its head and each chunk of its body are heard (`within`, `read`), whatever the fetch does with the signal. */
+export class Silence {
+  readonly #abort = new AbortController();
+  readonly #ms: number;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  readonly #ended: Promise<never>;
+
+  constructor(ms: number = SILENT_MS) {
+    this.#ms = ms;
+    this.#ended = new Promise<never>((_, reject) => {
+      this.#abort.signal.addEventListener("abort", () => reject(this.#abort.signal.reason as Error), { once: true });
+    });
+    this.#ended.catch(() => undefined);
+    this.heard();
+  }
+
+  get signal(): AbortSignal {
+    return this.#abort.signal;
+  }
+
+  /** Whether it was silent past its limit. */
+  get silent(): boolean {
+    return this.#abort.signal.aborted;
+  }
+
+  heard(): void {
+    clearTimeout(this.#timer);
+    if (!this.silent) this.#timer = setTimeout(() => this.#abort.abort(new SilentError(this.#ms)), this.#ms);
+  }
+
+  /** Its timer stopped: the answer was read, or given up. */
+  done(): void {
+    clearTimeout(this.#timer);
+  }
+
+  /** `p` (the answer's head), heard when it comes. */
+  async within<T>(p: Promise<T>): Promise<T> {
+    const v = await Promise.race([p, this.#ended]);
+    this.heard();
+    return v;
+  }
+
+  /** `res`'s body, whole, each chunk heard. */
+  async read(res: Response): Promise<Uint8Array> {
+    if (!res.body) return new Uint8Array();
+    const reader = res.body.getReader();
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const { done, value } = await Promise.race([reader.read(), this.#ended]);
+        if (done) break;
+        this.heard();
+        parts.push(value);
+        size += value.length;
+      }
+    } catch (e) {
+      void reader.cancel(e).catch(() => undefined);
+      throw e;
+    }
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const p of parts) {
+      all.set(p, at);
+      at += p.length;
+    }
+    return all;
+  }
+}
 
 /** Retry-After in milliseconds: its seconds, when it names a number. */
 function retryAfter(res: Response): number | undefined {
@@ -299,14 +449,18 @@ function retryAfter(res: Response): number | undefined {
 /** HTTP, retries and errors, shared by every product's client. */
 export class Transport {
   readonly baseUrl: string;
-  readonly #apiKey: string | undefined;
+  #apiKey: string | undefined;
+  /** In a GitHub Actions job with RUNTIME_KEY_ID set: the key assumed at the first call and again near its end. */
+  readonly #keyId: string | undefined;
   readonly #project: string | undefined;
   readonly #maxRetries: number;
   readonly #fetch: Fetch;
 
   constructor(options: ClientOptions = {}) {
-    this.baseUrl = (options.baseUrl ?? env("RUNTIME_API_URL") ?? "https://api.withruntime.com").replace(/\/$/, "");
-    this.#apiKey = options.apiKey ?? env("RUNTIME_API_KEY");
+    this.baseUrl = apiUrl(options.baseUrl);
+    const given = options.apiKey ?? env("RUNTIME_API_KEY");
+    this.#keyId = given === undefined || given === "" ? jobKeyId() : undefined;
+    this.#apiKey = given || (this.#keyId ? undefined : savedKey(this.baseUrl));
     this.#project = options.project ?? env("RUNTIME_PROJECT");
     this.#maxRetries = options.maxRetries ?? 3;
     this.#fetch = options.fetch ?? fetch;
@@ -349,7 +503,9 @@ export class Transport {
     const headers: Record<string, string> = {
       accept: init.raw ? "application/octet-stream" : "application/json",
       "runtime-version": API_VERSION,
+      "x-runtime-client": "ts",
     };
+    if (this.#keyId) this.#apiKey = await assumeJobKey(this.#keyId, { baseUrl: this.baseUrl, fetch: this.#fetch });
     // A malformed key pair's secret, or one with no project, is refused here.
     if (this.#apiKey) signingKeyFor(this.#apiKey, this.#project);
     if (method !== "GET") headers["idempotency-key"] = init.options?.idempotencyKey ?? crypto.randomUUID();
@@ -364,6 +520,9 @@ export class Transport {
     for (let attempt = 0; ; attempt++) {
       const backoff = Math.min(2000, 100 * 2 ** attempt);
       let res: Response;
+      let text: string;
+      let bytes: Uint8Array | undefined;
+      const quiet = new Silence();
       try {
         // Each attempt authorized anew: a key pair signs it, as the server
         // takes a nonce once.
@@ -377,34 +536,28 @@ export class Transport {
             })
           : {};
         const timeout = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
-        const signals = [signal, timeout].filter((s): s is AbortSignal => s !== undefined);
-        res = await this.#fetch(url, {
-          method,
-          headers: { ...headers, ...auth },
-          body: body as RequestInit["body"],
-          signal: signals.length > 1 ? AbortSignal.any(signals) : signals[0],
-        });
+        const signals = [signal, timeout, quiet.signal].filter((s): s is AbortSignal => s !== undefined);
+        res = await quiet.within(
+          this.#fetch(url, {
+            method,
+            headers: { ...headers, ...auth },
+            body: body as RequestInit["body"],
+            signal: AbortSignal.any(signals),
+          }),
+        );
+        const all = await quiet.read(res);
+        bytes = res.ok && init.raw ? all : undefined;
+        text = bytes === undefined ? new TextDecoder().decode(all) : "";
       } catch (e) {
-        // A lost connection or a timeout may have run the call: sent again
-        // only when the verb is safe to (it reads, or dedupes).
+        // A lost connection, a timeout or a silence (its connection dropped), before its head or after it: the call
+        // may have run, so it is sent again only when the verb is safe to (it reads, or dedupes).
         if (init.idempotent && attempt < this.#maxRetries && !signal?.aborted) {
           await sleep(backoff, signal);
           continue;
         }
         throw e;
-      }
-      let text: string;
-      let bytes: Uint8Array | undefined;
-      try {
-        if (res.ok && init.raw) bytes = new Uint8Array(await res.arrayBuffer());
-        text = bytes === undefined ? await res.text() : "";
-      } catch (e) {
-        // Cut after its head: a lost connection, sent again as one is.
-        if (init.idempotent && attempt < this.#maxRetries && !signal?.aborted) {
-          await sleep(backoff, signal);
-          continue;
-        }
-        throw e;
+      } finally {
+        quiet.done();
       }
       if (bytes !== undefined) return bytes as T;
       let parsed: { error?: ErrorBody & { status?: number; details?: { reason?: string } } } | undefined;

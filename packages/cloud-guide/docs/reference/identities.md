@@ -11,6 +11,7 @@ Its states: `active`, `deleted`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v2/identities` | [List identities](#list-identities) |
+| `GET` | `/v2/identities/{id}` | [Get a identity](#get-a-identity) |
 | `POST` | `/v2/identities/{id}:update` | [update](#update) |
 | `DELETE` | `/v2/identities/{id}` | [Delete a identity](#delete-a-identity) |
 
@@ -65,6 +66,61 @@ runtime identities list
 
 ```json title="MCP"
 { "method": "tools/call", "params": { "name": "runtime_identities_list", "arguments": {  } } }
+```
+
+## Get a identity
+
+`GET /v2/identities/{id}`
+
+Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+
+Its action, for a key's grant: `identities:get`.
+
+Path: `id`.
+
+Query:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `wait` | number | No | Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. |
+| `ifState` | string | No | The state the caller last read, which `wait` waits for it to leave. |
+
+Returns a [Identity](#identity).
+
+Examples:
+
+```bash title="curl"
+curl -X GET "https://api.withruntime.com/v2/identities/IDENTITY_ID" \
+  -H "Authorization: Bearer $RUNTIME_API_KEY"
+```
+
+```ts title="TypeScript"
+import { Runtime } from "withruntime";
+
+const runtime = new Runtime(); // RUNTIME_API_KEY from the environment
+const result = await runtime.identities.get("IDENTITY_ID");
+```
+
+```python title="Python"
+from withruntime import Runtime
+
+runtime = Runtime()  # RUNTIME_API_KEY from the environment
+result = runtime.identities.get("IDENTITY_ID")
+```
+
+```ruby title="Ruby"
+require "withruntime"
+
+runtime = Withruntime::Runtime.new # RUNTIME_API_KEY from the environment
+result = runtime.identities.get("IDENTITY_ID")
+```
+
+```bash title="CLI"
+runtime identities get IDENTITY_ID
+```
+
+```json title="MCP"
+{ "method": "tools/call", "params": { "name": "runtime_identities_get", "arguments": { "id": "IDENTITY_ID" } } }
 ```
 
 ## `update`

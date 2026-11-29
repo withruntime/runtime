@@ -14,4 +14,4 @@ Paste this into your coding agent:
 
 > Read https://withruntime.com/changelog/feed.xml and tell me which changes since this project last updated its Runtime SDK affect its code, and what to change.
 >
-> This page as Markdown: https://withruntime.com/docs/changelog.md
+> This page as Markdown: https://withruntime.com/changelog.md

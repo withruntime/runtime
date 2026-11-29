@@ -6,7 +6,7 @@ import { Paginated } from "./runtime.js";
 import type { Rename } from "./projects.js";
 
 /** An agent or CI pipeline: who a key acts as, besides a person. */
-export interface Identity {
+export interface IdentityInfo {
   /** Its ID, a key's `agentId`. */
   id: string;
   /** Always `identity`. */
@@ -29,6 +29,83 @@ export type IdentityListQuery = {
   limit?: number;
 };
 
+/** What get takes in its query. */
+export type IdentityGetQuery = {
+  /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+  wait?: number;
+  /** The state the caller last read, which `wait` waits for it to leave. */
+  ifState?: string;
+};
+
+/** One of identities: An agent or CI pipeline: who a key acts as besides a person, holding grants of its own. */
+export class Identity {
+  readonly #c: Identities;
+  /** What it was when last read. */
+  info: IdentityInfo;
+
+  constructor(client: Identities, info: IdentityInfo) {
+    this.#c = client;
+    this.info = info;
+  }
+
+  /** Its id. */
+  get id(): string {
+    return this.info.id;
+  }
+
+  /** Always `identity`. */
+  get object(): "identity" | (string & {}) {
+    return this.info.object;
+  }
+
+  /** `agent` or `ci`. */
+  get kind(): "agent" | "ci" | (string & {}) {
+    return this.info.kind;
+  }
+
+  /** Its name, unique in the organization for its kind. */
+  get name(): string {
+    return this.info.name;
+  }
+
+  /** When it was made. */
+  get createdAt(): string {
+    return this.info.createdAt;
+  }
+
+  /** `active`; `deleted` once deleted: a delete's answer. */
+  get state(): "active" | "deleted" | (string & {}) {
+    return this.info.state;
+  }
+
+  /** When it was deleted: a delete's answer, its state `deleted`. */
+  get deletedAt(): string | undefined {
+    return this.info.deletedAt;
+  }
+
+  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  async refresh(query: IdentityGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
+    this.info = (await this.#c.get(this.id, query, options)).info;
+    return this;
+  }
+
+  /** Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409. */
+  async update(name: string, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
+    this.info = await this.#c.update(this.id, { ...input, name: name } as Rename, options);
+    return this;
+  }
+
+  /** Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns 404. */
+  delete(options?: RequestOptions): Promise<IdentityInfo> {
+    return this.#c.delete(this.id, options);
+  }
+
+  /** Deletes it when the `await using` block that holds it ends. */
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.delete();
+  }
+}
+
 /** An agent or CI pipeline: who a key acts as besides a person, holding grants of its own. */
 export class Identities {
   readonly transport: Transport;
@@ -37,17 +114,22 @@ export class Identities {
   }
 
   /** Lists the organization's agents and CI pipelines, by name. */
-  list(query: IdentityListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Identity> {
-    return new Paginated<Identity>((cursor) => this.transport.request<Page<Identity>>("GET", `/v2/identities`, { query: { ...query, cursor }, options, idempotent: true }));
+  list(query: IdentityListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<IdentityInfo> {
+    return new Paginated<IdentityInfo>((cursor) => this.transport.request<Page<IdentityInfo>>("GET", `/v2/identities`, { query: { ...query, cursor }, options, idempotent: true }));
+  }
+
+  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  async get(id: string, query: IdentityGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Identity> {
+    return new Identity(this, await this.transport.request<IdentityInfo>("GET", `/v2/identities/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
   /** Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409. */
-  update(id: string, input: Rename, options?: RequestOptions): Promise<Identity> {
-    return this.transport.request<Identity>("POST", `/v2/identities/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
+  update(id: string, input: Rename, options?: RequestOptions): Promise<IdentityInfo> {
+    return this.transport.request<IdentityInfo>("POST", `/v2/identities/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
   /** Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns 404. */
-  delete(id: string, options?: RequestOptions): Promise<Identity> {
-    return this.transport.request<Identity>("DELETE", `/v2/identities/${encodeURIComponent(id)}`, { options, idempotent: true });
+  delete(id: string, options?: RequestOptions): Promise<IdentityInfo> {
+    return this.transport.request<IdentityInfo>("DELETE", `/v2/identities/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 }

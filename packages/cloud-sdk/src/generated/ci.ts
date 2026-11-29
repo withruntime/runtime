@@ -58,6 +58,110 @@ import type { CodeResult } from "./sandboxes.js";
 import type { CodeError } from "./sandboxes.js";
 import type { CodeRun } from "./sandboxes.js";
 
+/** A repository to run GitHub Actions jobs on Runtime. */
+export interface CiConnect {
+  /** The GitHub repository, `owner/name`. At least 3 characters. At most 200 characters. */
+  repository: string;
+}
+
+/** What a person does before the connect goes on: open the page, then call again. */
+export interface CiNextStep {
+  /** The page to open, on Runtime's site. */
+  url: string;
+  /** What the page asks of them. */
+  message: string;
+  /** Seconds to wait before calling again. */
+  againSeconds: number;
+}
+
+/** The `runs-on` change, for the caller's own git to commit and push. */
+export interface CiPush {
+  /** The branch to push it as. */
+  branch: string;
+  /** The default branch it is made on. */
+  base: string;
+  /** The default branch's commit it applies to, the new commit's parent. */
+  commit: string;
+  /** The commit's message. */
+  message: string;
+  /** The change, a unified diff of the workflow files against `commit` (`git apply` takes it). */
+  patch: string;
+}
+
+/** A pull request on GitHub. */
+export interface CiPullRequest {
+  /** Its number in the repository. */
+  number: number;
+  /** Its page on GitHub. */
+  url: string;
+}
+
+/** A check of the pull request, on GitHub. */
+export interface CiCheck {
+  /** The job's name. */
+  name: string;
+  /** Its page on GitHub, with its log as it runs. */
+  url: string;
+}
+
+/** One `runs-on` line of a workflow. */
+export interface CiRunsOn {
+  /** The workflow's file, from the repository's root. */
+  file: string;
+  /** Its line number, from 1. */
+  line: number;
+  /** Its labels as written. */
+  from: string;
+  /** Its labels in the pull request; omitted when it is left unchanged. */
+  to?: string;
+  /** Why it is left unchanged. */
+  why?: string;
+}
+
+/** The repository's GitHub Actions jobs over the last days, priced on GitHub and on Runtime. */
+export interface CiUsage {
+  /** The days read, up to today. */
+  days: number;
+  /** The workflow runs in those days. */
+  runs: number;
+  /** The runs whose jobs were read: the newest, when there were more than are read. */
+  read: number;
+  /** Minutes GitHub billed for the jobs this pull request moves (each job rounded up to a minute), counted over the runs read and scaled to every run. */
+  minutes: number;
+  /** What those minutes cost on GitHub, at its published per-minute rates. */
+  githubCost: string;
+  /** What they cost on Runtime, by the second, at its per-vCPU-minute rate for each runner's size. */
+  runtimeCost: string;
+  /** Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners). */
+  otherMinutes: number;
+}
+
+/** A repository's connect: where it stands, and once done, its pull request. */
+export interface CiConnection {
+  /** Always `ci_connection`. */
+  object: "ci_connection" | (string & {});
+  /** The repository, `owner/name`. */
+  repository: string;
+  /** Where it stands: `needs_card`, `needs_install` or `needs_authorization` until a person acts at `next.url`; `needs_push` until the caller's git pushes `push`; then `opened`, or `up_to_date` when nothing is left to change. */
+  status: "needs_card" | "needs_install" | "needs_authorization" | "needs_push" | "opened" | "up_to_date" | (string & {});
+  /** What it tells a person, with the links they open. */
+  message: string;
+  /** What a person does next, while one must. */
+  next?: CiNextStep;
+  /** The change the caller's git commits and pushes, then calls again. */
+  push?: CiPush;
+  /** The pull request that changes the `runs-on` lines. */
+  pullRequest?: CiPullRequest;
+  /** Its first check, once GitHub has started one. */
+  check?: CiCheck;
+  /** Each line the pull request changes. */
+  changed: CiRunsOn[];
+  /** Each `runs-on` line it leaves as it is, and why. */
+  unchanged: CiRunsOn[];
+  /** The last 30 days of the repository's jobs, priced on GitHub and on Runtime. */
+  usage?: CiUsage;
+}
+
 /** What get takes in its query. */
 export type CiGetQuery = {
   /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
@@ -224,7 +328,7 @@ export class CiMachineFiles {
     return this.#c.writeFolderUpload(this.#id, upload, data, query, options);
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   commitFolderUpload(upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.#c.commitFolderUpload(this.#id, upload, options);
   }
@@ -244,7 +348,7 @@ export class CiMachineFiles {
     return this.#c.rename(this.#id, input, options);
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(path: string, input: Omit<FileLinkCreate, "path"> = {}, options?: RequestOptions): Promise<FileLink> {
     return this.#c.link(this.#id, { ...input, path: path } as FileLinkCreate, options);
   }
@@ -332,7 +436,7 @@ export class CiMachine {
     return this.info.id;
   }
 
-  /** Its vCPUs; its product's default when omitted. At least 1. */
+  /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }
@@ -352,7 +456,7 @@ export class CiMachine {
     return this.info.image;
   }
 
-  /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. */
+  /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. */
   get secrets(): string[] | undefined {
     return this.info.secrets;
   }
@@ -435,6 +539,11 @@ export class CiMachine {
   /** A create's answer alone, for a start with a ready check: how its wait went. */
   get ready(): MachineReady | undefined {
     return this.info.ready;
+  }
+
+  /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on its image's, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, answered by its create, get and update, none for a key that may not share its ports. It works for 10 minutes; a browser that opens it is given a cookie for that address for a day and sent on to the address without it, so no history keeps a link that still opens it. Another port is shared with previews.create. */
+  get url(): string | undefined {
+    return this.info.url;
   }
 
   /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
@@ -639,7 +748,7 @@ export class Ci {
     return this.transport.request<FolderUploadReceived>("PUT", `/v2/ci/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("POST", `/v2/ci/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
@@ -659,7 +768,7 @@ export class Ci {
     return this.transport.request<FileRenamed>("POST", `/v2/ci/${encodeURIComponent(id)}/files:rename`, { body: input, options });
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
     return this.transport.request<FileLink>("POST", `/v2/ci/${encodeURIComponent(id)}/files:link`, { body: input, options });
   }
@@ -712,5 +821,10 @@ export class Ci {
   /** Runs a cell of Python in a CI machine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/ci/${encodeURIComponent(id)}:runCode`, { body: input, options });
+  }
+
+  /** Runs a GitHub repository's Actions jobs on Runtime, by a pull request "Run CI on Runtime" that changes each `runs-on` line of a GitHub-hosted Linux x64 runner to the Runtime size of its vCPUs, and nothing else, so its own checks run on Runtime. Until Runtime's GitHub App is installed on the repository and connected to this organization, it answers `next`: a page a person opens, then the call is made again. Then it answers `push`, the change as a patch, which the caller's own git commits and pushes as its branch (Runtime's App never writes a workflow); called again, it opens the pull request from that branch. Asked again, it returns the same pull request while it is open. Refused for a public repository: Runtime runs Actions jobs for private repositories only. */
+  connect(input: CiConnect, options?: RequestOptions): Promise<CiConnection> {
+    return this.transport.request<CiConnection>("POST", `/v2/ci:connect`, { body: input, options, idempotent: true });
   }
 }

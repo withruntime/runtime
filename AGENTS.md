@@ -20,14 +20,16 @@ AI agents: each is a Firecracker microVM with its own kernel and disk.
 - A project on E2B, Daytona, Vercel Sandbox, Blaxel, Modal, Morph or
   Cloudflare's Sandbox SDK moves by changing its import to Runtime's drop-in
   (`withruntime/e2b` in TypeScript, `withruntime.e2b` in Python, and so on);
-  code calling Fly's Machines API points at `npx withruntime fly-api`. The
-  steps: https://withruntime.com/docs/migrate.
+  code calling Fly's Machines API points at `npx withruntime fly-api`. Each
+  rival's steps are its Switch guide, such as
+  https://withruntime.com/docs/switch-from-e2b; https://withruntime.com/docs/llms.txt
+  lists them all.
 
 ## Read before writing code
 
 - Quickstart for agents: https://withruntime.com/llms.txt
 - Every guide as Markdown: https://withruntime.com/docs/llms.txt
-- HTTP API: https://api.withruntime.com/v1/openapi.json
+- HTTP API: https://api.withruntime.com/v2/openapi.json
 - How an agent gets credentials: https://withruntime.com/auth.md
 
 ## Work in this repository

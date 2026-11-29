@@ -5,6 +5,36 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
+  # The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
+  # - +repository+: The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
+  # - +repository_id+: GitHub's number for the repository, which a rename keeps.
+  # - +owner_id+: GitHub's number for the account that owns it.
+  # - +workflow+: The workflow a job must run, as its path in the repository; any when omitted.
+  # - +ref+: The ref a job must run on; any when omitted.
+  KeyGitHubTrust = Struct.new(:repository, :repository_id, :owner_id, :workflow, :ref, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        repository: h["repository"],
+        repository_id: h["repositoryId"],
+        owner_id: h["ownerId"],
+        workflow: h["workflow"],
+        ref: h["ref"],
+      )
+    end
+
+    def to_wire
+      {
+        "repository" => self.repository,
+        "repositoryId" => self.repository_id,
+        "ownerId" => self.owner_id,
+        "workflow" => self.workflow,
+        "ref" => self.ref,
+      }.compact
+    end
+  end
+
   # An API key, without its secret.
   # - +id+: Its ID.
   # - +object+: Always `key`.
@@ -21,7 +51,8 @@ module Withruntime
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds.
   # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: its machines' and those of every key made with it. Listed and updated keys only.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
-  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :deleted_at, keyword_init: true) do
+  # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
+  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :deleted_at, :github, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -41,6 +72,7 @@ module Withruntime
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
         spent: h["spent"],
         deleted_at: h["deletedAt"],
+        github: KeyGitHubTrust.from(h["github"]),
       )
     end
 
@@ -61,6 +93,7 @@ module Withruntime
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
         "spent" => self.spent,
         "deletedAt" => self.deleted_at,
+        "github" => self.github&.to_wire,
       }.compact
     end
   end
@@ -92,6 +125,30 @@ module Withruntime
     end
   end
 
+  # The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token.
+  # - +repository+: The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does.
+  # - +workflow+: The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted.
+  # - +ref+: The ref a job must run on (`refs/heads/main`); any when omitted.
+  KeyGitHub = Struct.new(:repository, :workflow, :ref, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        repository: h["repository"],
+        workflow: h["workflow"],
+        ref: h["ref"],
+      )
+    end
+
+    def to_wire
+      {
+        "repository" => self.repository,
+        "workflow" => self.workflow,
+        "ref" => self.ref,
+      }.compact
+    end
+  end
+
   # A key to make.
   # - +name+: Its name. At least 1 character. At most 64 characters.
   # - +project_id+: Held to this one project (Growth and up); every project its holder reaches when omitted.
@@ -103,7 +160,8 @@ module Withruntime
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000.
   # - +user_code+: The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer.
   # - +authorization+: An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
-  KeyCreate = Struct.new(:name, :project_id, :agent_id, :actions, :expires_in_seconds, :max_cost, :spend_cap, :spend_cap_window_seconds, :user_code, :authorization, keyword_init: true) do
+  # - +github+: The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
+  KeyCreate = Struct.new(:name, :project_id, :agent_id, :actions, :expires_in_seconds, :max_cost, :spend_cap, :spend_cap_window_seconds, :user_code, :authorization, :github, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -118,6 +176,7 @@ module Withruntime
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
         user_code: h["userCode"],
         authorization: KeyAuthorization.from(h["authorization"]),
+        github: KeyGitHub.from(h["github"]),
       )
     end
 
@@ -133,6 +192,7 @@ module Withruntime
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
         "userCode" => self.user_code,
         "authorization" => self.authorization&.to_wire,
+        "github" => self.github&.to_wire,
       }.compact
     end
   end
@@ -153,9 +213,10 @@ module Withruntime
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds.
   # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: its machines' and those of every key made with it. Listed and updated keys only.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
+  # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   # - +secret+: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
   # - +redirect_to+: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
-  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :deleted_at, :secret, :redirect_to, keyword_init: true) do
+  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :deleted_at, :github, :secret, :redirect_to, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -175,6 +236,7 @@ module Withruntime
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
         spent: h["spent"],
         deleted_at: h["deletedAt"],
+        github: KeyGitHubTrust.from(h["github"]),
         secret: h["secret"],
         redirect_to: h["redirectTo"],
       )
@@ -197,6 +259,7 @@ module Withruntime
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
         "spent" => self.spent,
         "deletedAt" => self.deleted_at,
+        "github" => self.github&.to_wire,
         "secret" => self.secret,
         "redirectTo" => self.redirect_to,
       }.compact
@@ -247,8 +310,13 @@ module Withruntime
     end
 
     # Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it.
-    def create(name:, project_id: nil, agent_id: nil, actions: nil, expires_in_seconds: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, user_code: nil, authorization: nil, idempotency_key: nil)
-      KeyCreated.from(@transport.request("POST", "/v2/keys", body: { "name" => name, "projectId" => project_id, "agentId" => agent_id, "actions" => actions, "expiresInSeconds" => expires_in_seconds, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "userCode" => user_code, "authorization" => authorization }.compact, idempotency_key: idempotency_key))
+    def create(name:, project_id: nil, agent_id: nil, actions: nil, expires_in_seconds: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, user_code: nil, authorization: nil, github: nil, idempotency_key: nil)
+      KeyCreated.from(@transport.request("POST", "/v2/keys", body: { "name" => name, "projectId" => project_id, "agentId" => agent_id, "actions" => actions, "expiresInSeconds" => expires_in_seconds, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "userCode" => user_code, "authorization" => authorization, "github" => github }.compact, idempotency_key: idempotency_key))
+    end
+
+    # Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.
+    def assume(id, idempotency_key: nil)
+      KeyCreated.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:assume", idempotency_key: idempotency_key))
     end
 
     # Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own.

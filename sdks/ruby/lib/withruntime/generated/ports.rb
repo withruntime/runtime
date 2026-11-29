@@ -8,13 +8,15 @@ module Withruntime
   # A public TCP port to open.
   # - +sandbox_id+: The machine to carry to.
   # - +port+: The port inside the machine, 1 to 65535.
-  PortCreate = Struct.new(:sandbox_id, :port, keyword_init: true) do
+  # - +protocol+: `tcp`, the only one a public port carries: any other is refused, never made as TCP.
+  PortCreate = Struct.new(:sandbox_id, :port, :protocol, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
         sandbox_id: h["sandboxId"],
         port: h["port"],
+        protocol: h["protocol"],
       )
     end
 
@@ -22,6 +24,7 @@ module Withruntime
       {
         "sandboxId" => self.sandbox_id,
         "port" => self.port,
+        "protocol" => self.protocol,
       }.compact
     end
   end
@@ -101,8 +104,8 @@ module Withruntime
     end
 
     # Opens a public TCP port to a port of a machine: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same machine and port, it returns the same public port.
-    def create(sandbox_id:, port:, idempotency_key: nil)
-      Port.from(@transport.request("POST", "/v2/ports", body: { "sandboxId" => sandbox_id, "port" => port }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def create(sandbox_id:, port:, protocol: nil, idempotency_key: nil)
+      Port.from(@transport.request("POST", "/v2/ports", body: { "sandboxId" => sandbox_id, "port" => port, "protocol" => protocol }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Lists the org's public TCP ports, or one machine's, by `connect`.

@@ -38,6 +38,36 @@ curl https://api.withruntime.com/v2/roles/${ROLE_ID}:actions -H "Authorization: 
 
 Every key that holds the role has the new actions from its next call, and its secret does not change. Only an owner or an admin may change a role's actions, and only to add actions they may perform themselves across the whole organization. Each change is an entry in the audit log, `roles:actions`, that lists the actions added and removed.
 
+## Keys for GitHub Actions jobs
+
+A GitHub Actions job can get a key for an hour with its own OpenID Connect token, so no Runtime key is stored as a repository secret. Make a key with `github` that names the repository, and optionally the workflow and ref its jobs must run, with `actions` for what they call (none of them a key's):
+
+```bash
+curl https://api.withruntime.com/v2/keys -H "Authorization: Bearer $RUNTIME_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "deploy", "actions": ["sandboxes:create", "sandboxes:exec"], "spendCap": "20.00",
+       "github": {"repository": "acme/app", "workflow": ".github/workflows/deploy.yml", "ref": "refs/heads/main"}}'
+```
+
+The repository must be one that a GitHub account connected to the organization through Runtime's GitHub App holds ([CI/CD](./ci)). The key holds it by GitHub's own numbers for the repository and its owner (`repositoryId`, `ownerId`), so a renamed repository still works and a new repository made under its old name does not. The key has no secret: [`POST /v2/keys`](./reference/keys#create-a-key) returns none.
+
+In the workflow, give the job `permissions: id-token: write` and the key's ID in `RUNTIME_KEY_ID`. The CLI and every SDK (TypeScript, Python, Go, Ruby and Java) then get a key for the job themselves at its first call, with no step for it and no secret in the repository. A key passed to the client, or set in `RUNTIME_API_KEY`, is used instead:
+
+```yaml
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  deploy:
+    runs-on: runtime
+    env:
+      RUNTIME_KEY_ID: ${KEY_ID}
+    steps:
+      - run: npx -y withruntime sandboxes run -- ./deploy.sh
+```
+
+They call [`POST /v2/keys/{id}:assume`](./reference/keys#assume) with the job's OpenID Connect token, asked for with audience `withruntime.com`, as the bearer token, and use the key it returns until shortly before it ends. That key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what every such key spends counts toward the trusted key's `spendCap`. A token of another repository, workflow or ref is refused 403.
+
 ## Inside a machine
 
 Never put a Runtime key in a machine that runs code you don't trust. To let that code call another API, use a [secret](./secrets).

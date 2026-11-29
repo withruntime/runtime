@@ -6,7 +6,7 @@ import { Paginated } from "./runtime.js";
 import type { Rename } from "./projects.js";
 
 /** One of the organization's own roles: the actions a grant of it allows. */
-export interface Role {
+export interface RoleInfo {
   /** Its ID. */
   id: string;
   /** Always `role`. */
@@ -37,6 +37,84 @@ export type RoleListQuery = {
   limit?: number;
 };
 
+/** What get takes in its query. */
+export type RoleGetQuery = {
+  /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+  wait?: number;
+  /** The state the caller last read, which `wait` waits for it to leave. */
+  ifState?: string;
+};
+
+/** One of roles: One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here. */
+export class Role {
+  readonly #c: Roles;
+  /** What it was when last read. */
+  info: RoleInfo;
+
+  constructor(client: Roles, info: RoleInfo) {
+    this.#c = client;
+    this.info = info;
+  }
+
+  /** Its id. */
+  get id(): string {
+    return this.info.id;
+  }
+
+  /** Always `role`. */
+  get object(): "role" | (string & {}) {
+    return this.info.object;
+  }
+
+  /** Its name, unique in the organization. */
+  get name(): string {
+    return this.info.name;
+  }
+
+  /** When it was made. */
+  get createdAt(): string {
+    return this.info.createdAt;
+  }
+
+  /** `active`; `deleted` once deleted: a delete's answer. */
+  get state(): "active" | "deleted" | (string & {}) {
+    return this.info.state;
+  }
+
+  /** When it was deleted: a delete's answer, its state `deleted`. */
+  get deletedAt(): string | undefined {
+    return this.info.deletedAt;
+  }
+
+  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  async refresh(query: RoleGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
+    this.info = (await this.#c.get(this.id, query, options)).info;
+    return this;
+  }
+
+  /** Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, or one that removes an action the role still holds through a wildcard such as `images:*`. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed. */
+  async actions(input: RoleActionsChange = {}, options?: RequestOptions): Promise<this> {
+    this.info = await this.#c.actions(this.id, input, options);
+    return this;
+  }
+
+  /** Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409. */
+  async update(name: string, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
+    this.info = await this.#c.update(this.id, { ...input, name: name } as Rename, options);
+    return this;
+  }
+
+  /** Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns 404. */
+  delete(options?: RequestOptions): Promise<RoleInfo> {
+    return this.#c.delete(this.id, options);
+  }
+
+  /** Deletes it when the `await using` block that holds it ends. */
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.delete();
+  }
+}
+
 /** One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here. */
 export class Roles {
   readonly transport: Transport;
@@ -45,22 +123,27 @@ export class Roles {
   }
 
   /** Lists the organization's own roles, by name. */
-  list(query: RoleListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Role> {
-    return new Paginated<Role>((cursor) => this.transport.request<Page<Role>>("GET", `/v2/roles`, { query: { ...query, cursor }, options, idempotent: true }));
+  list(query: RoleListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<RoleInfo> {
+    return new Paginated<RoleInfo>((cursor) => this.transport.request<Page<RoleInfo>>("GET", `/v2/roles`, { query: { ...query, cursor }, options, idempotent: true }));
+  }
+
+  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  async get(id: string, query: RoleGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Role> {
+    return new Role(this, await this.transport.request<RoleInfo>("GET", `/v2/roles/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
   /** Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, or one that removes an action the role still holds through a wildcard such as `images:*`. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed. */
-  actions(id: string, input: RoleActionsChange = {}, options?: RequestOptions): Promise<Role> {
-    return this.transport.request<Role>("POST", `/v2/roles/${encodeURIComponent(id)}:actions`, { body: input, options, idempotent: true });
+  actions(id: string, input: RoleActionsChange = {}, options?: RequestOptions): Promise<RoleInfo> {
+    return this.transport.request<RoleInfo>("POST", `/v2/roles/${encodeURIComponent(id)}:actions`, { body: input, options, idempotent: true });
   }
 
   /** Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409. */
-  update(id: string, input: Rename, options?: RequestOptions): Promise<Role> {
-    return this.transport.request<Role>("POST", `/v2/roles/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
+  update(id: string, input: Rename, options?: RequestOptions): Promise<RoleInfo> {
+    return this.transport.request<RoleInfo>("POST", `/v2/roles/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
   /** Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns 404. */
-  delete(id: string, options?: RequestOptions): Promise<Role> {
-    return this.transport.request<Role>("DELETE", `/v2/roles/${encodeURIComponent(id)}`, { options, idempotent: true });
+  delete(id: string, options?: RequestOptions): Promise<RoleInfo> {
+    return this.transport.request<RoleInfo>("DELETE", `/v2/roles/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 }

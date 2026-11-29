@@ -28,8 +28,10 @@ export class Instance {
   }
 
   async branch(count = 1): Promise<{ snapshot: Snapshot; instances: Instance[] }> {
+    // Morph's branch keeps the snapshot it starts the copies from.
+    const snapshot = await this.snapshot();
     const f = await this.k.sandboxes.fork(this.id, { count });
-    return { snapshot: new Snapshot(""), instances: f.sandboxes.map((s) => new Instance(this.k, s.id)) };
+    return { snapshot, instances: f.sandboxes.map((s) => new Instance(this.k, s.id)) };
   }
 
   async exposeHttpService(name: string, port: number): Promise<{ name: string; port: number; url: string }> {

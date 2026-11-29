@@ -86,7 +86,7 @@ export * from "./routes.js";
 
 /** What run takes. */
 export interface RunArgs {
-  /** The command: text is run by `bash -lc`; a list is the program and its arguments, run without a shell. */
+  /** The command: text is run by `bash -lc` (`sh -lc` in an image without bash); a list is the program and its arguments, run without a shell. */
   cmd: string | string[];
   /** The image it boots, by name or ID; Runtime's default image when omitted. */
   image?: string;

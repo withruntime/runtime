@@ -10,6 +10,110 @@ import (
 	"strconv"
 )
 
+// CiConnect A repository to run GitHub Actions jobs on Runtime.
+type CiConnect struct {
+	// Repository The GitHub repository, `owner/name`. At least 3 characters. At most 200 characters.
+	Repository string `json:"repository"`
+}
+
+// CiNextStep What a person does before the connect goes on: open the page, then call again.
+type CiNextStep struct {
+	// Url The page to open, on Runtime's site.
+	Url string `json:"url"`
+	// Message What the page asks of them.
+	Message string `json:"message"`
+	// AgainSeconds Seconds to wait before calling again.
+	AgainSeconds int64 `json:"againSeconds"`
+}
+
+// CiPush The `runs-on` change, for the caller's own git to commit and push.
+type CiPush struct {
+	// Branch The branch to push it as.
+	Branch string `json:"branch"`
+	// Base The default branch it is made on.
+	Base string `json:"base"`
+	// Commit The default branch's commit it applies to, the new commit's parent.
+	Commit string `json:"commit"`
+	// Message The commit's message.
+	Message string `json:"message"`
+	// Patch The change, a unified diff of the workflow files against `commit` (`git apply` takes it).
+	Patch string `json:"patch"`
+}
+
+// CiPullRequest A pull request on GitHub.
+type CiPullRequest struct {
+	// Number Its number in the repository.
+	Number int64 `json:"number"`
+	// Url Its page on GitHub.
+	Url string `json:"url"`
+}
+
+// CiCheck A check of the pull request, on GitHub.
+type CiCheck struct {
+	// Name The job's name.
+	Name string `json:"name"`
+	// Url Its page on GitHub, with its log as it runs.
+	Url string `json:"url"`
+}
+
+// CiRunsOn One `runs-on` line of a workflow.
+type CiRunsOn struct {
+	// File The workflow's file, from the repository's root.
+	File string `json:"file"`
+	// Line Its line number, from 1.
+	Line int64 `json:"line"`
+	// From Its labels as written.
+	From string `json:"from"`
+	// To Its labels in the pull request; omitted when it is left unchanged.
+	To *string `json:"to,omitempty"`
+	// Why Why it is left unchanged.
+	Why *string `json:"why,omitempty"`
+}
+
+// CiUsage The repository's GitHub Actions jobs over the last days, priced on GitHub and on Runtime.
+type CiUsage struct {
+	// Days The days read, up to today.
+	Days int64 `json:"days"`
+	// Runs The workflow runs in those days.
+	Runs int64 `json:"runs"`
+	// Read The runs whose jobs were read: the newest, when there were more than are read.
+	Read int64 `json:"read"`
+	// Minutes Minutes GitHub billed for the jobs this pull request moves (each job rounded up to a minute), counted over the runs read and scaled to every run.
+	Minutes int64 `json:"minutes"`
+	// GithubCost What those minutes cost on GitHub, at its published per-minute rates.
+	GithubCost string `json:"githubCost"`
+	// RuntimeCost What they cost on Runtime, by the second, at its per-vCPU-minute rate for each runner's size.
+	RuntimeCost string `json:"runtimeCost"`
+	// OtherMinutes Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners).
+	OtherMinutes int64 `json:"otherMinutes"`
+}
+
+// CiConnection A repository's connect: where it stands, and once done, its pull request.
+type CiConnection struct {
+	// Object Always `ci_connection`.
+	Object string `json:"object"`
+	// Repository The repository, `owner/name`.
+	Repository string `json:"repository"`
+	// Status Where it stands: `needs_card`, `needs_install` or `needs_authorization` until a person acts at `next.url`; `needs_push` until the caller's git pushes `push`; then `opened`, or `up_to_date` when nothing is left to change.
+	Status string `json:"status"`
+	// Message What it tells a person, with the links they open.
+	Message string `json:"message"`
+	// Next What a person does next, while one must.
+	Next *CiNextStep `json:"next,omitempty"`
+	// Push The change the caller's git commits and pushes, then calls again.
+	Push *CiPush `json:"push,omitempty"`
+	// PullRequest The pull request that changes the `runs-on` lines.
+	PullRequest *CiPullRequest `json:"pullRequest,omitempty"`
+	// Check Its first check, once GitHub has started one.
+	Check *CiCheck `json:"check,omitempty"`
+	// Changed Each line the pull request changes.
+	Changed []CiRunsOn `json:"changed"`
+	// Unchanged Each `runs-on` line it leaves as it is, and why.
+	Unchanged []CiRunsOn `json:"unchanged"`
+	// Usage The last 30 days of the repository's jobs, priced on GitHub and on Runtime.
+	Usage *CiUsage `json:"usage,omitempty"`
+}
+
 // CiGetQuery is what Get takes in its query.
 type CiGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -475,7 +579,7 @@ func (c *Ci) WriteFolderUpload(ctx context.Context, id string, upload string, da
 	return out, nil
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (c *Ci) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/ci/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -511,7 +615,7 @@ func (c *Ci) Rename(ctx context.Context, id string, in FileRename, opts *Request
 	return out, nil
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false.
+// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (c *Ci) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
 	if err := c.t.Do(ctx, "POST", "/v2/ci/"+url.PathEscape(id)+"/files:link", nil, in, Call{}, opts, out); err != nil {
@@ -605,6 +709,15 @@ func (c *Ci) Act(ctx context.Context, id string, in ActRequest, opts *RequestOpt
 func (c *Ci) RunCode(ctx context.Context, id string, in RunCode, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/ci/"+url.PathEscape(id)+":runCode", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Connect Runs a GitHub repository's Actions jobs on Runtime, by a pull request "Run CI on Runtime" that changes each `runs-on` line of a GitHub-hosted Linux x64 runner to the Runtime size of its vCPUs, and nothing else, so its own checks run on Runtime. Until Runtime's GitHub App is installed on the repository and connected to this organization, it answers `next`: a page a person opens, then the call is made again. Then it answers `push`, the change as a patch, which the caller's own git commits and pushes as its branch (Runtime's App never writes a workflow); called again, it opens the pull request from that branch. Asked again, it returns the same pull request while it is open. Refused for a public repository: Runtime runs Actions jobs for private repositories only.
+func (c *Ci) Connect(ctx context.Context, in CiConnect, opts *RequestOptions) (*CiConnection, error) {
+	out := new(CiConnection)
+	if err := c.t.Do(ctx, "POST", "/v2/ci:connect", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -704,7 +817,7 @@ func (g *CiMachineFiles) WriteFolderUpload(ctx context.Context, upload string, d
 	return g.c.WriteFolderUpload(ctx, g.id, upload, data, qb, opts)
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (g *CiMachineFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
@@ -733,7 +846,7 @@ func (g *CiMachineFiles) Rename(ctx context.Context, in *FileRename, opts *Reque
 	return g.c.Rename(ctx, g.id, b, opts)
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false.
+// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (g *CiMachineFiles) Link(ctx context.Context, path string, in *FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	var b FileLinkCreate
 	if in != nil {

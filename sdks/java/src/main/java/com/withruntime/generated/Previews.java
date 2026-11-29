@@ -74,7 +74,7 @@ public final class Previews {
     /** Its ID. */
     public String id;
 
-    /** Its hostname, `<port>-<sandbox hex>.<domain>`: its own calls (`/v2/previews/{name}`) take it or its ID. */
+    /** Its hostname, `&lt;port&gt;-&lt;sandbox hex&gt;.&lt;domain&gt;`: its own calls (`/v2/previews/{name}`) take it or its ID. */
     public String name;
 
     /** Always `preview`. */
@@ -95,7 +95,7 @@ public final class Previews {
     /** Where it is: `ready` once every serving host routes it. */
     public String state;
 
-    /** A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser. */
+    /** A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=&lt;token&gt;` in a browser. */
     public String token;
 
     /** When this answer's token stops working. */

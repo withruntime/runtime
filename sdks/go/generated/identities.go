@@ -10,8 +10,8 @@ import (
 	"strconv"
 )
 
-// Identity An agent or CI pipeline: who a key acts as, besides a person.
-type Identity struct {
+// IdentityInfo An agent or CI pipeline: who a key acts as, besides a person.
+type IdentityInfo struct {
 	// ID Its ID, a key's `agentId`.
 	ID string `json:"id"`
 	// Object Always `identity`.
@@ -47,14 +47,33 @@ func (q IdentityListQuery) values() url.Values {
 	return v
 }
 
+// IdentityGetQuery is what Get takes in its query.
+type IdentityGetQuery struct {
+	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+	// IfState The state the caller last read, which `wait` waits for it to leave.
+	IfState *string
+}
+
+func (q IdentityGetQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	if q.IfState != nil {
+		v.Set("ifState", *q.IfState)
+	}
+	return v
+}
+
 // Identities An agent or CI pipeline: who a key acts as besides a person, holding grants of its own.
 type Identities struct {
 	t *Transport
 }
 
 // List Lists the organization's agents and CI pipelines, by name.
-func (c *Identities) List(ctx context.Context, q IdentityListQuery, opts *RequestOptions) (*Page[Identity], error) {
-	out := new(Page[Identity])
+func (c *Identities) List(ctx context.Context, q IdentityListQuery, opts *RequestOptions) (*Page[IdentityInfo], error) {
+	out := new(Page[IdentityInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/identities", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
@@ -62,16 +81,25 @@ func (c *Identities) List(ctx context.Context, q IdentityListQuery, opts *Reques
 }
 
 // ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
-func (c *Identities) ListAll(ctx context.Context, q IdentityListQuery, opts *RequestOptions) iter.Seq2[Identity, error] {
-	return all(q.Cursor, func(cursor *string) (*Page[Identity], error) {
+func (c *Identities) ListAll(ctx context.Context, q IdentityListQuery, opts *RequestOptions) iter.Seq2[IdentityInfo, error] {
+	return all(q.Cursor, func(cursor *string) (*Page[IdentityInfo], error) {
 		q.Cursor = cursor
 		return c.List(ctx, q, opts)
 	})
 }
 
+// Get Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+func (c *Identities) Get(ctx context.Context, id string, q IdentityGetQuery, opts *RequestOptions) (*Identity, error) {
+	out := new(IdentityInfo)
+	if err := c.t.Do(ctx, "GET", "/v2/identities/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return newIdentity(c, out), nil
+}
+
 // Update Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409.
-func (c *Identities) Update(ctx context.Context, id string, in Rename, opts *RequestOptions) (*Identity, error) {
-	out := new(Identity)
+func (c *Identities) Update(ctx context.Context, id string, in Rename, opts *RequestOptions) (*IdentityInfo, error) {
+	out := new(IdentityInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/identities/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
@@ -79,10 +107,58 @@ func (c *Identities) Update(ctx context.Context, id string, in Rename, opts *Req
 }
 
 // Delete Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns 404.
-func (c *Identities) Delete(ctx context.Context, id string, opts *RequestOptions) (*Identity, error) {
-	out := new(Identity)
+func (c *Identities) Delete(ctx context.Context, id string, opts *RequestOptions) (*IdentityInfo, error) {
+	out := new(IdentityInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/identities/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// Identity is one of identities: An agent or CI pipeline: who a key acts as besides a person, holding grants of its own.
+type Identity struct {
+	c *Identities
+	// Info is what it was when last read.
+	Info *IdentityInfo
+}
+
+func newIdentity(c *Identities, info *IdentityInfo) *Identity {
+	return &Identity{c: c, Info: info}
+}
+
+// ID is its id.
+func (s *Identity) ID() string { return s.Info.ID }
+
+// Refresh Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+func (s *Identity) Refresh(ctx context.Context, q *IdentityGetQuery, opts *RequestOptions) error {
+	var qb IdentityGetQuery
+	if q != nil {
+		qb = *q
+	}
+	got, err := s.c.Get(ctx, s.Info.ID, qb, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got.Info
+	return nil
+}
+
+// Update Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409.
+func (s *Identity) Update(ctx context.Context, name string, in *Rename, opts *RequestOptions) error {
+	var b Rename
+	if in != nil {
+		b = *in
+	}
+	b.Name = name
+	got, err := s.c.Update(ctx, s.Info.ID, b, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got
+	return nil
+}
+
+// Delete Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns 404.
+func (s *Identity) Delete(ctx context.Context, opts *RequestOptions) (*IdentityInfo, error) {
+	return s.c.Delete(ctx, s.Info.ID, opts)
 }

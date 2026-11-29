@@ -23,7 +23,7 @@ public final class Agents {
 
   /** A tool's policy in an agent's sessions. */
   public static final class AgentTool {
-    /** The tool's name, as its harness names it (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of one of its MCP servers. */
+    /** The tool's name, as its harness names it (`Bash`, `WebFetch`), or `mcp:&lt;server&gt;` for every tool of one of its MCP servers. */
     public String name;
 
     /** `allow` (it runs), `ask` (it waits for an answer to its ask), or `deny` (it never runs); `allow` when omitted. Default: "allow". */
@@ -57,7 +57,7 @@ public final class Agents {
 
   /** An MCP server an agent's sessions connect to. Its credentials are a secret whose hosts name its URL's host. */
   public static final class McpServer {
-    /** Its name, unique in the agent: its tools are `mcp:<name>`. */
+    /** Its name, unique in the agent: its tools are `mcp:&lt;name&gt;`. */
     public String name;
 
     /** Its URL (Streamable HTTP). */
@@ -115,7 +115,7 @@ public final class Agents {
     /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
     public List<String> secrets;
 
-    /** Each session's vCPUs. At least 1. Default: 2. */
+    /** Each session's vCPUs. At least 2. Default: 2. */
     public Long vcpu;
 
     /** Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4. */
@@ -279,7 +279,7 @@ public final class Agents {
     /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
     public List<String> secrets;
 
-    /** Each session's vCPUs. At least 1. Default: 2. */
+    /** Each session's vCPUs. At least 2. Default: 2. */
     public Long vcpu;
 
     /** Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4. */
@@ -463,7 +463,7 @@ public final class Agents {
     /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
     public List<String> secrets;
 
-    /** Each session's vCPUs. At least 1. Default: 2. */
+    /** Each session's vCPUs. At least 2. Default: 2. */
     public Long vcpu;
 
     /** Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4. */

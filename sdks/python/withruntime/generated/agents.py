@@ -85,7 +85,7 @@ class AgentSettings:
     mcp_servers: Optional[List["McpServer"]] = None
     #: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
     secrets: Optional[List[str]] = None
-    #: Each session's vCPUs. At least 1. Default: 2.
+    #: Each session's vCPUs. At least 2. Default: 2.
     vcpu: Optional[int] = None
     #: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
     memory_gb: Optional[float] = None
@@ -162,7 +162,7 @@ class AgentCreate:
     mcp_servers: Optional[List["McpServer"]] = None
     #: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
     secrets: Optional[List[str]] = None
-    #: Each session's vCPUs. At least 1. Default: 2.
+    #: Each session's vCPUs. At least 2. Default: 2.
     vcpu: Optional[int] = None
     #: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
     memory_gb: Optional[float] = None
@@ -255,7 +255,7 @@ class AgentInfo:
     mcp_servers: Optional[List["McpServer"]] = None
     #: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
     secrets: Optional[List[str]] = None
-    #: Each session's vCPUs. At least 1. Default: 2.
+    #: Each session's vCPUs. At least 2. Default: 2.
     vcpu: Optional[int] = None
     #: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
     memory_gb: Optional[float] = None

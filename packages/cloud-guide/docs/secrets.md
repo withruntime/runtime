@@ -27,7 +27,7 @@ curl -X PUT https://api.withruntime.com/v2/secrets/OPENAI_API_KEY \
 ## Which machines get it
 
 - Scope every secret. When [`scope`](./reference/secrets#secretset) is left out, The machines that may use it; every machine of the organization when omitted. Scope a secret to the labels of the machines that need it: Machines with every label of any one of these sets. Give this or `none`.
-- A machine can narrow what it gets further at create: [`secrets`](./reference/sandboxes#sandboxcreate): The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it.
+- A machine can narrow what it gets further at create: [`secrets`](./reference/sandboxes#sandboxcreate): The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it.
 - [`PUT /v2/secrets/{name}`](./reference/secrets#set) without the value changes a stored secret's hosts, rules or scope and keeps the rest: hosts and rules only narrow, since widening needs the value.
 - [`DELETE /v2/secrets/{name}`](./reference/secrets#delete-a-secret) removes it. Machines that held its placeholder can no longer use it.
 

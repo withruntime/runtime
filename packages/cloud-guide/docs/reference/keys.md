@@ -12,6 +12,7 @@ Its states: `active`, `deleted`.
 | --- | --- | --- |
 | `GET` | `/v2/keys` | [List keys](#list-keys) |
 | `POST` | `/v2/keys` | [Create a key](#create-a-key) |
+| `POST` | `/v2/keys/{id}:assume` | [assume](#assume) |
 | `POST` | `/v2/keys/{id}:update` | [update](#update) |
 | `DELETE` | `/v2/keys/{id}` | [Delete a key](#delete-a-key) |
 
@@ -122,6 +123,54 @@ runtime keys create --name example
 { "method": "tools/call", "params": { "name": "runtime_keys_create", "arguments": { "name": "example" } } }
 ```
 
+## `assume`
+
+`POST /v2/keys/{id}:assume`
+
+Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.
+
+Its action, for a key's grant: `keys:assume`.
+
+Path: `id`.
+
+Returns a [KeyCreated](#keycreated).
+
+Examples:
+
+```bash title="curl"
+curl -X POST "https://api.withruntime.com/v2/keys/KEY_ID:assume" \
+  -H "Authorization: Bearer $RUNTIME_API_KEY"
+```
+
+```ts title="TypeScript"
+import { Runtime } from "withruntime";
+
+const runtime = new Runtime(); // RUNTIME_API_KEY from the environment
+const result = await runtime.keys.assume("KEY_ID");
+```
+
+```python title="Python"
+from withruntime import Runtime
+
+runtime = Runtime()  # RUNTIME_API_KEY from the environment
+result = runtime.keys.assume("KEY_ID")
+```
+
+```ruby title="Ruby"
+require "withruntime"
+
+runtime = Withruntime::Runtime.new # RUNTIME_API_KEY from the environment
+result = runtime.keys.assume("KEY_ID")
+```
+
+```bash title="CLI"
+runtime keys assume KEY_ID
+```
+
+```json title="MCP"
+{ "method": "tools/call", "params": { "name": "runtime_keys_assume", "arguments": { "id": "KEY_ID" } } }
+```
+
 ## `update`
 
 `POST /v2/keys/{id}:update`
@@ -226,6 +275,18 @@ runtime keys delete KEY_ID
 
 ## Objects
 
+### KeyGitHubTrust
+
+The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repository` | string | No | The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change. |
+| `repositoryId` | integer | Yes | GitHub's number for the repository, which a rename keeps. |
+| `ownerId` | integer | Yes | GitHub's number for the account that owns it. |
+| `workflow` | string | No | The workflow a job must run, as its path in the repository; any when omitted. |
+| `ref` | string | No | The ref a job must run on; any when omitted. |
+
 ### Key
 
 An API key, without its secret.
@@ -247,6 +308,7 @@ An API key, without its secret.
 | `spendCapWindowSeconds` | integer | No | The rolling window spendCap counts over, in seconds. |
 | `spent` | string (US dollars, decimal) | No | What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: its machines' and those of every key made with it. Listed and updated keys only. |
 | `deletedAt` | string (RFC 3339) | No | When it was revoked: a delete's answer, its state `deleted`. |
+| `github` | [KeyGitHubTrust](#keygithubtrust) | No | The GitHub Actions jobs that may assume it: such a key has no secret. |
 
 ### KeyAuthorization
 
@@ -258,6 +320,16 @@ An OAuth client's request for a key, as `/v2/oauth/authorize` received it.
 | `redirectUri` | string | Yes | Where the client is sent back: one of its redirect URIs. |
 | `codeChallenge` | string | Yes | Its S256 `code_challenge`. |
 | `state` | string | No | Its `state`, sent back unchanged. |
+
+### KeyGitHub
+
+The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repository` | string | Yes | The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does. |
+| `workflow` | string | No | The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted. |
+| `ref` | string | No | The ref a job must run on (`refs/heads/main`); any when omitted. |
 
 ### KeyCreate
 
@@ -275,6 +347,7 @@ A key to make.
 | `spendCapWindowSeconds` | integer | No | The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000. |
 | `userCode` | string | No | The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer. |
 | `authorization` | [KeyAuthorization](#keyauthorization) | No | An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer. |
+| `github` | [KeyGitHub](#keygithub) | No | The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's. |
 
 ### KeyCreated
 
@@ -297,6 +370,7 @@ A key just made, with its secret: shown this once, never again.
 | `spendCapWindowSeconds` | integer | No | The rolling window spendCap counts over, in seconds. |
 | `spent` | string (US dollars, decimal) | No | What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: its machines' and those of every key made with it. Listed and updated keys only. |
 | `deletedAt` | string (RFC 3339) | No | When it was revoked: a delete's answer, its state `deleted`. |
+| `github` | [KeyGitHubTrust](#keygithubtrust) | No | The GitHub Actions jobs that may assume it: such a key has no secret. |
 | `secret` | string | No | The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects. |
 | `redirectTo` | string | No | For an OAuth client's key: where to send the person, with the code the client exchanges for it. |
 

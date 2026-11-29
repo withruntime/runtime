@@ -13,9 +13,13 @@
    the server as failed and nothing said what to do. */
 
 import { createInterface } from "node:readline";
+import { SILENT_MS, Silence } from "../generated/runtime.js";
 import { type LoginOptions, login, savedKey } from "./login.js";
 
 const CONNECT = "runtime_connect";
+
+/** The server's tool that calls another by its name (`params.arguments.name`), with that tool's own arguments. */
+const CALL_TOOL = "runtime_call_tool";
 
 const NOT_CONNECTED =
   "Runtime is not connected on this computer. Call runtime_connect to sign in: it returns a link and a code for the person you work for to approve in a browser, and Runtime's tools are listed once they have. With RUNTIME_API_KEY set, or after `npx withruntime login`, the server starts connected.";
@@ -31,16 +35,23 @@ const connectTool = {
 /** How long a call of runtime_connect after the first waits for the approval. */
 const WAIT_MS = 45_000;
 
-type Message = { id?: unknown; method?: unknown; params?: { name?: unknown; protocolVersion?: unknown } };
+type Message = { id?: unknown; method?: unknown; params?: { name?: unknown; protocolVersion?: unknown; arguments?: unknown } };
 
-/** The bridge: `handle` takes one line a client sent, and each answer goes to `write`. */
+type Args = { name?: unknown; arguments?: unknown; idempotencyKey?: unknown } | undefined;
+
+/** The bridge: `handle` takes one line a client sent, and each answer goes to `write`. Each line's request to the API
+ * waits at most `silentMs` for each byte of its answer ([`Silence`]): a connection silent longer is dropped, and the
+ * request sent once more on a new one when sending it again is safe ([`resendable`]); else its error names the wait. */
 export function bridge(
   baseUrl: string,
   write: (m: unknown) => void,
   fetcher: typeof fetch = fetch,
   connect: LoginOptions = {},
+  silentMs: number = SILENT_MS,
 ): (line: string) => Promise<void> {
   const env = connect.env ?? process.env;
+  /** The tools the server says only read (`readOnlyHint`), from the lists and searches it answered. */
+  const reads = new Set<string>();
   let key = env["RUNTIME_API_KEY"] || undefined;
   let pending: { link: string; code: string; done: Promise<string> } | undefined;
 
@@ -50,6 +61,8 @@ export function bridge(
       const said: string[] = [];
       const done = login(baseUrl, {
         fetch: fetcher,
+        // The wait for an approval never holds the process: a client that closes the server's input ends it.
+        sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms).unref()),
         ...connect,
         env,
         tty: () => false,
@@ -131,17 +144,8 @@ export function bridge(
       return;
     }
     try {
-      const res = await fetcher(`${baseUrl}/mcp`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          authorization: `Bearer ${key}`,
-        },
-        body: line,
-      });
+      const { res, body } = await post(line, m);
       if (res.status === 202) return;
-      const body = await res.text();
       let parsed: unknown;
       try {
         parsed = JSON.parse(body);
@@ -150,6 +154,7 @@ export function bridge(
         return;
       }
       if (res.ok) {
+        learn(m, parsed);
         write(parsed);
         return;
       }
@@ -162,6 +167,62 @@ export function bridge(
       write({ jsonrpc: "2.0", id, error: { code: -32603, message: `The API did not answer: ${(e as Error).message}` } });
     }
   };
+
+  /** `line` sent to the API's MCP endpoint, and its answer read whole, each attempt under its own [`Silence`]. A
+   * connection that failed or went silent is dropped, and the request sent once more, on a new connection, only when
+   * a second copy cannot run it twice. */
+  async function post(line: string, m: Message): Promise<{ res: Response; body: string }> {
+    for (let attempt = 0; ; attempt++) {
+      const quiet = new Silence(silentMs);
+      try {
+        const res = await quiet.within(
+          fetcher(`${baseUrl}/mcp`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+              authorization: `Bearer ${key}`,
+            },
+            body: line,
+            signal: quiet.signal,
+          }),
+        );
+        return { res, body: new TextDecoder().decode(await quiet.read(res)) };
+      } catch (e) {
+        const again = attempt === 0 && resendable(m);
+        process.stderr.write(`runtime mcp: ${typeof m.method === "string" ? m.method : "a message"} failed${again ? ", sent once more on a new connection" : ""}: ${(e as Error).message}\n`);
+        if (again) continue;
+        if (!quiet.silent) throw e;
+        throw new Error(
+          `${(e as Error).message} The call was not sent again, as it may have run: check its effect before calling it again, or call it with an idempotencyKey, which runs it at most once however often it is sent.`,
+        );
+      } finally {
+        quiet.done();
+      }
+    }
+  }
+
+  /** Whether `m` may be sent twice: a message that only reads (any but a tool's call), a call of a tool the server
+   * said only reads, or one under an idempotencyKey, which the server runs at most once. */
+  function resendable(m: Message): boolean {
+    if (m.method !== "tools/call") return true;
+    let name = m.params?.name;
+    let args = m.params?.arguments as Args;
+    if (name === CALL_TOOL) {
+      name = args?.name;
+      args = args?.arguments as Args;
+    }
+    return typeof args?.idempotencyKey === "string" || (typeof name === "string" && reads.has(name));
+  }
+
+  /** The read-only tools in `answer`, the server's to `m`: its list (`tools/list`), or a search's (`structuredContent`). */
+  function learn(m: Message, answer: unknown) {
+    const result = (answer as { result?: { tools?: unknown; structuredContent?: { tools?: unknown } } }).result;
+    const tools = m.method === "tools/list" ? result?.tools : result?.structuredContent?.tools;
+    if (!Array.isArray(tools)) return;
+    for (const t of tools as { name?: unknown; annotations?: { readOnlyHint?: unknown } }[])
+      if (typeof t?.name === "string" && t.annotations?.readOnlyHint === true) reads.add(t.name);
+  }
 }
 
 export async function serveMcp(baseUrl: string, fetcher: typeof fetch = fetch): Promise<number> {

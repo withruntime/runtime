@@ -126,9 +126,40 @@ public final class Identities {
     }
   }
 
+  /** What get takes in its query. */
+  public static final class IdentityGetQuery {
+    /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    public Double wait;
+
+    /** The state the caller last read, which `wait` waits for it to leave. */
+    public String ifState;
+
+    public IdentityGetQuery wait(Double v) {
+      this.wait = v;
+      return this;
+    }
+
+    public IdentityGetQuery ifState(String v) {
+      this.ifState = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (wait != null) q.put("wait", String.valueOf(wait));
+      if (ifState != null) q.put("ifState", String.valueOf(ifState));
+      return q;
+    }
+  }
+
   /** Lists the organization's agents and CI pipelines, by name. */
   public Page<Identity> list(IdentityListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/identities", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Identity::of);
+  }
+
+  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  public Identity get(String id, IdentityGetQuery query, Transport.RequestOptions opts) {
+    return Identity.of(t.request("GET", "/v2/identities/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409. */

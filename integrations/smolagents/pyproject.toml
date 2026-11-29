@@ -35,7 +35,7 @@ runtime = "smolagents_withruntime:RuntimeExecutor"
 
 [project.urls]
 Homepage = "https://withruntime.com"
-Documentation = "https://withruntime.com/learn/integrations/smolagents"
+Documentation = "https://withruntime.com/integrations/smolagents"
 Repository = "https://github.com/withruntime/runtime/tree/main/integrations/smolagents"
 
 [tool.hatch.build.targets.wheel]

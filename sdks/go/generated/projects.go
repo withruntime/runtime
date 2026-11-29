@@ -24,8 +24,8 @@ type ProjectLimits struct {
 	NewMachinesPerSecond *int64 `json:"newMachinesPerSecond,omitempty"`
 }
 
-// Project A project: where machines, storage, addresses and keys sit.
-type Project struct {
+// ProjectInfo A project: where machines, storage, addresses and keys sit.
+type ProjectInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
 	// Object Always `project`.
@@ -83,14 +83,33 @@ func (q ProjectListQuery) values() url.Values {
 	return v
 }
 
+// ProjectGetQuery is what Get takes in its query.
+type ProjectGetQuery struct {
+	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+	// IfState The state the caller last read, which `wait` waits for it to leave.
+	IfState *string
+}
+
+func (q ProjectGetQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	if q.IfState != nil {
+		v.Set("ifState", *q.IfState)
+	}
+	return v
+}
+
 // Projects A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
 type Projects struct {
 	t *Transport
 }
 
 // List Lists the organization's projects, the default first, then by name.
-func (c *Projects) List(ctx context.Context, q ProjectListQuery, opts *RequestOptions) (*Page[Project], error) {
-	out := new(Page[Project])
+func (c *Projects) List(ctx context.Context, q ProjectListQuery, opts *RequestOptions) (*Page[ProjectInfo], error) {
+	out := new(Page[ProjectInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/projects", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
@@ -98,25 +117,34 @@ func (c *Projects) List(ctx context.Context, q ProjectListQuery, opts *RequestOp
 }
 
 // ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
-func (c *Projects) ListAll(ctx context.Context, q ProjectListQuery, opts *RequestOptions) iter.Seq2[Project, error] {
-	return all(q.Cursor, func(cursor *string) (*Page[Project], error) {
+func (c *Projects) ListAll(ctx context.Context, q ProjectListQuery, opts *RequestOptions) iter.Seq2[ProjectInfo, error] {
+	return all(q.Cursor, func(cursor *string) (*Page[ProjectInfo], error) {
 		q.Cursor = cursor
 		return c.List(ctx, q, opts)
 	})
 }
 
+// Get Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+func (c *Projects) Get(ctx context.Context, id string, q ProjectGetQuery, opts *RequestOptions) (*Project, error) {
+	out := new(ProjectInfo)
+	if err := c.t.Do(ctx, "GET", "/v2/projects/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return newProject(c, out), nil
+}
+
 // Create Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one.
 func (c *Projects) Create(ctx context.Context, in ProjectCreate, opts *RequestOptions) (*Project, error) {
-	out := new(Project)
+	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/projects", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return newProject(c, out), nil
 }
 
 // Limits Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's.
-func (c *Projects) Limits(ctx context.Context, id string, in ProjectLimitsSet, opts *RequestOptions) (*Project, error) {
-	out := new(Project)
+func (c *Projects) Limits(ctx context.Context, id string, in ProjectLimitsSet, opts *RequestOptions) (*ProjectInfo, error) {
+	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/projects/"+url.PathEscape(id)+":limits", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
@@ -124,8 +152,8 @@ func (c *Projects) Limits(ctx context.Context, id string, in ProjectLimitsSet, o
 }
 
 // Update Renames a project; what is in it stays as it is. A name another project has returns 409.
-func (c *Projects) Update(ctx context.Context, id string, in Rename, opts *RequestOptions) (*Project, error) {
-	out := new(Project)
+func (c *Projects) Update(ctx context.Context, id string, in Rename, opts *RequestOptions) (*ProjectInfo, error) {
+	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/projects/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
@@ -133,10 +161,73 @@ func (c *Projects) Update(ctx context.Context, id string, in Rename, opts *Reque
 }
 
 // Delete Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns 404.
-func (c *Projects) Delete(ctx context.Context, id string, opts *RequestOptions) (*Project, error) {
-	out := new(Project)
+func (c *Projects) Delete(ctx context.Context, id string, opts *RequestOptions) (*ProjectInfo, error) {
+	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/projects/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// Project is one of projects: A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+type Project struct {
+	c *Projects
+	// Info is what it was when last read.
+	Info *ProjectInfo
+}
+
+func newProject(c *Projects, info *ProjectInfo) *Project {
+	return &Project{c: c, Info: info}
+}
+
+// ID is its id.
+func (s *Project) ID() string { return s.Info.ID }
+
+// Refresh Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+func (s *Project) Refresh(ctx context.Context, q *ProjectGetQuery, opts *RequestOptions) error {
+	var qb ProjectGetQuery
+	if q != nil {
+		qb = *q
+	}
+	got, err := s.c.Get(ctx, s.Info.ID, qb, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got.Info
+	return nil
+}
+
+// Limits Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's.
+func (s *Project) Limits(ctx context.Context, limits ProjectLimits, in *ProjectLimitsSet, opts *RequestOptions) error {
+	var b ProjectLimitsSet
+	if in != nil {
+		b = *in
+	}
+	b.Limits = limits
+	got, err := s.c.Limits(ctx, s.Info.ID, b, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got
+	return nil
+}
+
+// Update Renames a project; what is in it stays as it is. A name another project has returns 409.
+func (s *Project) Update(ctx context.Context, name string, in *Rename, opts *RequestOptions) error {
+	var b Rename
+	if in != nil {
+		b = *in
+	}
+	b.Name = name
+	got, err := s.c.Update(ctx, s.Info.ID, b, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got
+	return nil
+}
+
+// Delete Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns 404.
+func (s *Project) Delete(ctx context.Context, opts *RequestOptions) (*ProjectInfo, error) {
+	return s.c.Delete(ctx, s.Info.ID, opts)
 }

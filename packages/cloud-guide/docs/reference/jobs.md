@@ -456,7 +456,7 @@ A command a machine runs once it starts: when it ends, the machine stops.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cmd` | string (run by `bash -lc`) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell. |
+| `cmd` | string (run by `bash -lc`, or `sh -lc` in an image without bash) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. |
 | `cwd` | string | No | The directory it runs in; the user's home when omitted. |
 | `env` | object of strings | No | Environment variables to add. |
 | `timeoutSeconds` | number | No | Seconds it may run before it is stopped (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0. |
@@ -498,7 +498,7 @@ A job's settings: what each of its runs is made with.
 | `run` | [SandboxRun](#sandboxrun) | No | The command each run runs; the run ends when it ends. |
 | `retry` | [JobRetry](#jobretry) | No | How a failed run is run again; never when omitted. |
 | `secrets` | [JobSecrets](#jobsecrets) | No | Which of its org's secrets each run gets; every one whose scope admits it when omitted. |
-| `vcpu` | integer | No | Each run's vCPUs; a job's default (1) when omitted. At least 1. |
+| `vcpu` | integer | No | Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. |
 | `memoryGB` | number | No | Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1. |
 | `diskGB` | number | No | Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1. |
 | `image` | string | No | The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. |
@@ -516,7 +516,7 @@ A job to create: its schedule and run are required.
 | `run` | [SandboxRun](#sandboxrun) | No | The command each run runs; the run ends when it ends. |
 | `retry` | [JobRetry](#jobretry) | No | How a failed run is run again; never when omitted. |
 | `secrets` | [JobSecrets](#jobsecrets) | No | Which of its org's secrets each run gets; every one whose scope admits it when omitted. |
-| `vcpu` | integer | No | Each run's vCPUs; a job's default (1) when omitted. At least 1. |
+| `vcpu` | integer | No | Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. |
 | `memoryGB` | number | No | Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1. |
 | `diskGB` | number | No | Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1. |
 | `image` | string | No | The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. |
@@ -548,7 +548,7 @@ A job.
 | `run` | [SandboxRun](#sandboxrun) | No | The command each run runs; the run ends when it ends. |
 | `retry` | [JobRetry](#jobretry) | No | How a failed run is run again; never when omitted. |
 | `secrets` | [JobSecrets](#jobsecrets) | No | Which of its org's secrets each run gets; every one whose scope admits it when omitted. |
-| `vcpu` | integer | No | Each run's vCPUs; a job's default (1) when omitted. At least 1. |
+| `vcpu` | integer | No | Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. |
 | `memoryGB` | number | No | Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1. |
 | `diskGB` | number | No | Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1. |
 | `image` | string | No | The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. |

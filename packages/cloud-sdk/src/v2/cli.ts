@@ -3,15 +3,24 @@
    argv into a verb's arguments, printing its answer, and the primitives a
    composition of verbs cannot be (standard input and output, a key from
    the environment or from `runtime login`, the stdio MCP bridge) are all
-   it does. */
+   it does. Three rules hold for every command: one run with no key logs
+   this computer in first; a `repository` it needs and is not given is
+   this folder's GitHub repository (its `origin`); and an answer with a
+   `next` (a page a person opens) is followed: the page opened, the same
+   call made again until no person is waited on; one with a `push` (a
+   change to a repository) is committed and pushed with this computer's
+   own git, then the call is made again. */
 
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Runtime } from "../generated/index.js";
 import { Transport, callRoute, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
-import { login, logout, savedKey } from "./login.js";
+import { login, logout, openBrowser, savedKey, sitePage } from "./login.js";
 import { serveMachinesApi } from "./shims/fly.js";
 
 /** This package's version, from its package.json. */
@@ -200,6 +209,11 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
     const given = args[field] as unknown[];
     if (given.length === 1) args[field] = given[0];
   }
+  // A command whose path names nothing takes its one required field bare (`runtime ci connect acme/api`).
+  const sole = c.flags.filter((f) => f.required && !f.secret && !f.command);
+  if (c.args.length === 0 && positional.length === 1 && sole.length === 1 && args[sole[0]!.field] === undefined) {
+    args[sole[0]!.field] = value(sole[0]!, positional.pop()!);
+  }
   if (positional.length > c.args.length) {
     // A shortcut's command after its flags, without `--`.
     const command = c.flags.find((f) => f.command);
@@ -216,10 +230,148 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
     });
   }
   for (const n of c.args) if (args[n] === undefined) throw new Error(`${c.name} needs <${n}>.`);
+  if (args["repository"] === undefined && c.flags.some((f) => f.field === "repository" && f.type === "string")) {
+    const here = gitHubRepository();
+    if (here) args["repository"] = here;
+  }
   for (const f of c.flags)
     if (f.required && !f.secret && args[f.field] === undefined)
       throw new Error(`${c.name} needs --${f.flag}.`);
   return args;
+}
+
+/** This folder's GitHub repository, `owner/name`, from its git remote `origin`; none outside one. */
+export function gitHubRepository(
+  remote: () => string = () =>
+    execFileSync("git", ["remote", "get-url", "origin"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }),
+): string | undefined {
+  let url: string;
+  try {
+    url = remote().trim();
+  } catch {
+    return undefined;
+  }
+  const m =
+    /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(
+      url,
+    );
+  return m ? `${m[1]}/${m[2]}` : undefined;
+}
+
+/** A change an answer asks this computer's git to commit and push, as its own: on `commit`, as `branch`. */
+type Push = { branch: string; base: string; commit: string; message: string; patch: string };
+
+function pushOf(answer: unknown): { repository: string; push: Push } | undefined {
+  const a = answer as { repository?: unknown; push?: Partial<Push> } | null | undefined;
+  const p = a?.push;
+  return p && typeof a.repository === "string" && typeof p.branch === "string" && typeof p.commit === "string" && typeof p.patch === "string"
+    ? { repository: a.repository, push: { branch: p.branch, base: p.base ?? "", commit: p.commit, message: p.message ?? "", patch: p.patch } }
+    : undefined;
+}
+
+/** `push` committed and pushed to GitHub's `repository` with this computer's own git and its own credentials: in this
+ * folder's clone when its `origin` is that repository, else in a bare copy made for it. The patch is applied to a
+ * temporary index on `push.commit`, so the folder's working tree, index and branch are left as they are. */
+export function pushChange(
+  repository: string,
+  push: Push,
+  o: { git?: (args: string[], env?: Record<string, string>, input?: string) => string; here?: () => string | undefined; say?: (line: string) => void } = {},
+): void {
+  const say = o.say ?? ((line: string) => process.stderr.write(`${line}\n`));
+  const tmp = mkdtempSync(join(tmpdir(), "runtime-push-"));
+  const run =
+    o.git ??
+    ((args: string[], env?: Record<string, string>, input?: string) =>
+      execFileSync("git", args, { encoding: "utf8", env: { ...process.env, ...env }, input, stdio: ["pipe", "pipe", "pipe"] }));
+  try {
+    const own = (o.here ?? gitHubRepository)()?.toLowerCase() === repository.toLowerCase();
+    const at = own ? [] : ["-C", join(tmp, "repo.git")];
+    const remote = own ? "origin" : `https://github.com/${repository}.git`;
+    if (!own) run(["init", "-q", "--bare", join(tmp, "repo.git")]);
+    say(`Pushing the runs-on change to ${repository} as the branch ${push.branch}, with this computer's git...`);
+    run([...at, "fetch", "-q", "--no-tags", ...(own ? [] : ["--depth", "1", "--filter=blob:none"]), remote, push.commit]);
+    const index = { GIT_INDEX_FILE: join(tmp, "index") };
+    run([...at, "read-tree", push.commit], index);
+    run([...at, "apply", "--cached", "-"], index, push.patch);
+    const tree = run([...at, "write-tree"], index).trim();
+    // A computer whose git names no one commits as Runtime's change.
+    let who: string[] = [];
+    try {
+      run([...at, "config", "user.email"]);
+    } catch {
+      who = ["-c", "user.name=Runtime", "-c", "user.email=noreply@withruntime.com"];
+    }
+    const commit = run([...who, ...at, "commit-tree", tree, "-p", push.commit, "-m", push.message]).trim();
+    run([...at, "push", "-q", remote, `+${commit}:refs/heads/${push.branch}`]);
+  } catch (e) {
+    const stderr = (e as { stderr?: unknown }).stderr;
+    const why = (typeof stderr === "string" || stderr instanceof Uint8Array ? String(stderr) : (e as Error).message).trim();
+    const scope = /workflow` scope|without `workflows?` permission/i.test(why)
+      ? " This computer's GitHub credentials cannot change workflow files: run `gh auth refresh -s workflow`, or push over SSH, then run this again."
+      : "";
+    throw new Error(`git could not push the change to ${repository}: ${why.split("\n").slice(-3).join(" ")}${scope}`);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** An answer that waits on a person: the page they open, what it asks, and when to call again. */
+type Next = { url: string; message: string; againSeconds: number };
+
+function nextOf(answer: unknown): Next | undefined {
+  const n = (answer as { next?: Partial<Next> } | null | undefined)?.next;
+  return n && typeof n.url === "string" && typeof n.message === "string"
+    ? { url: n.url, message: n.message, againSeconds: Math.max(1, Number(n.againSeconds) || 3) }
+    : undefined;
+}
+
+/** `call` made again until its answer waits on no person ([`Next`]): each new step's page told once and opened in
+ * this computer's browser when it is the API's own site's ([`sitePage`]), for at most `most` milliseconds. */
+export async function follow(
+  call: () => Promise<unknown>,
+  baseUrl: string,
+  o: {
+    say?: (line: string) => void;
+    open?: (url: string) => void;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
+    most?: number;
+    push?: (repository: string, push: Push) => void;
+  } = {},
+): Promise<unknown> {
+  const say = o.say ?? ((line: string) => process.stderr.write(`${line}\n`));
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = o.now ?? Date.now;
+  const until = now() + (o.most ?? 30 * 60_000);
+  let told: string | undefined;
+  let answer = await call();
+  let pushed = false;
+  for (;;) {
+    // A change to push is pushed once, then the call is made again; asked for twice, the API is not taking it.
+    const asked = pushOf(answer);
+    if (asked) {
+      if (pushed) throw new Error(`the branch ${asked.push.branch} was pushed, and the API still asks for it.`);
+      pushed = true;
+      (o.push ?? ((r, p) => pushChange(r, p, { say })))(asked.repository, asked.push);
+      answer = await call();
+      continue;
+    }
+    const next = nextOf(answer);
+    if (!next) return answer;
+    if (next.message !== told) {
+      told = next.message;
+      say(`${next.message}\n  ${next.url}`);
+      const page = sitePage(next.url, baseUrl);
+      if (page) (o.open ?? openBrowser)(page);
+      say("Waiting...");
+    }
+    if (now() >= until) throw new Error(`still waiting after 30 minutes: ${next.message} ${next.url}`);
+    await sleep(next.againSeconds * 1000);
+    answer = await call();
+  }
 }
 
 /** A shortcut's steps in order, each verb by its route; a failed step ends
@@ -289,6 +441,10 @@ function print(answer: unknown): number {
     process.stderr.write(r.stderr);
     return typeof r.exitCode === "number" ? r.exitCode : 124;
   }
+  // An object's sentence for a person goes to them; the object itself to standard output.
+  const said = answer as { object?: unknown; message?: unknown } | null | undefined;
+  if (said && typeof said.object === "string" && typeof said.message === "string")
+    process.stderr.write(`${said.message}\n`);
   if (answer !== undefined) process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
   return 0;
 }
@@ -390,15 +546,28 @@ export async function main(argv: string[]): Promise<number> {
     process.stdout.write(`${help(c)}\n`);
     return 0;
   }
-  const t = new Transport({ baseUrl });
   const routes = routesOf(doc);
+  const keyed = Boolean(process.env["RUNTIME_API_KEY"]);
   try {
     const args = parse(c, rest);
     if (c.stdin) args["data"] = new Uint8Array(readFileSync(0));
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
-    const answer = c.shortcut
-      ? await shortcut(t, routes, c, args)
-      : await callRoute(t, routes[c.name]!, args);
+    const once = () => {
+      const t = new Transport({ baseUrl });
+      return c.shortcut ? shortcut(t, routes, c, args) : callRoute(t, routes[c.name]!, args);
+    };
+    let answer: unknown;
+    try {
+      answer = await follow(once, baseUrl);
+    } catch (e) {
+      // No key on this computer: it logs in as `runtime login` does, and the command goes on.
+      if (keyed || (e as { status?: unknown }).status !== 401) throw e;
+      if ((await login(baseUrl)) !== 0) return 1;
+      const key = savedKey(baseUrl);
+      if (!key) return 1;
+      process.env["RUNTIME_API_KEY"] = key;
+      answer = await follow(once, baseUrl);
+    }
     return print(answer);
   } catch (e) {
     const err = e as { code?: string; message?: string; requestId?: string };

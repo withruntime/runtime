@@ -23,6 +23,9 @@ public final class Ports {
     /** The port inside the machine, 1 to 65535. */
     public Long port;
 
+    /** `tcp`, the only one a public port carries: any other is refused, never made as TCP. */
+    public String protocol;
+
     public PortCreate sandboxId(String v) {
       this.sandboxId = v;
       return this;
@@ -33,11 +36,17 @@ public final class Ports {
       return this;
     }
 
+    public PortCreate protocol(String v) {
+      this.protocol = v;
+      return this;
+    }
+
     static PortCreate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       PortCreate o = new PortCreate();
       o.sandboxId = KitJson.asString(m.get("sandboxId"));
       o.port = KitJson.asLong(m.get("port"));
+      o.protocol = KitJson.asString(m.get("protocol"));
       return o;
     }
 
@@ -45,6 +54,7 @@ public final class Ports {
       Map<String, Object> m = new LinkedHashMap<>();
       if (sandboxId != null) m.put("sandboxId", sandboxId);
       if (port != null) m.put("port", port);
+      if (protocol != null) m.put("protocol", protocol);
       return m;
     }
   }

@@ -1177,7 +1177,7 @@ runtime apps write-folder-upload APP_ID UPLOAD_ID < hello.txt
 
 `POST /v2/apps/{id}/files/archive/uploads/{upload}:commit`
 
-Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. A front that restarts meanwhile returns 503 `run_goes_on`; sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 
 Its action, for a key's grant: `apps:write`.
 
@@ -1377,7 +1377,7 @@ runtime apps rename APP_ID --from example --to example
 
 `POST /v2/apps/{id}/files:link`
 
-Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its app. A paused app is woken for it unless wake is false.
+Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its app. A paused app is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 
 Its action, for a key's grant: `apps:read`.
 
@@ -1951,7 +1951,7 @@ A command a machine starts at every fresh boot.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cmd` | string (run by `bash -lc`) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell. |
+| `cmd` | string (run by `bash -lc`, or `sh -lc` in an image without bash) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. |
 | `cwd` | string | No | The directory it runs in; the user's home when omitted. |
 | `env` | object of strings | No | Environment variables to add. |
 | `readyPort` | integer | No | A port it listens on once ready: a create answers once something listens there. At least 1. At most 65535. |
@@ -1973,7 +1973,7 @@ A command a machine runs once it starts: when it ends, the machine stops.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cmd` | string (run by `bash -lc`) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc`, or the program and its arguments as a list, run without a shell. |
+| `cmd` | string (run by `bash -lc`, or `sh -lc` in an image without bash) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. |
 | `cwd` | string | No | The directory it runs in; the user's home when omitted. |
 | `env` | object of strings | No | Environment variables to add. |
 | `timeoutSeconds` | number | No | Seconds it may run before it is stopped (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0. |
@@ -1993,11 +1993,11 @@ A machine's settings: what a create sets on it.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `vcpu` | integer | No | Its vCPUs; its product's default when omitted. At least 1. |
+| `vcpu` | integer | No | Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. |
 | `memoryGB` | number | No | Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. |
 | `diskGB` | number | No | Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger. At least 1. |
 | `image` | string | No | The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. |
-| `secrets` | list of string | No | The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. |
+| `secrets` | list of string | No | The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. |
 | `start` | [MachineStart](#machinestart) | No | The command it starts at every fresh boot and keeps running, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Its image's when omitted. |
 | `user` | one of `runtime`, `root` | No | Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. |
 
@@ -2007,11 +2007,11 @@ A machine to create.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `vcpu` | integer | No | Its vCPUs; its product's default when omitted. At least 1. |
+| `vcpu` | integer | No | Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. |
 | `memoryGB` | number | No | Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. |
 | `diskGB` | number | No | Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger. At least 1. |
 | `image` | string | No | The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. |
-| `secrets` | list of string | No | The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. |
+| `secrets` | list of string | No | The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. |
 | `start` | [MachineStart](#machinestart) | No | The command it starts at every fresh boot and keeps running, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Its image's when omitted. |
 | `user` | one of `runtime`, `root` | No | Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. |
 | `volumes` | list of [VolumeMount](#volumemount) | No | Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. |
@@ -2027,6 +2027,7 @@ A machine to create.
 | `env` | object of strings | No | Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them. |
 | `autoWake` | boolean | No | Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 sandbox_paused and it stays paused until its own `:resume`. A fork's copies keep it. |
 | `deleteAfterSeconds` | integer | No | Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy, snapshot or image made from it sets its own. At least 0. At most 315360000. |
+| `files` | object of strings | No | Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. |
 | `deleteProtection` | boolean | No | Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. |
 
 ### MachineReady
@@ -2044,11 +2045,11 @@ A machine.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `vcpu` | integer | No | Its vCPUs; its product's default when omitted. At least 1. |
+| `vcpu` | integer | No | Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. |
 | `memoryGB` | number | No | Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. |
 | `diskGB` | number | No | Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger. At least 1. |
 | `image` | string | No | The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. |
-| `secrets` | list of string | No | The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Fixed for its life: a fork or a copy of a snapshot keeps it. At most 64 items. |
+| `secrets` | list of string | No | The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it. At most 64 items. |
 | `start` | [MachineStart](#machinestart) | No | The command it starts at every fresh boot and keeps running, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Its image's when omitted. |
 | `user` | one of `runtime`, `root` | No | Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. |
 | `id` | string | Yes | Its ID. |
@@ -2066,6 +2067,7 @@ A machine.
 | `endedAt` | string (RFC 3339) | No | When its run ended. |
 | `pausedAt` | string (RFC 3339) | No | When its pause began (or its run ended), while it is paused. |
 | `ready` | [MachineReady](#machineready) | No | A create's answer alone, for a start with a ready check: how its wait went. |
+| `url` | string | No | For a machine that serves a port of its own (an app, a site or a function on 8080, a container on its image's, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, answered by its create, get and update, none for a key that may not share its ports. It works for 10 minutes; a browser that opens it is given a cookie for that address for a day and sent on to the address without it, so no history keeps a link that still opens it. Another port is shared with previews.create. |
 | `deleteAt` | string (RFC 3339) | No | When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. |
 | `deleteProtection` | boolean | No | Whether its delete is refused (409 `delete_protected`) until an update turns this off. |
 
@@ -2084,7 +2086,7 @@ A command to run: to its end, or started and answered at once (`wait: false`).
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cmd` | string (run by `bash -lc`) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc` (`"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). |
+| `cmd` | string (run by `bash -lc`, or `sh -lc` in an image without bash) or list of strings (the program and its arguments) | Yes | The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). |
 | `cwd` | string | No | The directory it runs in; the user's home when omitted. |
 | `env` | object of strings | No | Environment variables to add. |
 | `stdin` | string (base64) | No | Bytes sent to its standard input. |
@@ -2472,7 +2474,7 @@ Copies of a machine to make, as it is now.
 | `secrets` | list of string | No | The secrets each copy gets, by name: only these, never one its source may not use; its source's when omitted. At most 64 items. |
 | `maxCost` | string (US dollars, decimal) | No | The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses, as a create's maxCost. When omitted, the least of its key's caps and its source's maxCost. |
 | `idlePauseSeconds` | integer | No | Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 300 for a sandbox. At least 0. At most 86400. |
-| `vcpu` | integer | No | The vCPUs each copy may use, at most its source's; its source's when omitted. A copy keeps its source's vCPUs online and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 1. |
+| `vcpu` | integer | No | The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 2. |
 | `deleteAfterSeconds` | integer | No | Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000. |
 | `deleteProtection` | boolean | No | Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's. |
 
@@ -2530,7 +2532,7 @@ A change to a machine's settings: each field left out stays as it is.
 | `name` | string | No | Its name, unique in its project. |
 | `labels` | labels (keys under `runtime.` are Runtime's) | No | Its labels, in place of its own; those under `runtime.` are kept. |
 | `idlePauseSeconds` | integer | No | Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means no call or command running, no traffic, almost no CPU, and no outbound connection it opened still open. |
-| `vcpu` | integer | No | Its vCPUs, grown while it runs; a running machine's vCPUs only grow. At least 1. |
+| `vcpu` | integer | No | Its vCPUs, grown while it runs; a running machine's vCPUs only grow. A number under every plan's least is taken as it. At least 2. |
 | `memoryGB` | number | No | Its memory in GB (1 GB is 1,024 MiB), grown while it runs; a running machine's memory only grows. At least 1. |
 | `diskGB` | number | No | Its disk in GB (1 GB is 1,024 MiB), grown while it runs, its file system with it; a disk only grows. At least 1. |
 | `user` | one of `runtime`, `root` | No | Who its commands run as from now when a call names no `user`: `runtime` or `root`. Running ones keep theirs. |
@@ -2539,7 +2541,9 @@ A change to a machine's settings: each field left out stays as it is.
 | `maxCost` | string (US dollars, decimal) | No | The most it may cost in all, in US dollars (`"5.00"`), in place of its own: one paused at its old maxCost wakes at its next call under a higher one. |
 | `autoWake` | boolean | No | Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 sandbox_paused and it stays paused until its own `:resume`. |
 | `deleteAfterSeconds` | integer | No | Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. |
+| `files` | object of strings | No | Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. |
 | `deleteProtection` | boolean | No | true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. |
+| `secrets` | list of string | No | The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items. |
 
 ### Action
 

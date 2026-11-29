@@ -25,6 +25,10 @@ try {
 }
 ```
 
+## Service watchdogs
+
+Runtime machines boot with systemd service watchdogs disabled (`systemd.service_watchdogs=0`), because a pause would otherwise trip them; use `Restart=` with your own health checks instead.
+
 ## When to pause
 
 - An agent waiting on a model or a person: pause it, and the next call resumes it.

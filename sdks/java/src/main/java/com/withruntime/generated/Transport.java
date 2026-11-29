@@ -14,10 +14,12 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** HTTP, retries and errors, shared by every product's client. */
 public final class Transport {
@@ -56,7 +58,18 @@ public final class Transport {
     return false;
   }
 
-  private final String apiKey;
+  /** The audience a GitHub Actions job asks its OpenID Connect token for, to assume a key. */
+  public static final String GITHUB_AUDIENCE = "withruntime.com";
+
+  /** How long before an assumed key's end it is assumed again. */
+  static final long ASSUMED_MARGIN_MS = 300000L;
+
+  /** Keys assumed in this process, by API and key ID: each used until ASSUMED_MARGIN_MS before its end. */
+  private static final Map<String, Map.Entry<String, Instant>> ASSUMED = new ConcurrentHashMap<>();
+
+  private volatile String apiKey;
+  /** In a GitHub Actions job with RUNTIME_KEY_ID set: the key assumed at the first call and again near its end. */
+  private final String keyId;
   private final String project;
   private final String baseUrl;
   private final int maxRetries;
@@ -74,11 +87,60 @@ public final class Transport {
   /** {@code apiKey}: a bearer key, or a key pair's rtsk_ secret, which signs each request for
    * {@code project} (default RUNTIME_PROJECT) and is never sent. */
   public Transport(String apiKey, String baseUrl, int maxRetries, String project) {
-    this.apiKey = apiKey != null ? apiKey : System.getenv("RUNTIME_API_KEY");
+    String given = apiKey != null ? apiKey : System.getenv("RUNTIME_API_KEY");
+    this.apiKey = given == null || given.isEmpty() ? null : given;
+    this.keyId = this.apiKey == null ? jobKeyId() : null;
     this.project = project != null ? project : System.getenv("RUNTIME_PROJECT");
     String url = baseUrl != null ? baseUrl : System.getenv("RUNTIME_API_URL");
     this.baseUrl = (url != null ? url : "https://api.withruntime.com").replaceAll("/$", "");
     this.maxRetries = maxRetries;
+  }
+
+  /** In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
+   * secret is stored anywhere. Null outside such a job. */
+  static String jobKeyId() {
+    String id = System.getenv("RUNTIME_KEY_ID");
+    String asks = System.getenv("ACTIONS_ID_TOKEN_REQUEST_URL");
+    return id == null || id.isEmpty() || asks == null || asks.isEmpty() ? null : id;
+  }
+
+  /** Key {@code keyId} assumed for this GitHub Actions job ({@code POST /v2/keys/{id}:assume} with the job's token
+   * for GITHUB_AUDIENCE, which needs {@code permissions: id-token: write}): a key of an hour, assumed again near its
+   * end. */
+  private String jobKey() {
+    String at = baseUrl + "\n" + keyId;
+    Map.Entry<String, Instant> held = ASSUMED.get(at);
+    if (held != null && held.getValue().minusMillis(ASSUMED_MARGIN_MS).isAfter(Instant.now())) return held.getKey();
+    String asking = System.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN");
+    if (asking == null || asking.isEmpty()) {
+      throw new IllegalStateException("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`.");
+    }
+    String asks = System.getenv("ACTIONS_ID_TOKEN_REQUEST_URL");
+    URI u = URI.create(asks + (asks.contains("?") ? "&" : "?") + "audience=" + URLEncoder.encode(GITHUB_AUDIENCE, StandardCharsets.UTF_8));
+    HttpResponse<byte[]> res;
+    try {
+      res = http.send(HttpRequest.newBuilder(u).timeout(Duration.ofMillis(CALL_TIMEOUT_MS)).header("authorization", "bearer " + asking).GET().build(),
+          HttpResponse.BodyHandlers.ofByteArray());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+    String token = null;
+    try {
+      if (res.statusCode() < 300) token = KitJson.asString(KitJson.object(KitJson.parse(new String(res.body(), StandardCharsets.UTF_8))).get("value"));
+    } catch (RuntimeException e) {
+      token = null;
+    }
+    if (token == null || token.isEmpty()) {
+      throw new IllegalStateException("GitHub did not give this job its token (" + res.statusCode() + "): check `permissions: id-token: write`.");
+    }
+    Map<String, Object> made = KitJson.object(new Transport(token, baseUrl, maxRetries, null).request("POST", "/v2/keys/" + path(keyId) + ":assume", null, null, new Call(false, null), null));
+    String secret = KitJson.asString(made.get("secret"));
+    Object ends = made.get("expiresAt");
+    ASSUMED.put(at, Map.entry(secret, ends == null ? Instant.now().plusSeconds(3600) : Instant.parse(KitJson.asString(ends))));
+    return secret;
   }
 
   /** Options for one call. */
@@ -194,13 +256,15 @@ public final class Transport {
     }
     String key = null;
     if (!method.equals("GET")) key = opts != null && opts.idempotencyKey != null ? opts.idempotencyKey : UUID.randomUUID().toString();
+    String apiKey = keyId != null ? (this.apiKey = jobKey()) : this.apiKey;
     // A malformed key pair's secret, or one with no project, is refused here.
     if (apiKey != null) Signing.keyFor(apiKey, project);
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
       HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url.toString()))
           .header("accept", accept)
-          .header("runtime-version", API_VERSION);
+          .header("runtime-version", API_VERSION)
+          .header("x-runtime-client", "java");
       if (call.timeout() != null) b.timeout(call.timeout());
       // Each attempt authorized anew: a key pair signs it, as the server takes a nonce once.
       if (apiKey != null) Signing.authorize(apiKey, project, method, URI.create(url.toString()), key, payload).forEach(b::header);

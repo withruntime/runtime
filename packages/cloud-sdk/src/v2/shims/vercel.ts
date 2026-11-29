@@ -41,7 +41,8 @@ export class Sandbox {
     const k = client(params);
     const s = await k.sandboxes.create({
       ...(params.resources?.vcpus ? { vcpu: params.resources.vcpus } : {}),
-      ...(params.timeout ? { timeoutSeconds: Math.ceil(params.timeout / 1000) } : {}),
+      // Vercel's timeout ends the sandbox: the spec's deleteAfterSeconds.
+      ...(params.timeout ? { deleteAfterSeconds: Math.ceil(params.timeout / 1000) } : {}),
     });
     return new Sandbox(k, s.id);
   }

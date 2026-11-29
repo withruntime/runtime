@@ -42,7 +42,7 @@ export interface JobSettings {
   retry?: JobRetry;
   /** Which of its org's secrets each run gets; every one whose scope admits it when omitted. */
   secrets?: JobSecrets;
-  /** Each run's vCPUs; a job's default (1) when omitted. At least 1. */
+  /** Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. */
   vcpu?: number;
   /** Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1. */
   memoryGB?: number;
@@ -151,7 +151,7 @@ export class Job {
     return this.info.secrets;
   }
 
-  /** Each run's vCPUs; a job's default (1) when omitted. At least 1. */
+  /** Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }
