@@ -69,10 +69,12 @@ type KeySpendCap struct {
 type UsageHour struct {
 	// At The hour's first moment (UTC).
 	At string `json:"at"`
-	// Product What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name.
+	// Product What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
 	Product string `json:"product"`
 	// Charged What it costs on the price card, before any credit, in US dollars.
 	Charged string `json:"charged"`
+	// Quantity With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
+	Quantity *string `json:"quantity,omitempty"`
 }
 
 // ProductLine One meter's part of one product's month: a quantity at the card's rate.
@@ -137,9 +139,9 @@ type Usage struct {
 	Key *KeyUsage `json:"key,omitempty"`
 	// KeySpendCap The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it.
 	KeySpendCap *KeySpendCap `json:"keySpendCap,omitempty"`
-	// Hours With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier, oldest first. Only hours that cost something.
+	// Hours With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
 	Hours []UsageHour `json:"hours,omitempty"`
-	// Lines With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began.
+	// Lines With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
 	Lines []ProductLine `json:"lines,omitempty"`
 	// Keys With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`.
 	Keys []KeySpend `json:"keys,omitempty"`
@@ -199,6 +201,10 @@ type UsageGetQuery struct {
 	Key *string
 	// By Splits too (repeat it for both): `hour`, what each product used each hour (`hours`); `key`, what each key used this month (`keys`).
 	By []string
+	// Meter With `by=hour`, only this meter's use (`traffic-out`, `cpu`, ...): each hour by what used it, with its `quantity`.
+	Meter *string
+	// Since With `by=hour`, only the hours from this one on (UTC, RFC 3339), never before the month began or 7 days ago, whichever is earlier.
+	Since *string
 }
 
 func (q UsageGetQuery) values() url.Values {
@@ -208,6 +214,12 @@ func (q UsageGetQuery) values() url.Values {
 	}
 	for _, x := range q.By {
 		v.Add("by", x)
+	}
+	if q.Meter != nil {
+		v.Set("meter", *q.Meter)
+	}
+	if q.Since != nil {
+		v.Set("since", *q.Since)
 	}
 	return v
 }

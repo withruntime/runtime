@@ -69999,6 +69999,25 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "name": "meter",
+            "in": "query",
+            "required": false,
+            "description": "With `by=hour`, only this meter's use (`traffic-out`, `cpu`, ...): each hour by what used it, with its `quantity`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "description": "With `by=hour`, only the hours from this one on (UTC, RFC 3339), never before the month began or 7 days ago, whichever is earlier.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
           }
         ],
         "responses": {
@@ -78640,13 +78659,17 @@
           },
           "product": {
             "type": "string",
-            "description": "What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name."
+            "description": "What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out."
           },
           "charged": {
             "type": "string",
             "format": "decimal",
             "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,9})?$",
             "description": "What it costs on the price card, before any credit, in US dollars."
+          },
+          "quantity": {
+            "type": "string",
+            "description": "With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text."
           }
         },
         "required": [
@@ -78812,14 +78835,14 @@
             "items": {
               "$ref": "#/components/schemas/UsageHour"
             },
-            "description": "With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier, oldest first. Only hours that cost something."
+            "description": "With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it."
           },
           "lines": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProductLine"
             },
-            "description": "With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began."
+            "description": "With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later)."
           },
           "keys": {
             "type": "array",

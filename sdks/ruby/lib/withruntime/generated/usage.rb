@@ -127,9 +127,10 @@ module Withruntime
 
   # One product's use in one hour, at the card's prices.
   # - +at+: The hour's first moment (UTC).
-  # - +product+: What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name.
+  # - +product+: What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
   # - +charged+: What it costs on the price card, before any credit, in US dollars.
-  UsageHour = Struct.new(:at, :product, :charged, keyword_init: true) do
+  # - +quantity+: With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
+  UsageHour = Struct.new(:at, :product, :charged, :quantity, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -137,6 +138,7 @@ module Withruntime
         at: h["at"],
         product: h["product"],
         charged: h["charged"],
+        quantity: h["quantity"],
       )
     end
 
@@ -145,6 +147,7 @@ module Withruntime
         "at" => self.at,
         "product" => self.product,
         "charged" => self.charged,
+        "quantity" => self.quantity,
       }.compact
     end
   end
@@ -234,8 +237,8 @@ module Withruntime
   # - +spend_cap+: The org's own cap on a month's charges, in US dollars.
   # - +key+: One key's spend, when the call names it (`key`).
   # - +key_spend_cap+: The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it.
-  # - +hours+: With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier, oldest first. Only hours that cost something.
-  # - +lines+: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began.
+  # - +hours+: With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
+  # - +lines+: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
   # - +keys+: With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`.
   Usage = Struct.new(:org_id, :period_start, :credited, :spent, :available, :period_spent, :meters, :plan, :limits, :spend_cap, :key, :key_spend_cap, :hours, :lines, :keys, keyword_init: true) do
     def self.from(h)
@@ -380,8 +383,8 @@ module Withruntime
     end
 
     # Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan, and every limit it is held to with what it uses of each now; with key, that key's spend.
-    def get(key: nil, by: nil)
-      Usage.from(@transport.request("GET", "/v2/usage", query: { "key" => key, "by" => by }, idempotent: true))
+    def get(key: nil, by: nil, meter: nil, since: nil)
+      Usage.from(@transport.request("GET", "/v2/usage", query: { "key" => key, "by" => by, "meter" => meter, "since" => since }, idempotent: true))
     end
 
     # Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each machine's, disk's or address's hour, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run.

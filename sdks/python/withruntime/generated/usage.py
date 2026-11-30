@@ -159,10 +159,12 @@ class UsageHour:
 
     #: The hour's first moment (UTC).
     at: str
-    #: What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name.
+    #: What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
     product: str
     #: What it costs on the price card, before any credit, in US dollars.
     charged: str
+    #: With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
+    quantity: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageHour":
@@ -170,6 +172,7 @@ class UsageHour:
             at=d["at"],
             product=d["product"],
             charged=d["charged"],
+            quantity=d.get("quantity"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -177,6 +180,7 @@ class UsageHour:
             "at": self.at,
             "product": self.product,
             "charged": self.charged,
+            "quantity": self.quantity,
         })
 
 
@@ -294,9 +298,9 @@ class Usage:
     key: Optional["KeyUsage"] = None
     #: The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it.
     key_spend_cap: Optional["KeySpendCap"] = None
-    #: With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier, oldest first. Only hours that cost something.
+    #: With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
     hours: Optional[List["UsageHour"]] = None
-    #: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began.
+    #: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
     lines: Optional[List["ProductLine"]] = None
     #: With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`.
     keys: Optional[List["KeySpend"]] = None
@@ -457,9 +461,9 @@ class UsageClient:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None) -> Usage:
+    def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None, meter: Optional[str] = None, since: Optional[str] = None) -> Usage:
         """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan, and every limit it is held to with what it uses of each now; with key, that key's spend."""
-        return Usage.from_dict(self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by}, idempotent=True))
+        return Usage.from_dict(self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
 
     def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
         """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each machine's, disk's or address's hour, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run."""
@@ -472,9 +476,9 @@ class AsyncUsageClient:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None) -> Usage:
+    async def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None, meter: Optional[str] = None, since: Optional[str] = None) -> Usage:
         """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan, and every limit it is held to with what it uses of each now; with key, that key's spend."""
-        return Usage.from_dict(await self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by}, idempotent=True))
+        return Usage.from_dict(await self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
 
     async def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
         """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each machine's, disk's or address's hour, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run."""

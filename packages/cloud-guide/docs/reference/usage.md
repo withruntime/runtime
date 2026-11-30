@@ -27,6 +27,8 @@ Query:
 | --- | --- | --- | --- |
 | `key` | string | No | One key's spend too, by its ID: a key the caller may see (its own holder's, or any for an owner or admin); any other is 404. |
 | `by` | list of string | No | Splits too (repeat it for both): `hour`, what each product used each hour (`hours`); `key`, what each key used this month (`keys`). |
+| `meter` | string | No | With `by=hour`, only this meter's use (`traffic-out`, `cpu`, ...): each hour by what used it, with its `quantity`. |
+| `since` | string (RFC 3339) | No | With `by=hour`, only the hours from this one on (UTC, RFC 3339), never before the month began or 7 days ago, whichever is earlier. |
 
 Returns a [Usage](#usage).
 
@@ -184,8 +186,9 @@ One product's use in one hour, at the card's prices.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `at` | string (RFC 3339) | Yes | The hour's first moment (UTC). |
-| `product` | string | Yes | What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. |
+| `product` | string | Yes | What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out. |
 | `charged` | string (US dollars, decimal) | Yes | What it costs on the price card, before any credit, in US dollars. |
+| `quantity` | string | No | With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text. |
 
 ### ProductLine
 
@@ -233,8 +236,8 @@ What the org has used and has left, at the card's prices.
 | `spendCap` | string (US dollars, decimal) | No | The org's own cap on a month's charges, in US dollars. |
 | `key` | [KeyUsage](#keyusage) | No | One key's spend, when the call names it (`key`). |
 | `keySpendCap` | [KeySpendCap](#keyspendcap) | No | The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it. |
-| `hours` | list of [UsageHour](#usagehour) | No | With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier, oldest first. Only hours that cost something. |
-| `lines` | list of [ProductLine](#productline) | No | With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began. |
+| `hours` | list of [UsageHour](#usagehour) | No | With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it. |
+| `lines` | list of [ProductLine](#productline) | No | With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later). |
 | `keys` | list of [KeySpend](#keyspend) | No | With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`. |
 
 ### UsageLine

@@ -64,10 +64,12 @@ export interface KeySpendCap {
 export interface UsageHour {
   /** The hour's first moment (UTC). */
   at: string;
-  /** What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. */
+  /** What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out. */
   product: string;
   /** What it costs on the price card, before any credit, in US dollars. */
   charged: string;
+  /** With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text. */
+  quantity?: string;
 }
 
 /** One meter's part of one product's month: a quantity at the card's rate. */
@@ -132,9 +134,9 @@ export interface Usage {
   key?: KeyUsage;
   /** The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it. */
   keySpendCap?: KeySpendCap;
-  /** With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier, oldest first. Only hours that cost something. */
+  /** With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it. */
   hours?: UsageHour[];
-  /** With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began. */
+  /** With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later). */
   lines?: ProductLine[];
   /** With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`. */
   keys?: KeySpend[];
@@ -194,6 +196,10 @@ export type UsageGetQuery = {
   key?: string;
   /** Splits too (repeat it for both): `hour`, what each product used each hour (`hours`); `key`, what each key used this month (`keys`). */
   by?: string[];
+  /** With `by=hour`, only this meter's use (`traffic-out`, `cpu`, ...): each hour by what used it, with its `quantity`. */
+  meter?: string;
+  /** With `by=hour`, only the hours from this one on (UTC, RFC 3339), never before the month began or 7 days ago, whichever is earlier. */
+  since?: string;
 };
 
 /** What export takes in its query. */

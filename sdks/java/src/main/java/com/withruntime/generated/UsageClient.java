@@ -276,11 +276,14 @@ public final class UsageClient {
     /** The hour's first moment (UTC). */
     public String at;
 
-    /** What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. */
+    /** What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out. */
     public String product;
 
     /** What it costs on the price card, before any credit, in US dollars. */
     public String charged;
+
+    /** With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text. */
+    public String quantity;
 
     public UsageHour at(String v) {
       this.at = v;
@@ -297,12 +300,18 @@ public final class UsageClient {
       return this;
     }
 
+    public UsageHour quantity(String v) {
+      this.quantity = v;
+      return this;
+    }
+
     static UsageHour of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       UsageHour o = new UsageHour();
       o.at = KitJson.asString(m.get("at"));
       o.product = KitJson.asString(m.get("product"));
       o.charged = KitJson.asString(m.get("charged"));
+      o.quantity = KitJson.asString(m.get("quantity"));
       return o;
     }
 
@@ -311,6 +320,7 @@ public final class UsageClient {
       if (at != null) m.put("at", at);
       if (product != null) m.put("product", product);
       if (charged != null) m.put("charged", charged);
+      if (quantity != null) m.put("quantity", quantity);
       return m;
     }
   }
@@ -521,10 +531,10 @@ public final class UsageClient {
     /** The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it. */
     public KeySpendCap keySpendCap;
 
-    /** With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier, oldest first. Only hours that cost something. */
+    /** With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it. */
     public List<UsageHour> hours;
 
-    /** With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began. */
+    /** With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later). */
     public List<ProductLine> lines;
 
     /** With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`. */
@@ -883,6 +893,12 @@ public final class UsageClient {
     /** Splits too (repeat it for both): `hour`, what each product used each hour (`hours`); `key`, what each key used this month (`keys`). */
     public List<String> by;
 
+    /** With `by=hour`, only this meter's use (`traffic-out`, `cpu`, ...): each hour by what used it, with its `quantity`. */
+    public String meter;
+
+    /** With `by=hour`, only the hours from this one on (UTC, RFC 3339), never before the month began or 7 days ago, whichever is earlier. */
+    public String since;
+
     public UsageGetQuery key(String v) {
       this.key = v;
       return this;
@@ -893,10 +909,22 @@ public final class UsageClient {
       return this;
     }
 
+    public UsageGetQuery meter(String v) {
+      this.meter = v;
+      return this;
+    }
+
+    public UsageGetQuery since(String v) {
+      this.since = v;
+      return this;
+    }
+
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (key != null) q.put("key", String.valueOf(key));
       if (by != null) q.put("by", by);
+      if (meter != null) q.put("meter", String.valueOf(meter));
+      if (since != null) q.put("since", String.valueOf(since));
       return q;
     }
   }
