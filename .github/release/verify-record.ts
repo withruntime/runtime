@@ -14,7 +14,7 @@ export const RECORD_MAX_AGE_MS = 30 * 60_000;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
-/** The line's records (engines/products/crates/pipelines sdks.rs `record`): one for the landed commit, the mirror
+/** The line's records (engines/three/crates/line/src/sdks.rs `record`): one for the landed commit, the mirror
  * tree it pushes and the versions due, signed by each line key over `runtime sdk record v1\ncommit <sha>\nsha256
  * <the record's sha256>\n`. The tag's message is the record, then a line for each signature, as a landing carries
  * them (line_key.rs `Sig::line`): `sig=` Ed25519, `sig-rsa=` RSA PKCS#1 v1.5 with SHA-256, `sig-p256=` P-256 DER. */

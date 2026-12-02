@@ -8,7 +8,7 @@
 //   node .github/release/cli.ts wait <target>   until the registry lists DUE's version of it
 //
 // and on the line, from its checkout of the landed commit, before and after export.sh writes the copy
-// (engines/products/crates/pipelines sdks.rs):
+// (runtime-line sdks, engines/three/crates/line/src/sdks.rs):
 //
 //   bun scripts/public-sdk/release/cli.ts next MIRROR SRC
 //                                               each SDK's next version (`js=X python=X ruby=X go=X java=X`),

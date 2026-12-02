@@ -11,6 +11,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -19,7 +20,9 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"reflect"
@@ -82,6 +85,9 @@ type Options struct {
 	// MaxRetries of a retryable error, or of a lost connection on a call safe
 	// to send again; 0 means 3, -1 none.
 	MaxRetries int
+	// HTTPClient sends every request; the default is http.DefaultClient's
+	// transport, except that an address that refuses the TLS handshake is
+	// passed over for the host's next.
 	HTTPClient *http.Client
 }
 
@@ -395,7 +401,7 @@ func NewTransport(o Options) *Transport {
 		t.maxRetries = 3
 	}
 	if t.http == nil {
-		t.http = http.DefaultClient
+		t.http = defaultClient
 	}
 	return t
 }
@@ -493,6 +499,70 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
+// defaultClient is http.DefaultClient's transport, except that an address
+// that refuses the TLS handshake (a server whose router has no certificate:
+// 2 Dec 2026, one of api.withruntime.com's three for 3 min 25 s) is passed
+// over for the host's next: Go's dialer goes on to the next address only when
+// a connect fails. A request through a proxy never comes here.
+var defaultClient = func() *http.Client {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	handshake := func(ctx context.Context, network, addr, host string) (*tls.Conn, string, error) {
+		raw, err := dialer.DialContext(ctx, network, addr)
+		if err != nil {
+			return nil, "", err
+		}
+		c := tls.Client(raw, &tls.Config{ServerName: host, NextProtos: []string{"h2", "http/1.1"}})
+		if err := c.HandshakeContext(ctx); err != nil {
+			raw.Close()
+			return nil, raw.RemoteAddr().String(), err
+		}
+		return c, "", nil
+	}
+	tr.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		c, refused, err := handshake(ctx, network, addr, host)
+		if refused == "" || net.ParseIP(host) != nil {
+			return c, err
+		}
+		// The handshake failed: each other address in turn.
+		ips, lerr := net.DefaultResolver.LookupHost(ctx, host)
+		if lerr != nil {
+			return nil, err
+		}
+		for _, ip := range ips {
+			at := net.JoinHostPort(ip, port)
+			if at == refused {
+				continue
+			}
+			if c, _, err2 := handshake(ctx, network, at, host); err2 == nil {
+				return c, nil
+			}
+		}
+		return nil, err
+	}
+	return &http.Client{Transport: tr}
+}()
+
+// notSent is whether a request failed before any of it was sent: no
+// connection was handed to it, and its error is a dial's, a name's or a TLS
+// handshake's. Such a request is safe to send again whatever it does.
+func notSent(err error, gotConn bool) bool {
+	if gotConn {
+		return false
+	}
+	var op *net.OpError
+	var dns *net.DNSError
+	var alert tls.AlertError
+	var cert *tls.CertificateVerificationError
+	var record tls.RecordHeaderError
+	return errors.As(err, &dns) || errors.As(err, &alert) || errors.As(err, &cert) || errors.As(err, &record) ||
+		(errors.As(err, &op) && (op.Op == "dial" || op.Op == "remote error"))
+}
+
 // Call is what a verb's call tells its transport.
 type Call struct {
 	// Idempotent calls are sent again after a lost connection or a timeout:
@@ -580,12 +650,15 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		} else if body != nil {
 			req.Header.Set("content-type", "application/json")
 		}
+		gotConn := false
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { gotConn = true }}))
 		res, err := t.http.Do(req)
 		if err != nil {
 			cancel()
 			// A lost connection or a timeout may have run the call: sent
-			// again only when the verb is safe to (it reads, or dedupes).
-			if call.Idempotent && ctx.Err() == nil && attempt < t.maxRetries && sleep(ctx, backoff) == nil {
+			// again only when the verb is safe to (it reads, or dedupes), or
+			// when none of it was sent.
+			if (call.Idempotent || notSent(err, gotConn)) && ctx.Err() == nil && attempt < t.maxRetries && sleep(ctx, backoff) == nil {
 				continue
 			}
 			return err

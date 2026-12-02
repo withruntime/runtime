@@ -8,9 +8,12 @@ import base64
 import dataclasses
 import datetime
 import json
+import ipaddress
 import os
+import socket
 import time
 import urllib.parse
+import urllib.request
 import uuid
 from dataclasses import dataclass, field
 from typing import (Any, AsyncIterator, Awaitable, Callable, Dict, Generic, Iterator, List, Optional, Sequence, Tuple,
@@ -441,6 +444,52 @@ class _Base:
         return None
 
 
+def _not_sent(e: Exception) -> bool:
+    """Whether a request failed before any of it was sent: its name did not resolve, its connection or its TLS
+    handshake failed (httpx raises ConnectError and ConnectTimeout only from its connect)."""
+    return isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout))
+
+
+class _Elsewhere:
+    """Where a call goes next after an attempt none of which was sent: the host's addresses each in turn, so an
+    address that refuses (a server whose router has no certificate: 2 Dec 2026, one of api.withruntime.com's three for
+    3 min 25 s, while a resolver's cache kept handing it out first) is passed over. The address is named as the host in
+    TLS (SNI, which the certificate is checked against) and in Host. Only with the transport's own client, over https,
+    with no proxy."""
+
+    def __init__(self, url: str, own: bool) -> None:
+        self.u = urllib.parse.urlsplit(url)
+        self.left: Optional[List[str]] = None
+        try:
+            ipaddress.ip_address(self.u.hostname or "")
+            literal = True
+        except ValueError:
+            literal = False
+        proxies = urllib.request.getproxies()
+        self.on = own and self.u.scheme == "https" and not literal and not any(k in proxies for k in ("https", "http", "all"))
+
+    def addresses(self) -> List[str]:
+        try:
+            found = socket.getaddrinfo(self.u.hostname, self.u.port or 443, type=socket.SOCK_STREAM)
+        except OSError:
+            return []
+        return list(dict.fromkeys(str(a[4][0]) for a in found))
+
+    def next(self, found: Optional[List[str]] = None) -> Optional[Tuple[str, Dict[str, str], Dict[str, Any]]]:
+        """The request sent to the next address not yet tried: its URL, Host and extensions; None when none is left."""
+        if not self.on:
+            return None
+        if self.left is None:
+            self.left = found if found is not None else self.addresses()
+        if not self.left:
+            return None
+        ip = self.left.pop(0)
+        at = "[" + ip + "]" if ":" in ip else ip
+        netloc = at + (":" + str(self.u.port) if self.u.port else "")
+        url = urllib.parse.urlunsplit((self.u.scheme, netloc, self.u.path, self.u.query, ""))
+        return url, {"host": self.u.netloc}, {"sni_hostname": self.u.hostname}
+
+
 class Transport(_Base):
     """HTTP, retries and errors, shared by every product's client: one
     connection pool, kept open between calls."""
@@ -448,6 +497,7 @@ class Transport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.Client] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
+        self.own = http is None
         self.http = http or httpx.Client()
 
     def close(self) -> None:
@@ -462,16 +512,26 @@ class Transport(_Base):
             job = Transport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
+        elsewhere = _Elsewhere(r.url, self.own)
+        to = None
         attempt = 0
         while True:
             try:
-                res = self.http.request(method, r.url, content=r.data, headers=r.attempt_headers(), timeout=r.timeout)
-            except httpx.TransportError:
+                url, host, ext = to or (r.url, {}, {})
+                res = self.http.request(method, url, content=r.data, headers={**r.attempt_headers(), **host},
+                                        timeout=r.timeout, extensions=ext)
+            except httpx.TransportError as e:
                 # A lost connection or a timeout may have run the call: sent
-                # again only when the verb is safe to (it reads, or dedupes).
-                if idempotent and attempt < self.max_retries:
-                    time.sleep(min(2.0, 0.1 * 2**attempt))
-                    attempt += 1
+                # again only when the verb is safe to (it reads, or dedupes),
+                # or when none of it was sent: then to an address not yet
+                # tried, at once and spending no retry, while there is one
+                # (each is tried once a call).
+                unsent = _not_sent(e)
+                if (idempotent or unsent) and attempt < self.max_retries:
+                    to = elsewhere.next() if unsent else None
+                    if to is None:
+                        time.sleep(min(2.0, 0.1 * 2**attempt))
+                        attempt += 1
                     continue
                 raise
             error = r.error(res)
@@ -491,6 +551,7 @@ class AsyncTransport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
+        self.own = http is None
         self.http = http or httpx.AsyncClient()
 
     async def close(self) -> None:
@@ -505,15 +566,24 @@ class AsyncTransport(_Base):
             job = AsyncTransport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(await job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
+        elsewhere = _Elsewhere(r.url, self.own)
+        to = None
         attempt = 0
         while True:
             try:
-                res = await self.http.request(method, r.url, content=r.data, headers=r.attempt_headers(),
-                                              timeout=r.timeout)
-            except httpx.TransportError:
-                if idempotent and attempt < self.max_retries:
-                    await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
-                    attempt += 1
+                url, host, ext = to or (r.url, {}, {})
+                res = await self.http.request(method, url, content=r.data, headers={**r.attempt_headers(), **host},
+                                              timeout=r.timeout, extensions=ext)
+            except httpx.TransportError as e:
+                unsent = _not_sent(e)
+                if (idempotent or unsent) and attempt < self.max_retries:
+                    found = None
+                    if unsent and elsewhere.on and elsewhere.left is None:
+                        found = await asyncio.get_running_loop().run_in_executor(None, elsewhere.addresses)
+                    to = elsewhere.next(found) if unsent else None
+                    if to is None:
+                        await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
+                        attempt += 1
                     continue
                 raise
             error = r.error(res)

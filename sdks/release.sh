@@ -8,7 +8,7 @@
 #
 # This file is the one definition of what each package holds, and the one
 # writer of its version. It never publishes: after each landing goes live the
-# line (engines/products/crates/pipelines sdks.rs) writes these trees into the
+# line (engines/three/crates/line/src/sdks.rs) writes these trees into the
 # public mirror's copy (scripts/public-sdk/export.sh), signs it and tags it, and
 # the mirror's publish workflow uploads each due package; npm, PyPI and
 # RubyGems trust that workflow by OIDC, so no registry token exists anywhere.

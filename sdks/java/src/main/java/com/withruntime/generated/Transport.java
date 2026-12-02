@@ -279,8 +279,13 @@ public final class Transport {
       try {
         res = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
       } catch (IOException e) {
-        // A lost connection or a timeout: sent again only when a second send cannot run it twice.
-        if (call.idempotent() && attempt < maxRetries) {
+        // A lost connection or a timeout: sent again only when a second send cannot run it twice, or when none of it
+        // was sent: its name, its connection or its TLS handshake failed. Unlike the other SDKs it is sent to the same
+        // address: java.net.http names no address of its own choosing, and the JDK holds a name's addresses 30 s
+        // in one order (networkaddress.cache.ttl), so a call to an address that refuses fails until that order turns.
+        boolean notSent = e instanceof java.net.ConnectException || e instanceof java.net.http.HttpConnectTimeoutException
+            || e instanceof javax.net.ssl.SSLHandshakeException;
+        if ((call.idempotent() || notSent) && attempt < maxRetries) {
           sleep(backoff);
           continue;
         }

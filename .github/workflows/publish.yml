@@ -1,14 +1,14 @@
-# Publishes the SDKs from this public mirror. After each landing of Runtime's
-# main goes live, the line (engines/products/crates/pipelines sdks.rs) copies
-# it here and pushes an annotated tag publish/<commit> on that copy, its
-# message a record signed with the line's key, builder-1: the commit, this
-# exact tree, and each due package's version. Its source is
+# Publishes the SDKs from this public mirror. When a landing of Runtime's main
+# that changes an SDK is live on every server, the line (runtime-line sdks,
+# engines/three/crates/line) copies it here and pushes an annotated tag
+# publish/<commit> on that copy, its message a record signed with the line key:
+# the commit, this exact tree, and each due package's version. Its source is
 # scripts/public-sdk/publish.yml in Runtime's main repository; export.sh
 # copies it here.
 #
-# Each registry's job, all at once, first checks the record with builder-1's
-# public key below on the commit it checked out, so a tag nobody at Runtime
-# signed publishes nothing; then it publishes the version the record names,
+# Each registry's job, all at once, first checks the record with the line
+# key's public half (.github/release/lands.pub) on the commit it checked
+# out, so a tag nobody at Runtime signed publishes nothing; then it publishes the version the record names,
 # skips one the registry has and refuses one at or below its newest. Each runs
 # in the environment `release` (main and publish/* tags). npm, PyPI and
 # RubyGems trust this workflow by OIDC (no token anywhere); Maven Central and

@@ -1,5 +1,5 @@
 // What version each SDK ships at, decided once per landing by the line (cli.ts `next` and `due`, run by
-// engines/products/crates/pipelines sdks.rs) and carried by the record it signs (`due=<target>:<X.Y.Z>,...`), which
+// engines/three/crates/line/src/sdks.rs) and carried by the record it signs (`due=<target>:<X.Y.Z>,...`), which
 // the mirror's publish workflow publishes exactly. A version is a counter whose one home is the registry: no pull
 // request names one or says how far it moves (Marc, 26 Nov, `sdks` and `nomajor`).
 //
