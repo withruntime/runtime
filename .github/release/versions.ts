@@ -3,13 +3,17 @@
 // the mirror's publish workflow publishes exactly. A version is a counter whose one home is the registry: no pull
 // request names one or says how far it moves (Marc, 26 Nov, `sdks` and `nomajor`).
 //
-// - From: the newer of the registry's newest and the version the mirror's last record sent (a publish that is still
-//   under way when the next landing comes is not counted twice).
-// - Step: minor when the API's description (openapi v2.json) differs from the one the mirror last shipped, else
+// - From: the registry's newest live version, alone (a deprecated or yanked one is not live; no number is reused). A record the mirror holds is no version: on 30 Nov 57 records were refused
+//   and never published, and counting them sent npm from 1.1.2 to 1.4.58 (2 Dec; Marc: "Yes, republish 1.2.0").
+// - Against: the mirror's tree of the release that published the registry's newest (the tag whose due line names
+//   that version), the one record of what that version holds; none found, the package is due.
+// - Step: minor when the API's description (openapi v2.json) differs from that release's, or none is found; else
 //   patch. Never major: a break never ships (`nomajor`; sdks/release.sh surface and spec-gen check refuse one).
-// - Due: only a package whose tree differs from the mirror's copy, its version lines aside: the mirror is the one
-//   record of what was last sent, so nothing changed, nothing published (an upload that failed is its run's to
-//   rerun, never a new version of the same code: on 29 Nov one failing run per landing sent 0.34.21 to 0.34.55).
+// - One line: js, Python, Ruby and Java share one version, the highest of their counts ([`LINE`]), and ship together
+//   whenever one of them is due; Go keeps its own (its version is its import path).
+// - Due: only a package whose tree differs from that release's, its version lines aside: nothing changed, nothing
+//   published (an upload that failed is its run's to rerun, never a new version of the same code: on 29 Nov one
+//   failing run per landing sent 0.34.21 to 0.34.55).
 //
 // Node runs this file in the mirror with its types stripped, so it imports nothing and uses no syntax that has to be
 // compiled.
@@ -27,6 +31,16 @@ export const SDKS: Record<Pkg, { dir: string; targets: readonly string[]; versio
   java: { dir: "sdks/java", targets: ["maven"], versioned: ["pom.xml"], named: /^ {2}<version>([^<]*)<\/version>$/m },
 };
 export const PKGS = Object.keys(SDKS) as Pkg[];
+/** The SDKs that share one version: each release names the same number for all of them, the highest any of their
+ * registries' counts gives, and all of them ship whenever one is due (Marc, 2 Dec: "Yes, move to 1.2.0", after Maven
+ * sat at 0.34.x beside 1.x). Go keeps its own line: its version is its import path (withruntime.com/go/v2). */
+export const LINE: readonly Pkg[] = ["js", "python", "ruby", "java"];
+
+/** `versions` with every package on [`LINE`] at the highest of their versions, Go's kept. Pure. */
+export function oneLine(versions: ReadonlyMap<Pkg, string>): Map<Pkg, string> {
+  const top = newest(LINE.map((p) => versions.get(p)).filter((v): v is string => v !== undefined));
+  return new Map([...versions].map(([p, v]) => [p, top && LINE.includes(p) ? top : v]));
+}
 
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -57,11 +71,19 @@ export function bumped(version: string, step: Step): string {
 export const stepOf = (spec: string, mirrorSpec: string | undefined): Step =>
   mirrorSpec !== undefined && spec.trim() === mirrorSpec.trim() ? "patch" : "minor";
 
-/** A package's next version: over the newer of its registry's newest and what the last record sent; an SDK with
- * neither starts at 1.0.0. */
-export function next(registry: readonly string[], sent: string | undefined, step: Step): string {
-  const from = newest([...registry, ...(sent ? [sent] : [])]);
-  return from ? bumped(from, step) : "1.0.0";
+/** A package's next version: its registry's newest live version moved by `step`, then by patches past any number it
+ * has `taken` (a withdrawn one is never used again); an SDK the registry lists none of starts at 1.0.0. */
+export function next(registry: readonly string[], step: Step, taken: readonly string[] = []): string {
+  const from = newest(registry);
+  let v = from ? bumped(from, step) : "1.0.0";
+  while (taken.includes(v)) v = bumped(v, "patch");
+  return v;
+}
+
+/** The release that published `version` to `target`: the newest of `tags` (newest first, each its name and its record's
+ * due line) whose due line names it, or undefined. */
+export function releaseOf(tags: readonly { tag: string; due: string }[], target: string, version: string | undefined): string | undefined {
+  return version === undefined ? undefined : tags.find((t) => dueOf(t.due).get(target) === version)?.tag;
 }
 
 /** The versions a record's due line names, by target (`due=npm:1.2.0,mcp:1.2.0,...`). */

@@ -19,9 +19,13 @@ export type Registry = {
   pkg: "js" | "python" | "ruby" | "go" | "java";
   /** In plain words, for Slack and the logs. */
   label: string;
-  /** Every version it lists, or why it could not be read; a package it has
-   * never heard of lists none. */
+  /** Every version it lists that customers get, or why it could not be read; a package it has never heard of lists
+   * none. A version withdrawn (npm deprecated, PyPI yanked, the MCP registry's deprecated or deleted; a yanked gem is
+   * not listed) is not one: npm refused to unpublish 1.4.58 (2 Dec), so the next is counted from 1.1.2. */
   read(fetcher: Fetch): Promise<string[] | { unread: string }>;
+  /** Every version number it has used, withdrawn ones and npm's unpublished ones too, where it says them: none is
+   * used again. Its live ones ([`read`]) where it does not. */
+  taken?(fetcher: Fetch): Promise<string[] | { unread: string }>;
 };
 
 /** Tries a read takes: a cut connection or a registry's passing 5xx or 429
@@ -75,25 +79,12 @@ function reader(url: string, as: "json" | "text", parse: (body: any) => unknown)
   };
 }
 
-/** Every version the Go proxy lists, of every major: by Go's rule a major of 2 or more is its own module path,
- * withruntime.com/go/v<major>, so each is read until one lists none of its own major. */
-async function goVersions(fetcher: Fetch): Promise<string[] | { unread: string }> {
-  const all: string[] = [];
-  for (let major = 1; major < 100; major++) {
-    const path = major === 1 ? "withruntime.com/go" : `withruntime.com/go/v${major}`;
-    const list = await reader(`https://proxy.golang.org/${path}/@v/list`, "text", (b) =>
-      String(b)
-        .split("\n")
-        .map((v) => v.trim().replace(/^v/, ""))
-        .filter(Boolean),
-    )(fetcher);
-    if (!Array.isArray(list)) return list;
-    const own = list.filter((v) => (major === 1 ? Number(v.split(".")[0]) <= 1 : Number(v.split(".")[0]) === major));
-    if (major > 1 && own.length === 0) break;
-    all.push(...own);
-  }
-  return all;
-}
+/** Every version withruntime/go is tagged with (`v<X.Y.Z>`, every major), read from its refs as git reads them: the
+ * line pushes each tag there, and the Go proxy lists one only after someone asks for it, so a proxy read missed v2.3.1
+ * for an hour after its push (2 Dec) and would have had the next landing push the same tag again. */
+const goVersions = reader("https://github.com/withruntime/go.git/info/refs?service=git-upload-pack", "text", (b) =>
+  [...String(b).matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)$/gm)].map((m) => m[1]),
+);
 
 const MCP_NAME = "com.withruntime/runtime";
 
@@ -113,7 +104,8 @@ async function mcpVersions(fetcher: Fetch): Promise<string[] | { unread: string 
         // The registry's answer since its 2025-12 schema wraps each in
         // `server`; before, the fields were at the top.
         const server = s?.server ?? s;
-        if (server?.name === MCP_NAME && typeof server.version === "string")
+        const status = s?._meta?.["io.modelcontextprotocol.registry/official"]?.status;
+        if (server?.name === MCP_NAME && typeof server.version === "string" && status !== "deprecated" && status !== "deleted")
           versions.push(server.version);
       }
       cursor = r.body?.metadata?.nextCursor || r.body?.metadata?.next_cursor || undefined;
@@ -131,8 +123,11 @@ function pypi(pkg: Registry["pkg"], project: string): Registry {
     pkg,
     label: `PyPI ${project}`,
     read: reader(`https://pypi.org/pypi/${project}/json`, "json", (b) =>
-      Object.keys(b?.releases ?? {}),
+      Object.entries(b?.releases ?? {})
+        .filter(([, files]) => !Array.isArray(files) || files.length === 0 || files.some((f: any) => !f?.yanked))
+        .map(([v]) => v),
     ),
+    taken: reader(`https://pypi.org/pypi/${project}/json`, "json", (b) => Object.keys(b?.releases ?? {})),
   };
 }
 
@@ -141,8 +136,13 @@ export const REGISTRIES: Record<Target, Registry> = {
     pkg: "js",
     label: "npm withruntime",
     read: reader("https://registry.npmjs.org/withruntime", "json", (b) =>
-      Object.keys(b?.versions ?? {}),
+      Object.entries(b?.versions ?? {})
+        .filter(([, m]) => !(m as any)?.deprecated)
+        .map(([v]) => v),
     ),
+    taken: reader("https://registry.npmjs.org/withruntime", "json", (b) => [
+      ...new Set([...Object.keys(b?.versions ?? {}), ...Object.keys(b?.time ?? {}).filter((k) => k !== "created" && k !== "modified")]),
+    ]),
   },
   mcp: { pkg: "js", label: "the MCP registry (com.withruntime/runtime)", read: mcpVersions },
   pypi: pypi("python", "withruntime"),

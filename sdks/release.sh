@@ -40,7 +40,7 @@ version_of() {
 tree() {
   local src=$1 out=$2; shift 2
   local v
-  [ -f "$src/engines/front/crates/spec/openapi/v2.json" ] || { echo "release.sh: $src is not a checkout of Runtime" >&2; exit 2; }
+  [ -f "$src/engines/three/crates/spec/openapi/v2.json" ] || { echo "release.sh: $src is not a checkout of Runtime" >&2; exit 2; }
   mkdir -p "$out"
 
   # npm: the core, the CLI and the MCP bridge, built by its own TypeScript 5; the API's
@@ -50,7 +50,7 @@ tree() {
   rm -rf "$n" && mkdir -p "$n/src"
   cp -R "$src/packages/cloud-sdk/src/generated" "$src/packages/cloud-sdk/src/v2" "$n/src/"
   cp "$src/packages/cloud-sdk/LICENSE" "$src/packages/cloud-sdk/server.json" "$n/"
-  cp "$src/engines/front/crates/spec/openapi/v2.json" "$n/openapi.json"
+  cp "$src/engines/three/crates/spec/openapi/v2.json" "$n/openapi.json"
   # Each README is spec-gen's (readme.rs), from the same surface as the code it ships beside.
   cp "$src/sdks/readme/npm.md" "$n/README.md"
   cp "$src/sdks/CHANGELOG.md" "$n/CHANGELOG.md"

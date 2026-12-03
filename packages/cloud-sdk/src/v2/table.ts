@@ -184,7 +184,7 @@ function shipped(): Json {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const p of [
     join(here, "openapi.json"),
-    join(here, "../../../../engines/front/crates/spec/openapi/v2.json"),
+    join(here, "../../../../engines/three/crates/spec/openapi/v2.json"),
   ]) {
     try {
       return obj(JSON.parse(readFileSync(p, "utf8")));
