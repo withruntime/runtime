@@ -1,6 +1,7 @@
 # Runtime Cloud for Codex. Add this to ~/.codex/config.toml, or run:
-#   codex mcp add runtime -- npx -y withruntime mcp
-# It sends RUNTIME_API_KEY, or the key `npx withruntime login` saves once you approve it in the browser.
+#   codex mcp add runtime --url https://api.withruntime.com/mcp
+# then `codex mcp login runtime` to sign in through the browser. In CI, set RUNTIME_API_KEY and keep the
+# bearer_token_env_var line.
 [mcp_servers.runtime]
-command = "npx"
-args = ["-y", "withruntime", "mcp"]
+url = "https://api.withruntime.com/mcp"
+bearer_token_env_var = "RUNTIME_API_KEY"

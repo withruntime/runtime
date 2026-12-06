@@ -1,5 +1,5 @@
 // What version each SDK ships at, decided once per landing by the line (cli.ts `next` and `due`, run by
-// engines/three/crates/line/src/sdks.rs) and carried by the record it signs (`due=<target>:<X.Y.Z>,...`), which
+// facts/line/line/src/sdks.rs) and carried by the record it signs (`due=<target>:<X.Y.Z>,...`), which
 // the mirror's publish workflow publishes exactly. A version is a counter whose one home is the registry: no pull
 // request names one or says how far it moves (Marc, 26 Nov, `sdks` and `nomajor`).
 //
@@ -9,8 +9,8 @@
 //   that version), the one record of what that version holds; none found, the package is due.
 // - Step: minor when the API's description (openapi v2.json) differs from that release's, or none is found; else
 //   patch. Never major: a break never ships (`nomajor`; sdks/release.sh surface and spec-gen check refuse one).
-// - One line: js, Python, Ruby and Java share one version, the highest of their counts ([`LINE`]), and ship together
-//   whenever one of them is due; Go keeps its own (its version is its import path).
+// - One line: js, Python, Ruby and Java share one version, the highest of their counts ([`LINE`]); each ships only
+//   when its own code changed, so one unchanged skips a number (Marc, 5 Dec: "only when things change"); Go keeps its own.
 // - Due: only a package whose tree differs from that release's, its version lines aside: nothing changed, nothing
 //   published (an upload that failed is its run's to rerun, never a new version of the same code: on 29 Nov one
 //   failing run per landing sent 0.34.21 to 0.34.55).
@@ -18,7 +18,19 @@
 // Node runs this file in the mirror with its types stripped, so it imports nothing and uses no syntax that has to be
 // compiled.
 
-export type Pkg = "js" | "python" | "ruby" | "go" | "java";
+export type Pkg = "js" | "python" | "ruby" | "go" | "java" | Integration;
+
+/** The framework adapters on PyPI, each `<name>-withruntime`, each a package of its own: committed as it ships (export.sh
+ * copies it), its version counted from its registry as every SDK's is and written into its files by `due` ([`stamp`]).
+ * Each is its own line: nothing changed, nothing published. openai-agents-withruntime is not one yet: it is still built
+ * on withruntime 0.x and goes out once it is not. */
+export type Integration = "langchain" | "pydantic-ai" | "google-adk" | "smolagents";
+export const INTEGRATIONS: readonly Integration[] = ["langchain", "pydantic-ai", "google-adk", "smolagents"];
+
+/** An integration's entry: its folder, its one job, its pyproject.toml and the module that says `__version__`. */
+function integration(dir: string, target: string, module: string) {
+  return { dir, targets: [target], versioned: ["pyproject.toml", module], named: /^version = "([^"]*)"$/m };
+}
 
 /** Each SDK: its folder in the public tree (sdks/release.sh writes it), its publish workflow's jobs, its files whose
  * version lines release.sh writes (each line naming a version is that package's version, so a diff that is only
@@ -29,6 +41,10 @@ export const SDKS: Record<Pkg, { dir: string; targets: readonly string[]; versio
   ruby: { dir: "sdks/ruby", targets: ["rubygems"], versioned: ["lib/withruntime/version.rb"], named: /^ {2}VERSION = "([^"]*)"$/m },
   go: { dir: "sdks/go", targets: ["go"], versioned: ["client.go"], named: /^const Version = "([^"]*)"$/m },
   java: { dir: "sdks/java", targets: ["maven"], versioned: ["pom.xml"], named: /^ {2}<version>([^<]*)<\/version>$/m },
+  langchain: integration("sdks/python/integrations/langchain-withruntime", "langchain", "langchain_withruntime/_version.py"),
+  "pydantic-ai": integration("integrations/pydantic-ai", "pydantic-ai", "pydantic_ai_withruntime/__init__.py"),
+  "google-adk": integration("integrations/google-adk", "google-adk", "google_adk_withruntime/__init__.py"),
+  smolagents: integration("integrations/smolagents", "smolagents", "smolagents_withruntime/__init__.py"),
 };
 export const PKGS = Object.keys(SDKS) as Pkg[];
 /** The SDKs that share one version: each release names the same number for all of them, the highest any of their
@@ -92,7 +108,7 @@ export function dueOf(line: string): Map<string, string> {
   const body = line.trim().replace(/^due=/, "");
   for (const pair of body.split(",").filter(Boolean)) {
     const [t = "", v = ""] = pair.split(":");
-    if (/^[a-z]+$/.test(t) && SEMVER.test(v)) out.set(t, v);
+    if (/^[a-z][a-z-]*$/.test(t) && SEMVER.test(v)) out.set(t, v);
   }
   return out;
 }
@@ -107,3 +123,18 @@ export function dueLine(due: readonly { pkg: Pkg; version: string }[]): string {
  * the version they were written at compare equal. */
 export const unversioned = (text: string) =>
   text.replace(/^(.*(?:version|VERSION|Version).*?)\d+\.\d+\.\d+/gm, "$1X.Y.Z");
+
+/** The step a due package takes: an SDK's by the API's description ([`stepOf`]); an integration's minor when no release
+ * here holds its registry's newest (its first from this line), else patch. */
+export const stepFor = (pkg: Pkg, spec: string, mirrorSpec: string | undefined, release: string | undefined): Step =>
+  (INTEGRATIONS as readonly Pkg[]).includes(pkg) ? (release === undefined ? "minor" : "patch") : stepOf(spec, mirrorSpec);
+
+/** The folders of other packages inside `pkg`'s (langchain-withruntime in sdks/python), relative to it: each its own
+ * package, never compared or put back as part of `pkg`. */
+export const nested = (pkg: Pkg): string[] =>
+  PKGS.filter((p) => p !== pkg && SDKS[p].dir.startsWith(`${SDKS[pkg].dir}/`)).map((p) => SDKS[p].dir.slice(SDKS[pkg].dir.length + 1));
+
+/** An integration's versioned file with its version set to `version`: pyproject's `version = "X"` and the module's
+ * `__version__ = "X"`, nothing else. Pure. */
+export const stamp = (text: string, version: string) =>
+  text.replace(/^((?:version|__version__) = ")[^"]*(")$/gm, `$1${version}$2`);

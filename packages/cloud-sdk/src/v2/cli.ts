@@ -21,7 +21,6 @@ import { type Command, type Flag, commandsOf, document, kebab } from "./table.js
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
 import { login, logout, openBrowser, savedKey, sitePage } from "./login.js";
-import { serveMachinesApi } from "./shims/fly.js";
 
 /** This package's version, from its package.json. */
 function version(): string {
@@ -62,9 +61,6 @@ function usage(commands: Command[], from: string): string {
   lines.push("  logout                       Deletes the key runtime login saved.");
   lines.push("  mcp                          Serves Runtime's MCP tools over stdio.");
   lines.push("  ssh <id>                     Opens a shell in a sandbox in this terminal.");
-  lines.push(
-    "  fly-api [--port 4280]        Serves Fly's Machines API on localhost, over Runtime.",
-  );
   lines.push(
     "",
     `Commands are read from the API (${from}). RUNTIME_API_KEY holds the key (runtime login's when unset); RUNTIME_API_URL the API.`,
@@ -493,10 +489,6 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
   logout: (baseUrl) => logout(baseUrl),
   mcp: (baseUrl) => serveMcp(baseUrl),
   ssh: (baseUrl, rest) => ssh(baseUrl, rest[0]),
-  "fly-api": (baseUrl, rest) => {
-    const i = rest.indexOf("--port");
-    return serveMachinesApi(i >= 0 ? Number(rest[i + 1]) : 4280, { baseUrl });
-  },
   version: () => {
     process.stdout.write(`runtime ${version()}\n`);
     return 0;

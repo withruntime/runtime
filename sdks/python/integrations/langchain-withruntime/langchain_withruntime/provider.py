@@ -1,8 +1,11 @@
-"""Runtime sandbox lifecycle (create, attach, stop) for Deep Agents Code.
+"""Runtime sandbox lifecycle (create, attach, delete) for Deep Agents Code.
 
 Installing this package registers the `runtime` provider under the
 `deepagents_code.sandbox_providers` entry point, so `dcode --sandbox runtime`
-creates a Runtime sandbox for the session and stops it at the end.
+creates a Runtime sandbox for the session and deletes it at the end: Deep
+Agents Code calls `delete` for each sandbox it made, when the session ends,
+failed or not. A sandbox it made is also deleted ten minutes after this process
+stops renewing it, so one whose process dies leaves nothing behind.
 `RuntimeProvider` also works without Deep Agents Code, as a small factory for
 `RuntimeSandbox` backends.
 """
@@ -14,7 +17,9 @@ from collections.abc import Callable
 from typing import Any
 
 from withruntime import NotFoundError, Runtime
-from withruntime.deepagents import RuntimeSandbox
+
+from langchain_withruntime._sandbox import Lease, create_fields
+from langchain_withruntime.sandbox import RuntimeSandbox
 
 WORKING_DIR = "/workspace"
 """`HOME` and the default working directory in a Runtime sandbox."""
@@ -69,6 +74,7 @@ class RuntimeProvider:
         self._client = client
         self._api_key = api_key
         self._resolve_env = resolve_env_var or _default_resolve_env
+        self._leases: dict[str, Lease] = {}
 
     @property
     def client(self) -> Runtime:
@@ -111,7 +117,9 @@ class RuntimeProvider:
 
         Args:
             sandbox_id: An existing sandbox to attach to, or `None` to create one.
-            timeout: The new sandbox's lease in seconds (`timeout_seconds`).
+            timeout: The new sandbox's life in seconds (`delete_after_seconds`): deleted then.
+                When omitted, it is deleted ten minutes after this process stops
+                renewing it.
             command_timeout: Default seconds for a command that names none.
             **fields: Create fields for a new sandbox, as `Sandbox.create`
                 takes them: `image`, `region`, `vcpu`, `memory_mib`,
@@ -135,12 +143,15 @@ class RuntimeProvider:
                 raise _not_found(sandbox_id, error) from error
             return RuntimeSandbox(sandbox, timeout_seconds=command_timeout)
         if timeout is not None:
-            fields["timeout_seconds"] = timeout
+            fields["delete_after_seconds"] = timeout
+        fields, renew = create_fields(fields, "langchain")
         sandbox = self.client.sandboxes.create(**fields)
+        if renew:
+            self._leases[sandbox.id] = Lease(sandbox)
         return RuntimeSandbox(sandbox, timeout_seconds=command_timeout)
 
     def delete(self, *, sandbox_id: str, **kwargs: Any) -> None:
-        """Stop a sandbox. Its files go with it unless it was created persistent.
+        """Delete a sandbox, its memory and its disk: what Deep Agents Code calls for each one it made.
 
         Raises:
             SandboxNotFoundError: `sandbox_id` names no sandbox in this account
@@ -150,8 +161,11 @@ class RuntimeProvider:
         if kwargs:
             msg = f"Received unsupported arguments: {sorted(kwargs)}"
             raise TypeError(msg)
+        lease = self._leases.pop(sandbox_id, None)
+        if lease is not None:
+            lease.end()
         try:
-            self.client.sandboxes.get(sandbox_id).stop()
+            self.client.sandboxes.delete(sandbox_id)
         except NotFoundError as error:
             raise _not_found(sandbox_id, error) from error
 

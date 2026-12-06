@@ -873,7 +873,7 @@
     "/v2/sandboxes/{id}:exec": {
       "post": {
         "operationId": "sandboxes.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused sandbox is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused sandbox is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "sandboxes"
         ],
@@ -3837,7 +3837,7 @@
     "/v2/sandboxes/{id}/files:rename": {
       "post": {
         "operationId": "sandboxes.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "sandboxes"
         ],
@@ -6476,7 +6476,7 @@
     "/v2/functions/{id}:exec": {
       "post": {
         "operationId": "functions.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused function is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused function is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "functions"
         ],
@@ -9440,7 +9440,7 @@
     "/v2/functions/{id}/files:rename": {
       "post": {
         "operationId": "functions.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "functions"
         ],
@@ -12649,7 +12649,7 @@
     "/v2/apps/{id}:exec": {
       "post": {
         "operationId": "apps.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused app is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused app is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "apps"
         ],
@@ -15613,7 +15613,7 @@
     "/v2/apps/{id}/files:rename": {
       "post": {
         "operationId": "apps.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "apps"
         ],
@@ -18252,7 +18252,7 @@
     "/v2/sites/{id}:exec": {
       "post": {
         "operationId": "sites.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused site is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused site is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "sites"
         ],
@@ -21216,7 +21216,7 @@
     "/v2/sites/{id}/files:rename": {
       "post": {
         "operationId": "sites.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "sites"
         ],
@@ -23855,7 +23855,7 @@
     "/v2/ci/{id}:exec": {
       "post": {
         "operationId": "ci.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "ci"
         ],
@@ -26819,7 +26819,7 @@
     "/v2/ci/{id}/files:rename": {
       "post": {
         "operationId": "ci.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "ci"
         ],
@@ -28603,7 +28603,7 @@
     "/v2/ci:connect": {
       "post": {
         "operationId": "ci.connect",
-        "summary": "Runs a GitHub repository's Actions jobs on Runtime, by a pull request \"Run CI on Runtime\" that changes each `runs-on` line of a GitHub-hosted Linux x64 runner to the Runtime size of its vCPUs, and nothing else, so its own checks run on Runtime. Until Runtime's GitHub App is installed on the repository and connected to this organization, it answers `next`: a page a person opens, then the call is made again. Then it answers `push`, the change as a patch, which the caller's own git commits and pushes as its branch (Runtime's App never writes a workflow); called again, it opens the pull request from that branch. Asked again, it returns the same pull request while it is open. Refused for a public repository: Runtime runs Actions jobs for private repositories only.",
+        "summary": "Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. A public repository's jobs never run.",
         "tags": [
           "ci"
         ],
@@ -28702,7 +28702,7 @@
             }
           },
           "200": {
-            "description": "A repository's connect: where it stands, and once done, its pull request.",
+            "description": "A connect: the page where a person installs Runtime's GitHub App.",
             "content": {
               "application/json": {
                 "schema": {
@@ -29584,7 +29584,7 @@
     "/v2/browsers/{id}:exec": {
       "post": {
         "operationId": "browsers.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused browser is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused browser is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "browsers"
         ],
@@ -32548,7 +32548,7 @@
     "/v2/browsers/{id}/files:rename": {
       "post": {
         "operationId": "browsers.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "browsers"
         ],
@@ -35187,7 +35187,7 @@
     "/v2/desktops/{id}:exec": {
       "post": {
         "operationId": "desktops.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused desktop is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused desktop is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "desktops"
         ],
@@ -38151,7 +38151,7 @@
     "/v2/desktops/{id}/files:rename": {
       "post": {
         "operationId": "desktops.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "desktops"
         ],
@@ -40790,7 +40790,7 @@
     "/v2/notebooks/{id}:exec": {
       "post": {
         "operationId": "notebooks.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused notebook is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused notebook is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "notebooks"
         ],
@@ -43754,7 +43754,7 @@
     "/v2/notebooks/{id}/files:rename": {
       "post": {
         "operationId": "notebooks.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "notebooks"
         ],
@@ -46393,7 +46393,7 @@
     "/v2/workspaces/{id}:exec": {
       "post": {
         "operationId": "workspaces.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused workspace is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused workspace is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "workspaces"
         ],
@@ -49357,7 +49357,7 @@
     "/v2/workspaces/{id}/files:rename": {
       "post": {
         "operationId": "workspaces.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "workspaces"
         ],
@@ -51996,7 +51996,7 @@
     "/v2/containers/{id}:exec": {
       "post": {
         "operationId": "containers.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused container is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused container is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "containers"
         ],
@@ -54960,7 +54960,7 @@
     "/v2/containers/{id}/files:rename": {
       "post": {
         "operationId": "containers.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "containers"
         ],
@@ -57599,7 +57599,7 @@
     "/v2/builds/{id}:exec": {
       "post": {
         "operationId": "builds.exec",
-        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused build is resumed first. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
+        "summary": "Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused build is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.",
         "tags": [
           "builds"
         ],
@@ -60563,7 +60563,7 @@
     "/v2/builds/{id}/files:rename": {
       "post": {
         "operationId": "builds.rename",
-        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place once whole: its writes ended, then only a file of that size with every byte written and whose bytes hash to it moves; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
+        "summary": "Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.",
         "tags": [
           "builds"
         ],
@@ -65433,7 +65433,7 @@
     "/v2/images/{id}/logs": {
       "get": {
         "operationId": "images.logs",
-        "summary": "Returns an image's build log after a line, as the build writes it and once it has ended.",
+        "summary": "Returns an image's build log after a line, once the build has ended: none while it builds.",
         "tags": [
           "images"
         ],
@@ -67026,7 +67026,7 @@
       },
       "post": {
         "operationId": "keys.create",
-        "summary": "Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it.",
+        "summary": "Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret.",
         "tags": [
           "keys"
         ],
@@ -67139,6 +67139,7 @@
           }
         },
         "x-mcp-tool": "runtime_keys_create",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -67441,7 +67442,7 @@
     "/v2/keys/{id}": {
       "delete": {
         "operationId": "keys.delete",
-        "summary": "Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns 404.",
+        "summary": "Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.",
         "tags": [
           "keys"
         ],
@@ -67991,7 +67992,7 @@
       },
       "delete": {
         "operationId": "projects.delete",
-        "summary": "Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns 404.",
+        "summary": "Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.",
         "tags": [
           "projects"
         ],
@@ -68712,7 +68713,7 @@
       },
       "delete": {
         "operationId": "identities.delete",
-        "summary": "Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns 404.",
+        "summary": "Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.",
         "tags": [
           "identities"
         ],
@@ -69284,7 +69285,7 @@
       },
       "delete": {
         "operationId": "roles.delete",
-        "summary": "Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns 404.",
+        "summary": "Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.",
         "tags": [
           "roles"
         ],
@@ -69572,7 +69573,7 @@
     "/v2/roles/{id}:update": {
       "post": {
         "operationId": "roles.update",
-        "summary": "Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409.",
+        "summary": "Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409, as does renaming a role Runtime manages (its name starts with `runtime.`) or to such a name.",
         "tags": [
           "roles"
         ],
@@ -69973,7 +69974,7 @@
     "/v2/usage": {
       "get": {
         "operationId": "usage.get",
-        "summary": "Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan, and every limit it is held to with what it uses of each now; with key, that key's spend.",
+        "summary": "Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan and its plan's limits; with key, that key's spend.",
         "tags": [
           "usage"
         ],
@@ -72405,13 +72406,14 @@
           }
         },
         "x-mcp-tool": "runtime_egress_ips_list",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "deprecated": true
       }
     },
     "/v2/tunnels": {
       "get": {
         "operationId": "tunnels.list",
-        "summary": "Lists the org's WireGuard tunnels.",
+        "summary": "Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.",
         "tags": [
           "tunnels"
         ],
@@ -72545,10 +72547,138 @@
           }
         },
         "x-mcp-tool": "runtime_tunnels_list",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "deprecated": true
       }
     },
     "/v2/networks": {
+      "post": {
+        "operationId": "networks.create",
+        "summary": "Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal`, over TCP, from its own address for life. Asked again with the same Idempotency-Key, it returns the same network.",
+        "tags": [
+          "networks"
+        ],
+        "x-action": "networks:create",
+        "parameters": [],
+        "responses": {
+          "400": {
+            "description": "An error: invalid_request.",
+            "x-error-codes": [
+              "invalid_request"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An error: unauthorized.",
+            "x-error-codes": [
+              "unauthorized"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An error: forbidden, limit_exceeded.",
+            "x-error-codes": [
+              "forbidden",
+              "limit_exceeded"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An error: already_exists, conflict.",
+            "x-error-codes": [
+              "already_exists",
+              "conflict"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "An error: rate_limited.",
+            "x-error-codes": [
+              "rate_limited"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error: internal.",
+            "x-error-codes": [
+              "internal"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "An error: unavailable, capacity_unavailable.",
+            "x-error-codes": [
+              "unavailable",
+              "capacity_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "A private network: its members reach each other at `<id>.sandbox.internal`, over TCP.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Network"
+                }
+              }
+            }
+          }
+        },
+        "x-mcp-tool": "runtime_networks_create",
+        "x-idempotent": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NetworkCreate"
+              }
+            }
+          }
+        }
+      },
       "get": {
         "operationId": "networks.list",
         "summary": "Lists the org's private networks, by name.",
@@ -72685,6 +72815,293 @@
           }
         },
         "x-mcp-tool": "runtime_networks_list",
+        "x-idempotent": true
+      }
+    },
+    "/v2/networks/{id}:update": {
+      "post": {
+        "operationId": "networks.update",
+        "summary": "Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection.",
+        "tags": [
+          "networks"
+        ],
+        "x-action": "networks:update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Its ID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "An error: invalid_request.",
+            "x-error-codes": [
+              "invalid_request"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An error: unauthorized.",
+            "x-error-codes": [
+              "unauthorized"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An error: forbidden.",
+            "x-error-codes": [
+              "forbidden"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "An error: not_found.",
+            "x-error-codes": [
+              "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An error: conflict.",
+            "x-error-codes": [
+              "conflict"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "An error: rate_limited.",
+            "x-error-codes": [
+              "rate_limited"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error: internal.",
+            "x-error-codes": [
+              "internal"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "An error: unavailable.",
+            "x-error-codes": [
+              "unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "A private network: its members reach each other at `<id>.sandbox.internal`, over TCP.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Network"
+                }
+              }
+            }
+          }
+        },
+        "x-mcp-tool": "runtime_networks_update",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NetworkUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/networks/{id}": {
+      "delete": {
+        "operationId": "networks.delete",
+        "summary": "Deletes a private network: its members reach each other through it no more. Each keeps its address.",
+        "tags": [
+          "networks"
+        ],
+        "x-action": "networks:delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Its ID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "An error: invalid_request.",
+            "x-error-codes": [
+              "invalid_request"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An error: unauthorized.",
+            "x-error-codes": [
+              "unauthorized"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An error: forbidden.",
+            "x-error-codes": [
+              "forbidden"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "An error: not_found.",
+            "x-error-codes": [
+              "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An error: conflict.",
+            "x-error-codes": [
+              "conflict"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "An error: rate_limited.",
+            "x-error-codes": [
+              "rate_limited"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error: internal.",
+            "x-error-codes": [
+              "internal"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "An error: unavailable.",
+            "x-error-codes": [
+              "unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "A private network: its members reach each other at `<id>.sandbox.internal`, over TCP.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Network"
+                }
+              }
+            }
+          }
+        },
+        "x-mcp-tool": "runtime_networks_delete",
         "x-idempotent": true
       }
     },
@@ -73356,7 +73773,7 @@
             }
           },
           "200": {
-            "description": "An OpenTelemetry export: the events as OTLP logs, POSTed to `<endpoint>/v1/logs`.",
+            "description": "An OpenTelemetry export: the events as OTLP logs, sent by POST to `<endpoint>/v1/logs`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -73642,7 +74059,7 @@
             }
           },
           "200": {
-            "description": "An OpenTelemetry export: the events as OTLP logs, POSTed to `<endpoint>/v1/logs`.",
+            "description": "An OpenTelemetry export: the events as OTLP logs, sent by POST to `<endpoint>/v1/logs`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -73841,6 +74258,65 @@
           "cmd"
         ]
       },
+      "Door": {
+        "type": "object",
+        "description": "A TCP door: a port in the machine reached from the internet.",
+        "properties": {
+          "port": {
+            "type": "integer",
+            "description": "The port in the machine.",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "address": {
+            "type": "string",
+            "description": "Where the internet reaches it, `host:port`, answered once it is open."
+          }
+        },
+        "required": [
+          "port"
+        ]
+      },
+      "Schedule": {
+        "type": "object",
+        "description": "When a machine runs on its own.",
+        "properties": {
+          "cron": {
+            "type": "string",
+            "description": "Five-field cron (`0 * * * *`: each hour), in `timezone`."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "An IANA zone (`America/Denver`); UTC when omitted."
+          }
+        },
+        "required": [
+          "cron"
+        ]
+      },
+      "RepoSource": {
+        "type": "object",
+        "description": "The repository a machine is built from.",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "The GitHub repository, `owner/name`, connected through Runtime's GitHub App.",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "branch": {
+            "type": "string",
+            "description": "The branch whose pushes it follows; the repository's default branch when omitted."
+          },
+          "path": {
+            "type": "string",
+            "description": "The folder its image is built from, relative to the repository's root; the root when omitted."
+          }
+        },
+        "required": [
+          "repository"
+        ]
+      },
       "VolumeMount": {
         "type": "object",
         "description": "A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted.",
@@ -73911,7 +74387,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, on a host name for a port beyond 80 and 443, which go together. `*` is every public host. Every public host when omitted; nothing when empty."
+            "description": "The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty."
           },
           "denyOutbound": {
             "type": "array",
@@ -73929,7 +74405,8 @@
           "vcpu": {
             "type": "integer",
             "description": "Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted.",
-            "minimum": 2
+            "minimum": 2,
+            "maximum": 32
           },
           "memoryGB": {
             "type": "number",
@@ -73950,7 +74427,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it.",
+            "description": "The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it.",
             "maxItems": 64
           },
           "start": {
@@ -73963,6 +74440,26 @@
               "root"
             ],
             "description": "Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`."
+          },
+          "doors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Door"
+            },
+            "description": "Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted.",
+            "maxItems": 8
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          "copies": {
+            "type": "integer",
+            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "source": {
+            "$ref": "#/components/schemas/RepoSource"
           }
         }
       },
@@ -73973,7 +74470,8 @@
           "vcpu": {
             "type": "integer",
             "description": "Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted.",
-            "minimum": 2
+            "minimum": 2,
+            "maximum": 32
           },
           "memoryGB": {
             "type": "number",
@@ -73994,7 +74492,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it.",
+            "description": "The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it.",
             "maxItems": 64
           },
           "start": {
@@ -74007,6 +74505,26 @@
               "root"
             ],
             "description": "Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`."
+          },
+          "doors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Door"
+            },
+            "description": "Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted.",
+            "maxItems": 8
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          "copies": {
+            "type": "integer",
+            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "source": {
+            "$ref": "#/components/schemas/RepoSource"
           },
           "volumes": {
             "type": "array",
@@ -74047,7 +74565,7 @@
           },
           "from": {
             "type": "string",
-            "description": "What it starts as, by ID or name: a snapshot (a copy of it running, at its sizes, in its project, with its secrets) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s."
+            "description": "What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s."
           },
           "snapshot": {
             "type": "string",
@@ -74065,11 +74583,11 @@
           },
           "autoWake": {
             "type": "boolean",
-            "description": "Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 sandbox_paused and it stays paused until its own `:resume`. A fork's copies keep it."
+            "description": "Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it."
           },
           "deleteAfterSeconds": {
             "type": "integer",
-            "description": "Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy, snapshot or image made from it sets its own.",
+            "description": "Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own.",
             "minimum": 0,
             "maximum": 315360000
           },
@@ -74078,13 +74596,75 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder."
+            "description": "Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder.",
+            "maxProperties": 256
           },
           "deleteProtection": {
             "type": "boolean",
             "description": "Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own."
           }
         }
+      },
+      "MachineStartState": {
+        "type": "object",
+        "description": "A machine's start as it runs it, and how it went in this life.",
+        "properties": {
+          "cmd": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "Run by bash -lc, or sh -lc in an image without bash."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "description": "The program and its arguments, run without a shell."
+              }
+            ],
+            "description": "The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell."
+          },
+          "cwd": {
+            "type": "string",
+            "description": "The directory it runs in; the user's home when omitted."
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "create",
+              "image",
+              "product"
+            ],
+            "description": "Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for a machine made before 3 Dec 2026."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "exited",
+              "given_up"
+            ],
+            "description": "`running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (it ended 5 times within 10 minutes: not started again until the machine wakes or boots fresh); none until its server says, and while the machine is paused."
+          },
+          "ends": {
+            "type": "integer",
+            "description": "How many times it ended in this life of the machine (since its last fresh boot or wake)."
+          },
+          "exitCode": {
+            "type": "integer",
+            "description": "The exit code of its last end; none when a signal ended it."
+          },
+          "lastLines": {
+            "type": "string",
+            "description": "The last lines of output of its last end, stdout and stderr together, at most 20."
+          }
+        },
+        "required": [
+          "cmd"
+        ]
       },
       "MachineReady": {
         "type": "object",
@@ -74116,7 +74696,8 @@
           "vcpu": {
             "type": "integer",
             "description": "Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted.",
-            "minimum": 2
+            "minimum": 2,
+            "maximum": 32
           },
           "memoryGB": {
             "type": "number",
@@ -74137,11 +74718,8 @@
             "items": {
               "type": "string"
             },
-            "description": "The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. An update changes it; a fork or a copy of a snapshot keeps it.",
+            "description": "The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it.",
             "maxItems": 64
-          },
-          "start": {
-            "$ref": "#/components/schemas/MachineStart"
           },
           "user": {
             "type": "string",
@@ -74150,6 +74728,26 @@
               "root"
             ],
             "description": "Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`."
+          },
+          "doors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Door"
+            },
+            "description": "Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted.",
+            "maxItems": 8
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          "copies": {
+            "type": "integer",
+            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "source": {
+            "$ref": "#/components/schemas/RepoSource"
           },
           "id": {
             "type": "string",
@@ -74168,8 +74766,7 @@
               "notebook",
               "workspace",
               "container",
-              "build",
-              "agent.session"
+              "build"
             ],
             "description": "Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."
           },
@@ -74222,7 +74819,7 @@
           },
           "autoWake": {
             "type": "boolean",
-            "description": "Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 sandbox_paused.",
+            "description": "Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`.",
             "default": true
           },
           "exitCode": {
@@ -74239,12 +74836,15 @@
             "format": "date-time",
             "description": "When its pause began (or its run ended), while it is paused."
           },
+          "start": {
+            "$ref": "#/components/schemas/MachineStartState"
+          },
           "ready": {
             "$ref": "#/components/schemas/MachineReady"
           },
           "url": {
             "type": "string",
-            "description": "For a machine that serves a port of its own (an app, a site or a function on 8080, a container on its image's, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, answered by its create, get and update, none for a key that may not share its ports. It works for 10 minutes; a browser that opens it is given a cookie for that address for a day and sent on to the address without it, so no history keeps a link that still opens it. Another port is shared with previews.create."
+            "description": "For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."
           },
           "deleteAt": {
             "type": "string",
@@ -74321,7 +74921,7 @@
           "stdin": {
             "type": "string",
             "contentEncoding": "base64",
-            "description": "Bytes sent to its standard input."
+            "description": "Bytes sent to its standard input, in base64."
           },
           "timeoutSeconds": {
             "type": "number",
@@ -75022,7 +75622,7 @@
           },
           "size": {
             "type": "integer",
-            "description": "The file's size in bytes: only a file of this size, every byte of it written, moves.",
+            "description": "The file's size in bytes: only a file of this size moves. A part never written reads as zeros, so sha256 is what proves every byte came.",
             "minimum": 0
           }
         },
@@ -75182,7 +75782,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, on a host name for a port beyond 80 and 443, which go together. `*` is every public host. Every public host when omitted; nothing when empty."
+            "description": "The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty."
           },
           "denyOutbound": {
             "type": "array",
@@ -75428,7 +76028,7 @@
         "properties": {
           "count": {
             "type": "integer",
-            "description": "How many.",
+            "description": "How many copies to make.",
             "minimum": 1,
             "maximum": 100,
             "default": 1
@@ -75467,7 +76067,8 @@
           "vcpu": {
             "type": "integer",
             "description": "The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's.",
-            "minimum": 2
+            "minimum": 2,
+            "maximum": 32
           },
           "deleteAfterSeconds": {
             "type": "integer",
@@ -75675,12 +76276,13 @@
           },
           "idlePauseSeconds": {
             "type": "integer",
-            "description": "Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means no call or command running, no traffic, almost no CPU, and no outbound connection it opened still open."
+            "description": "Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means almost no CPU, nothing sent, no API call or door open in it (a command counts while its call waits on it), and no outbound connection it opened still open."
           },
           "vcpu": {
             "type": "integer",
             "description": "Its vCPUs, grown while it runs; a running machine's vCPUs only grow. A number under every plan's least is taken as it.",
-            "minimum": 2
+            "minimum": 2,
+            "maximum": 32
           },
           "memoryGB": {
             "type": "number",
@@ -75722,7 +76324,7 @@
           },
           "autoWake": {
             "type": "boolean",
-            "description": "Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 sandbox_paused and it stays paused until its own `:resume`."
+            "description": "Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`."
           },
           "deleteAfterSeconds": {
             "type": "integer",
@@ -75735,7 +76337,8 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder."
+            "description": "Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder.",
+            "maxProperties": 256
           },
           "deleteProtection": {
             "type": "boolean",
@@ -75962,7 +76565,7 @@
           },
           "html": {
             "type": "string",
-            "description": "As HTML (`text/html`): a table, for a DataFrame."
+            "description": "As HTML (`text/html`): a table, for a `DataFrame`."
           },
           "markdown": {
             "type": "string",
@@ -76355,26 +76958,23 @@
       },
       "CiConnect": {
         "type": "object",
-        "description": "A repository to run GitHub Actions jobs on Runtime.",
+        "description": "GitHub Actions jobs to run on Runtime.",
         "properties": {
           "repository": {
             "type": "string",
-            "description": "The GitHub repository, `owner/name`.",
+            "description": "Not read: the repositories are the ones picked on GitHub's install page.",
             "minLength": 3,
             "maxLength": 200
           }
-        },
-        "required": [
-          "repository"
-        ]
+        }
       },
       "CiNextStep": {
         "type": "object",
-        "description": "What a person does before the connect goes on: open the page, then call again.",
+        "description": "What a person does to connect: open the page.",
         "properties": {
           "url": {
             "type": "string",
-            "description": "The page to open, on Runtime's site."
+            "description": "Runtime's GitHub App's install page on GitHub."
           },
           "message": {
             "type": "string",
@@ -76382,7 +76982,7 @@
           },
           "againSeconds": {
             "type": "integer",
-            "description": "Seconds to wait before calling again."
+            "description": "Always 0: nothing is to be called again; GitHub returns the person to the console once installed."
           }
         },
         "required": [
@@ -76540,7 +77140,7 @@
       },
       "CiConnection": {
         "type": "object",
-        "description": "A repository's connect: where it stands, and once done, its pull request.",
+        "description": "A connect: the page where a person installs Runtime's GitHub App.",
         "properties": {
           "object": {
             "type": "string",
@@ -76551,7 +77151,7 @@
           },
           "repository": {
             "type": "string",
-            "description": "The repository, `owner/name`."
+            "description": "The repository the call named, else empty: the repositories are the ones picked on GitHub's install page."
           },
           "status": {
             "type": "string",
@@ -76563,11 +77163,11 @@
               "opened",
               "up_to_date"
             ],
-            "description": "Where it stands: `needs_card`, `needs_install` or `needs_authorization` until a person acts at `next.url`; `needs_push` until the caller's git pushes `push`; then `opened`, or `up_to_date` when nothing is left to change."
+            "description": "Always `needs_install`."
           },
           "message": {
             "type": "string",
-            "description": "What it tells a person, with the links they open."
+            "description": "What it tells a person."
           },
           "next": {
             "$ref": "#/components/schemas/CiNextStep"
@@ -76586,14 +77186,14 @@
             "items": {
               "$ref": "#/components/schemas/CiRunsOn"
             },
-            "description": "Each line the pull request changes."
+            "description": "Always empty: a connect changes no workflow; a person changes `runs-on` to Runtime's label by hand."
           },
           "unchanged": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CiRunsOn"
             },
-            "description": "Each `runs-on` line it leaves as it is, and why."
+            "description": "Always empty."
           },
           "usage": {
             "$ref": "#/components/schemas/CiUsage"
@@ -76687,7 +77287,8 @@
           "vcpu": {
             "type": "integer",
             "description": "Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted.",
-            "minimum": 2
+            "minimum": 2,
+            "maximum": 32
           },
           "memoryGB": {
             "type": "number",
@@ -76745,7 +77346,8 @@
           "vcpu": {
             "type": "integer",
             "description": "Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted.",
-            "minimum": 2
+            "minimum": 2,
+            "maximum": 32
           },
           "memoryGB": {
             "type": "number",
@@ -76847,7 +77449,8 @@
           "vcpu": {
             "type": "integer",
             "description": "Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted.",
-            "minimum": 2
+            "minimum": 2,
+            "maximum": 32
           },
           "memoryGB": {
             "type": "number",
@@ -77327,7 +77930,7 @@
       },
       "ImageCreate": {
         "type": "object",
-        "description": "An image to build, from exactly one of `image` and `dockerfile`.",
+        "description": "An image to build, from exactly one of `image`, `dockerfile` and `recipe`.",
         "properties": {
           "name": {
             "type": "string",
@@ -77350,11 +77953,11 @@
           },
           "image": {
             "type": "string",
-            "description": "An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one is named by its digest, `repo@sha256:<64 hex digits>`, with `pullSecret`."
+            "description": "An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it."
           },
           "pullSecret": {
             "type": "string",
-            "description": "The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{\"none\": true}`, so no machine's requests carry it. Runtime's egress proxy signs in with it for this import's build machine alone, which never holds the login or a token. The caller needs the `secrets:use` permission."
+            "description": "The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{\"none\": true}`, so no machine's requests carry it. Runtime's egress proxy signs in with it for this import's build machine alone, which never holds the login. The caller needs the `secrets:use` permission."
           },
           "dockerfile": {
             "type": "string",
@@ -77898,7 +78501,7 @@
           },
           "projectId": {
             "type": "string",
-            "description": "Held to this one project (Growth and up); every project its holder reaches when omitted."
+            "description": "Held to this one project; every project its holder reaches when omitted."
           },
           "agentId": {
             "type": "string",
@@ -78538,7 +79141,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "`running.vcpus`, `running.memory`, `machine.vcpus`, `machine.memory` or `starts.per-second`."
+            "description": "`running.vcpus`, `running.memory`, `machine.vcpus`, `machine.memory`, `starts.per-second` or `stored.bytes` (what it stores, as its bill counts it: past it, nothing new that stores is made)."
           },
           "unit": {
             "type": "string",
@@ -79376,7 +79979,7 @@
       },
       "EgressIpSettings": {
         "type": "object",
-        "description": "A static egress IP's settings, as it keeps them.",
+        "description": "A static egress IP's settings. Static egress IPs are no longer offered, and none is ever returned.",
         "properties": {
           "family": {
             "type": "integer",
@@ -79396,7 +79999,7 @@
       },
       "EgressIp": {
         "type": "object",
-        "description": "A static egress IP: every machine of the org sends from it.",
+        "description": "A static egress IP, no longer offered: `GET /v2/egress-ips` always answers an empty page.",
         "properties": {
           "family": {
             "type": "integer",
@@ -79652,6 +80255,26 @@
           "createdAt"
         ]
       },
+      "NetworkCreate": {
+        "type": "object",
+        "description": "A private network to make.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, unique among the org's networks."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The machines in it, by ID; none for every machine of the org. A machine is in at most 8 networks."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "NetworkSettings": {
         "type": "object",
         "description": "A private network's settings, as it keeps them.",
@@ -79704,6 +80327,11 @@
             "type": "string",
             "format": "date-time",
             "description": "When it was made."
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was deleted: a delete's answer, its state `deleted`."
           }
         },
         "required": [
@@ -79713,6 +80341,23 @@
           "state",
           "createdAt"
         ]
+      },
+      "NetworkUpdate": {
+        "type": "object",
+        "description": "A change to a private network: each field left out stays as it is.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, unique among the org's networks."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its machines, by ID, in place of its own; [] for every machine of the org."
+          }
+        }
       },
       "WebhookCreate": {
         "type": "object",
@@ -79821,11 +80466,11 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why, when it says why (a stop's or a failure's)."
+            "description": "Why, when it says why: a stop's, a failure's, a pause Runtime made (a machine that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`), or why its start is not started again (`start_given_up`)."
           },
           "exitCode": {
             "type": "integer",
-            "description": "The exit code of a run that ended."
+            "description": "The exit code of a run or a start that ended."
           },
           "pausedAt": {
             "type": "string",
@@ -79875,7 +80520,7 @@
       },
       "Export": {
         "type": "object",
-        "description": "An OpenTelemetry export: the events as OTLP logs, POSTed to `<endpoint>/v1/logs`.",
+        "description": "An OpenTelemetry export: the events as OTLP logs, sent by POST to `<endpoint>/v1/logs`.",
         "properties": {
           "id": {
             "type": "string",
@@ -80000,7 +80645,8 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Anything else useful, at most 16 entries of text."
+            "description": "Anything else useful, at most 16 entries of text.",
+            "maxProperties": 16
           }
         },
         "required": [
@@ -80137,10 +80783,12 @@
                       "card_required",
                       "card_declined",
                       "permission_denied",
+                      "preview_token_refused",
                       "org_closing",
                       "limit_not_set",
                       "not_found",
                       "route_not_found",
+                      "tool_not_served",
                       "method_not_allowed",
                       "image_not_found",
                       "file_not_found",
@@ -80193,8 +80841,8 @@
                       "internal",
                       "sandbox_failed",
                       "not_implemented",
-                      "previews_unavailable",
                       "unavailable",
+                      "previews_unavailable",
                       "image_not_ready",
                       "run_goes_on",
                       "machine_restarting",
@@ -80202,6 +80850,12 @@
                       "secrets_unavailable",
                       "billing_unavailable",
                       "capacity_unavailable",
+                      "no_room",
+                      "machine_unreachable",
+                      "port_closed",
+                      "upstream_failed",
+                      "org_not_active",
+                      "limit_reached",
                       "timeout"
                     ]
                   }

@@ -1,11 +1,20 @@
 {
   "name": "runtime",
   "displayName": "Runtime Cloud",
-  "version": "1.0.0",
-  "description": "Linux sandboxes for Claude Code: run code, install packages, serve previews and move a project's sandbox work to Runtime Cloud. One browser approval, no key to copy.",
-  "author": { "name": "Runtime", "url": "https://withruntime.com" },
-  "homepage": "https://withruntime.com/docs/frameworks",
+  "version": "1.1.0",
+  "description": "Run code, install packages and share web apps in Runtime Cloud sandboxes, a better, cheaper and faster cloud for agents, and move a project's sandbox code to Runtime. One browser approval, no key to copy.",
+  "author": {
+    "name": "Runtime",
+    "url": "https://withruntime.com"
+  },
+  "homepage": "https://withruntime.com/docs/mcp",
   "repository": "https://github.com/withruntime/runtime",
-  "license": "MIT",
-  "keywords": ["sandbox", "microvm", "mcp", "cloud", "code-execution"]
+  "license": "Apache-2.0",
+  "keywords": [
+    "sandbox",
+    "microvm",
+    "mcp",
+    "cloud",
+    "code-execution"
+  ]
 }

@@ -1,14 +1,14 @@
 """A stand-in for a Runtime sandbox that runs on this machine, for offline tests.
 
-It keeps the two surfaces ``RuntimeSandbox`` uses:
+It keeps the two surfaces ``RuntimeSandbox`` uses, in withruntime 1.x's shapes:
 
 - ``exec``: a string runs under ``bash -c`` and a list runs without a shell, as
-  the API does. A command past its timeout comes back with ``timed_out`` set
-  and no exit code, as the API returns it.
-- ``files``: read, write and remove under ``/workspace``, which the stand-in
-  keeps in a temporary directory. The Files API is the only way in to
-  ``/workspace`` here, so an argument of a list command that names a path
-  under it is mapped to the same directory.
+  the API does. A command past its timeout comes back in state ``timed_out``
+  with no exit code, as the API returns it.
+- ``files``: read and write any path, as the Files API does. ``/workspace``
+  is kept in a temporary directory, so an argument of a list command that
+  names a path under it is mapped to the same directory; any other path is
+  this machine's own.
 
 Commands run on the host, not in a microVM, so the tests prove the backend's
 protocol and the shell and Python it sends, not the sandbox image.
@@ -21,13 +21,16 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
-from withruntime import CommandResult
-from withruntime._errors import NotFoundError
-from withruntime._errors import RuntimeError as RuntimeCloudError
+from withruntime import ForbiddenError, InvalidRequestError, NotFoundError
 
 WORKSPACE = "/workspace"
+
+
+def _refused(kind: type, status: int, message: str) -> Exception:
+    return kind(status, "refused", message, "req_local", None)
 
 
 class LocalFiles:
@@ -35,40 +38,27 @@ class LocalFiles:
         self.root = root
 
     def host(self, path: str) -> Path:
-        if not path.startswith(WORKSPACE + "/"):
-            msg = f"this stand-in serves {WORKSPACE} only: {path}"
-            raise AssertionError(msg)
-        return self.root / path[len(WORKSPACE) + 1 :]
+        if path == WORKSPACE or path.startswith(WORKSPACE + "/"):
+            return self.root / path[len(WORKSPACE) + 1 :]
+        return Path(path)
 
     def read(self, path: str) -> bytes:
         target = self.host(path)
         if target.is_dir():
-            msg = f"{path} is a directory"
-            raise RuntimeCloudError(msg, code="is_directory", status=400)
+            raise _refused(InvalidRequestError, 400, f"{path} is a directory")
         if not target.exists():
-            msg = f"{path} does not exist"
-            raise NotFoundError(msg, code="file_not_found", status=404)
-        return target.read_bytes()
+            raise _refused(NotFoundError, 404, f"{path}: no such file")
+        try:
+            return target.read_bytes()
+        except PermissionError:
+            raise _refused(ForbiddenError, 403, f"{path}: permission denied") from None
 
-    def write(self, path: str, data: str | bytes, mode: int | None = None) -> dict[str, Any]:
+    def write(self, path: str, data: str | bytes, **_: Any) -> dict[str, Any]:
         target = self.host(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         payload = data.encode() if isinstance(data, str) else bytes(data)
         target.write_bytes(payload)
-        if mode is not None:
-            target.chmod(mode)
         return {"path": path, "size": len(payload)}
-
-    def remove(self, path: str, recursive: bool = False) -> bool:  # noqa: FBT001, FBT002
-        target = self.host(path)
-        if target.is_dir() and recursive:
-            shutil.rmtree(target)
-            return True
-        if not target.exists():
-            msg = f"{path} does not exist"
-            raise NotFoundError(msg, code="file_not_found", status=404)
-        target.unlink()
-        return True
 
 
 class LocalSandbox:
@@ -81,30 +71,30 @@ class LocalSandbox:
         self.files.root.mkdir()
         self.commands: list[Any] = []
 
-    def exec(self, command: str | list[str], *, timeout_ms: int | None = None, **_: Any) -> CommandResult:
+    def exec(self, command: str | list[str], *, timeout_seconds: float | None = None, **_: Any) -> SimpleNamespace:
         self.commands.append(command)
         if isinstance(command, str):
             argv = ["bash", "-c", command]
         else:
             argv = [str(self.files.host(a)) if a.startswith(WORKSPACE + "/") else a for a in command]
         try:
-            done = subprocess.run(  # noqa: S603
-                argv,
-                capture_output=True,
-                timeout=None if timeout_ms is None else timeout_ms / 1000,
-                check=False,
-            )
+            done = subprocess.run(argv, capture_output=True, timeout=timeout_seconds, check=False)  # noqa: S603
         except subprocess.TimeoutExpired as expired:
-            return CommandResult(
+            return SimpleNamespace(
+                state="timed_out",
                 exit_code=None,
                 stdout=(expired.stdout or b"").decode(errors="replace"),
                 stderr=(expired.stderr or b"").decode(errors="replace"),
-                timed_out=True,
+                stdout_truncated=False,
+                stderr_truncated=False,
             )
-        return CommandResult(
+        return SimpleNamespace(
+            state="exited",
             exit_code=done.returncode,
             stdout=done.stdout.decode(errors="replace"),
             stderr=done.stderr.decode(errors="replace"),
+            stdout_truncated=False,
+            stderr_truncated=False,
         )
 
     def close(self) -> None:

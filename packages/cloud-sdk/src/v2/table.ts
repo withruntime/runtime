@@ -179,12 +179,12 @@ function shortcutOf(s: Json): Shortcut | undefined {
   return { name, description: str(s["description"]) ?? "", steps, answer };
 }
 
-/** The copy of the document shipped in the package, beside this file. */
+/** The copy of the document shipped in the package: beside this file once built, at the package's root from source. */
 function shipped(): Json {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const p of [
     join(here, "openapi.json"),
-    join(here, "../../../../engines/three/crates/spec/openapi/v2.json"),
+    join(here, "../../openapi.json"),
   ]) {
     try {
       return obj(JSON.parse(readFileSync(p, "utf8")));

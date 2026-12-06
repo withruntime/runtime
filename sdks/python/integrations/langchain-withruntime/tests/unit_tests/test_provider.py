@@ -13,10 +13,10 @@ from langchain_withruntime import RuntimeProvider, RuntimeSandbox
 
 class Sandbox:
     def __init__(self, sandbox_id: str) -> None:
-        self.id, self.stopped = sandbox_id, False
+        self.id, self.deleted = sandbox_id, False
 
-    def stop(self) -> None:
-        self.stopped = True
+    def update(self, **fields: Any) -> Sandbox:
+        return self
 
 
 class Sandboxes:
@@ -32,8 +32,11 @@ class Sandboxes:
 
     def get(self, sandbox_id: str) -> Sandbox:
         if sandbox_id not in self.known:
-            raise NotFoundError("no such sandbox", code="sandbox_not_found", status=404)
+            raise NotFoundError(404, "not_found", "no such sandbox", "req_test", None)
         return self.known[sandbox_id]
+
+    def delete(self, sandbox_id: str) -> None:
+        self.get(sandbox_id).deleted = True
 
 
 class Client:
@@ -44,22 +47,29 @@ class Client:
 HAVE_DCODE = importlib.util.find_spec("deepagents_code") is not None
 
 
-def test_creates_with_the_lease_and_fields_and_stops() -> None:
+def test_creates_with_its_life_and_fields_and_deletes() -> None:
     client = Client()
     provider = RuntimeProvider(client=client)  # type: ignore[arg-type]
     backend = provider.get_or_create(timeout=900, command_timeout=60, image="python:3.12", labels={"a": "b"})
     assert isinstance(backend, RuntimeSandbox)
     assert backend.id == "sbx-1"
     assert backend.timeout_seconds == 60
-    assert client.sandboxes.created == [{"image": "python:3.12", "labels": {"a": "b"}, "timeout_seconds": 900}]
+    assert client.sandboxes.created == [
+        {"image": "python:3.12", "labels": {"created_by": "langchain", "a": "b"}, "delete_after_seconds": 900}
+    ]
     provider.delete(sandbox_id="sbx-1")
-    assert client.sandboxes.known["sbx-1"].stopped
+    assert client.sandboxes.known["sbx-1"].deleted
 
 
-def test_creates_with_no_fields() -> None:
+def test_creates_with_no_fields_under_a_renewed_lease() -> None:
     client = Client()
-    RuntimeProvider(client=client).get_or_create()  # type: ignore[arg-type]
-    assert client.sandboxes.created == [{}]
+    provider = RuntimeProvider(client=client)  # type: ignore[arg-type]
+    backend = provider.get_or_create()
+    assert client.sandboxes.created == [{"delete_after_seconds": 600, "labels": {"created_by": "langchain"}}]
+    assert backend.id in provider._leases  # noqa: SLF001
+    provider.delete(sandbox_id=backend.id)
+    assert provider._leases == {}  # noqa: SLF001
+    assert client.sandboxes.known[backend.id].deleted
 
 
 def test_attaches_without_creating() -> None:
@@ -94,7 +104,7 @@ def test_constructing_needs_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_key_from_the_prefixed_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RUNTIME_API_KEY", "rt_plain")
     monkeypatch.setenv("DEEPAGENTS_CODE_RUNTIME_API_KEY", "rt_prefixed")
-    assert RuntimeProvider().client._t._key == "rt_prefixed"  # noqa: SLF001
+    assert RuntimeProvider().client.transport.api_key == "rt_prefixed"  # noqa: SLF001
 
 
 async def test_async_wrappers() -> None:
@@ -102,7 +112,7 @@ async def test_async_wrappers() -> None:
     provider = RuntimeProvider(client=client)  # type: ignore[arg-type]
     backend = await provider.aget_or_create(timeout=60)
     await provider.adelete(sandbox_id=backend.id)
-    assert client.sandboxes.known[backend.id].stopped
+    assert client.sandboxes.known[backend.id].deleted
 
 
 @pytest.mark.skipif(not HAVE_DCODE, reason="Deep Agents Code is not installed")

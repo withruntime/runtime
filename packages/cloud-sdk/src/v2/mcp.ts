@@ -182,6 +182,8 @@ export function bridge(
               "content-type": "application/json",
               accept: "application/json, text/event-stream",
               authorization: `Bearer ${key}`,
+              // The bridge names itself, so the API counts its callers; it is deleted after 30 days with none.
+              "x-runtime-client": "mcp-bridge",
             },
             body: line,
             signal: quiet.signal,

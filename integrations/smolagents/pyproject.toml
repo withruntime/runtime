@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "smolagents-withruntime"
-version = "0.1.0"
+version = "0.2.0"
 description = "Runtime Cloud sandboxes as a smolagents code executor: a CodeAgent's Python runs in a Firecracker microVM"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -24,8 +24,9 @@ classifiers = [
 requires-python = ">=3.10,<4.0"
 dependencies = [
     "smolagents>=1.26",
-    # The sandbox interpreter (sbx.interpreter.run).
-    "withruntime>=0.9.0,<1.0",
+    # 1.x: Sandbox.run_code (the stateful interpreter), Sandbox.delete, and
+    # update(delete_after_seconds=...) for the lease.
+    "withruntime>=1.2.0,<2.0",
 ]
 
 [project.entry-points."smolagents.executors"]
@@ -42,4 +43,4 @@ Repository = "https://github.com/withruntime/runtime/tree/main/integrations/smol
 packages = ["smolagents_withruntime"]
 
 [tool.hatch.build.targets.sdist]
-include = ["smolagents_withruntime", "tests", "scripts", "README.md", "LICENSE"]
+include = ["smolagents_withruntime", "tests", "scripts", "README.md", "CHANGELOG.md", "LICENSE"]

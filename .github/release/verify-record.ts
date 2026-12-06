@@ -2,7 +2,7 @@
 // (Marc, 14 October 2026). Anyone who can push a tag to the public mirror could start this workflow, so it takes
 // nothing on their word: the tag `publish/<commit>` carries a record signed by the line key (ARCHITECTURE.md
 // `signing`, `linekey`), checked here with the public halves in lands.pub beside it, the file every server pins
-// (engines/three/image/lands.pub, which export.sh copies with each copy of .github): a signature by any key it lists holds, so a rotation's two keys both do. The record names the commit of Runtime's main
+// (facts/image/image/lands.pub, which export.sh copies with each copy of .github): a signature by any key it lists holds, so a rotation's two keys both do. The record names the commit of Runtime's main
 // repository the copy came from (its "Copied from" line), the mirror tree it publishes, exactly, and each package's
 // version (`due=`), and is at most 30 minutes old.
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
@@ -14,7 +14,7 @@ export const RECORD_MAX_AGE_MS = 30 * 60_000;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
-/** The line's records (engines/three/crates/line/src/sdks.rs `record`): one for the landed commit, the mirror
+/** The line's records (facts/line/line/src/sdks.rs `record`): one for the landed commit, the mirror
  * tree it pushes and the versions due, signed by each line key over `runtime sdk record v1\ncommit <sha>\nsha256
  * <the record's sha256>\n`. The tag's message is the record, then a line for each signature, as a landing carries
  * them (line_key.rs `Sig::line`): `sig=` Ed25519, `sig-rsa=` RSA PKCS#1 v1.5 with SHA-256, `sig-p256=` P-256 DER. */

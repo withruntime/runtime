@@ -1,5 +1,7 @@
 {
   "mcpServers": {
-    "runtime": { "command": "npx", "args": ["-y", "withruntime", "mcp"] }
+    "runtime": {
+      "serverUrl": "https://api.withruntime.com/mcp"
+    }
   }
 }

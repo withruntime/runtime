@@ -15,8 +15,8 @@ AI agents: each is a Firecracker microVM with its own kernel and disk.
 - The SDKs read `RUNTIME_API_KEY` when it is set, and the saved connection
   otherwise. Never put a key in a URL, a command line, a browser bundle or a
   committed file.
-- MCP: the remote server is `https://api.withruntime.com/mcp` (Streamable
-  HTTP, OAuth sign-in), or run it locally with `npx -y withruntime mcp`.
+- MCP: the server is `https://api.withruntime.com/mcp` (Streamable HTTP,
+  OAuth sign-in, or `Authorization: Bearer $RUNTIME_API_KEY`).
 - A project on E2B, Daytona, Vercel Sandbox, Blaxel, Modal, Morph or
   Cloudflare's Sandbox SDK moves by changing its import to Runtime's drop-in
   (`withruntime/e2b` in TypeScript, `withruntime.e2b` in Python, and so on);

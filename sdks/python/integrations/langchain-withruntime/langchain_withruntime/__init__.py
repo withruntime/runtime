@@ -10,18 +10,15 @@ the sandbox::
 
     from langchain_withruntime import RuntimeSandbox
 
-    with Sandbox.create() as sbx:
+    with Sandbox.create() as sbx:  # deleted when the block ends
         agent = create_deep_agent(backend=RuntimeSandbox(sbx))
 
-The backend is maintained in the Runtime SDK as `withruntime.deepagents`; this
-package installs it under the `langchain-<provider>` name the other Deep Agents
-sandbox packages use, and adds `RuntimeProvider`, which creates and stops
-sandboxes for Deep Agents Code (`dcode --sandbox runtime`).
+`RuntimeProvider` creates and deletes sandboxes for Deep Agents Code
+(`dcode --sandbox runtime`).
 """
-
-from withruntime.deepagents import RuntimeSandbox
 
 from langchain_withruntime._version import __version__
 from langchain_withruntime.provider import RuntimeProvider
+from langchain_withruntime.sandbox import RuntimeSandbox
 
 __all__ = ["RuntimeProvider", "RuntimeSandbox", "__version__"]

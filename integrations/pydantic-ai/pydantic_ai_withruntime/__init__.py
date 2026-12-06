@@ -6,29 +6,36 @@
     agent = Agent("anthropic:claude-sonnet-4-6", toolsets=[RuntimeToolset()])
     result = agent.run_sync("Fit a line to (1,2), (2,4.1), (3,6.2) with numpy.")
 
-Each agent run gets its own sandbox, a Firecracker microVM, created when the
-run starts and stopped when it ends, even on an error. Pass ``sandbox=`` to use
-one you created instead; it is never stopped for you. The model sees four
-tools: ``runtime_exec``, ``runtime_read_file``, ``runtime_write_file`` and
-``runtime_list_files``. The key comes from ``RUNTIME_API_KEY`` or this
-machine's ``withruntime login``.
+Each agent run gets its own sandbox, a Firecracker microVM, made when the run first lists its tools and deleted when
+the run ends, whether it finished, failed or was cancelled. Pass ``sandbox=`` to use one you created instead; it is
+never deleted for you. The model sees four tools: ``runtime_exec``, ``runtime_read_file``, ``runtime_write_file`` and
+``runtime_list_files``. The key comes from ``RUNTIME_API_KEY`` or this machine's ``withruntime login``.
 """
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
-import logging
 from typing import Any
 
 from pydantic_ai import RunContext
 from pydantic_ai.toolsets import AbstractToolset, FunctionToolset, ToolsetTool
 from typing_extensions import Self
 from withruntime import AsyncRuntime, AsyncSandbox
-from withruntime.tools import DEFAULT_MAX_OUTPUT_CHARS, DEFAULT_TIMEOUT_SECONDS, WORKSPACE, sandbox_tools
+
+from ._sandbox import (
+    DEFAULT_MAX_OUTPUT_CHARS,
+    DEFAULT_TIMEOUT_SECONDS,
+    WORKSPACE,
+    AsyncLease,
+    adelete,
+    create_fields,
+    logger,
+    sandbox_tools,
+)
 
 __all__ = ["RuntimeToolset"]
-__version__ = "0.1.0"
-logger = logging.getLogger("pydantic_ai_withruntime")
+__version__ = "0.2.0"
 
 _INSTRUCTIONS = (
     "You have a Linux sandbox (Ubuntu 24.04 with Python, Node.js, git and passwordless sudo). "
@@ -42,11 +49,12 @@ class RuntimeToolset(AbstractToolset[Any]):
 
     Args:
         sandbox: An ``AsyncSandbox`` you created and own. When given, every run
-            shares it and it is never stopped for you.
+            shares it and it is never deleted for you.
         create: Fields for ``AsyncRuntime.sandboxes.create`` for each run's
-            sandbox, such as ``{"vcpu": 2, "image": "my-image:v1"}``. A
-            ``timeout_seconds`` lease of 30 minutes, ending in a stop, applies
-            unless you set one, so a crashed process leaves nothing running.
+            sandbox, such as ``{"vcpu": 2, "image": "my-image:v1"}``. Unless
+            you set ``delete_after_seconds``, the sandbox is deleted ten minutes
+            after this process stops renewing it, so one that crashes leaves
+            nothing behind.
         runtime: The client to create sandboxes with. Default: a new
             ``AsyncRuntime()`` for each run.
         root: Where relative paths resolve. Default ``/workspace``.
@@ -74,11 +82,13 @@ class RuntimeToolset(AbstractToolset[Any]):
         self._create = dict(create or {})
         self._runtime = runtime
         self._client: AsyncRuntime | None = None
+        self._lease: AsyncLease | None = None
         self._tool_options = {"root": root, "timeout_seconds": timeout_seconds, "max_output_chars": max_output_chars}
         self._instructions = instructions
         self._id = id
         self._tools: FunctionToolset[Any] | None = None if sandbox is None else self._bind(sandbox)
         self._entered = 0
+        self._starting = asyncio.Lock()
 
     @property
     def id(self) -> str | None:
@@ -109,51 +119,57 @@ class RuntimeToolset(AbstractToolset[Any]):
 
     async def __aenter__(self) -> Self:
         self._entered += 1
-        if self._owned and self._sandbox is None:
-            try:
-                if self._runtime is None:
-                    self._client = AsyncRuntime()
-                client = self._runtime or self._client
-                fields = {"timeout_seconds": 1800, "on_lease_end": "stop", **self._create}
-                fields["labels"] = {"created_by": "pydantic-ai", **(fields.get("labels") or {})}
-                self._sandbox = await client.sandboxes.create(**fields)
-                self._tools = self._bind(self._sandbox)
-            except BaseException:
-                self._entered -= 1
-                sandbox, self._sandbox, self._tools = self._sandbox, None, None
-                try:
-                    try:
-                        if sandbox is not None:
-                            await sandbox.stop()
-                    finally:
-                        await self._close_client()
-                except Exception as error:  # noqa: BLE001 - preserve the initialization failure
-                    logger.warning("Runtime: could not clean up failed toolset initialization: %s", error)
-                raise
         return self
 
     async def __aexit__(self, *args: object) -> bool | None:
         self._entered -= 1
-        if self._entered == 0 and self._owned and self._sandbox is not None:
-            sandbox, self._sandbox, self._tools = self._sandbox, None, None
-            try:
-                await sandbox.stop()
-            finally:
-                await self._close_client()
+        if self._entered == 0 and self._owned:
+            await self._end()
         return None
 
-    async def _close_client(self) -> None:
-        client, self._client = self._client, None
-        if client is not None:
-            await client.close()
+    async def _start(self) -> FunctionToolset[Any]:
+        """This run's sandbox, made on its first listing of the tools; a failure on the way deletes what it made."""
+        async with self._starting:
+            if self._tools is not None:
+                return self._tools
+            if self._entered == 0:
+                raise RuntimeError("RuntimeToolset is used outside an agent run; its sandbox starts when the run does.")
+            try:
+                if self._runtime is None:
+                    self._client = AsyncRuntime()
+                fields, renew = create_fields(self._create, "pydantic-ai")
+                self._sandbox = await (self._runtime or self._client).sandboxes.create(**fields)
+                if renew:
+                    self._lease = AsyncLease(self._sandbox)
+                self._tools = self._bind(self._sandbox)
+            except BaseException:
+                try:
+                    await self._end()
+                except Exception as error:  # noqa: BLE001 - the start's own failure is the one to raise
+                    logger.warning("Runtime: could not clean up a failed sandbox start: %s", error)
+                raise
+            return self._tools
+
+    async def _end(self) -> None:
+        """Deletes the sandbox this toolset made, and closes the client it opened."""
+        sandbox, self._sandbox, self._tools = self._sandbox, None, None
+        lease, self._lease = self._lease, None
+        if lease is not None:
+            lease.end()
+        try:
+            if sandbox is not None:
+                await adelete(sandbox)
+        finally:
+            client, self._client = self._client, None
+            if client is not None:
+                await client.close()
 
     async def get_instructions(self, ctx: RunContext[Any]) -> str | None:
         return self._instructions
 
     async def get_tools(self, ctx: RunContext[Any]) -> dict[str, ToolsetTool[Any]]:
-        if self._tools is None:
-            raise RuntimeError("RuntimeToolset is used outside an agent run; its sandbox starts when the run does.")
-        tools = await self._tools.get_tools(ctx)
+        inner = self._tools if self._tools is not None else await self._start()
+        tools = await inner.get_tools(ctx)
         return {name: dataclasses.replace(tool, toolset=self) for name, tool in tools.items()}
 
     async def call_tool(

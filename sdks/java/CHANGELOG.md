@@ -9,8 +9,8 @@ the API's OpenAPI description, `https://api.withruntime.com/v2/openapi.json`.
 ### Fixed
 
 - `npx withruntime <command>` runs the command. In 1.0.0 and 1.1.0 it exited at once with no output, because the CLI
-  ran only when started under the name `runtime`; `npx withruntime login`, `npx withruntime mcp` and every other
-  command did nothing. The `runtime` command was not affected.
+  ran only when started under the name `runtime`; `npx withruntime login` and every other command did nothing. The
+  `runtime` command was not affected.
 
 ## 1.1.0 (24 November 2026), and Go v2.0.0
 

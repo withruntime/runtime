@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pydantic-ai-withruntime"
-version = "0.1.0"
-description = "Runtime sandboxes as a Pydantic AI toolset: shell, files and listings in a Firecracker microVM"
+version = "0.2.0"
+description = "Runtime sandboxes as a Pydantic AI toolset: shell, files and listings in a Firecracker microVM, deleted when the run ends"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]
@@ -26,7 +26,8 @@ dependencies = [
     # AbstractToolset.for_run, which gives each agent run its own sandbox, and
     # a toolset's get_instructions reaching the model, which 1.73 still drops.
     "pydantic-ai-slim>=1.74",
-    "withruntime>=0.6.1,<1.0",
+    # 1.x: AsyncSandbox.delete, and update(delete_after_seconds=...) for the lease.
+    "withruntime>=1.2.0,<2.0",
 ]
 
 [project.urls]
@@ -41,7 +42,7 @@ test = ["pytest>=8", "pytest-asyncio>=1.0.0"]
 packages = ["pydantic_ai_withruntime"]
 
 [tool.hatch.build.targets.sdist]
-include = ["pydantic_ai_withruntime", "tests", "scripts", "README.md", "LICENSE"]
+include = ["pydantic_ai_withruntime", "tests", "scripts", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --strict-config"

@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-withruntime"
-version = "0.1.0"
-description = "Runtime sandbox integration for Deep Agents"
+version = "0.2.0"
+description = "Runtime sandbox integration for Deep Agents: a sandbox backend, and a provider that deletes the sandboxes it made"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]
@@ -23,9 +23,9 @@ classifiers = [
 requires-python = ">=3.11,<4.0"
 dependencies = [
     "deepagents>=0.7.0,<0.8.0",
-    # 0.6.0 and earlier cut long command output at 100,000 characters by
-    # default, which broke read_file on files past about 75 KB. 0.6.1 returns it whole.
-    "withruntime[deepagents]>=0.6.1,<1.0",
+    # 1.x: Sandbox.delete, update(delete_after_seconds=...) for the lease, and a
+    # Files API that reads and writes any path.
+    "withruntime>=1.2.0,<2.0",
 ]
 
 [project.urls]
@@ -47,7 +47,7 @@ test = [
 packages = ["langchain_withruntime"]
 
 [tool.hatch.build.targets.sdist]
-include = ["langchain_withruntime", "tests", "scripts", "README.md", "LICENSE"]
+include = ["langchain_withruntime", "tests", "scripts", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --strict-config"

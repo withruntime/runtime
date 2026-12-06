@@ -1,9 +1,11 @@
 {
   "name": "runtime",
-  "version": "1.0.0",
-  "description": "Runtime Cloud: Linux sandboxes for Gemini CLI, over MCP.",
+  "version": "1.1.0",
+  "description": "Runtime Cloud for Gemini CLI: better, cheaper and faster sandboxes to run code in, over MCP.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
-    "runtime": { "command": "npx", "args": ["-y", "withruntime", "mcp"] }
+    "runtime": {
+      "httpUrl": "https://api.withruntime.com/mcp"
+    }
   }
 }

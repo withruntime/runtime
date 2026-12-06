@@ -1,8 +1,8 @@
 # withruntime
 
-The official client for [Runtime Cloud](https://withruntime.com): Linux machines for AI agents and apps, each a
-microVM with its own kernel, disk and network, created in milliseconds and billed for the CPU it uses and the memory
-it holds. The client is generated from the API's OpenAPI description, so every product and every operation of
+The official client for [Runtime Cloud](https://withruntime.com). Runtime is a better, cheaper and faster cloud for everything your code and your AI agents run: sandboxes, functions, apps, sites, containers, CI/CD, scheduled jobs, browsers, desktops, notebooks and dev environments, all on one API, from every SDK and over MCP. You pay for the CPU your code uses, not the CPU you reserve, and an idle machine pauses with its memory kept and resumes where it was.
+
+The client is generated from the API's OpenAPI description, so every product and every operation of
 `https://api.withruntime.com/v2` is here, typed.
 
 ## Install
@@ -17,8 +17,7 @@ Python 3.9 or later. The one dependency is httpx; `pip install withruntime[keypa
 
 The client reads your API key from `RUNTIME_API_KEY`, or else the key `npx withruntime login` saved on this computer
 (it prints a link to approve in your browser, and no key is copied). On a server or in CI, create a key at
-https://withruntime.com/account/keys and keep it in a secret manager, never in source code or a URL. A key pair's `rtsk_` secret also works: the client signs each
-request with it and never sends it.
+https://withruntime.com/account/keys and keep it in a secret manager, never in source code or a URL.
 
 ## Quickstart
 
@@ -53,16 +52,16 @@ sbx = runtime.sandboxes.create(vcpu=4, memory_gb=8)
 
 | Class | Create one | What it is |
 | --- | --- | --- |
-| `Sandbox` | `Sandbox.create()` | A Linux machine with its own kernel, made in milliseconds, paused with its memory kept when idle and resumed where it was. |
+| `Sandbox` | `Sandbox.create()` | A Linux machine with its own kernel, paused with its memory kept when idle and resumed where it was. |
 | `FunctionMachine` | `FunctionMachine.create()` | A machine that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. |
 | `App` | `App.create()` | A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. |
 | `Site` | `Site.create()` | A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. |
-| `CiMachine` | `CiMachine.create()` | A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is stopped then. |
+| `CiMachine` | `CiMachine.create()` | A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. |
 | `Browser` | `Browser.create()` | A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
 | `Desktop` | `Desktop.create()` | A machine running a Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
 | `Notebook` | `Notebook.create()` | A machine running JupyterLab on port 8888 over /workspace, with NumPy, pandas and matplotlib, reached at its private preview. |
 | `Workspace` | `Workspace.create()` | A development environment: a machine running VS Code in the browser (code-server) on port 8080 over /workspace, reached at its private preview, as Codespaces and Gitpod give one. |
-| `Container` | `Container.create()` | A machine that runs one OCI image from any registry under Docker on its own network (`start` `runtime-container <image>`), the port it listens on reached at its preview, as Cloud Run and Fly Machines run one. |
+| `Container` | `Container.create()` | A machine that runs one OCI image from any public registry under Docker on the machine's own network (`start` `runtime-container`, the image named in its `RUNTIME_CONTAINER_IMAGE`), as Cloud Run and Fly Machines run one: its create's `url` opens port 80, and a preview shares any other port it listens on. |
 | `Build` | `Build.create()` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
 | `Job` | `Job.create()` | A command run in a fresh machine, once or on a cron schedule in a timezone. |
 | `Image` | `Image.create()` | What a machine boots: a root filesystem, its environment and its start. |
@@ -79,7 +78,7 @@ Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, 
 - `Domain` also has `verify`.
 
 The API's other resources (keys, projects, roles, secrets, snapshots, webhooks, usage and more) are clients on the
-runtime object. The [API reference](https://withruntime.com/docs/reference) lists every operation.
+runtime object. The [docs](https://withruntime.com/docs) give each product its API reference.
 
 ## Errors
 
@@ -118,8 +117,10 @@ the `Runtime-Version` header. Every release is listed in [CHANGELOG.md](CHANGELO
 ## Resources
 
 - Guides: https://withruntime.com/docs
-- API reference: https://withruntime.com/docs/reference
+- API description (OpenAPI): https://api.withruntime.com/v2/openapi.json
 - Pricing: https://withruntime.com/pricing
+- How Runtime compares, each rate with the day it was read: https://withruntime.com/compare/best-sandbox-for-ai-agents
+- Alternatives to E2B: https://withruntime.com/compare/e2b-alternatives
 - Status: https://status.withruntime.com
 - Support: support@withruntime.com
 

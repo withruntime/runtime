@@ -41,7 +41,8 @@ with Sandbox.create() as sbx:
     print(result["messages"][-1].content)
 ```
 
-Leaving the `with` block stops the sandbox. The backend also works on its own:
+Leaving the `with` block deletes the sandbox; `RuntimeSandbox` itself never
+deletes a sandbox you made. The backend also works on its own:
 
 ```python
 from withruntime import Sandbox
@@ -60,8 +61,8 @@ with Sandbox.create() as sbx:
   output says so.
 - `max_output_chars` (default 100,000) keeps the end of a longer output. It
   marks the output as truncated.
-- `Sandbox.create()` takes the sandbox settings: `image`, `region`, `vcpu`,
-  `memory_mib`, `timeout_seconds` (the lease), `network` and more. See the
+- `Sandbox.create()` takes the sandbox settings: `image`, `vcpu`,
+  `memory_gb`, `delete_after_seconds` (its life), `network` and more. See the
   [Python SDK guide](https://withruntime.com/docs/python).
 
 ## Deep Agents Code
@@ -73,7 +74,9 @@ dcode install langchain-withruntime --package
 dcode --sandbox runtime
 ```
 
-Each session gets a new sandbox. The sandbox stops when the session ends.
+Each session gets a new sandbox. The sandbox is deleted when the session ends,
+whether it finished or failed, and otherwise ten minutes after its process
+stops renewing it, so a crashed session leaves nothing behind.
 `--sandbox-id <id>` attaches to a sandbox that is already running. It leaves
 that sandbox running. `RuntimeProvider` has the same lifecycle, in code:
 
@@ -81,7 +84,7 @@ that sandbox running. `RuntimeProvider` has the same lifecycle, in code:
 from langchain_withruntime import RuntimeProvider
 
 provider = RuntimeProvider()
-backend = provider.get_or_create(timeout=900)  # a new sandbox with a 15 minute lease
+backend = provider.get_or_create()  # a new sandbox, deleted below
 try:
     print(backend.execute("uname -r").output)
 finally:
@@ -90,10 +93,9 @@ finally:
 
 ## Where it comes from
 
-`RuntimeSandbox` is maintained in the Runtime SDK as `withruntime.deepagents`.
-`pip install "withruntime[deepagents]"` gives the same class. This package
-installs it under the `langchain-<provider>` name that the other Deep Agents
-sandbox packages use. It also adds the Deep Agents Code provider.
+`RuntimeSandbox` lives here, on the Runtime SDK `withruntime` 1.x; 0.x kept it
+as `withruntime.deepagents`, which 1.x no longer has. The package uses the
+`langchain-<provider>` name that the other Deep Agents sandbox packages use.
 
 ## Tests
 

@@ -6,15 +6,15 @@
 model calls each of the agent's sandbox tools in turn: `write_file`,
 `edit_file`, `read_file`, `execute`, `ls`, `glob` and `grep`. The script checks
 what every tool returned and then reads the file back through the backend
-itself. It does this twice in each sandbox: under /workspace, which the Files
-API serves, and under /tmp, where files move through a staged copy.
+itself. It does this twice in each sandbox: under /workspace and under /tmp, both
+through the Files API.
 
-Two sandboxes, one after the other, on the account's default funding (the free
-trial while it lasts), each with a ten minute lease so a crashed run cannot
-leave one billing: the first made with `Sandbox.create` and wrapped in
-`RuntimeSandbox`, the second made and stopped by `RuntimeProvider`, as
-Deep Agents Code does. The script stops both and then checks that neither is
-still running. RUNTIME_API_URL points it at another deployment.
+Three sandboxes, one after the other: the first made by the application with
+`Sandbox.create` and wrapped in `RuntimeSandbox`, which leaves it running until
+the application's `with` block deletes it; the second and third made by
+`RuntimeProvider` inside Deep Agents Code's own session (`create_sandbox`), one
+run to its end and one that fails inside. Afterwards none is listed, running or
+paused, and each reads as deleted. RUNTIME_API_URL points it at another deployment.
 
 `drive(backend, root)` is the whole agent run; the offline tests call it on a
 stand-in sandbox. Needs `pip install langchain-withruntime`.
@@ -115,41 +115,72 @@ def main() -> int:
     if not os.environ.get("RUNTIME_API_KEY"):
         print("Set RUNTIME_API_KEY to a Runtime key (a test key) to run this against the real API.")
         return 2
-    from withruntime import Runtime  # noqa: PLC0415
+    from withruntime import NotFoundError, Runtime  # noqa: PLC0415
 
     from langchain_withruntime import RuntimeProvider, RuntimeSandbox  # noqa: PLC0415
 
     run = uuid.uuid4().hex[:8]
     labels = {"purpose": "langchain-withruntime-e2e", "run": run}
     client = Runtime()
-    print(f"Running against {client.base_url}, run {run}")
+    print(f"Running against {client.transport.base_url}, run {run}")
     failures: list[str] = []
-    created: list[str] = []
+    made: list[str] = []
 
-    sbx = client.sandboxes.create(timeout_seconds=LEASE_SECONDS, labels=labels)
-    created.append(sbx.id)
-    try:
+    # 1. A sandbox the application made: the backend never deletes it; its `with` block does.
+    with client.sandboxes.create(delete_after_seconds=LEASE_SECONDS, labels=labels) as sbx:
+        made.append(sbx.id)
         failures += _run(f"RuntimeSandbox({sbx.id})", RuntimeSandbox(sbx))
-    finally:
-        sbx.stop()
+        state = client.sandboxes.get(sbx.id).state
+        print(f"{sbx.id} after the agent, before the block ends: {state}")
+        if state != "running":
+            failures.append(f"the backend left the application's sandbox {state}")
 
-    provider = RuntimeProvider(client=client)
-    backend = provider.get_or_create(timeout=LEASE_SECONDS, labels=labels)
-    created.append(backend.id)
+    # 2 and 3. Deep Agents Code's own session lifecycle (create_sandbox), as `dcode --sandbox runtime` runs it: once to
+    # its end, once failing inside. Without Deep Agents Code, the provider's calls it makes, in the same order.
     try:
-        failures += _run(f"RuntimeProvider({backend.id})", backend)
-    finally:
-        provider.delete(sandbox_id=backend.id)
+        from deepagents_code.integrations.sandbox_factory import create_sandbox  # noqa: PLC0415
+    except ImportError:
+        create_sandbox = None
 
-    running = [s.id for s in client.sandboxes.list(labels=labels)]
-    for sandbox_id in created:
-        state = client.sandboxes.get(sandbox_id).state
+    def session():  # noqa: ANN202
+        if create_sandbox is not None:
+            return create_sandbox("runtime", params={"labels": labels})
+        from contextlib import contextmanager  # noqa: PLC0415
+
+        @contextmanager
+        def by_hand():  # noqa: ANN202
+            provider = RuntimeProvider(client=client)
+            backend = provider.get_or_create(labels=labels)
+            try:
+                yield backend
+            finally:
+                provider.delete(sandbox_id=backend.id)
+
+        return by_hand()
+
+    with session() as backend:
+        made.append(backend.id)
+        failures += _run(f"session {backend.id}", backend)
+    try:
+        with session() as backend:
+            made.append(backend.id)
+            backend.execute("echo working")
+            raise ValueError("the session failed")
+    except ValueError:
+        print(f"session {backend.id}: failed inside, as planned")
+
+    left = [s.id for s in client.sandboxes.list(label=[f"run:{run}"]).items]
+    for sandbox_id in made:
+        try:
+            state = client.sandboxes.get(sandbox_id).state
+        except NotFoundError:
+            state = "deleted"
         print(f"{sandbox_id}: {state}")
-        if state not in ("stopped", "stopping"):
+        if state != "deleted":
             failures.append(f"{sandbox_id} is {state} after the run")
-    if running:
-        failures.append(f"still listed as live after the run: {running}")
-    print(json.dumps({"run": run, "sandboxes": created, "failures": failures}, indent=2))
+    if left:
+        failures.append(f"still listed, running or paused, after the run: {left}")
+    print(json.dumps({"run": run, "sandboxes": made, "left": left, "failures": failures}, indent=2))
     return 1 if failures else 0
 
 

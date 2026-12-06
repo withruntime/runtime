@@ -8,19 +8,24 @@ in E2B's or Modal's executor::
     from smolagents import CodeAgent, InferenceClientModel
     from smolagents_withruntime import RuntimeExecutor
 
-    agent = CodeAgent(tools=[], model=InferenceClientModel(), executor=RuntimeExecutor())
-    agent.run("What is the 20th Fibonacci number?")
-    agent.cleanup()  # stops the sandbox
+    with CodeAgent(tools=[], model=InferenceClientModel(), executor=RuntimeExecutor()) as agent:
+        agent.run("What is the 20th Fibonacci number?")
+    # leaving the block (or agent.cleanup()) deletes the sandbox
 
-The package also registers ``runtime`` in the ``smolagents.executors`` entry
-point group, so a smolagents release that loads executors from it accepts
-``executor_type="runtime"``. The key comes from RUNTIME_API_KEY or the
+The sandbox the executor made is deleted by ``cleanup()``, which smolagents
+calls from ``agent.cleanup()`` and at the end of a ``with`` block; else when
+the executor is garbage collected or the interpreter exits; else ten minutes
+after its process stops renewing it, so one whose process dies leaves nothing
+behind. The package also registers ``runtime`` in the ``smolagents.executors``
+entry point group, so a smolagents release that loads executors from it
+accepts ``executor_type="runtime"``. The key comes from RUNTIME_API_KEY or the
 machine's ``npx withruntime login``.
 """
 from __future__ import annotations
 
 import base64
 import json
+import weakref
 from io import BytesIO
 from typing import Any
 
@@ -30,11 +35,25 @@ from smolagents.remote_executors import RemotePythonExecutor
 from smolagents.utils import AgentError
 from withruntime import Sandbox
 
+from ._sandbox import Lease, create_fields, delete, logger
+
 __all__ = ["RuntimeExecutor"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # The richest representation first, as smolagents' E2B executor reads a result.
-_DATA_TYPES = ("application/json", "text/html", "text/markdown", "text/latex", "image/svg+xml", "text/plain")
+_DATA_TYPES = ("json", "html", "markdown", "latex", "svg", "text")
+_MOST_SECONDS = 50
+"""The longest one code step may run: the API's ``run_code`` interrupts a cell past 50 seconds, its state kept."""
+
+
+def _end(sandbox: Any, lease: Lease | None) -> None:
+    """The executor's sandbox deleted: from ``cleanup()``, garbage collection or the interpreter's exit."""
+    if lease is not None:
+        lease.end()
+    try:
+        delete(sandbox)
+    except Exception as error:  # noqa: BLE001 - a finalizer must not raise; the lease deletes it anyway
+        logger.warning("Runtime: could not delete sandbox %s: %s", sandbox.id, error)
 
 
 class RuntimeExecutor(RemotePythonExecutor):
@@ -47,11 +66,12 @@ class RuntimeExecutor(RemotePythonExecutor):
             that JSON cannot carry may travel as pickles. Leave it False unless
             you trust the sandbox's output.
         sandbox: An existing ``withruntime.Sandbox`` to run in. The caller keeps
-            it; ``cleanup()`` leaves it running.
-        timeout_seconds: How long one code step may run, 60 by default.
+            it; ``cleanup()`` leaves it as it is.
+        timeout_seconds: How long one code step may run, at most 50 (the
+            sandbox interpreter's limit); 50 by default.
         **create: Sandbox fields for a new sandbox, such as ``image``,
-            ``vcpu``, ``memory_mib``, ``network`` or ``labels``. The executor
-            owns that sandbox and ``cleanup()`` stops it.
+            ``vcpu``, ``memory_gb``, ``network`` or ``labels``. The executor
+            owns that sandbox and ``cleanup()`` deletes it.
     """
 
     def __init__(
@@ -61,13 +81,18 @@ class RuntimeExecutor(RemotePythonExecutor):
         allow_pickle: bool = False,
         *,
         sandbox: Sandbox | None = None,
-        timeout_seconds: float = 60,
+        timeout_seconds: float = _MOST_SECONDS,
         **create: Any,
     ):
         super().__init__(list(additional_imports or []), logger or AgentLogger(level=LogLevel.INFO), allow_pickle)
-        self.timeout_ms = int(timeout_seconds * 1000)
+        self.timeout_seconds = max(1, min(int(timeout_seconds), _MOST_SECONDS))
         self._owns_sandbox = sandbox is None
-        self.sandbox = sandbox if sandbox is not None else Sandbox.create(**create)
+        self._finalizer: weakref.finalize | None = None
+        if sandbox is None:
+            fields, renew = create_fields(create, "smolagents")
+            sandbox = Sandbox.create(**fields)
+            self._finalizer = weakref.finalize(self, _end, sandbox, Lease(sandbox) if renew else None)
+        self.sandbox = sandbox
         try:
             self.installed_packages = self.install_packages(self.additional_imports)
         except BaseException:
@@ -76,21 +101,20 @@ class RuntimeExecutor(RemotePythonExecutor):
         self.logger.log(f"Runtime sandbox {self.sandbox.id} is running", level=LogLevel.INFO)
 
     def run_code_raise_errors(self, code: str) -> CodeOutput:
-        execution = self.sandbox.interpreter.run(code, language="python", timeout_ms=self.timeout_ms)
-        logs = (execution.get("stdout") or "") + (execution.get("stderr") or "")
-        error = execution.get("error")
-        if error:
-            if error.get("name") == self.FINAL_ANSWER_EXCEPTION:
-                answer = self._deserialize_final_answer(error.get("value") or "", self.allow_pickle)
+        execution = self.sandbox.run_code(code, language="python", timeout_seconds=self.timeout_seconds)
+        logs = (execution.stdout or "") + (execution.stderr or "")
+        error = execution.error
+        if error is not None:
+            if error.name == self.FINAL_ANSWER_EXCEPTION:
+                answer = self._deserialize_final_answer(error.value or "", self.allow_pickle)
                 return CodeOutput(output=answer, logs=logs, is_final_answer=True)
             raise AgentError(
-                f"{logs}\nExecuting code yielded an error:\n{error.get('name')}\n{error.get('value')}\n"
-                f"{error.get('traceback') or ''}",
+                f"{logs}\nExecuting code yielded an error:\n{error.name}\n{error.value}\n{error.traceback or ''}",
                 self.logger,
             )
-        if execution.get("status") not in (None, "ok"):
-            raise AgentError(f"{logs}\nExecuting code did not finish: {execution.get('status')}", self.logger)
-        return CodeOutput(output=_output(execution.get("results") or []), logs=logs, is_final_answer=False)
+        if execution.status != "ok":
+            raise AgentError(f"{logs}\nExecuting code did not finish: {execution.status}", self.logger)
+        return CodeOutput(output=_output(execution.results or []), logs=logs, is_final_answer=False)
 
     def install_packages(self, additional_imports: list[str]) -> list[str]:
         """Installs into the interpreter's own Python, which a shell's
@@ -112,42 +136,32 @@ class RuntimeExecutor(RemotePythonExecutor):
         return list(additional_imports)
 
     def cleanup(self) -> None:
-        """Stops the sandbox this executor created; one passed in is left running."""
-        sandbox = self.__dict__.pop("sandbox", None)
-        if sandbox is None or not self._owns_sandbox:
-            return
-        try:
-            self.logger.log("Stopping the Runtime sandbox...", level=LogLevel.INFO)
-            sandbox.stop()
-        except Exception as e:  # noqa: BLE001 - cleanup reports and never raises, as smolagents' executors do
-            self.logger.log_error(f"Error stopping the Runtime sandbox: {e}")
+        """Deletes the sandbox this executor created; one passed in is left as it is."""
+        self.__dict__.pop("sandbox", None)
+        finalizer, self._finalizer = self._finalizer, None
+        if finalizer is not None and finalizer.alive:
+            self.logger.log("Deleting the Runtime sandbox...", level=LogLevel.INFO)
+            finalizer()
 
     def delete(self) -> None:
         self.cleanup()
 
-    def __del__(self) -> None:
-        try:
-            self.cleanup()
-        except Exception:  # noqa: BLE001, S110 - nothing can be reported from a finalizer
-            pass
 
-
-def _output(results: list[dict[str, Any]]) -> Any:
+def _output(results: list[Any]) -> Any:
     """The main result, as E2B's executor returns it; else the last image a
     cell displayed, such as a matplotlib figure; else None."""
-    main = next((r for r in results if r.get("main")), None)
-    images = [r for r in results if "image/png" in (r.get("data") or {}) or "image/jpeg" in (r.get("data") or {})]
+    main = next((r for r in results if r.main), None)
+    images = [r for r in results if r.png or r.jpeg]
     chosen = main or (images[-1] if images else None)
     if chosen is None:
         return None
-    data = chosen.get("data") or {}
-    for kind in ("image/png", "image/jpeg"):
-        if kind in data:
+    for image in (chosen.png, chosen.jpeg):
+        if image:
             import PIL.Image
 
-            return PIL.Image.open(BytesIO(base64.b64decode(data[kind])))
+            return PIL.Image.open(BytesIO(base64.b64decode(image)))
     for kind in _DATA_TYPES:
-        if kind in data:
-            value = data[kind]
-            return json.loads(value) if kind == "application/json" and isinstance(value, str) else value
+        value = getattr(chosen, kind)
+        if value is not None:
+            return json.loads(value) if kind == "json" else value
     return None

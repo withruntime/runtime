@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "google-adk-withruntime"
-version = "0.1.0"
+version = "0.2.0"
 description = "Runtime sandboxes for Google ADK: a code executor and a sandbox toolset in a Firecracker microVM"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -25,7 +25,8 @@ requires-python = ">=3.10,<4.0"
 dependencies = [
     # CodeExecutionResult.exit_code.
     "google-adk>=2.9",
-    "withruntime>=0.6.1,<1.0",
+    # 1.x: Sandbox.delete, and update(delete_after_seconds=...) for the lease.
+    "withruntime>=1.2.0,<2.0",
 ]
 
 [project.urls]
@@ -40,7 +41,7 @@ test = ["pytest>=8", "pytest-asyncio>=1.0.0"]
 packages = ["google_adk_withruntime"]
 
 [tool.hatch.build.targets.sdist]
-include = ["google_adk_withruntime", "tests", "scripts", "README.md", "LICENSE"]
+include = ["google_adk_withruntime", "tests", "scripts", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --strict-config"

@@ -2,15 +2,13 @@ from __future__ import annotations
 
 import importlib.metadata
 
-import withruntime.deepagents
-
 import langchain_withruntime
 from langchain_withruntime import RuntimeProvider, RuntimeSandbox
 
 
 def test_exports() -> None:
     assert langchain_withruntime.__all__ == ["RuntimeProvider", "RuntimeSandbox", "__version__"]
-    assert RuntimeSandbox is withruntime.deepagents.RuntimeSandbox
+    assert RuntimeSandbox.__module__ == "langchain_withruntime.sandbox"
     assert RuntimeProvider.__module__ == "langchain_withruntime.provider"
 
 

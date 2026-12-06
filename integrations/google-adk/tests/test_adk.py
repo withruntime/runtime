@@ -5,9 +5,13 @@ import gc
 
 import pytest
 from google.adk.code_executors.code_execution_utils import CodeExecutionInput, File
-from withruntime import CommandResult
+from types import SimpleNamespace
 
 from google_adk_withruntime import RuntimeCodeExecutor, RuntimeToolset
+
+
+def done(code, stdout, stderr="", state="exited"):
+    return SimpleNamespace(exit_code=code, stdout=stdout, stderr=stderr, state=state)
 
 
 class FakeFiles:
@@ -21,7 +25,7 @@ class FakeFiles:
 class FakeSandbox:
     def __init__(self, fields, result):
         self.id, self.fields, self.result = "sbx_1", fields, result
-        self.files, self.commands, self.stopped, self.kept_alive = FakeFiles(), [], False, None
+        self.files, self.commands, self.deleted = FakeFiles(), [], False
 
     def exec(self, command, **options):
         self.commands.append((command, options))
@@ -29,17 +33,17 @@ class FakeSandbox:
             raise self.result
         return self.result
 
-    def keep_alive(self, margin_seconds=600, **_):
-        self.kept_alive = margin_seconds
+    def update(self, **fields):
+        return self
 
-    def stop(self, wait=True):
-        self.stopped = True
+    def delete(self, **_):
+        self.deleted = True
 
 
 class FakeRuntime:
     def __init__(self, result=None):
         self.sandboxes, self.made, self.got = self, [], []
-        self.result = result or CommandResult(exit_code=0, stdout="4\n", stderr="")
+        self.result = result or done(0, "4\n")
 
     def create(self, **fields):
         self.made.append(FakeSandbox(fields, self.result))
@@ -63,22 +67,20 @@ def test_runs_each_block_with_python3_in_one_lazily_started_sandbox():
     sandbox = runtime.made[0]
     assert len(runtime.made) == 1
     assert (first.stdout, first.stderr, first.exit_code) == ("4\n", "", 0)
-    assert sandbox.commands[0] == (["python3", "-c", "print(2 + 2)"], {"cwd": "/workspace", "timeout_ms": 30_000})
+    assert sandbox.commands[0] == (["python3", "-c", "print(2 + 2)"], {"cwd": "/workspace", "timeout_seconds": 30})
     assert sandbox.files.data == {"/workspace/data.csv": "a,b\n1,2\n"}
-    assert sandbox.fields["vcpu"] == 2 and sandbox.fields["on_lease_end"] == "stop"
-    assert sandbox.fields["timeout_seconds"] == 1800 and sandbox.fields["labels"] == {"created_by": "google-adk"}
-    assert sandbox.kept_alive == 600
+    assert sandbox.fields == {"vcpu": 2, "delete_after_seconds": 600, "labels": {"created_by": "google-adk"}}
     executor.close()
     executor.close()
-    assert sandbox.stopped
+    assert sandbox.deleted
 
 
 def test_timeout_is_124_with_a_note_and_a_signal_is_128_plus_n():
-    runtime = FakeRuntime(CommandResult(exit_code=-9, stdout="partial", stderr="", timed_out=True))
+    runtime = FakeRuntime(done(-9, "partial", state="timed_out"))
     result = run(RuntimeCodeExecutor(runtime=runtime, timeout_seconds=5), "while True: pass")
     assert result.exit_code == 124 and result.stdout == "partial"
     assert "ran past 5 seconds" in result.stderr
-    runtime = FakeRuntime(CommandResult(exit_code=-15, stdout="", stderr=""))
+    runtime = FakeRuntime(done(-15, ""))
     assert run(RuntimeCodeExecutor(runtime=runtime), "import os; os.kill(os.getpid(), 15)").exit_code == 143
 
 
@@ -88,7 +90,7 @@ def test_an_api_error_is_reported_to_the_model_not_raised():
     assert "reset" in result.stderr and result.exit_code is None
 
 
-def test_an_existing_sandbox_is_used_and_never_stopped():
+def test_an_existing_sandbox_is_used_and_never_deleted():
     runtime = FakeRuntime()
     executor = RuntimeCodeExecutor(runtime=runtime, sandbox_id="sbx_mine")
     run(executor, "print(1)")
@@ -96,14 +98,14 @@ def test_an_existing_sandbox_is_used_and_never_stopped():
     assert runtime.got == ["sbx_mine"] and runtime.made == []
 
 
-def test_garbage_collection_stops_the_sandbox():
+def test_garbage_collection_deletes_the_sandbox():
     runtime = FakeRuntime()
     executor = RuntimeCodeExecutor(runtime=runtime)
     run(executor, "print(1)")
     sandbox = runtime.made[0]
     del executor
     gc.collect()
-    assert sandbox.stopped
+    assert sandbox.deleted
 
 
 def test_stateful_is_refused():
@@ -113,13 +115,16 @@ def test_stateful_is_refused():
 
 class FakeAsyncSandbox:
     def __init__(self, fields):
-        self.id, self.fields, self.stopped = "sbx_async", fields, False
+        self.id, self.fields, self.deleted = "sbx_async", fields, False
 
     async def exec(self, command, **options):
-        return CommandResult(exit_code=0, stdout=f"ran {command}\n", stderr="")
+        return done(0, f"ran {command}\n")
 
-    async def stop(self, **_):
-        self.stopped = True
+    async def update(self, **fields):
+        return self
+
+    async def delete(self, **_):
+        self.deleted = True
 
 
 class FakeAsyncRuntime:
@@ -131,17 +136,17 @@ class FakeAsyncRuntime:
         return self.made[-1]
 
 
-async def test_toolset_starts_one_sandbox_gives_four_tools_and_stops_on_close():
+async def test_toolset_starts_one_sandbox_gives_four_tools_and_deletes_it_on_close():
     runtime = FakeAsyncRuntime()
     toolset = RuntimeToolset(runtime=runtime, create={"memory_mib": 2048})
     tools = await toolset.get_tools()
     await toolset.get_tools()
     assert [t.name for t in tools] == ["runtime_exec", "runtime_read_file", "runtime_write_file", "runtime_list_files"]
-    assert len(runtime.made) == 1 and runtime.made[0].fields["memory_mib"] == 2048
+    assert len(runtime.made) == 1 and runtime.made[0].fields["memory_gb"] == 2.0
     result = await tools[0].run_async(args={"command": "ls"}, tool_context=None)
     assert result["stdout"] == "ran ls\n" and result["exit_code"] == 0
     await toolset.close()
-    assert runtime.made[0].stopped and toolset.sandbox is None
+    assert runtime.made[0].deleted and toolset.sandbox is None
 
 
 async def test_toolset_filter_and_a_sandbox_you_own():
@@ -149,7 +154,7 @@ async def test_toolset_filter_and_a_sandbox_you_own():
     toolset = RuntimeToolset(sandbox, tool_filter=["runtime_exec"])
     assert [t.name for t in await toolset.get_tools()] == ["runtime_exec"]
     await toolset.close()
-    assert not sandbox.stopped and toolset.sandbox is sandbox
+    assert not sandbox.deleted and toolset.sandbox is sandbox
 
 
 async def test_concurrent_tool_requests_share_one_created_sandbox():
@@ -164,10 +169,10 @@ async def test_concurrent_tool_requests_share_one_created_sandbox():
     assert len(runtime.made) == 1
     assert first == second
     await toolset.close()
-    assert all(sandbox.stopped for sandbox in runtime.made)
+    assert all(sandbox.deleted for sandbox in runtime.made)
 
 
-async def test_close_waits_for_creation_and_stops_its_sandbox():
+async def test_close_waits_for_creation_and_deletes_its_sandbox():
     started, release = asyncio.Event(), asyncio.Event()
 
     class SlowRuntime(FakeAsyncRuntime):
@@ -183,11 +188,11 @@ async def test_close_waits_for_creation_and_stops_its_sandbox():
     closing = asyncio.create_task(toolset.close())
     release.set()
     await asyncio.gather(request, closing)
-    assert len(runtime.made) == 1 and runtime.made[0].stopped
+    assert len(runtime.made) == 1 and runtime.made[0].deleted
     assert toolset.sandbox is None
 
 
-async def test_failed_binding_stops_the_guest_and_closes_its_owned_client(monkeypatch):
+async def test_failed_binding_deletes_the_guest_and_closes_its_owned_client(monkeypatch):
     import google_adk_withruntime as adapter
 
     class OwnedRuntime(FakeAsyncRuntime):
@@ -206,11 +211,11 @@ async def test_failed_binding_stops_the_guest_and_closes_its_owned_client(monkey
     toolset = RuntimeToolset()
     with pytest.raises(ValueError, match="bad binding"):
         await toolset.get_tools()
-    assert runtime.made[0].stopped and runtime.closed
+    assert runtime.made[0].deleted and runtime.closed
     assert toolset.sandbox is None
 
 
-async def test_failed_binding_does_not_stop_a_borrowed_guest(monkeypatch):
+async def test_failed_binding_does_not_delete_a_borrowed_guest(monkeypatch):
     import google_adk_withruntime as adapter
 
     def fail_binding(*args, **kwargs):
@@ -221,7 +226,7 @@ async def test_failed_binding_does_not_stop_a_borrowed_guest(monkeypatch):
     toolset = RuntimeToolset(sandbox)
     with pytest.raises(ValueError, match="bad binding"):
         await toolset.get_tools()
-    assert not sandbox.stopped and toolset.sandbox is sandbox
+    assert not sandbox.deleted and toolset.sandbox is sandbox
 
 
 def test_failed_input_upload_is_reported_to_the_model():

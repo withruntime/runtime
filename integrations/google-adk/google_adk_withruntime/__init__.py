@@ -11,16 +11,16 @@ Two ways in, both running in a Runtime sandbox (a Firecracker microVM):
     # The model calls shell and file tools in the sandbox.
     coder = Agent(model="gemini-flash-latest", name="coder", tools=[RuntimeToolset()])
 
-The sandbox starts on first use and stops when the executor or toolset is
-closed (``Runner.close()`` closes toolsets), or at the end of its lease if the
-process dies first. Garbage collection also stops the executor's sandbox. The key comes
-from ``RUNTIME_API_KEY`` or this machine's ``withruntime login``.
+The sandbox starts on first use and is deleted when the executor or toolset is closed (``Runner.close()`` closes
+toolsets; ``with RuntimeCodeExecutor() as executor:`` or ``executor.close()`` closes the executor), when the executor
+is garbage collected or the interpreter exits, and otherwise ten minutes after its process stops renewing it, so one
+whose process dies leaves nothing behind. A sandbox you pass in is never deleted. The key comes from
+``RUNTIME_API_KEY`` or this machine's ``withruntime login``.
 """
 
 from __future__ import annotations
 
 import asyncio
-import logging
 import weakref
 from typing import Any
 
@@ -31,21 +31,24 @@ from google.adk.tools import BaseTool, FunctionTool
 from google.adk.tools.base_toolset import BaseToolset
 from pydantic import Field, PrivateAttr
 from withruntime import AsyncRuntime, AsyncSandbox, Runtime, Sandbox
-from withruntime.tools import DEFAULT_MAX_OUTPUT_CHARS, DEFAULT_TIMEOUT_SECONDS, WORKSPACE, sandbox_tools
+
+from ._sandbox import (
+    DEFAULT_MAX_OUTPUT_CHARS,
+    DEFAULT_TIMEOUT_SECONDS,
+    WORKSPACE,
+    AsyncLease,
+    Lease,
+    adelete,
+    create_fields,
+    delete,
+    logger,
+    sandbox_tools,
+)
 
 __all__ = ["RuntimeCodeExecutor", "RuntimeToolset"]
-__version__ = "0.1.0"
-
-logger = logging.getLogger("google_adk_withruntime")
+__version__ = "0.2.0"
 
 _TIMEOUT_EXIT_CODE = 124
-_LEASE_SECONDS = 1800
-
-
-def _create_fields(create: dict[str, Any], created_by: str) -> dict[str, Any]:
-    fields = {"timeout_seconds": _LEASE_SECONDS, "on_lease_end": "stop", **create}
-    fields["labels"] = {"created_by": created_by, **(fields.get("labels") or {})}
-    return fields
 
 
 def _shell_exit_code(code: int | None, timed_out: bool) -> int | None:
@@ -57,11 +60,14 @@ def _shell_exit_code(code: int | None, timed_out: bool) -> int | None:
     return 128 - code if code < 0 else code
 
 
-def _stop_quietly(sandbox: Any) -> None:
+def _end(sandbox: Any, lease: Lease | None) -> None:
+    """The executor's sandbox deleted: from ``close()``, garbage collection or the interpreter's exit."""
+    if lease is not None:
+        lease.end()
     try:
-        sandbox.stop(wait=False)
-    except Exception as error:  # noqa: BLE001 - a finalizer must not raise; the lease stops it anyway
-        logger.warning("Runtime: could not stop sandbox %s: %s", sandbox.id, error)
+        delete(sandbox)
+    except Exception as error:  # noqa: BLE001 - a finalizer must not raise; the lease deletes it anyway
+        logger.warning("Runtime: could not delete sandbox %s: %s", sandbox.id, error)
 
 
 class RuntimeCodeExecutor(BaseCodeExecutor):
@@ -73,10 +79,10 @@ class RuntimeCodeExecutor(BaseCodeExecutor):
 
     Attributes:
       create: Fields for ``Runtime.sandboxes.create``, such as ``{"vcpu": 2}``
-        or ``{"image": "my-image:v1"}``. A 30-minute lease that ends in a
-        stop applies unless ``timeout_seconds`` is given there, and the lease
-        is kept ahead while the executor is open.
-      sandbox_id: Run in this existing sandbox instead. It is never stopped.
+        or ``{"image": "my-image:v1"}``. Unless ``delete_after_seconds`` is
+        given there, the sandbox is deleted ten minutes after this process
+        stops renewing it.
+      sandbox_id: Run in this existing sandbox instead. It is never deleted.
       timeout_seconds: Wall-clock limit for one code block; it is killed
         after it and reports exit code 124.
     """
@@ -107,9 +113,11 @@ class RuntimeCodeExecutor(BaseCodeExecutor):
             if self.sandbox_id:
                 self._sandbox = self._runtime.sandboxes.get(self.sandbox_id)
             else:
-                self._sandbox = self._runtime.sandboxes.create(**_create_fields(self.create, "google-adk"))
-                self._sandbox.keep_alive(margin_seconds=600)
-                self._finalizer = weakref.finalize(self, _stop_quietly, self._sandbox)
+                fields, renew = create_fields(self.create, "google-adk")
+                sandbox = self._runtime.sandboxes.create(**fields)
+                lease = Lease(sandbox) if renew else None
+                self._finalizer = weakref.finalize(self, _end, sandbox, lease)
+                self._sandbox = sandbox
         return self._sandbox
 
     def execute_code(
@@ -125,24 +133,29 @@ class RuntimeCodeExecutor(BaseCodeExecutor):
             result = sandbox.exec(
                 ["python3", "-c", code_execution_input.code],
                 cwd=WORKSPACE,
-                timeout_ms=self.timeout_seconds * 1000,
+                timeout_seconds=self.timeout_seconds,
             )
         except Exception as error:  # noqa: BLE001 - reported to the model, as other executors do
             return CodeExecutionResult(stderr=f"Runtime sandbox error: {error}")
-        stderr = result.stderr
-        if result.timed_out:
+        timed_out = result.state == "timed_out"
+        stdout, stderr = result.stdout or "", result.stderr or ""
+        if timed_out:
             note = f"Timed out: the code ran past {self.timeout_seconds} seconds and was killed.\n"
             stderr = f"{stderr}{'' if not stderr or stderr.endswith(chr(10)) else chr(10)}{note}"
-        return CodeExecutionResult(
-            stdout=result.stdout, stderr=stderr, exit_code=_shell_exit_code(result.exit_code, result.timed_out)
-        )
+        return CodeExecutionResult(stdout=stdout, stderr=stderr, exit_code=_shell_exit_code(result.exit_code, timed_out))
 
     def close(self) -> None:
-        """Stops the sandbox this executor started. Safe to call twice."""
+        """Deletes the sandbox this executor started. Safe to call twice."""
         if self._finalizer is not None:
             self._finalizer()
             self._finalizer = None
         self._sandbox = None
+
+    def __enter__(self) -> RuntimeCodeExecutor:
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
 
 
 class RuntimeToolset(BaseToolset):
@@ -150,12 +163,15 @@ class RuntimeToolset(BaseToolset):
     ``runtime_list_files`` as ADK tools, bound to one Runtime sandbox.
 
     Args:
-      sandbox: An ``AsyncSandbox`` you created and own; it is never stopped.
+      sandbox: An ``AsyncSandbox`` you created and own; it is never deleted.
       create: Fields for ``AsyncRuntime.sandboxes.create`` when the toolset
-        makes its own sandbox, on the first ``get_tools``. A 30-minute lease
-        that ends in a stop applies unless you set ``timeout_seconds``.
+        makes its own sandbox, on the first ``get_tools``. Unless you set
+        ``delete_after_seconds``, it is deleted ten minutes after this process
+        stops renewing it.
       runtime: The client to create it with. Default: ``AsyncRuntime()``.
-      root, timeout_seconds, max_output_chars: as for ``withruntime.tools``.
+      root, timeout_seconds, max_output_chars: where relative paths resolve,
+        the limit for a command that sets none, and the characters kept of
+        each output.
       tool_filter, tool_name_prefix: as for any ADK toolset.
     """
 
@@ -177,6 +193,7 @@ class RuntimeToolset(BaseToolset):
         self._create = dict(create or {})
         self._runtime = runtime
         self._client: AsyncRuntime | None = None
+        self._lease: AsyncLease | None = None
         self._options = {"root": root, "timeout_seconds": timeout_seconds, "max_output_chars": max_output_chars}
         self._tools: list[BaseTool] | None = None
         self._lock = asyncio.Lock()
@@ -192,8 +209,10 @@ class RuntimeToolset(BaseToolset):
                     if self._sandbox is None:
                         if self._runtime is None:
                             self._client = AsyncRuntime()
-                        client = self._runtime or self._client
-                        self._sandbox = await client.sandboxes.create(**_create_fields(self._create, "google-adk"))
+                        fields, renew = create_fields(self._create, "google-adk")
+                        self._sandbox = await (self._runtime or self._client).sandboxes.create(**fields)
+                        if renew:
+                            self._lease = AsyncLease(self._sandbox)
                     self._tools = [FunctionTool(f) for f in sandbox_tools(self._sandbox, **self._options)]
                 except BaseException:
                     try:
@@ -209,11 +228,14 @@ class RuntimeToolset(BaseToolset):
 
     async def _close_owned(self) -> None:
         sandbox, self._tools = self._sandbox, None
+        lease, self._lease = self._lease, None
+        if lease is not None:
+            lease.end()
         if self._owned:
             self._sandbox = None
         try:
             if self._owned and sandbox is not None:
-                await sandbox.stop()
+                await adelete(sandbox)
         finally:
             client, self._client = self._client, None
             if client is not None:

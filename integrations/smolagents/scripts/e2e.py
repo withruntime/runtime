@@ -8,7 +8,9 @@ no model is called and nothing is billed but the sandbox.
 One sandbox: a package installed into the interpreter, a variable kept from
 one step to the next, a tool sent to the sandbox and called there, an error
 the agent sees and recovers from, a figure returned as an image, and the
-final answer. Then cleanup must have stopped the sandbox. Prints PASS or FAIL
+final answer. Then cleanup must have deleted the sandbox. Two more runs show the
+other ends: a run whose model fails inside `with CodeAgent(...)`, and a child
+process that exits without calling cleanup; neither sandbox is left. Prints PASS or FAIL
 for each check and exits non-zero on any failure."""
 import os
 import sys
@@ -19,7 +21,9 @@ if not os.environ.get("RUNTIME_API_KEY"):
 import PIL.Image
 from smolagents import CodeAgent, tool
 from smolagents.models import ChatMessage, MessageRole, Model
-from withruntime import Runtime
+import subprocess
+
+from withruntime import NotFoundError, Runtime
 
 from smolagents_withruntime import RuntimeExecutor
 
@@ -75,7 +79,44 @@ check("variable kept and tool called in the sandbox", any("42" in o for o in obs
 check("an error reached the agent", any("ZeroDivisionError" in e for e in errors), str(errors)[:400])
 outputs = [getattr(s, "action_output", None) for s in agent.memory.steps]
 check("a figure came back as an image", any(isinstance(o, PIL.Image.Image) for o in outputs), str(outputs)[:300])
-state = Runtime().sandboxes.get(sandbox_id).info.get("state")
-check("cleanup stopped the sandbox", state in ("stopped", "stopping"), state)
+CHILD = """
+import sys
+from smolagents_withruntime import RuntimeExecutor
+executor = RuntimeExecutor(labels={"e2e": sys.argv[1]})
+print("ID", executor.sandbox.id, flush=True)
+assert executor("6 * 7").output == "42"
+"""
+
+
+class Failing(Model):
+    def __init__(self):
+        super().__init__(model_id="failing")
+
+    def generate(self, messages, stop_sequences=None, **kwargs):
+        raise ValueError("the model failed")
+
+
+failing = RuntimeExecutor(labels={"e2e": label})
+made = [sandbox_id, failing.sandbox.id]
+try:
+    with CodeAgent(tools=[], model=Failing(), executor=failing, max_steps=1, verbosity_level=0) as broken:
+        broken.run("anything")
+except Exception as error:  # noqa: BLE001 - smolagents wraps the model's error
+    check("a run whose model fails raises", "the model failed" in repr(error) or "AgentGenerationError" in repr(error), repr(error))
+child = subprocess.run([sys.executable, "-c", CHILD, label], capture_output=True, text=True, timeout=120)
+check("a process exits without cleanup", child.returncode == 0, child.stderr[-400:])
+if child.returncode == 0:
+    made.append(next(line.split()[1] for line in child.stdout.splitlines() if line.startswith("ID ")))
+
+with Runtime() as runtime:
+    left = [s.id for s in runtime.sandboxes.list(label=[f"e2e:{label}"]).items]
+    check("none is left running or paused", not left, str(left))
+    for i in made:
+        try:
+            state = runtime.sandboxes.get(i).state
+        except NotFoundError:
+            state = "deleted"
+        print(f"      {i}: {state}")
+        check(f"{i} deleted", state == "deleted", state)
 print(f"\n{'all checks passed' if not failures else f'{len(failures)} failed'}")
 sys.exit(1 if failures else 0)

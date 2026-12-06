@@ -8,15 +8,15 @@
 // older than one customers already have. Node runs this file in the public
 // mirror with its types stripped: it imports nothing.
 
-export type Target = "npm" | "mcp" | "pypi" | "maven" | "rubygems" | "go";
+export type Target = "npm" | "mcp" | "pypi" | "maven" | "rubygems" | "go" | "langchain" | "pydantic-ai" | "google-adk" | "smolagents";
 /** Every job of the publish workflow, and Go's tag (versions.ts SDKS names each package's). */
-export const TARGETS: readonly Target[] = ["npm", "mcp", "pypi", "maven", "rubygems", "go"];
+export const TARGETS: readonly Target[] = ["npm", "mcp", "pypi", "maven", "rubygems", "go", "langchain", "pydantic-ai", "google-adk", "smolagents"];
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type Registry = {
   /** The SDK it publishes (versions.ts SDKS). */
-  pkg: "js" | "python" | "ruby" | "go" | "java";
+  pkg: "js" | "python" | "ruby" | "go" | "java" | "langchain" | "pydantic-ai" | "google-adk" | "smolagents";
   /** In plain words, for Slack and the logs. */
   label: string;
   /** Every version it lists that customers get, or why it could not be read; a package it has never heard of lists
@@ -167,6 +167,11 @@ export const REGISTRIES: Record<Target, Registry> = {
     label: "Go withruntime.com/go",
     read: goVersions,
   },
+  // The framework adapters (versions.ts INTEGRATIONS), each its own PyPI project, published by the same job.
+  langchain: pypi("langchain", "langchain-withruntime"),
+  "pydantic-ai": pypi("pydantic-ai", "pydantic-ai-withruntime"),
+  "google-adk": pypi("google-adk", "google-adk-withruntime"),
+  smolagents: pypi("smolagents", "smolagents-withruntime"),
 };
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;

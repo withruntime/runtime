@@ -44,9 +44,6 @@ def test_a_deep_agent_uses_every_sandbox_tool(local: LocalSandbox) -> None:
         assert e2e.drive(RuntimeSandbox(local), root) == []
     finally:
         shutil.rmtree(root, ignore_errors=True)
-    # Outside /workspace, each write went through a staged copy that was removed.
-    staging = local.files.root / ".deepagents-staging"
-    assert not staging.exists() or not any(staging.iterdir())
 
 
 def test_write_overwrites_and_glob_returns_absolute_paths(local: LocalSandbox) -> None:

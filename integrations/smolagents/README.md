@@ -26,17 +26,22 @@ agent = CodeAgent(
 try:
     agent.run("Load https://example.com/data.csv and give me the mean of the second column.")
 finally:
-    agent.cleanup()  # stops the sandbox
+    agent.cleanup()  # deletes the sandbox
 ```
 
-`RuntimeExecutor(additional_imports, logger=None, allow_pickle=False, *, sandbox=None, timeout_seconds=60, **create)`:
+`RuntimeExecutor(additional_imports, logger=None, allow_pickle=False, *, sandbox=None, timeout_seconds=50, **create)`:
 
 - `**create` takes sandbox fields for a new sandbox, such as `image`, `vcpu`,
-  `memory_mib`, `network` or `labels`. The executor owns that sandbox and
-  `cleanup()` stops it.
+  `memory_gb`, `network` or `labels`. The executor owns that sandbox:
+  `cleanup()` deletes it (smolagents calls it from `agent.cleanup()` and at
+  the end of `with CodeAgent(...) as agent:`), and so do garbage collection
+  and the interpreter's exit. Unless you set `delete_after_seconds`, it is
+  also deleted ten minutes after its process stops renewing it, so a crashed
+  process leaves nothing behind.
 - `sandbox=` runs in a `withruntime.Sandbox` you already have; `cleanup()`
-  leaves it running.
-- `timeout_seconds` bounds each code step.
+  leaves it as it is.
+- `timeout_seconds` bounds each code step, at most 50 seconds (the sandbox
+  interpreter's limit; a longer value is read as 50).
 - A cell's main result comes back as its value; a figure a cell shows, such as
   a matplotlib plot, comes back as a PIL image.
 

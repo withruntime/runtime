@@ -1,5 +1,8 @@
 {
   "servers": {
-    "runtime": { "type": "stdio", "command": "npx", "args": ["-y", "withruntime", "mcp"] }
+    "runtime": {
+      "type": "http",
+      "url": "https://api.withruntime.com/mcp"
+    }
   }
 }
