@@ -110,7 +110,7 @@ class JobSettings:
     image: Optional[str] = None
     #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
     user: Optional[Literal["runtime", "root", "unknown"]] = None
-    #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.
+    #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
     #: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
     max_cost: Optional[str] = None
@@ -169,7 +169,7 @@ class JobCreate:
     image: Optional[str] = None
     #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
     user: Optional[Literal["runtime", "root", "unknown"]] = None
-    #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.
+    #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
     #: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
     max_cost: Optional[str] = None
@@ -279,7 +279,7 @@ class JobInfo:
     image: Optional[str] = None
     #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
     user: Optional[Literal["runtime", "root", "unknown"]] = None
-    #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.
+    #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
     #: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
     max_cost: Optional[str] = None

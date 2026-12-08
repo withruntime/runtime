@@ -29,7 +29,7 @@ module Withruntime
   # - +snapshot_schedule+: Its snapshots on a timer; off when omitted.
   # - +name+: Its name, unique in its project among volumes.
   # - +labels+: Labels to find it by.
-  # - +size_mib+: Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes.
+  # - +size_mib+: Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600.
   # - +from+: A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
   # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached to a machine is deleted once that machine ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.

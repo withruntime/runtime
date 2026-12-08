@@ -161,7 +161,7 @@ public final class Domains {
     /** When it was added. */
     public String createdAt;
 
-    /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here. */
+    /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`&lt;sandbox hex&gt;.runtimehost.com`), which follows the machine wherever it runs. */
     public List<Map<String, String>> records;
 
     /** When it was deleted: a delete's answer, its state `deleted`. */

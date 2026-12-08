@@ -298,6 +298,11 @@ module Withruntime
       @info.delete_protection
     end
 
+    # The time limit a v1 call set, read-only; none on a machine no v1 call gave one.
+    def v1_limit
+      @info.v1_limit
+    end
+
     def inspect
       "#<Build #{@info.inspect}>"
     end

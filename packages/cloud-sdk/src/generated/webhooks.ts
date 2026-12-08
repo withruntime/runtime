@@ -47,7 +47,7 @@ export class Webhooks {
 
   /** Makes a webhook, returning its signing secret this once. */
   create(input: WebhookCreate, options?: RequestOptions): Promise<Webhook> {
-    return this.transport.request<Webhook>("POST", `/v2/webhooks`, { body: input, options });
+    return this.transport.request<Webhook>("POST", `/v2/webhooks`, { body: input, options, idempotent: true });
   }
 
   /** Lists the org's, oldest first. */

@@ -19,7 +19,7 @@ export interface VolumeCreate extends VolumeSettings {
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
-  /** Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. */
+  /** Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. */
   sizeMiB?: number;
   /** A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
   from?: string;

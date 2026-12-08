@@ -65144,7 +65144,7 @@
     "/v2/images/context:missing": {
       "post": {
         "operationId": "images.missing",
-        "summary": "Returns which chunks of a build context still need uploading. The chunks it holds count as used, so they are kept for the build that names them: a chunk is kept 24 hours after its last use, and an organization's build context holds at most 200 MiB.",
+        "summary": "Not on Runtime yet. Returns which chunks of a build context still need uploading. The chunks it holds count as used, so they are kept for the build that names them: a chunk is kept 24 hours after its last use, and an organization's build context holds at most 200 MiB.",
         "tags": [
           "images"
         ],
@@ -65255,6 +65255,7 @@
         },
         "x-mcp-tool": "runtime_images_missing",
         "x-idempotent": true,
+        "x-not-yet": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -65270,7 +65271,7 @@
     "/v2/images/context/{digest}": {
       "put": {
         "operationId": "images.put",
-        "summary": "Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more.",
+        "summary": "Not on Runtime yet. Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more.",
         "tags": [
           "images"
         ],
@@ -65417,6 +65418,7 @@
         },
         "x-mcp-tool": "runtime_images_put",
         "x-idempotent": true,
+        "x-not-yet": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -67155,7 +67157,7 @@
     "/v2/keys/{id}:assume": {
       "post": {
         "operationId": "keys.assume",
-        "summary": "Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.",
+        "summary": "Not on Runtime yet. Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.",
         "tags": [
           "keys"
         ],
@@ -67287,7 +67289,8 @@
             }
           }
         },
-        "x-mcp-tool": "runtime_keys_assume"
+        "x-mcp-tool": "runtime_keys_assume",
+        "x-not-yet": true
       }
     },
     "/v2/keys/{id}:update": {
@@ -69424,7 +69427,7 @@
     "/v2/roles/{id}:actions": {
       "post": {
         "operationId": "roles.actions",
-        "summary": "Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, or one that removes an action the role still holds through a wildcard such as `images:*`. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed.",
+        "summary": "Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call; no key's secret changes. Only an owner or an admin may change a role's actions, and only to add actions the caller may perform itself across the whole organization: any other caller or action returns 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, one that removes an action the role still holds through a wildcard such as `images:*`, or one that leaves a role no deny grant gives running commands in a machine or reading its files (`sandboxes:exec`, `sandboxes:read`) without `secrets:read`, since the machine holds its visible secrets' values. Adding an action the role already holds, or removing one it does not hold, changes nothing, so the call is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed.",
         "tags": [
           "roles"
         ],
@@ -69722,7 +69725,7 @@
     "/v2/audit": {
       "get": {
         "operationId": "audit.list",
-        "summary": "Lists the organization's audit log, newest first, paginated: each write and each refused call, over the days the plan keeps (365 on Scale). On other plans it returns 403.",
+        "summary": "Not on Runtime yet. Lists the organization's audit log, newest first, paginated: each write and each refused call, over the days the plan keeps (365 on Scale). On other plans it returns 403.",
         "tags": [
           "audit"
         ],
@@ -69865,7 +69868,8 @@
           }
         },
         "x-mcp-tool": "runtime_audit_list",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-not-yet": true
       }
     },
     "/v2/me": {
@@ -73221,6 +73225,7 @@
           }
         },
         "x-mcp-tool": "runtime_webhooks_create",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -73784,6 +73789,7 @@
           }
         },
         "x-mcp-tool": "runtime_otel_create",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -74511,7 +74517,7 @@
             "items": {
               "$ref": "#/components/schemas/Door"
             },
-            "description": "Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted.",
+            "description": "Not on Runtime yet. Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted.",
             "maxItems": 8
           },
           "schedule": {
@@ -74519,19 +74525,21 @@
           },
           "copies": {
             "type": "integer",
-            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
+            "description": "Not on Runtime yet. How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
             "minimum": 1,
             "maximum": 16
           },
           "source": {
-            "$ref": "#/components/schemas/RepoSource"
+            "$ref": "#/components/schemas/RepoSource",
+            "description": "Not on Runtime yet. The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted."
           },
           "volumes": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VolumeMount"
             },
-            "description": "Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another."
+            "description": "Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another.",
+            "maxItems": 1
           },
           "run": {
             "$ref": "#/components/schemas/SandboxRun"
@@ -74647,7 +74655,7 @@
               "exited",
               "given_up"
             ],
-            "description": "`running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (it ended 5 times within 10 minutes: not started again until the machine wakes or boots fresh); none until its server says, and while the machine is paused."
+            "description": "`running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (only when it never ran a minute and kept ending for 30 minutes: not started again until the machine wakes or boots fresh); none until its server says, and while the machine is paused."
           },
           "ends": {
             "type": "integer",
@@ -74687,6 +74695,28 @@
         "required": [
           "state",
           "waitedMs"
+        ]
+      },
+      "V1Limit": {
+        "type": "object",
+        "description": "A time limit a v1 call set (1.0's `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: v2 sets none.",
+        "properties": {
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it ends this run; none while the machine is not running."
+          },
+          "onEnd": {
+            "type": "string",
+            "enum": [
+              "pause",
+              "delete"
+            ],
+            "description": "What its end does: `pause` or `delete`."
+          }
+        },
+        "required": [
+          "onEnd"
         ]
       },
       "Sandbox": {
@@ -74854,6 +74884,9 @@
           "deleteProtection": {
             "type": "boolean",
             "description": "Whether its delete is refused (409 `delete_protected`) until an update turns this off."
+          },
+          "v1Limit": {
+            "$ref": "#/components/schemas/V1Limit"
           }
         },
         "required": [
@@ -76118,7 +76151,8 @@
             "description": "Keeps its disk alone, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image machines are created from, each booting fresh over a disk of its own. Its memory is not kept; name is ignored."
           },
           "start": {
-            "$ref": "#/components/schemas/MachineStart"
+            "$ref": "#/components/schemas/MachineStart",
+            "description": "Not on Runtime yet. With image: the command each machine created from the image starts at every fresh boot; the machine's own when omitted."
           },
           "deleteAfterSeconds": {
             "type": "integer",
@@ -76691,6 +76725,14 @@
         "type": "object",
         "description": "Which machines may use a secret.",
         "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Machines of these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`.",
+            "maxItems": 100
+          },
           "labelsAny": {
             "type": "array",
             "items": {
@@ -76699,11 +76741,11 @@
                 "type": "string"
               }
             },
-            "description": "Machines with every label of any one of these sets. Give this or `none`."
+            "description": "Machines with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`."
           },
           "none": {
             "type": "boolean",
-            "description": "`true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this or `labelsAny`."
+            "description": "`true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`."
           }
         }
       },
@@ -77317,7 +77359,8 @@
             "items": {
               "$ref": "#/components/schemas/VolumeMount"
             },
-            "description": "Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it."
+            "description": "Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.",
+            "maxItems": 1
           },
           "maxCost": {
             "type": "string",
@@ -77376,7 +77419,8 @@
             "items": {
               "$ref": "#/components/schemas/VolumeMount"
             },
-            "description": "Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it."
+            "description": "Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.",
+            "maxItems": 1
           },
           "maxCost": {
             "type": "string",
@@ -77479,7 +77523,8 @@
             "items": {
               "$ref": "#/components/schemas/VolumeMount"
             },
-            "description": "Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it."
+            "description": "Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.",
+            "maxItems": 1
           },
           "maxCost": {
             "type": "string",
@@ -77948,7 +77993,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Tags its name takes for it once it is ready; `latest` when it has a name and none is given.",
+            "description": "Not on Runtime yet. Tags its name takes for it once it is ready; `latest` when it has a name and none is given.",
             "maxItems": 16
           },
           "image": {
@@ -77975,11 +78020,12 @@
             "maxItems": 256
           },
           "context": {
-            "$ref": "#/components/schemas/ImageContext"
+            "$ref": "#/components/schemas/ImageContext",
+            "description": "Not on Runtime yet. The Dockerfile's build context, uploaded first as chunks: up to 200 MiB. Not with `files`."
           },
           "dockerignore": {
             "type": "string",
-            "description": "The context's `.dockerignore`: what it names is never copied."
+            "description": "Not on Runtime yet. The context's `.dockerignore`: what it names is never copied."
           },
           "target": {
             "type": "string",
@@ -78121,7 +78167,9 @@
           },
           "sizeMiB": {
             "type": "integer",
-            "description": "Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes."
+            "description": "Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes.",
+            "minimum": 64,
+            "maximum": 409600
           },
           "from": {
             "type": "string",
@@ -78505,14 +78553,14 @@
           },
           "agentId": {
             "type": "string",
-            "description": "One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted."
+            "description": "Not on Runtime yet. One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted."
           },
           "actions": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId."
+            "description": "The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a machine or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId."
           },
           "expiresInSeconds": {
             "type": "integer",
@@ -78546,7 +78594,8 @@
             "$ref": "#/components/schemas/KeyAuthorization"
           },
           "github": {
-            "$ref": "#/components/schemas/KeyGitHub"
+            "$ref": "#/components/schemas/KeyGitHub",
+            "description": "Not on Runtime yet. The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's."
           }
         },
         "required": [
@@ -79843,7 +79892,7 @@
                 "type": "string"
               }
             },
-            "description": "The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here."
+            "description": "The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs."
           },
           "deletedAt": {
             "type": "string",
@@ -79926,7 +79975,7 @@
           },
           "connect": {
             "type": "string",
-            "description": "`address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port."
+            "description": "`address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`<sandbox hex>.runtimehost.com`) and its public port."
           },
           "address": {
             "type": "string",
@@ -80856,7 +80905,14 @@
                       "upstream_failed",
                       "org_not_active",
                       "limit_reached",
-                      "timeout"
+                      "timeout",
+                      "link_invalid",
+                      "sandbox_gone",
+                      "wrong_method",
+                      "link_revoked",
+                      "link_expired",
+                      "body_too_large",
+                      "not_the_active"
                     ]
                   }
                 }

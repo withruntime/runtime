@@ -67,7 +67,7 @@ type Otel struct {
 // Create Makes an OpenTelemetry export.
 func (c *Otel) Create(ctx context.Context, in ExportCreate, opts *RequestOptions) (*Export, error) {
 	out := new(Export)
-	if err := c.t.Do(ctx, "POST", "/v2/otel", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/otel", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

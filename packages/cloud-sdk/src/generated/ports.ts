@@ -26,7 +26,7 @@ export interface Port extends PortSettings {
   id: string;
   /** Always `port`. */
   object: "port" | (string & {});
-  /** `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port. */
+  /** `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`<sandbox hex>.runtimehost.com`) and its public port. */
   connect: string;
   /** The public address to connect to. */
   address: string;

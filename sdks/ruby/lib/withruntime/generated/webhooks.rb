@@ -75,7 +75,7 @@ module Withruntime
 
     # Makes a webhook, returning its signing secret this once.
     def create(url:, events: nil, idempotency_key: nil)
-      Webhook.from(@transport.request("POST", "/v2/webhooks", body: { "url" => url, "events" => events }.compact, idempotency_key: idempotency_key))
+      Webhook.from(@transport.request("POST", "/v2/webhooks", body: { "url" => url, "events" => events }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Lists the org's, oldest first.

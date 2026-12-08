@@ -6,13 +6,15 @@ require_relative "runtime"
 
 module Withruntime
   # Which machines may use a secret.
-  # - +labels_any+: Machines with every label of any one of these sets. Give this or `none`.
-  # - +none+: `true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this or `labelsAny`.
-  SecretScope = Struct.new(:labels_any, :none, keyword_init: true) do
+  # - +projects+: Machines of these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items.
+  # - +labels_any+: Machines with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`.
+  # - +none+: `true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`.
+  SecretScope = Struct.new(:projects, :labels_any, :none, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
+        projects: h["projects"],
         labels_any: h["labelsAny"],
         none: h["none"],
       )
@@ -20,6 +22,7 @@ module Withruntime
 
     def to_wire
       {
+        "projects" => self.projects,
         "labelsAny" => self.labels_any,
         "none" => self.none,
       }.compact

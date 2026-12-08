@@ -10,6 +10,7 @@ import type { RepoSource } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
+import type { V1Limit } from "./sandboxes.js";
 import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 

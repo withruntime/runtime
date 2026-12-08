@@ -220,7 +220,7 @@ class SandboxSettings:
     image: Optional[str] = None
     #: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
     secrets: Optional[List[str]] = None
-    #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again; one that exits with another code, or is ended by a signal, is started again after a backoff, until it ends 5 times within 10 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+    #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional["MachineStart"] = None
     #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
     user: Optional[Literal["runtime", "root", "unknown"]] = None
@@ -279,7 +279,7 @@ class SandboxCreate:
     image: Optional[str] = None
     #: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
     secrets: Optional[List[str]] = None
-    #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again; one that exits with another code, or is ended by a signal, is started again after a backoff, until it ends 5 times within 10 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+    #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional["MachineStart"] = None
     #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
     user: Optional[Literal["runtime", "root", "unknown"]] = None
@@ -291,7 +291,7 @@ class SandboxCreate:
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
-    #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another.
+    #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
     #: A command it runs once it starts. When the command ends, the machine is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. Needs the `exec` permission too.
     run: Optional["SandboxRun"] = None
@@ -394,7 +394,7 @@ class MachineStartState:
     cwd: Optional[str] = None
     #: Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for a machine made before 3 Dec 2026.
     from_: Optional[Literal["create", "image", "product", "unknown"]] = None
-    #: `running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (it ended 5 times within 10 minutes: not started again until the machine wakes or boots fresh); none until its server says, and while the machine is paused.
+    #: `running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (only when it never ran a minute and kept ending for 30 minutes: not started again until the machine wakes or boots fresh); none until its server says, and while the machine is paused.
     state: Optional[Literal["running", "exited", "given_up", "unknown"]] = None
     #: How many times it ended in this life of the machine (since its last fresh boot or wake).
     ends: Optional[int] = None
@@ -447,6 +447,29 @@ class MachineReady:
         return compact({
             "state": self.state,
             "waitedMs": self.waited_ms,
+        })
+
+
+@dataclass
+class V1Limit:
+    """A time limit a v1 call set (1.0's `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: v2 sets none."""
+
+    #: What its end does: `pause` or `delete`.
+    on_end: Literal["pause", "delete", "unknown"]
+    #: When it ends this run; none while the machine is not running.
+    ends_at: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "V1Limit":
+        return cls(
+            on_end=open_enum(d["onEnd"], ("pause", "delete",)),
+            ends_at=d.get("endsAt"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "onEnd": self.on_end,
+            "endsAt": self.ends_at,
         })
 
 
@@ -512,6 +535,8 @@ class SandboxInfo:
     delete_at: Optional[str] = None
     #: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
     delete_protection: Optional[bool] = None
+    #: The time limit a v1 call set, read-only; none on a machine no v1 call gave one.
+    v1_limit: Optional["V1Limit"] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxInfo":
@@ -545,6 +570,7 @@ class SandboxInfo:
             url=d.get("url"),
             delete_at=d.get("deleteAt"),
             delete_protection=d.get("deleteProtection"),
+            v1_limit=V1Limit.from_dict(d["v1Limit"]) if d.get("v1Limit") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -578,6 +604,7 @@ class SandboxInfo:
             "url": self.url,
             "deleteAt": self.delete_at,
             "deleteProtection": self.delete_protection,
+            "v1Limit": self.v1_limit,
         })
 
 
@@ -2620,6 +2647,11 @@ class Sandbox:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
         return self.info.delete_protection
 
+    @property
+    def v1_limit(self) -> Optional["V1Limit"]:
+        """The time limit a v1 call set, read-only; none on a machine no v1 call gave one."""
+        return self.info.v1_limit
+
     def __repr__(self) -> str:
         return f"Sandbox({self.info!r})"
 
@@ -3139,6 +3171,11 @@ class AsyncSandbox:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
         return self.info.delete_protection
 
+    @property
+    def v1_limit(self) -> Optional["V1Limit"]:
+        """The time limit a v1 call set, read-only; none on a machine no v1 call gave one."""
+        return self.info.v1_limit
+
     def __repr__(self) -> str:
         return f"AsyncSandbox({self.info!r})"
 
@@ -3376,4 +3413,4 @@ class AsyncSandboxes:
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 
-__all__ = ["MachineStart", "Door", "Schedule", "RepoSource", "VolumeMount", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "SandboxInfo", "Terminal", "ExecRequest", "Process", "ExecEventError", "ExecEvent", "FileWritten", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "Action", "ActRequest", "Point", "ScreenSize", "Acted", "RunCode", "CodeResult", "CodeError", "CodeRun", "Sandboxes", "Sandbox", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]
+__all__ = ["MachineStart", "Door", "Schedule", "RepoSource", "VolumeMount", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "Process", "ExecEventError", "ExecEvent", "FileWritten", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "Action", "ActRequest", "Point", "ScreenSize", "Acted", "RunCode", "CodeResult", "CodeError", "CodeRun", "Sandboxes", "Sandbox", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]

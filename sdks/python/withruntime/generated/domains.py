@@ -103,7 +103,7 @@ class DomainInfo:
     checked_at: Optional[str] = None
     #: What the last lookup found wrong; none when it proved the name.
     check_error: Optional[str] = None
-    #: The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here.
+    #: The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs.
     records: Optional[List[Dict[str, str]]] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
@@ -216,7 +216,7 @@ class Domain:
 
     @property
     def records(self) -> Optional[List[Dict[str, str]]]:
-        """The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here."""
+        """The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs."""
         return self.info.records
 
     @property
@@ -352,7 +352,7 @@ class AsyncDomain:
 
     @property
     def records(self) -> Optional[List[Dict[str, str]]]:
-        """The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here."""
+        """The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs."""
         return self.info.records
 
     @property

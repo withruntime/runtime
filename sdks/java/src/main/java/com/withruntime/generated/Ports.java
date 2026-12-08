@@ -94,7 +94,7 @@ public final class Ports {
     /** Always `port`. */
     public String object;
 
-    /** `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port. */
+    /** `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`&lt;sandbox hex&gt;.runtimehost.com`) and its public port. */
     public String connect;
 
     /** The public address to connect to. */

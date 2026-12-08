@@ -33,7 +33,7 @@ type Port struct {
 	ID string `json:"id"`
 	// Object Always `port`.
 	Object string `json:"object"`
-	// Connect `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port.
+	// Connect `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`<sandbox hex>.runtimehost.com`) and its public port.
 	Connect string `json:"connect"`
 	// Address The public address to connect to.
 	Address string `json:"address"`

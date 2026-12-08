@@ -19,10 +19,12 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -262,7 +264,13 @@ type Transport struct {
 	baseURL    string
 	maxRetries int
 	http       *http.Client
+	// servers holds each machine's server, as its last answer named it: that machine's calls go there, straight
+	// (reach#0).
+	servers sync.Map
 }
+
+// machinePath is the machine a call's path names (/v2/<kind>/<id or name>), whose server its answer names.
+var machinePath = regexp.MustCompile(`^/v2/[^/]+/[^/:?]+`)
 
 // savedKey is the key `npx withruntime login` saved for the API at baseURL
 // ($XDG_CONFIG_HOME/runtime/key-<origin>, ~/.config when unset), only for an
@@ -516,9 +524,13 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			timeout = time.Duration(*call.RunsSeconds*float64(time.Second)) + waitMargin
 		}
 	}
-	u := t.baseURL + path
+	u := path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
+	}
+	machine := ""
+	if strings.HasPrefix(t.baseURL, "https://") {
+		machine = machinePath.FindString(path)
 	}
 	// Raw bytes go and come as they are: a body of []byte, an out of *[]byte.
 	payload, raw := body.([]byte)
@@ -552,7 +564,12 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		} else {
 			actx, cancel = context.WithCancel(ctx)
 		}
-		req, err := http.NewRequestWithContext(actx, method, u, bytes.NewReader(payload))
+		server, base := "", t.baseURL
+		if s, ok := t.servers.Load(machine); ok && machine != "" {
+			server = s.(string)
+			base = "https://" + server
+		}
+		req, err := http.NewRequestWithContext(actx, method, base+u, bytes.NewReader(payload))
 		if err != nil {
 			cancel()
 			return err
@@ -583,12 +600,25 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		res, err := t.http.Do(req)
 		if err != nil {
 			cancel()
+			// Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's
+			// name.
+			if server != "" {
+				t.servers.Delete(machine)
+				var dial *net.OpError
+				if errors.As(err, &dial) && dial.Op == "dial" {
+					attempt--
+					continue
+				}
+			}
 			// A lost connection or a timeout may have run the call: sent
 			// again only when the verb is safe to (it reads, or dedupes).
 			if call.Idempotent && ctx.Err() == nil && attempt < t.maxRetries && sleep(ctx, backoff) == nil {
 				continue
 			}
 			return err
+		}
+		if named := res.Header.Get("runtime-server"); machine != "" && named != "" {
+			t.servers.Store(machine, named)
 		}
 		text, err := io.ReadAll(res.Body)
 		res.Body.Close()

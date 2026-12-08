@@ -51,7 +51,7 @@ type DomainInfo struct {
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
-	// Records The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here.
+	// Records The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs.
 	Records []map[string]string `json:"records,omitempty"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
 	DeletedAt *string `json:"deletedAt,omitempty"`

@@ -49,7 +49,7 @@ export class Otel {
 
   /** Makes an OpenTelemetry export. */
   create(input: ExportCreate, options?: RequestOptions): Promise<Export> {
-    return this.transport.request<Export>("POST", `/v2/otel`, { body: input, options });
+    return this.transport.request<Export>("POST", `/v2/otel`, { body: input, options, idempotent: true });
   }
 
   /** Lists the org's, oldest first. */

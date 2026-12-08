@@ -84,7 +84,7 @@ export interface KeyCreate {
   projectId?: string;
   /** One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted. */
   agentId?: string;
-  /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId. */
+  /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a machine or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId. */
   actions?: string[];
   /** Seconds until it stops working; never when omitted. At least 60. At most 31536000. */
   expiresInSeconds?: number;

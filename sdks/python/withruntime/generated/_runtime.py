@@ -9,6 +9,7 @@ import dataclasses
 import datetime
 import json
 import os
+import re
 import time
 import urllib.parse
 import uuid
@@ -269,6 +270,10 @@ def compact(pairs: Dict[str, Any]) -> Dict[str, Any]:
     return {k: wire(v) for k, v in pairs.items() if v is not None}
 
 
+# The machine a call's path names (``/v2/<kind>/<id or name>``), whose server its answer names (reach#0).
+_MACHINE = re.compile(r"^/v2/[^/]+/[^/:?]+")
+
+
 class _Request:
     """One request's parts, shared by both transports."""
 
@@ -284,7 +289,9 @@ class _Request:
         self.timeout = runs_seconds + WAIT_MARGIN_MS / 1000 if runs and runs_seconds else CALL_TIMEOUT_MS / 1000
         q = {k: (str(v).lower() if isinstance(v, bool) else v) for k, v in (query or {}).items() if v is not None}
         # A list's parameter, once for each item.
-        self.url = t.base_url + path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
+        self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
+        machine = _MACHINE.match(path) if t.base_url.startswith("https://") else None
+        self.machine = machine.group(0) if machine else None
         self.headers = {"accept": "application/octet-stream" if raw else "application/json",
                         "runtime-version": API_VERSION, "x-runtime-client": "python"}
         # A malformed key pair's secret, or one with no project, is refused here.
@@ -306,10 +313,26 @@ class _Request:
         # takes a nonce once.
         if not self.t.api_key:
             return self.headers
-        parts = urllib.parse.urlsplit(self.url)
-        target = parts.path + ("?" + parts.query if parts.query else "")
-        return {**self.headers, **authorize(self.t.api_key, self.t.project, self.method, target, self.data,
+        return {**self.headers, **authorize(self.t.api_key, self.t.project, self.method, self.target, self.data,
                                             idempotency_key=self.headers.get("idempotency-key"))}
+
+    def at(self) -> Tuple[Optional[str], str]:
+        """Where this attempt goes: its machine's server, as its last answer named it, straight; else the API."""
+        server = self.t.servers.get(self.machine) if self.machine else None
+        return server, (f"https://{server}" if server else self.t.base_url) + self.target
+
+    def lost(self, server: Optional[str], e: httpx.TransportError) -> bool:
+        """Its machine's server did not answer: forgotten; whether the call never left, to be sent by the API's name."""
+        if server is None or self.machine is None:
+            return False
+        self.t.servers.pop(self.machine, None)
+        return isinstance(e, httpx.ConnectError)
+
+    def heard(self, res: httpx.Response) -> None:
+        """The machine's server its answer names, where its next calls go."""
+        named = res.headers.get("runtime-server")
+        if self.machine and named:
+            self.t.servers[self.machine] = named
 
     def answer(self, res: httpx.Response) -> Any:
         if self.raw:
@@ -408,6 +431,8 @@ class _Base:
         self.key_id = None if given else _job_key_id()
         self.api_key = given or (None if self.key_id else _saved_key(self.base_url))
         self.max_retries = max_retries
+        # Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0).
+        self.servers: Dict[str, str] = {}
 
     def _held(self) -> bool:
         """Whether the key it sends needs no assuming now: there is none to assume, or the one assumed is not near
@@ -464,9 +489,12 @@ class Transport(_Base):
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
         attempt = 0
         while True:
+            server, url = r.at()
             try:
-                res = self.http.request(method, r.url, content=r.data, headers=r.attempt_headers(), timeout=r.timeout)
-            except httpx.TransportError:
+                res = self.http.request(method, url, content=r.data, headers=r.attempt_headers(), timeout=r.timeout)
+            except httpx.TransportError as e:
+                if r.lost(server, e):
+                    continue
                 # A lost connection or a timeout may have run the call: sent
                 # again only when the verb is safe to (it reads, or dedupes).
                 if idempotent and attempt < self.max_retries:
@@ -474,6 +502,7 @@ class Transport(_Base):
                     attempt += 1
                     continue
                 raise
+            r.heard(res)
             error = r.error(res)
             if error is None:
                 return r.answer(res)
@@ -507,15 +536,19 @@ class AsyncTransport(_Base):
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
         attempt = 0
         while True:
+            server, url = r.at()
             try:
-                res = await self.http.request(method, r.url, content=r.data, headers=r.attempt_headers(),
+                res = await self.http.request(method, url, content=r.data, headers=r.attempt_headers(),
                                               timeout=r.timeout)
-            except httpx.TransportError:
+            except httpx.TransportError as e:
+                if r.lost(server, e):
+                    continue
                 if idempotent and attempt < self.max_retries:
                     await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
                     attempt += 1
                     continue
                 raise
+            r.heard(res)
             error = r.error(res)
             if error is None:
                 return r.answer(res)

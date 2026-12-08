@@ -65,7 +65,7 @@ type Webhooks struct {
 // Create Makes a webhook, returning its signing secret this once.
 func (c *Webhooks) Create(ctx context.Context, in WebhookCreate, opts *RequestOptions) (*Webhook, error) {
 	out := new(Webhook)
-	if err := c.t.Do(ctx, "POST", "/v2/webhooks", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/webhooks", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

@@ -158,7 +158,7 @@ public final class Jobs {
     /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
     public String user;
 
-    /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. */
+    /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
     public List<VolumeMount> volumes;
 
     /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does. */
@@ -282,7 +282,7 @@ public final class Jobs {
     /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
     public String user;
 
-    /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. */
+    /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
     public List<VolumeMount> volumes;
 
     /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does. */
@@ -490,7 +490,7 @@ public final class Jobs {
     /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
     public String user;
 
-    /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. */
+    /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
     public List<VolumeMount> volumes;
 
     /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does. */

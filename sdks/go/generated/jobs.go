@@ -56,7 +56,7 @@ type JobSettings struct {
 	Image *string `json:"image,omitempty"`
 	// User Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
 	User *string `json:"user,omitempty"`
-	// Volumes Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.
+	// Volumes Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitempty"`
 	// MaxCost The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
 	MaxCost *string `json:"maxCost,omitempty"`

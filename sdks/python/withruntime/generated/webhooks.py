@@ -91,7 +91,7 @@ class Webhooks:
 
     def create(self, *, url: str, events: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Webhook:
         """Makes a webhook, returning its signing secret this once."""
-        return Webhook.from_dict(self._transport.request("POST", f"/v2/webhooks", body=compact({"url": url, "events": events}), idempotency_key=idempotency_key))
+        return Webhook.from_dict(self._transport.request("POST", f"/v2/webhooks", body=compact({"url": url, "events": events}), idempotency_key=idempotency_key, idempotent=True))
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Webhook]:
         """Lists the org's, oldest first."""
@@ -110,7 +110,7 @@ class AsyncWebhooks:
 
     async def create(self, *, url: str, events: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Webhook:
         """Makes a webhook, returning its signing secret this once."""
-        return Webhook.from_dict(await self._transport.request("POST", f"/v2/webhooks", body=compact({"url": url, "events": events}), idempotency_key=idempotency_key))
+        return Webhook.from_dict(await self._transport.request("POST", f"/v2/webhooks", body=compact({"url": url, "events": events}), idempotency_key=idempotency_key, idempotent=True))
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Webhook]:
         """Lists the org's, oldest first."""

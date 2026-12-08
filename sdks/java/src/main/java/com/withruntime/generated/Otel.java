@@ -181,7 +181,7 @@ public final class Otel {
 
   /** Makes an OpenTelemetry export. */
   public Export create(ExportCreate input, Transport.RequestOptions opts) {
-    return Export.of(t.request("POST", "/v2/otel", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Export.of(t.request("POST", "/v2/otel", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Lists the org's, oldest first. */

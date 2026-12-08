@@ -82,7 +82,7 @@ module Withruntime
   # - +disk_gb+: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
   # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
-  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.
+  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
   JobSettings = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, keyword_init: true) do
     def self.from(h)
@@ -130,7 +130,7 @@ module Withruntime
   # - +disk_gb+: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
   # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
-  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.
+  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by; each run carries them.
@@ -214,7 +214,7 @@ module Withruntime
   # - +disk_gb+: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
   # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
-  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it.
+  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
   # - +id+: Its ID.
   # - +object+: Always `job`.

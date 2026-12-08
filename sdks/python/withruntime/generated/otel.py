@@ -95,7 +95,7 @@ class Otel:
 
     def create(self, *, endpoint: str, headers: Optional[Dict[str, str]] = None, events: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Export:
         """Makes an OpenTelemetry export."""
-        return Export.from_dict(self._transport.request("POST", f"/v2/otel", body=compact({"endpoint": endpoint, "headers": headers, "events": events}), idempotency_key=idempotency_key))
+        return Export.from_dict(self._transport.request("POST", f"/v2/otel", body=compact({"endpoint": endpoint, "headers": headers, "events": events}), idempotency_key=idempotency_key, idempotent=True))
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Export]:
         """Lists the org's, oldest first."""
@@ -114,7 +114,7 @@ class AsyncOtel:
 
     async def create(self, *, endpoint: str, headers: Optional[Dict[str, str]] = None, events: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Export:
         """Makes an OpenTelemetry export."""
-        return Export.from_dict(await self._transport.request("POST", f"/v2/otel", body=compact({"endpoint": endpoint, "headers": headers, "events": events}), idempotency_key=idempotency_key))
+        return Export.from_dict(await self._transport.request("POST", f"/v2/otel", body=compact({"endpoint": endpoint, "headers": headers, "events": events}), idempotency_key=idempotency_key, idempotent=True))
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Export]:
         """Lists the org's, oldest first."""

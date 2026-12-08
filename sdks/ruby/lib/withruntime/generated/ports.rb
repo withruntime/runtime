@@ -51,7 +51,7 @@ module Withruntime
   # - +port+: The port inside the machine. At least 1. At most 65535.
   # - +id+: Its ID.
   # - +object+: Always `port`.
-  # - +connect+: `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port.
+  # - +connect+: `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`<sandbox hex>.runtimehost.com`) and its public port.
   # - +address+: The public address to connect to.
   # - +public_port+: The public port to connect to.
   # - +sandbox_id+: The machine it carries to.

@@ -171,7 +171,7 @@ public final class Webhooks {
 
   /** Makes a webhook, returning its signing secret this once. */
   public Webhook create(WebhookCreate input, Transport.RequestOptions opts) {
-    return Webhook.of(t.request("POST", "/v2/webhooks", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Webhook.of(t.request("POST", "/v2/webhooks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Lists the org's, oldest first. */

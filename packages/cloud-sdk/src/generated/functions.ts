@@ -14,6 +14,7 @@ import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxCreate } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
+import type { V1Limit } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 import type { Terminal } from "./sandboxes.js";
 import type { ExecRequest } from "./sandboxes.js";
@@ -475,6 +476,11 @@ export class FunctionMachine {
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
   get deleteProtection(): boolean | undefined {
     return this.info.deleteProtection;
+  }
+
+  /** The time limit a v1 call set, read-only; none on a machine no v1 call gave one. */
+  get v1Limit(): V1Limit | undefined {
+    return this.info.v1Limit;
   }
 
   /** Makes one and returns it, as `new Runtime().functions.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */

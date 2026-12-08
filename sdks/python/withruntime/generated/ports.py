@@ -69,7 +69,7 @@ class Port:
     id: str
     #: Always `port`.
     object: Literal["port", "unknown"]
-    #: `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port.
+    #: `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`<sandbox hex>.runtimehost.com`) and its public port.
     connect: str
     #: The public address to connect to.
     address: str

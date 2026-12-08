@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** HTTP, retries and errors, shared by every product's client. */
 public final class Transport {
@@ -74,6 +76,10 @@ public final class Transport {
   private final String baseUrl;
   private final int maxRetries;
   private final HttpClient http = HttpClient.newHttpClient();
+  /** Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0). */
+  private final Map<String, String> servers = new ConcurrentHashMap<>();
+  /** The machine a call's path names (/v2/&lt;kind&gt;/&lt;id or name&gt;), whose server its answer names. */
+  private static final Pattern MACHINE = Pattern.compile("^/v2/[^/]+/[^/:?]+");
 
   /** Reads RUNTIME_API_KEY, RUNTIME_PROJECT and RUNTIME_API_URL. */
   public Transport() {
@@ -242,7 +248,7 @@ public final class Transport {
   }
 
   private byte[] send(String method, String path, Map<String, ?> query, byte[] payload, String contentType, String accept, Call call, RequestOptions opts) {
-    StringBuilder url = new StringBuilder(baseUrl + path);
+    StringBuilder url = new StringBuilder(path);
     if (query != null && !query.isEmpty()) {
       char sep = '?';
       for (Map.Entry<String, ?> e : query.entrySet()) {
@@ -259,15 +265,19 @@ public final class Transport {
     String apiKey = keyId != null ? (this.apiKey = jobKey()) : this.apiKey;
     // A malformed key pair's secret, or one with no project, is refused here.
     if (apiKey != null) Signing.keyFor(apiKey, project);
+    Matcher named = MACHINE.matcher(path);
+    final String machine = baseUrl.startsWith("https://") && named.find() ? named.group() : null;
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
-      HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url.toString()))
+      String server = machine != null ? servers.get(machine) : null;
+      URI uri = URI.create((server != null ? "https://" + server : baseUrl) + url);
+      HttpRequest.Builder b = HttpRequest.newBuilder(uri)
           .header("accept", accept)
           .header("runtime-version", API_VERSION)
           .header("x-runtime-client", "java");
       if (call.timeout() != null) b.timeout(call.timeout());
       // Each attempt authorized anew: a key pair signs it, as the server takes a nonce once.
-      if (apiKey != null) Signing.authorize(apiKey, project, method, URI.create(url.toString()), key, payload).forEach(b::header);
+      if (apiKey != null) Signing.authorize(apiKey, project, method, uri, key, payload).forEach(b::header);
       if (key != null) b.header("idempotency-key", key);
       if (payload != null) {
         b.header("content-type", contentType);
@@ -279,6 +289,14 @@ public final class Transport {
       try {
         res = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
       } catch (IOException e) {
+        // Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's name.
+        if (server != null) {
+          servers.remove(machine);
+          if (e instanceof java.net.ConnectException) {
+            attempt--;
+            continue;
+          }
+        }
         // A lost connection or a timeout: sent again only when a second send cannot run it twice.
         if (call.idempotent() && attempt < maxRetries) {
           sleep(backoff);
@@ -292,6 +310,7 @@ public final class Transport {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(e);
       }
+      if (machine != null) res.headers().firstValue("runtime-server").ifPresent(s -> servers.put(machine, s));
       String text = new String(res.body(), StandardCharsets.UTF_8);
       // A run's answer begins at once, so an error after that is in its body.
       Map<String, Object> said = res.statusCode() < 300 && call.runs() ? saidError(text) : null;

@@ -44,7 +44,7 @@ export interface DomainInfo extends DomainSettings {
   disabled: boolean;
   /** When it was added. */
   createdAt: string;
-  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here. */
+  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs. */
   records?: Record<string, string>[];
   /** When it was deleted: a delete's answer, its state `deleted`. */
   deletedAt?: string;
@@ -135,7 +135,7 @@ export class Domain {
     return this.info.createdAt;
   }
 
-  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here. */
+  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs. */
   get records(): Record<string, string>[] | undefined {
     return this.info.records;
   }

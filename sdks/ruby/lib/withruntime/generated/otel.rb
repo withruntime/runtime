@@ -78,7 +78,7 @@ module Withruntime
 
     # Makes an OpenTelemetry export.
     def create(endpoint:, headers: nil, events: nil, idempotency_key: nil)
-      Export.from(@transport.request("POST", "/v2/otel", body: { "endpoint" => endpoint, "headers" => headers, "events" => events }.compact, idempotency_key: idempotency_key))
+      Export.from(@transport.request("POST", "/v2/otel", body: { "endpoint" => endpoint, "headers" => headers, "events" => events }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Lists the org's, oldest first.

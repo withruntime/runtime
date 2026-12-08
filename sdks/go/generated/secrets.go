@@ -12,9 +12,11 @@ import (
 
 // SecretScope Which machines may use a secret.
 type SecretScope struct {
-	// LabelsAny Machines with every label of any one of these sets. Give this or `none`.
+	// Projects Machines of these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items.
+	Projects []string `json:"projects,omitempty"`
+	// LabelsAny Machines with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`.
 	LabelsAny []map[string]string `json:"labelsAny,omitempty"`
-	// None `true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this or `labelsAny`.
+	// None `true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`.
 	None *bool `json:"none,omitempty"`
 }
 

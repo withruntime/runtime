@@ -108,6 +108,8 @@ module Withruntime
     # Keys assumed in this process, by API and key ID: each [secret, end] used until ASSUMED_MARGIN_MS before its end.
     ASSUMED = {}
     ASSUMING = Mutex.new
+    # The machine a call's path names (/v2/<kind>/<id or name>), whose server its answer names (reach#0).
+    MACHINE = %r{\A/v2/[^/]+/[^/:?]+}
 
     # +api_key+: a bearer key, or a key pair's rtsk_ secret, which signs each
     # request for +project+ (default RUNTIME_PROJECT) and is never sent.
@@ -119,6 +121,8 @@ module Withruntime
       @key_id = given ? nil : Transport.job_key_id
       @api_key = given || (@key_id ? nil : Transport.saved_key(@base_url))
       @max_retries = max_retries
+      # Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0).
+      @servers = {}
     end
 
     # In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
@@ -186,9 +190,10 @@ module Withruntime
     # a space a read, so each read of it waits CALL_TIMEOUT_MS at most.
     def request(method, path, query: nil, body: nil, idempotency_key: nil, data: nil, raw: false, idempotent: false, runs: false, runs_seconds: nil)
       timeout = runs && runs_seconds.to_f.positive? ? runs_seconds + WAIT_MARGIN_MS / 1000.0 : CALL_TIMEOUT_MS / 1000.0
-      uri = URI(@base_url + path)
+      target = URI(path)
       q = (query || {}).reject { |_, v| v.nil? }
-      uri.query = URI.encode_www_form(q) unless q.empty?
+      target.query = URI.encode_www_form(q) unless q.empty?
+      machine = path[MACHINE] if @base_url.start_with?("https://")
       headers = { "accept" => raw ? "application/octet-stream" : "application/json", "runtime-version" => API_VERSION, "x-runtime-client" => "ruby" }
       @api_key = job_key if @key_id
       # A malformed key pair's secret, or one with no project, is refused here.
@@ -203,6 +208,8 @@ module Withruntime
       attempt = 0
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
+        server = machine && @servers[machine]
+        uri = URI((server ? "https://#{server}" : @base_url) + target.to_s)
         begin
           # Each attempt authorized anew: a key pair signs it, as the server
           # takes a nonce once.
@@ -211,12 +218,23 @@ module Withruntime
                                 open_timeout: timeout, read_timeout: timeout, write_timeout: timeout) do |http|
             http.send_request(method, uri.request_uri, data, headers.merge(auth))
           end
-        rescue SystemCallError, IOError, Timeout::Error
+        rescue SocketError
+          # Its machine's server's name not found: forgotten, and the call, which never left, sent by the API's name.
+          raise unless server
+          @servers.delete(machine)
+          next
+        rescue SystemCallError, IOError, Timeout::Error => e
+          if server
+            @servers.delete(machine)
+            next if e.is_a?(Errno::ECONNREFUSED) || e.is_a?(Net::OpenTimeout)
+          end
           raise if !idempotent || attempt >= @max_retries
           sleep(backoff)
           attempt += 1
           next
         end
+        named = res["runtime-server"].to_s
+        @servers[machine] = named if machine && !named.empty?
         code = res.code.to_i
         return res.body.to_s.b if code < 300 && raw
         answer = code < 300 && !(res.body.nil? || res.body.empty?) ? JSON.parse(res.body) : nil

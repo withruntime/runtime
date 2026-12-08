@@ -52,7 +52,7 @@ export interface JobSettings {
   image?: string;
   /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
   user?: "runtime" | "root" | (string & {});
-  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. */
+  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
   volumes?: VolumeMount[];
   /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does. */
   maxCost?: string;
@@ -176,7 +176,7 @@ export class Job {
     return this.info.user;
   }
 
-  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. */
+  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
   get volumes(): VolumeMount[] | undefined {
     return this.info.volumes;
   }

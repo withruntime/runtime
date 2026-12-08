@@ -22,6 +22,7 @@ from .sandboxes import SandboxSettings
 from .sandboxes import SandboxCreate
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady
+from .sandboxes import V1Limit
 from .sandboxes import SandboxInfo
 from .sandboxes import Terminal
 from .sandboxes import ExecRequest
@@ -339,6 +340,11 @@ class Desktop:
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
         return self.info.delete_protection
+
+    @property
+    def v1_limit(self) -> Optional["V1Limit"]:
+        """The time limit a v1 call set, read-only; none on a machine no v1 call gave one."""
+        return self.info.v1_limit
 
     def __repr__(self) -> str:
         return f"Desktop({self.info!r})"
@@ -831,6 +837,11 @@ class AsyncDesktop:
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
         return self.info.delete_protection
+
+    @property
+    def v1_limit(self) -> Optional["V1Limit"]:
+        """The time limit a v1 call set, read-only; none on a machine no v1 call gave one."""
+        return self.info.v1_limit
 
     def __repr__(self) -> str:
         return f"AsyncDesktop({self.info!r})"

@@ -290,6 +290,16 @@ function savedKey(baseUrl: string): string | undefined {
 /** The API a client calls: `baseUrl`, else RUNTIME_API_URL, else https://api.withruntime.com. */
 const apiUrl = (baseUrl?: string): string => (baseUrl ?? env("RUNTIME_API_URL") ?? "https://api.withruntime.com").replace(/\/$/, "");
 
+/** The machine a call's path names (`/v2/<kind>/<id or name>`), whose server its answer names (reach#0). */
+const machineOf = (path: string): string | undefined => /^\/v2\/[^/]+\/[^/:?]+/.exec(path)?.[0];
+
+/** A call that never left: its server's name not found, or its connection refused (Node says it in `cause`, Bun on
+ * the error itself). */
+const unsent = (e: unknown): boolean => {
+  const x = e as { code?: unknown; cause?: { code?: unknown } } | undefined;
+  return ["ENOTFOUND", "EAI_AGAIN", "ENODATA", "ECONNREFUSED", "ConnectionRefused"].includes(String(x?.code ?? x?.cause?.code));
+};
+
 /** The audience a GitHub Actions job asks its OpenID Connect token for, to assume a key. */
 export const GITHUB_AUDIENCE = "withruntime.com";
 /** An assumed key is assumed again this long before its end. */
@@ -455,6 +465,8 @@ export class Transport {
   readonly #project: string | undefined;
   readonly #maxRetries: number;
   readonly #fetch: Fetch;
+  /** Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0). */
+  readonly #servers = new Map<string, string>();
 
   constructor(options: ClientOptions = {}) {
     this.baseUrl = apiUrl(options.baseUrl);
@@ -495,11 +507,15 @@ export class Transport {
     const signal = init.options?.signal;
     // Undefined: no limit, the call waits for the run to end.
     const timeoutMs = !init.runs ? CALL_TIMEOUT_MS : !init.runsSeconds ? undefined : init.runsSeconds * 1000 + WAIT_MARGIN_MS;
-    const url = new URL(this.baseUrl + path);
-    // A list's parameter, once for each item.
-    for (const [k, v] of Object.entries((init.query ?? {}) as Query))
-      if (Array.isArray(v)) for (const x of v) url.searchParams.append(k, String(x));
-      else if (v !== undefined) url.searchParams.set(k, String(v));
+    const urlAt = (base: string): URL => {
+      const url = new URL(base + path);
+      // A list's parameter, once for each item.
+      for (const [k, v] of Object.entries((init.query ?? {}) as Query))
+        if (Array.isArray(v)) for (const x of v) url.searchParams.append(k, String(x));
+        else if (v !== undefined) url.searchParams.set(k, String(v));
+      return url;
+    };
+    const machine = this.baseUrl.startsWith("https://") ? machineOf(path) : undefined;
     const headers: Record<string, string> = {
       accept: init.raw ? "application/octet-stream" : "application/json",
       "runtime-version": API_VERSION,
@@ -523,6 +539,8 @@ export class Transport {
       let text: string;
       let bytes: Uint8Array | undefined;
       const quiet = new Silence();
+      const at = machine && this.#servers.get(machine);
+      const url = urlAt(at ? `https://${at}` : this.baseUrl);
       try {
         // Each attempt authorized anew: a key pair signs it, as the server
         // takes a nonce once.
@@ -549,6 +567,14 @@ export class Transport {
         bytes = res.ok && init.raw ? all : undefined;
         text = bytes === undefined ? new TextDecoder().decode(all) : "";
       } catch (e) {
+        // Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's name.
+        if (at && machine) {
+          this.#servers.delete(machine);
+          if (unsent(e)) {
+            attempt--;
+            continue;
+          }
+        }
         // A lost connection, a timeout or a silence (its connection dropped), before its head or after it: the call
         // may have run, so it is sent again only when the verb is safe to (it reads, or dedupes).
         if (init.idempotent && attempt < this.#maxRetries && !signal?.aborted) {
@@ -559,6 +585,8 @@ export class Transport {
       } finally {
         quiet.done();
       }
+      const named = res.headers.get("runtime-server");
+      if (machine && named) this.#servers.set(machine, named);
       if (bytes !== undefined) return bytes as T;
       let parsed: { error?: ErrorBody & { status?: number; details?: { reason?: string } } } | undefined;
       try {

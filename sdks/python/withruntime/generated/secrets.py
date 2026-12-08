@@ -17,20 +17,24 @@ from ._runtime import (AsyncPage, AsyncStream, AsyncTransport, Page, Stream, Tra
 class SecretScope:
     """Which machines may use a secret."""
 
-    #: Machines with every label of any one of these sets. Give this or `none`.
+    #: Machines of these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items.
+    projects: Optional[List[str]] = None
+    #: Machines with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`.
     labels_any: Optional[List[Dict[str, str]]] = None
-    #: `true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this or `labelsAny`.
+    #: `true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`.
     none: Optional[bool] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretScope":
         return cls(
+            projects=d["projects"] if d.get("projects") is not None else None,
             labels_any=d["labelsAny"] if d.get("labelsAny") is not None else None,
             none=d.get("none"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return compact({
+            "projects": self.projects,
             "labelsAny": self.labels_any,
             "none": self.none,
         })
