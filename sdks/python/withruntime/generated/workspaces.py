@@ -252,7 +252,7 @@ class Workspace:
         return self.info.source
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -749,7 +749,7 @@ class AsyncWorkspace:
         return self.info.source
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 

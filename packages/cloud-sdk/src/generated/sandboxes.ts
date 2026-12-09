@@ -170,7 +170,7 @@ export interface SandboxInfo extends SandboxSettings {
   /** Its ID. */
   id: string;
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  object: "sandbox" | "function" | "app" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | (string & {});
+  object: "sandbox" | "function" | "app" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
   /** Where it is. */
@@ -1241,7 +1241,7 @@ export class Sandbox {
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | (string & {}) {
     return this.info.object;
   }
 

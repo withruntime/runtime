@@ -80400,7 +80400,8 @@
               "workspace",
               "container",
               "build",
-              "job"
+              "job",
+              "postgres"
             ],
             "description": "Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."
           },
