@@ -23,6 +23,7 @@ public final class Kit {
   public final Agents agents;
   public final AgentSessions agentSessions;
   public final Messages messages;
+  public final CronJobs cronJobs;
   public final Snapshots snapshots;
   public final Images images;
   public final Volumes volumes;
@@ -69,6 +70,7 @@ public final class Kit {
     this.agents = new Agents(transport);
     this.agentSessions = new AgentSessions(transport);
     this.messages = new Messages(transport);
+    this.cronJobs = new CronJobs(transport);
     this.snapshots = new Snapshots(transport);
     this.images = new Images(transport);
     this.volumes = new Volumes(transport);
