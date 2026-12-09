@@ -21,6 +21,7 @@ require_relative "agents"
 require_relative "agent_sessions"
 require_relative "messages"
 require_relative "cron_jobs"
+require_relative "stacks"
 require_relative "postgres"
 require_relative "snapshots"
 require_relative "images"
@@ -48,7 +49,7 @@ module Withruntime
   # Runtime: every product's client over one transport. +Runtime.new+ reads
   # RUNTIME_API_KEY; +runtime.sandboxes.create+ is a sandbox to work in.
   class Runtime
-    attr_reader :transport, :sandboxes, :functions, :secrets, :apps, :sites, :ci, :browsers, :desktops, :notebooks, :workspaces, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :postgres, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
+    attr_reader :transport, :sandboxes, :functions, :secrets, :apps, :sites, :ci, :browsers, :desktops, :notebooks, :workspaces, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :stacks, :postgres, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
 
     def initialize(**options)
       @transport = Transport.new(**options)
@@ -70,6 +71,7 @@ module Withruntime
       @agent_sessions = AgentSessions.new(@transport)
       @messages = Messages.new(@transport)
       @cron_jobs = CronJobs.new(@transport)
+      @stacks = Stacks.new(@transport)
       @postgres = Postgres.new(@transport)
       @snapshots = Snapshots.new(@transport)
       @images = Images.new(@transport)

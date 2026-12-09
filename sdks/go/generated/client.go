@@ -25,6 +25,7 @@ type Runtime struct {
 	AgentSessions *AgentSessions
 	Messages      *Messages
 	CronJobs      *CronJobs
+	Stacks        *Stacks
 	Postgres      *Postgres
 	Snapshots     *Snapshots
 	Images        *Images
@@ -72,6 +73,7 @@ func New(o Options) *Runtime {
 		AgentSessions: &AgentSessions{t: t},
 		Messages:      &Messages{t: t},
 		CronJobs:      &CronJobs{t: t},
+		Stacks:        &Stacks{t: t},
 		Postgres:      &Postgres{t: t},
 		Snapshots:     &Snapshots{t: t},
 		Images:        &Images{t: t},
