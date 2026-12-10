@@ -142,8 +142,8 @@ export type BuildDownloadFolderQuery = {
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime` or `root`; the build's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who packs it: `runtime`, `root`, or any user its image holds; the build's `user` when omitted. */
+  user?: string;
   /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
   exclude?: string;
 };
@@ -152,8 +152,8 @@ export type BuildDownloadFolderQuery = {
 export type BuildUploadFolderQuery = {
   /** The folder, absolute, such as `/workspace/app`: made with its parents. */
   path: string;
-  /** Who unpacks it: `runtime` or `root`; the build's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who unpacks it: `runtime`, `root`, or any user its image holds; the build's `user` when omitted. */
+  user?: string;
 };
 
 /** What writeFolderUpload takes in its query. */
@@ -363,12 +363,12 @@ export class Build {
     return this.info.secrets;
   }
 
-  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
-  get user(): "runtime" | "root" | (string & {}) | undefined {
+  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  get user(): string | undefined {
     return this.info.user;
   }
 
-  /** Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted. At most 8 items. */
+  /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
@@ -383,13 +383,13 @@ export class Build {
     return this.info.copies;
   }
 
-  /** The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted. */
+  /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
   get source(): RepoSource | undefined {
     return this.info.source;
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "workflows" | (string & {}) {
     return this.info.object;
   }
 
@@ -428,6 +428,11 @@ export class Build {
     return this.info.idlePauseSeconds;
   }
 
+  /** Days of its disk's history kept off-site; 0 none. Default: 0. */
+  get restoreHistoryDays(): number | undefined {
+    return this.info.restoreHistoryDays;
+  }
+
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
@@ -461,6 +466,11 @@ export class Build {
   /** A create's answer alone, for a start with a ready check: how its wait went. */
   get ready(): MachineReady | undefined {
     return this.info.ready;
+  }
+
+  /** What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it. */
+  get refused(): Record<string, string> | undefined {
+    return this.info.refused;
   }
 
   /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
@@ -531,7 +541,7 @@ export class Build {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   async update(input: MachineUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
@@ -587,17 +597,17 @@ export class Builds {
 
   /** Deletes a build, its memory and its disk. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("DELETE", `/v2/builds/${encodeURIComponent(id)}`, { options });
+    return this.transport.request<SandboxInfo>("DELETE", `/v2/builds/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
   /** Pauses a build with its memory and disk kept. A call to it resumes it. */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/builds/${encodeURIComponent(id)}:pause`, { options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/builds/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
   /** Resumes a paused build where it was, its memory and processes as they were. */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/builds/${encodeURIComponent(id)}:resume`, { options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/builds/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused build is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
@@ -697,12 +707,12 @@ export class Builds {
 
   /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its build. A paused build is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
-    return this.transport.request<FileLink>("POST", `/v2/builds/${encodeURIComponent(id)}/files:link`, { body: input, options });
+    return this.transport.request<FileLink>("POST", `/v2/builds/${encodeURIComponent(id)}/files:link`, { body: input, options, idempotent: true });
   }
 
   /** Ends every file link made for a build so far; links made after work. */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
-    return this.transport.request<FileLinksRevoked>("POST", `/v2/builds/${encodeURIComponent(id)}/files:revokeLinks`, { options });
+    return this.transport.request<FileLinksRevoked>("POST", `/v2/builds/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
   }
 
   /** Returns where a build may connect out. */
@@ -717,7 +727,7 @@ export class Builds {
 
   /** Replaces where a build may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   setNetwork(id: string, input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
-    return this.transport.request<SandboxNetwork>("PUT", `/v2/builds/${encodeURIComponent(id)}/network`, { body: input, options });
+    return this.transport.request<SandboxNetwork>("PUT", `/v2/builds/${encodeURIComponent(id)}/network`, { body: input, options, idempotent: true });
   }
 
   /** Copies a build as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
@@ -730,9 +740,9 @@ export class Builds {
     return this.transport.request<Stored>("POST", `/v2/builds/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdate = {}, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/builds/${encodeURIComponent(id)}:update`, { body: input, options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/builds/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
   /** Returns what a build's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused build is resumed first. */

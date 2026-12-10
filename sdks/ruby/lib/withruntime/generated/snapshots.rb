@@ -169,7 +169,7 @@ module Withruntime
 
     # Deletes a snapshot, its memory and its disk.
     def delete(id, idempotency_key: nil)
-      Stored.from(@transport.request("DELETE", "/v2/snapshots/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key))
+      Stored.from(@transport.request("DELETE", "/v2/snapshots/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.

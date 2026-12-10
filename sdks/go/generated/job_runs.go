@@ -10,8 +10,8 @@ import (
 	"strconv"
 )
 
-// JobRun One run of a job: a machine made at one of its times, deleted when its command ended.
-type JobRun struct {
+// JobRunInfo One run of a job: a machine made at one of its times, deleted when its command ended.
+type JobRunInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
 	// Object Always `job.run`.
@@ -115,14 +115,14 @@ func (q JobRunOutputQuery) values() url.Values {
 	return v
 }
 
-// JobRuns One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+// JobRuns Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
 type JobRuns struct {
 	t *Transport
 }
 
 // List Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
-func (c *JobRuns) List(ctx context.Context, q JobRunListQuery, opts *RequestOptions) (*Page[JobRun], error) {
-	out := new(Page[JobRun])
+func (c *JobRuns) List(ctx context.Context, q JobRunListQuery, opts *RequestOptions) (*Page[JobRunInfo], error) {
+	out := new(Page[JobRunInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/job-runs", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
@@ -130,8 +130,8 @@ func (c *JobRuns) List(ctx context.Context, q JobRunListQuery, opts *RequestOpti
 }
 
 // ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
-func (c *JobRuns) ListAll(ctx context.Context, q JobRunListQuery, opts *RequestOptions) iter.Seq2[JobRun, error] {
-	return all(q.Cursor, func(cursor *string) (*Page[JobRun], error) {
+func (c *JobRuns) ListAll(ctx context.Context, q JobRunListQuery, opts *RequestOptions) iter.Seq2[JobRunInfo, error] {
+	return all(q.Cursor, func(cursor *string) (*Page[JobRunInfo], error) {
 		q.Cursor = cursor
 		return c.List(ctx, q, opts)
 	})
@@ -139,11 +139,11 @@ func (c *JobRuns) ListAll(ctx context.Context, q JobRunListQuery, opts *RequestO
 
 // Get Returns a run.
 func (c *JobRuns) Get(ctx context.Context, id string, q JobRunGetQuery, opts *RequestOptions) (*JobRun, error) {
-	out := new(JobRun)
+	out := new(JobRunInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/job-runs/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return newJobRun(c, out), nil
 }
 
 // Output Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
@@ -153,4 +153,41 @@ func (c *JobRuns) Output(ctx context.Context, id string, q JobRunOutputQuery, op
 		return nil, err
 	}
 	return out, nil
+}
+
+// JobRun is one of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+type JobRun struct {
+	c *JobRuns
+	// Info is what it was when last read.
+	Info *JobRunInfo
+}
+
+func newJobRun(c *JobRuns, info *JobRunInfo) *JobRun {
+	return &JobRun{c: c, Info: info}
+}
+
+// ID is its id.
+func (s *JobRun) ID() string { return s.Info.ID }
+
+// Refresh Returns a run.
+func (s *JobRun) Refresh(ctx context.Context, q *JobRunGetQuery, opts *RequestOptions) error {
+	var qb JobRunGetQuery
+	if q != nil {
+		qb = *q
+	}
+	got, err := s.c.Get(ctx, s.Info.ID, qb, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got.Info
+	return nil
+}
+
+// Output Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+func (s *JobRun) Output(ctx context.Context, q *JobRunOutputQuery, opts *RequestOptions) (*JobRunOutput, error) {
+	var qb JobRunOutputQuery
+	if q != nil {
+		qb = *q
+	}
+	return s.c.Output(ctx, s.Info.ID, qb, opts)
 }

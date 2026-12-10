@@ -382,7 +382,7 @@ class Keys:
 
     def assume(self, id: str, *, idempotency_key: Optional[str] = None) -> KeyCreated:
         """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
-        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:assume", idempotency_key=idempotency_key))
+        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:assume", idempotency_key=idempotency_key, idempotent=True))
 
     def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None) -> Key:
         """Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own."""
@@ -409,7 +409,7 @@ class AsyncKeys:
 
     async def assume(self, id: str, *, idempotency_key: Optional[str] = None) -> KeyCreated:
         """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
-        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:assume", idempotency_key=idempotency_key))
+        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:assume", idempotency_key=idempotency_key, idempotent=True))
 
     async def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None) -> Key:
         """Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own."""

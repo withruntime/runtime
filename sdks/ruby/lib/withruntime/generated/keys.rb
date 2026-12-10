@@ -316,7 +316,7 @@ module Withruntime
 
     # Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.
     def assume(id, idempotency_key: nil)
-      KeyCreated.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:assume", idempotency_key: idempotency_key))
+      KeyCreated.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:assume", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own.

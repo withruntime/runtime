@@ -44,7 +44,7 @@ module Withruntime
     end
   end
 
-  # A private network: its members reach each other at `<id>.sandbox.internal`, over TCP.
+  # A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP.
   # - +members+: The machines in it, by ID; none for every machine of the org.
   # - +id+: Its ID.
   # - +object+: Always `network`.
@@ -109,19 +109,19 @@ module Withruntime
       @transport = transport
     end
 
-    # Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal`, over TCP, from its own address for life. Asked again with the same Idempotency-Key, it returns the same network.
+    # Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.
     def create(name:, members: nil, idempotency_key: nil)
       Network.from(@transport.request("POST", "/v2/networks", body: { "name" => name, "members" => members }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists the org's private networks, by name.
+    # Lists the org's private networks the key reaches every member of, by name.
     def list(cursor: nil, limit: nil)
       Withruntime.page(@transport.request("GET", "/v2/networks", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Network.from(i) }
     end
 
     # Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection.
     def update(id, name: nil, members: nil, idempotency_key: nil)
-      Network.from(@transport.request("POST", "/v2/networks/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "members" => members }.compact, idempotency_key: idempotency_key))
+      Network.from(@transport.request("POST", "/v2/networks/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "members" => members }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deletes a private network: its members reach each other through it no more. Each keeps its address.

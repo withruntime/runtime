@@ -9,10 +9,12 @@ import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./
 export interface MachineStart {
   /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
   cmd: string | string[];
-  /** The directory it runs in; the user's home when omitted. */
+  /** The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it. */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
+  /** Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`. */
+  user?: string;
   /** A port it listens on once ready: a create answers once something listens there. At least 1. At most 65535. */
   readyPort?: number;
   /** A shell command that exits 0 once it is ready, run by `/bin/sh -c` in `cwd` until it does: a create answers once it has. */
@@ -21,10 +23,16 @@ export interface MachineStart {
   readyTimeoutSeconds?: number;
 }
 
-/** A TCP door: a port in the machine reached from the internet. */
+/** A door: a port in the machine reached from the internet. */
 export interface Door {
   /** The port in the machine. At least 1. At most 65535. */
   port: number;
+  /** What it carries. `postgres`: a Postgres server, at `<name>.<domain>:5432`, for a client that sends the door's name in its TLS hello (SNI): libpq 14 or later with `sslmode=require` or stricter, or Postgres 17's `sslnegotiation=direct`. Runtime ends TLS with its own certificate, and the server in the machine sees plain TCP. `tls`: a server reached over TLS by name, such as Redis or Valkey, at `<name>.<domain>:6379`, its TLS ended the same way; its client sends the name (redis-cli with `--tls --sni <name>.<domain>`). `ssh`: an SSH server, at a port of its own; a connection reaches it once it sends SSH's opening (`SSH-2.0-`). `raw`: any TCP, at a port of its own, carried as it is: any connection its `allow` admits reaches it, and resumes it when paused. `raw` when omitted. */
+  protocol?: "postgres" | "tls" | "ssh" | "raw" | (string & {});
+  /** A `postgres` or `tls` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters. */
+  name?: string;
+  /** The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches the machine or resumes it. Anyone when omitted or []. At most 64 items. */
+  allow?: string[];
   /** Where the internet reaches it, `host:port`, answered once it is open. */
   address?: string;
 }
@@ -43,8 +51,10 @@ export interface RepoSource {
   repository: string;
   /** The branch whose pushes it follows; the repository's default branch when omitted. */
   branch?: string;
-  /** The folder its image is built from, relative to the repository's root; the root when omitted. */
+  /** The folder it is built from, relative to the repository's root; the root when omitted. */
   path?: string;
+  /** When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted. */
+  deployOn?: "push" | "checks" | "api" | (string & {});
 }
 
 /** A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not. */
@@ -59,7 +69,7 @@ export interface VolumeMount {
 export interface SandboxRun {
   /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
   cmd: string | string[];
-  /** The directory it runs in; the user's home when omitted. */
+  /** The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it. */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
@@ -87,17 +97,17 @@ export interface SandboxSettings {
   image?: string;
   /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items. */
   secrets?: string[];
-  /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
+  /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
   start?: MachineStart;
-  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
-  user?: "runtime" | "root" | (string & {});
-  /** Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted. At most 8 items. */
+  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  user?: string;
+  /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
   doors?: Door[];
   /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
   schedule?: Schedule;
   /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
   copies?: number;
-  /** The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted. */
+  /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
   source?: RepoSource;
 }
 
@@ -129,10 +139,12 @@ export interface SandboxCreate extends SandboxSettings {
   autoWake?: boolean;
   /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+  /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256. */
   files?: Record<string, string>;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
   deleteProtection?: boolean;
+  /** Days of its disk's history kept off-site; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
+  restoreHistoryDays?: number;
 }
 
 /** A machine's start as it runs it, and how it went in this life. */
@@ -170,7 +182,7 @@ export interface SandboxInfo extends SandboxSettings {
   /** Its ID. */
   id: string;
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  object: "sandbox" | "function" | "app" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | (string & {});
+  object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "workflows" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
   /** Where it is. */
@@ -185,6 +197,8 @@ export interface SandboxInfo extends SandboxSettings {
   revision?: number;
   /** Seconds with nothing happening before it pauses; 0 never. Default: 300. */
   idlePauseSeconds?: number;
+  /** Days of its disk's history kept off-site; 0 none. Default: 0. */
+  restoreHistoryDays?: number;
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
   maxCost?: string;
   /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */
@@ -199,6 +213,8 @@ export interface SandboxInfo extends SandboxSettings {
   start?: MachineStartState;
   /** A create's answer alone, for a start with a ready check: how its wait went. */
   ready?: MachineReady;
+  /** What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it. */
+  refused?: Record<string, string>;
   /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
   url?: string;
   /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
@@ -239,8 +255,8 @@ export interface ExecRequest {
   outputEncoding?: "utf8" | "base64" | (string & {});
   /** Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end. */
   pty?: Terminal;
-  /** Who it runs as: `runtime` (uid 1000, with passwordless sudo) or `root`; the machine's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); the machine's `user` when omitted. */
+  user?: string;
 }
 
 /** A process. */
@@ -465,8 +481,8 @@ export interface FolderUploadBegin {
   path: string;
   /** The archive is gzip-compressed (`.tar.gz`). Default: false. */
   gzip?: boolean;
-  /** Who unpacks it: `runtime` or `root`; the machine's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); the machine's `user` when omitted. */
+  user?: string;
 }
 
 /** A folder upload begun: its parts go to it in order, then its commit. */
@@ -753,8 +769,8 @@ export interface MachineUpdate {
   memoryGB?: number;
   /** Its disk in GB (1 GB is 1,024 MiB), grown while it runs, its file system with it; a disk only grows. At least 1. */
   diskGB?: number;
-  /** Who its commands run as from now when a call names no `user`: `runtime` or `root`. Running ones keep theirs. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Running ones keep theirs. */
+  user?: string;
   /** Environment variables to set, each over its own value, the others kept: the update answers once a running one holds the change (a paused one is given it at its wake), so each process, command and terminal it starts after the answer has them; processes already running keep the environment they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered. */
   env?: Record<string, string>;
   /** Names of environment variables to take out, the same way: gone from the next process it starts; processes already running keep them. */
@@ -765,12 +781,20 @@ export interface MachineUpdate {
   autoWake?: boolean;
   /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+  /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder. At most 256. */
   files?: Record<string, string>;
   /** true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
   deleteProtection?: boolean;
+  /** Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then. */
+  start?: MachineStart;
   /** The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items. */
   secrets?: string[];
+  /** Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items. */
+  doors?: Door[];
+  /** The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds. */
+  source?: RepoSource;
+  /** Days of its disk's history kept off-site from now, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
+  restoreHistoryDays?: number;
 }
 
 /** One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait. */
@@ -977,8 +1001,8 @@ export type SandboxDownloadFolderQuery = {
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime` or `root`; the sandbox's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who packs it: `runtime`, `root`, or any user its image holds; the sandbox's `user` when omitted. */
+  user?: string;
   /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
   exclude?: string;
 };
@@ -987,8 +1011,8 @@ export type SandboxDownloadFolderQuery = {
 export type SandboxUploadFolderQuery = {
   /** The folder, absolute, such as `/workspace/app`: made with its parents. */
   path: string;
-  /** Who unpacks it: `runtime` or `root`; the sandbox's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who unpacks it: `runtime`, `root`, or any user its image holds; the sandbox's `user` when omitted. */
+  user?: string;
 };
 
 /** What writeFolderUpload takes in its query. */
@@ -1215,12 +1239,12 @@ export class Sandbox {
     return this.info.secrets;
   }
 
-  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
-  get user(): "runtime" | "root" | (string & {}) | undefined {
+  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  get user(): string | undefined {
     return this.info.user;
   }
 
-  /** Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted. At most 8 items. */
+  /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
@@ -1235,13 +1259,13 @@ export class Sandbox {
     return this.info.copies;
   }
 
-  /** The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted. */
+  /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
   get source(): RepoSource | undefined {
     return this.info.source;
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "workflows" | (string & {}) {
     return this.info.object;
   }
 
@@ -1280,6 +1304,11 @@ export class Sandbox {
     return this.info.idlePauseSeconds;
   }
 
+  /** Days of its disk's history kept off-site; 0 none. Default: 0. */
+  get restoreHistoryDays(): number | undefined {
+    return this.info.restoreHistoryDays;
+  }
+
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
@@ -1313,6 +1342,11 @@ export class Sandbox {
   /** A create's answer alone, for a start with a ready check: how its wait went. */
   get ready(): MachineReady | undefined {
     return this.info.ready;
+  }
+
+  /** What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it. */
+  get refused(): Record<string, string> | undefined {
+    return this.info.refused;
   }
 
   /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
@@ -1383,7 +1417,7 @@ export class Sandbox {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   async update(input: MachineUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
@@ -1453,17 +1487,17 @@ export class Sandboxes {
 
   /** Deletes a sandbox, its memory and its disk. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("DELETE", `/v2/sandboxes/${encodeURIComponent(id)}`, { options });
+    return this.transport.request<SandboxInfo>("DELETE", `/v2/sandboxes/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
   /** Pauses a sandbox with its memory and disk kept. A call to it resumes it. */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:pause`, { options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
   /** Resumes a paused sandbox where it was, its memory and processes as they were. */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:resume`, { options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused sandbox is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
@@ -1563,12 +1597,12 @@ export class Sandboxes {
 
   /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
-    return this.transport.request<FileLink>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/files:link`, { body: input, options });
+    return this.transport.request<FileLink>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/files:link`, { body: input, options, idempotent: true });
   }
 
   /** Ends every file link made for a sandbox so far; links made after work. */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
-    return this.transport.request<FileLinksRevoked>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/files:revokeLinks`, { options });
+    return this.transport.request<FileLinksRevoked>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
   }
 
   /** Returns where a sandbox may connect out. */
@@ -1583,7 +1617,7 @@ export class Sandboxes {
 
   /** Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   setNetwork(id: string, input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
-    return this.transport.request<SandboxNetwork>("PUT", `/v2/sandboxes/${encodeURIComponent(id)}/network`, { body: input, options });
+    return this.transport.request<SandboxNetwork>("PUT", `/v2/sandboxes/${encodeURIComponent(id)}/network`, { body: input, options, idempotent: true });
   }
 
   /** Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
@@ -1596,9 +1630,9 @@ export class Sandboxes {
     return this.transport.request<Stored>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdate = {}, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:update`, { body: input, options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
   /** Returns what a sandbox's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused sandbox is resumed first. */

@@ -512,7 +512,7 @@ module Withruntime
 
     # Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App.
     def delete(id, idempotency_key: nil)
-      Stored.from(@transport.request("DELETE", "/v2/images/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key))
+      Stored.from(@transport.request("DELETE", "/v2/images/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Builds an image from an OCI image or a Dockerfile on a machine of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.

@@ -199,7 +199,7 @@ module Withruntime
 
     # Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
     def create(id, port:, visibility: nil, embed_origins: nil, ttl_seconds: nil, idempotency_key: nil)
-      Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/previews", body: { "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "ttlSeconds" => ttl_seconds }.compact, idempotency_key: idempotency_key)))
+      Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/previews", body: { "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "ttlSeconds" => ttl_seconds }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists a machine's previews, lowest port first.
@@ -214,17 +214,17 @@ module Withruntime
 
     # Returns a private preview with a new token; tokens signed before keep their own expiry.
     def sign(name, ttl_seconds: nil, idempotency_key: nil)
-      PreviewInfo.from(@transport.request("POST", "/v2/previews/#{URI.encode_www_form_component(name)}:sign", query: { "ttlSeconds" => ttl_seconds }, idempotency_key: idempotency_key))
+      PreviewInfo.from(@transport.request("POST", "/v2/previews/#{URI.encode_www_form_component(name)}:sign", query: { "ttlSeconds" => ttl_seconds }, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Refuses every token signed for a preview so far, and returns a new one.
     def rotate(name, idempotency_key: nil)
-      PreviewInfo.from(@transport.request("POST", "/v2/previews/#{URI.encode_www_form_component(name)}:rotate", idempotency_key: idempotency_key))
+      PreviewInfo.from(@transport.request("POST", "/v2/previews/#{URI.encode_www_form_component(name)}:rotate", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Stops sharing a port.
     def delete(name, idempotency_key: nil)
-      PreviewInfo.from(@transport.request("DELETE", "/v2/previews/#{URI.encode_www_form_component(name)}", idempotency_key: idempotency_key))
+      PreviewInfo.from(@transport.request("DELETE", "/v2/previews/#{URI.encode_www_form_component(name)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

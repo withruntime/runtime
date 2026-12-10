@@ -1,6 +1,6 @@
 # withruntime
 
-The official client for [Runtime Cloud](https://withruntime.com). Runtime is a better, cheaper and faster cloud for everything your code and your AI agents run: sandboxes, functions, apps, sites, containers, CI/CD, scheduled jobs, browsers, desktops, notebooks and dev environments, all on one API, from every SDK and over MCP. You pay for the CPU your code uses, not the CPU you reserve, and an idle machine pauses with its memory kept and resumes where it was.
+The official client for [Runtime Cloud](https://withruntime.com). Runtime is a better, cheaper and faster cloud for everything your code and your AI agents run: sandboxes, web services, cron jobs, functions, sites, containers, CI runners, browsers and desktops, all on one API, from every SDK and over MCP. You pay for the CPU your code uses, not the CPU you reserve, and an idle machine pauses with its memory kept and resumes where it was.
 
 The client is generated from the API's OpenAPI description, so every product and every operation of
 `https://api.withruntime.com/v2` is here, typed.
@@ -72,16 +72,17 @@ rt := runtime.New(runtime.Options{
 | --- | --- | --- |
 | `Sandbox` | `rt.Sandboxes.Create(ctx, …, nil)` | A Linux machine with its own kernel, paused with its memory kept when idle and resumed where it was. |
 | `FunctionMachine` | `rt.Functions.Create(ctx, …, nil)` | A machine that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. |
-| `App` | `rt.Apps.Create(ctx, …, nil)` | A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. |
+| `WebService` | `rt.WebServices.Create(ctx, …, nil)` | A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. |
+| `Worker` | `rt.Workers.Create(ctx, …, nil)` | A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). |
 | `Site` | `rt.Sites.Create(ctx, …, nil)` | A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. |
-| `CiMachine` | `rt.Ci.Create(ctx, …, nil)` | A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. |
+| `CiRunner` | `rt.CiRunners.Create(ctx, …, nil)` | A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. |
 | `Browser` | `rt.Browsers.Create(ctx, …, nil)` | A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
 | `Desktop` | `rt.Desktops.Create(ctx, …, nil)` | A machine running a Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
-| `Notebook` | `rt.Notebooks.Create(ctx, …, nil)` | A machine running JupyterLab on port 8888 over /workspace, with NumPy, pandas and matplotlib, reached at its private preview. |
-| `Workspace` | `rt.Workspaces.Create(ctx, …, nil)` | A development environment: a machine running VS Code in the browser (code-server) on port 8080 over /workspace, reached at its private preview, as Codespaces and Gitpod give one. |
-| `Container` | `rt.Containers.Create(ctx, …, nil)` | A machine that runs one OCI image from any public registry under Docker on the machine's own network (`start` `runtime-container`, the image named in its `RUNTIME_CONTAINER_IMAGE`), as Cloud Run and Fly Machines run one: its create's `url` opens port 80, and a preview shares any other port it listens on. |
+| `Notebook` | `rt.Notebooks.Create(ctx, …, nil)` | Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. |
+| `DevEnvironment` | `rt.DevEnvironments.Create(ctx, …, nil)` | Deprecated: a sandbox from the `runtime/workspaces` image with 4 vCPU, 8 GB of memory, 16 GB of disk and `idlePauseSeconds` 1800, its port 8080 opened with a preview, runs the same VS Code. |
+| `Container` | `rt.Containers.Create(ctx, …, nil)` | A machine that boots one OCI image from any public registry as itself, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, pauses and fresh boots: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. |
 | `Build` | `rt.Builds.Create(ctx, …, nil)` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
-| `Job` | `rt.Jobs.Create(ctx, …, nil)` | A command run in a fresh machine, once or on a cron schedule in a timezone. |
+| `Job` | `rt.Jobs.Create(ctx, …, nil)` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
 | `Image` | `rt.Images.Create(ctx, …, nil)` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `rt.Volumes.Create(ctx, …, nil)` | A disk that outlives the machines it is attached to. |
 | `Project` | `rt.Projects.Create(ctx, …, nil)` | A project: where machines, storage, addresses and keys sit, each in one. |

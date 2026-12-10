@@ -65,7 +65,7 @@ import type { CodeError } from "./sandboxes.js";
 import type { CodeRun } from "./sandboxes.js";
 
 /** What get takes in its query. */
-export type WorkspaceGetQuery = {
+export type DevEnvironmentGetQuery = {
   /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
@@ -73,7 +73,7 @@ export type WorkspaceGetQuery = {
 };
 
 /** What list takes in its query. */
-export type WorkspaceListQuery = {
+export type DevEnvironmentListQuery = {
   /** Only those in these states, comma-separated. */
   state?: string;
   /** Only the workspace of this name. */
@@ -85,13 +85,13 @@ export type WorkspaceListQuery = {
 };
 
 /** What read takes in its query. */
-export type WorkspaceReadQuery = {
+export type DevEnvironmentReadQuery = {
   /** The file's path in the machine. */
   path: string;
 };
 
 /** What write takes in its query. */
-export type WorkspaceWriteQuery = {
+export type DevEnvironmentWriteQuery = {
   /** The file's path in the machine. */
   path: string;
   /** Its mode, in octal (`644`). */
@@ -103,7 +103,7 @@ export type WorkspaceWriteQuery = {
 };
 
 /** What processOutput takes in its query. */
-export type WorkspaceProcessOutputQuery = {
+export type DevEnvironmentProcessOutputQuery = {
   /** Output after this byte. At least 0. Default: 0. */
   cursor?: number;
   /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
@@ -115,7 +115,7 @@ export type WorkspaceProcessOutputQuery = {
 };
 
 /** What stat takes in its query. */
-export type WorkspaceStatQuery = {
+export type DevEnvironmentStatQuery = {
   /** The file's path in the machine. */
   path: string;
   /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
@@ -123,7 +123,7 @@ export type WorkspaceStatQuery = {
 };
 
 /** What listFiles takes in its query. */
-export type WorkspaceListFilesQuery = {
+export type DevEnvironmentListFilesQuery = {
   /** The directory. Default: "/workspace". */
   path?: string;
   /** How deep to list. At least 1. At most 10. Default: 1. */
@@ -137,62 +137,62 @@ export type WorkspaceListFilesQuery = {
 };
 
 /** What downloadFolder takes in its query. */
-export type WorkspaceDownloadFolderQuery = {
+export type DevEnvironmentDownloadFolderQuery = {
   /** The folder, absolute, such as `/workspace/app`. */
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime` or `root`; the workspace's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who packs it: `runtime`, `root`, or any user its image holds; the workspace's `user` when omitted. */
+  user?: string;
   /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
   exclude?: string;
 };
 
 /** What uploadFolder takes in its query. */
-export type WorkspaceUploadFolderQuery = {
+export type DevEnvironmentUploadFolderQuery = {
   /** The folder, absolute, such as `/workspace/app`: made with its parents. */
   path: string;
-  /** Who unpacks it: `runtime` or `root`; the workspace's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who unpacks it: `runtime`, `root`, or any user its image holds; the workspace's `user` when omitted. */
+  user?: string;
 };
 
 /** What writeFolderUpload takes in its query. */
-export type WorkspaceWriteFolderUploadQuery = {
+export type DevEnvironmentWriteFolderUploadQuery = {
   /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
   offset?: number;
 };
 
 /** What metrics takes in its query. */
-export type WorkspaceMetricsQuery = {
+export type DevEnvironmentMetricsQuery = {
   /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
   range?: "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | (string & {});
 };
 
 /** What screenshot takes in its query. */
-export type WorkspaceScreenshotQuery = {
+export type DevEnvironmentScreenshotQuery = {
   /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
   format?: "png" | "jpeg" | (string & {});
   /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
   quality?: number;
 };
 
-/** A workspace's files. */
-export class WorkspaceFiles {
-  readonly #c: Workspaces;
+/** A devenvironment's files. */
+export class DevEnvironmentFiles {
+  readonly #c: DevEnvironments;
   readonly #id: string;
-  constructor(client: Workspaces, id: string) {
+  constructor(client: DevEnvironments, id: string) {
     this.#c = client;
     this.#id = id;
   }
 
   /** Returns a file's bytes. */
-  read(path: string, query: Omit<WorkspaceReadQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
-    return this.#c.read(this.#id, { ...query, path: path } as WorkspaceReadQuery, options);
+  read(path: string, query: Omit<DevEnvironmentReadQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+    return this.#c.read(this.#id, { ...query, path: path } as DevEnvironmentReadQuery, options);
   }
 
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
-  write(path: string, data: Uint8Array | string, query: Omit<WorkspaceWriteQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileWritten> {
-    return this.#c.write(this.#id, data, { ...query, path: path } as WorkspaceWriteQuery, options);
+  write(path: string, data: Uint8Array | string, query: Omit<DevEnvironmentWriteQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileWritten> {
+    return this.#c.write(this.#id, data, { ...query, path: path } as DevEnvironmentWriteQuery, options);
   }
 
   /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
@@ -201,23 +201,23 @@ export class WorkspaceFiles {
   }
 
   /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
-  stat(path: string, query: Omit<WorkspaceStatQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileInfo> {
-    return this.#c.stat(this.#id, { ...query, path: path } as WorkspaceStatQuery, options);
+  stat(path: string, query: Omit<DevEnvironmentStatQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileInfo> {
+    return this.#c.stat(this.#id, { ...query, path: path } as DevEnvironmentStatQuery, options);
   }
 
   /** Lists a directory's entries in path order, to a depth. */
-  list(query: WorkspaceListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
+  list(query: DevEnvironmentListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.#c.listFiles(this.#id, query, options);
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the workspace as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a workspace. A paused workspace is woken first. */
-  downloadFolder(path: string, query: Omit<WorkspaceDownloadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
-    return this.#c.downloadFolder(this.#id, { ...query, path: path } as WorkspaceDownloadFolderQuery, options);
+  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the workspace as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a dev environment. A paused workspace is woken first. */
+  downloadFolder(path: string, query: Omit<DevEnvironmentDownloadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+    return this.#c.downloadFolder(this.#id, { ...query, path: path } as DevEnvironmentDownloadFolderQuery, options);
   }
 
   /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the workspace as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused workspace is woken first. */
-  uploadFolder(path: string, data: Uint8Array | string, query: Omit<WorkspaceUploadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FolderUnpacked> {
-    return this.#c.uploadFolder(this.#id, data, { ...query, path: path } as WorkspaceUploadFolderQuery, options);
+  uploadFolder(path: string, data: Uint8Array | string, query: Omit<DevEnvironmentUploadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FolderUnpacked> {
+    return this.#c.uploadFolder(this.#id, data, { ...query, path: path } as DevEnvironmentUploadFolderQuery, options);
   }
 
   /** Begins a folder's upload in parts: tar starts in the workspace, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused workspace is woken first. */
@@ -226,7 +226,7 @@ export class WorkspaceFiles {
   }
 
   /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
-  writeFolderUpload(upload: string, data: Uint8Array | string, query: WorkspaceWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
+  writeFolderUpload(upload: string, data: Uint8Array | string, query: DevEnvironmentWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
     return this.#c.writeFolderUpload(this.#id, upload, data, query, options);
   }
 
@@ -255,23 +255,23 @@ export class WorkspaceFiles {
     return this.#c.link(this.#id, { ...input, path: path } as FileLinkCreate, options);
   }
 
-  /** Ends every file link made for a workspace so far; links made after work. */
+  /** Ends every file link made for a dev environment so far; links made after work. */
   revokeLinks(options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.#c.revokeLinks(this.#id, options);
   }
 }
 
-/** A workspace's processes. */
-export class WorkspaceProcesses {
-  readonly #c: Workspaces;
+/** A devenvironment's processes. */
+export class DevEnvironmentProcesses {
+  readonly #c: DevEnvironments;
   readonly #id: string;
-  constructor(client: Workspaces, id: string) {
+  constructor(client: DevEnvironments, id: string) {
     this.#c = client;
     this.#id = id;
   }
 
   /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
-  output(process: string, query: WorkspaceProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
+  output(process: string, query: DevEnvironmentProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.#c.processOutput(this.#id, process, query, options);
   }
 
@@ -290,47 +290,47 @@ export class WorkspaceProcesses {
     return this.#c.resizeProcess(this.#id, process, input, options);
   }
 
-  /** Lists a workspace's processes, newest first: those running and those that ended lately. */
+  /** Lists a dev environment's processes, newest first: those running and those that ended lately. */
   list(options?: RequestOptions): Promise<ProcessList> {
     return this.#c.listProcesses(this.#id, options);
   }
 }
 
-/** A workspace's network. */
-export class WorkspaceNetwork {
-  readonly #c: Workspaces;
+/** A devenvironment's network. */
+export class DevEnvironmentNetwork {
+  readonly #c: DevEnvironments;
   readonly #id: string;
-  constructor(client: Workspaces, id: string) {
+  constructor(client: DevEnvironments, id: string) {
     this.#c = client;
     this.#id = id;
   }
 
-  /** Returns where a workspace may connect out. */
+  /** Returns where a dev environment may connect out. */
   get(options?: RequestOptions): Promise<SandboxNetwork> {
     return this.#c.getNetwork(this.#id, options);
   }
 
-  /** Replaces where a workspace may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
+  /** Replaces where a dev environment may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   set(input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.#c.setNetwork(this.#id, input, options);
   }
 }
 
-/** One of workspaces: A development environment: a machine running VS Code in the browser (code-server) on port 8080 over /workspace, reached at its private preview, as Codespaces and Gitpod give one. It pauses after 30 minutes with nothing happening, its memory kept. */
-export class Workspace {
-  readonly #c: Workspaces;
+/** One of devEnvironments: Deprecated: a sandbox from the `runtime/workspaces` image with 4 vCPU, 8 GB of memory, 16 GB of disk and `idlePauseSeconds` 1800, its port 8080 opened with a preview, runs the same VS Code. A development environment: a machine running VS Code in the browser (code-server) on port 8080 over /workspace, reached at its private preview, as Codespaces and Gitpod give one. It pauses after 30 minutes with nothing happening, its memory kept. */
+export class DevEnvironment {
+  readonly #c: DevEnvironments;
   /** What it was when last read. */
   info: SandboxInfo;
-  readonly files: WorkspaceFiles;
-  readonly processes: WorkspaceProcesses;
-  readonly network: WorkspaceNetwork;
+  readonly files: DevEnvironmentFiles;
+  readonly processes: DevEnvironmentProcesses;
+  readonly network: DevEnvironmentNetwork;
 
-  constructor(client: Workspaces, info: SandboxInfo) {
+  constructor(client: DevEnvironments, info: SandboxInfo) {
     this.#c = client;
     this.info = info;
-    this.files = new WorkspaceFiles(client, info.id);
-    this.processes = new WorkspaceProcesses(client, info.id);
-    this.network = new WorkspaceNetwork(client, info.id);
+    this.files = new DevEnvironmentFiles(client, info.id);
+    this.processes = new DevEnvironmentProcesses(client, info.id);
+    this.network = new DevEnvironmentNetwork(client, info.id);
   }
 
   /** Its id. */
@@ -363,12 +363,12 @@ export class Workspace {
     return this.info.secrets;
   }
 
-  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
-  get user(): "runtime" | "root" | (string & {}) | undefined {
+  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  get user(): string | undefined {
     return this.info.user;
   }
 
-  /** Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted. At most 8 items. */
+  /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
@@ -383,13 +383,13 @@ export class Workspace {
     return this.info.copies;
   }
 
-  /** The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted. */
+  /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
   get source(): RepoSource | undefined {
     return this.info.source;
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "workflows" | (string & {}) {
     return this.info.object;
   }
 
@@ -428,6 +428,11 @@ export class Workspace {
     return this.info.idlePauseSeconds;
   }
 
+  /** Days of its disk's history kept off-site; 0 none. Default: 0. */
+  get restoreHistoryDays(): number | undefined {
+    return this.info.restoreHistoryDays;
+  }
+
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
@@ -463,6 +468,11 @@ export class Workspace {
     return this.info.ready;
   }
 
+  /** What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it. */
+  get refused(): Record<string, string> | undefined {
+    return this.info.refused;
+  }
+
   /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
   get url(): string | undefined {
     return this.info.url;
@@ -483,23 +493,23 @@ export class Workspace {
     return this.info.v1Limit;
   }
 
-  /** Makes one and returns it, as `new Runtime().workspaces.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Workspace> {
-    return new Workspaces(new Transport(options)).create(input, options);
+  /** Makes one and returns it, as `new Runtime().devEnvironments.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<DevEnvironment> {
+    return new DevEnvironments(new Transport(options)).create(input, options);
   }
 
-  /** Returns a workspace. */
-  async refresh(query: WorkspaceGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
+  /** Returns a dev environment. */
+  async refresh(query: DevEnvironmentGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Deletes a workspace, its memory and its disk. */
+  /** Deletes a dev environment, its memory and its disk. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Pauses a workspace with its memory and disk kept. A call to it resumes it. */
+  /** Pauses a dev environment with its memory and disk kept. A call to it resumes it. */
   async pause(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.pause(this.id, options);
     return this;
@@ -516,38 +526,38 @@ export class Workspace {
     return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
   }
 
-  /** Returns a workspace's CPU, memory, disks and pressure, as its host reads them from the workspace's own cgroup over a fifth of a second: never a call into the workspace, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
-  metrics(query: WorkspaceMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
+  /** Returns a dev environment's CPU, memory, disks and pressure, as its host reads them from the workspace's own cgroup over a fifth of a second: never a call into the workspace, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  metrics(query: DevEnvironmentMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.#c.metrics(this.id, query, options);
   }
 
-  /** Copies a workspace as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Copies a dev environment as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   fork(input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
     return this.#c.fork(this.id, input, options);
   }
 
-  /** Keeps a workspace's memory and disk as they are now, a snapshot to start workspaces from; with `image`, its disk alone as that image's next version. The workspace runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a dev environment's memory and disk as they are now, a snapshot to start dev-environments from; with `image`, its disk alone as that image's next version. The workspace runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   async update(input: MachineUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
   }
 
-  /** Returns what a workspace's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
-  screenshot(query: WorkspaceScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+  /** Returns what a dev environment's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
+  screenshot(query: DevEnvironmentScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     return this.#c.screenshot(this.id, query, options);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a workspace's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a dev environment's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
   act(actions: Action[], input: Omit<ActRequest, "actions"> = {}, options?: RequestOptions): Promise<Acted> {
     return this.#c.act(this.id, { ...input, actions: actions } as ActRequest, options);
   }
 
-  /** Runs a cell of Python in a workspace as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused workspace is resumed first. */
+  /** Runs a cell of Python in a dev environment as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused workspace is resumed first. */
   runCode(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): Promise<CodeRun> {
     return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
   }
@@ -563,190 +573,190 @@ export class Workspace {
   }
 }
 
-/** A development environment: a machine running VS Code in the browser (code-server) on port 8080 over /workspace, reached at its private preview, as Codespaces and Gitpod give one. It pauses after 30 minutes with nothing happening, its memory kept. */
-export class Workspaces {
+/** Deprecated: a sandbox from the `runtime/workspaces` image with 4 vCPU, 8 GB of memory, 16 GB of disk and `idlePauseSeconds` 1800, its port 8080 opened with a preview, runs the same VS Code. A development environment: a machine running VS Code in the browser (code-server) on port 8080 over /workspace, reached at its private preview, as Codespaces and Gitpod give one. It pauses after 30 minutes with nothing happening, its memory kept. */
+export class DevEnvironments {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Creates a workspace. Asked again with the same Idempotency-Key, it returns the same workspace. */
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<Workspace> {
-    return new Workspace(this, await this.transport.request<SandboxInfo>("POST", `/v2/workspaces`, { body: input, options, idempotent: true }));
+  /** Creates a dev environment. Asked again with the same Idempotency-Key, it returns the same workspace. */
+  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<DevEnvironment> {
+    return new DevEnvironment(this, await this.transport.request<SandboxInfo>("POST", `/v2/dev-environments`, { body: input, options, idempotent: true }));
   }
 
-  /** Returns a workspace. */
-  async get(id: string, query: WorkspaceGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Workspace> {
-    return new Workspace(this, await this.transport.request<SandboxInfo>("GET", `/v2/workspaces/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+  /** Returns a dev environment. */
+  async get(id: string, query: DevEnvironmentGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<DevEnvironment> {
+    return new DevEnvironment(this, await this.transport.request<SandboxInfo>("GET", `/v2/dev-environments/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Lists the project's workspaces, newest first. */
-  list(query: WorkspaceListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<SandboxInfo> {
-    return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/workspaces`, { query: { ...query, cursor }, options, idempotent: true }));
+  /** Lists the project's dev-environments, newest first. */
+  list(query: DevEnvironmentListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<SandboxInfo> {
+    return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/dev-environments`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a workspace, its memory and its disk. */
+  /** Deletes a dev environment, its memory and its disk. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("DELETE", `/v2/workspaces/${encodeURIComponent(id)}`, { options });
+    return this.transport.request<SandboxInfo>("DELETE", `/v2/dev-environments/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Pauses a workspace with its memory and disk kept. A call to it resumes it. */
+  /** Pauses a dev environment with its memory and disk kept. A call to it resumes it. */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/workspaces/${encodeURIComponent(id)}:pause`, { options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
   /** Resumes a paused workspace where it was, its memory and processes as they were. */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/workspaces/${encodeURIComponent(id)}:resume`, { options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused workspace is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   exec(id: string, input: ExecRequest, options?: RequestOptions): Promise<Process> {
-    return this.transport.request<Process>("POST", `/v2/workspaces/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds });
+    return this.transport.request<Process>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds });
   }
 
   /** Returns a file's bytes. */
-  read(id: string, query: WorkspaceReadQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
-    return this.transport.request<Uint8Array>("GET", `/v2/workspaces/${encodeURIComponent(id)}/files`, { query: { ...query }, raw: true, options, idempotent: true });
+  read(id: string, query: DevEnvironmentReadQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
+    return this.transport.request<Uint8Array>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/files`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
-  write(id: string, data: Uint8Array | string, query: WorkspaceWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
-    return this.transport.request<FileWritten>("PUT", `/v2/workspaces/${encodeURIComponent(id)}/files`, { data: toBytes(data), query: { ...query }, options });
+  write(id: string, data: Uint8Array | string, query: DevEnvironmentWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
+    return this.transport.request<FileWritten>("PUT", `/v2/dev-environments/${encodeURIComponent(id)}/files`, { data: toBytes(data), query: { ...query }, options });
   }
 
   /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
-  processOutput(id: string, process: string, query: WorkspaceProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
-    return this.transport.request<ProcessOutput>("GET", `/v2/workspaces/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
+  processOutput(id: string, process: string, query: DevEnvironmentProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
+    return this.transport.request<ProcessOutput>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
 
   /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
   writeProcess(id: string, process: string, input: ProcessInput = {}, options?: RequestOptions): Promise<ProcessWritten> {
-    return this.transport.request<ProcessWritten>("POST", `/v2/workspaces/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { body: input, options });
+    return this.transport.request<ProcessWritten>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { body: input, options });
   }
 
   /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
   signalProcess(id: string, process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
-    return this.transport.request<Process>("POST", `/v2/workspaces/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { body: input, options, idempotent: true });
+    return this.transport.request<Process>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { body: input, options, idempotent: true });
   }
 
   /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
   resizeProcess(id: string, process: string, input: Terminal, options?: RequestOptions): Promise<Process> {
-    return this.transport.request<Process>("POST", `/v2/workspaces/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:resize`, { body: input, options, idempotent: true });
+    return this.transport.request<Process>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:resize`, { body: input, options, idempotent: true });
   }
 
-  /** Lists a workspace's processes, newest first: those running and those that ended lately. */
+  /** Lists a dev environment's processes, newest first: those running and those that ended lately. */
   listProcesses(id: string, options?: RequestOptions): Promise<ProcessList> {
-    return this.transport.request<ProcessList>("GET", `/v2/workspaces/${encodeURIComponent(id)}/processes`, { options, idempotent: true });
+    return this.transport.request<ProcessList>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/processes`, { options, idempotent: true });
   }
 
   /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
   remove(id: string, input: FileRemove, options?: RequestOptions): Promise<FileRemoved> {
-    return this.transport.request<FileRemoved>("POST", `/v2/workspaces/${encodeURIComponent(id)}/files:remove`, { body: input, options });
+    return this.transport.request<FileRemoved>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:remove`, { body: input, options });
   }
 
   /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
-  stat(id: string, query: WorkspaceStatQuery & RequestOptions, options?: RequestOptions): Promise<FileInfo> {
-    return this.transport.request<FileInfo>("GET", `/v2/workspaces/${encodeURIComponent(id)}/files/stat`, { query: { ...query }, options, idempotent: true });
+  stat(id: string, query: DevEnvironmentStatQuery & RequestOptions, options?: RequestOptions): Promise<FileInfo> {
+    return this.transport.request<FileInfo>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/files/stat`, { query: { ...query }, options, idempotent: true });
   }
 
   /** Lists a directory's entries in path order, to a depth. */
-  listFiles(id: string, query: WorkspaceListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
-    return this.transport.request<FileList>("GET", `/v2/workspaces/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
+  listFiles(id: string, query: DevEnvironmentListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
+    return this.transport.request<FileList>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the workspace as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a workspace. A paused workspace is woken first. */
-  downloadFolder(id: string, query: WorkspaceDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
-    return this.transport.request<Uint8Array>("GET", `/v2/workspaces/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, raw: true, options, idempotent: true });
+  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the workspace as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a dev environment. A paused workspace is woken first. */
+  downloadFolder(id: string, query: DevEnvironmentDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
+    return this.transport.request<Uint8Array>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
   /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the workspace as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused workspace is woken first. */
-  uploadFolder(id: string, data: Uint8Array | string, query: WorkspaceUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
-    return this.transport.request<FolderUnpacked>("PUT", `/v2/workspaces/${encodeURIComponent(id)}/files/archive`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
+  uploadFolder(id: string, data: Uint8Array | string, query: DevEnvironmentUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
+    return this.transport.request<FolderUnpacked>("PUT", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
   }
 
   /** Begins a folder's upload in parts: tar starts in the workspace, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused workspace is woken first. */
   beginFolderUpload(id: string, input: FolderUploadBegin, options?: RequestOptions): Promise<FolderUpload> {
-    return this.transport.request<FolderUpload>("POST", `/v2/workspaces/${encodeURIComponent(id)}/files/archive/uploads`, { body: input, options });
+    return this.transport.request<FolderUpload>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive/uploads`, { body: input, options });
   }
 
   /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
-  writeFolderUpload(id: string, upload: string, data: Uint8Array | string, query: WorkspaceWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
-    return this.transport.request<FolderUploadReceived>("PUT", `/v2/workspaces/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
+  writeFolderUpload(id: string, upload: string, data: Uint8Array | string, query: DevEnvironmentWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
+    return this.transport.request<FolderUploadReceived>("PUT", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
   }
 
   /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
-    return this.transport.request<FolderUnpacked>("POST", `/v2/workspaces/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
+    return this.transport.request<FolderUnpacked>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
 
   /** Stops a folder upload's tar; what it unpacked so far stays. */
   abortFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
-    return this.transport.request<FolderUploadAborted>("POST", `/v2/workspaces/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:abort`, { options, idempotent: true });
+    return this.transport.request<FolderUploadAborted>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:abort`, { options, idempotent: true });
   }
 
   /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
   mkdir(id: string, input: FileMkdir, options?: RequestOptions): Promise<FileMade> {
-    return this.transport.request<FileMade>("POST", `/v2/workspaces/${encodeURIComponent(id)}/files:mkdir`, { body: input, options, idempotent: true });
+    return this.transport.request<FileMade>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:mkdir`, { body: input, options, idempotent: true });
   }
 
   /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes. */
   rename(id: string, input: FileRename, options?: RequestOptions): Promise<FileRenamed> {
-    return this.transport.request<FileRenamed>("POST", `/v2/workspaces/${encodeURIComponent(id)}/files:rename`, { body: input, options });
+    return this.transport.request<FileRenamed>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:rename`, { body: input, options });
   }
 
   /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its workspace. A paused workspace is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
-    return this.transport.request<FileLink>("POST", `/v2/workspaces/${encodeURIComponent(id)}/files:link`, { body: input, options });
+    return this.transport.request<FileLink>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:link`, { body: input, options, idempotent: true });
   }
 
-  /** Ends every file link made for a workspace so far; links made after work. */
+  /** Ends every file link made for a dev environment so far; links made after work. */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
-    return this.transport.request<FileLinksRevoked>("POST", `/v2/workspaces/${encodeURIComponent(id)}/files:revokeLinks`, { options });
+    return this.transport.request<FileLinksRevoked>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
   }
 
-  /** Returns where a workspace may connect out. */
+  /** Returns where a dev environment may connect out. */
   getNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
-    return this.transport.request<SandboxNetwork>("GET", `/v2/workspaces/${encodeURIComponent(id)}/network`, { options, idempotent: true });
+    return this.transport.request<SandboxNetwork>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Returns a workspace's CPU, memory, disks and pressure, as its host reads them from the workspace's own cgroup over a fifth of a second: never a call into the workspace, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
-  metrics(id: string, query: WorkspaceMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
-    return this.transport.request<SandboxMetrics>("GET", `/v2/workspaces/${encodeURIComponent(id)}/metrics`, { query: { ...query }, options, idempotent: true });
+  /** Returns a dev environment's CPU, memory, disks and pressure, as its host reads them from the workspace's own cgroup over a fifth of a second: never a call into the workspace, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  metrics(id: string, query: DevEnvironmentMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
+    return this.transport.request<SandboxMetrics>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/metrics`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Replaces where a workspace may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
+  /** Replaces where a dev environment may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   setNetwork(id: string, input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
-    return this.transport.request<SandboxNetwork>("PUT", `/v2/workspaces/${encodeURIComponent(id)}/network`, { body: input, options });
+    return this.transport.request<SandboxNetwork>("PUT", `/v2/dev-environments/${encodeURIComponent(id)}/network`, { body: input, options, idempotent: true });
   }
 
-  /** Copies a workspace as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Copies a dev environment as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
-    return this.transport.request<Forked>("POST", `/v2/workspaces/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true });
+    return this.transport.request<Forked>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true });
   }
 
-  /** Keeps a workspace's memory and disk as they are now, a snapshot to start workspaces from; with `image`, its disk alone as that image's next version. The workspace runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a dev environment's memory and disk as they are now, a snapshot to start dev-environments from; with `image`, its disk alone as that image's next version. The workspace runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("POST", `/v2/workspaces/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
+    return this.transport.request<Stored>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdate = {}, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/workspaces/${encodeURIComponent(id)}:update`, { body: input, options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Returns what a workspace's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
-  screenshot(id: string, query: WorkspaceScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
-    return this.transport.request<Uint8Array>("GET", `/v2/workspaces/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });
+  /** Returns what a dev environment's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
+  screenshot(id: string, query: DevEnvironmentScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+    return this.transport.request<Uint8Array>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a workspace's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a dev environment's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
   act(id: string, input: ActRequest, options?: RequestOptions): Promise<Acted> {
-    return this.transport.request<Acted>("POST", `/v2/workspaces/${encodeURIComponent(id)}:act`, { body: input, options });
+    return this.transport.request<Acted>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:act`, { body: input, options });
   }
 
-  /** Runs a cell of Python in a workspace as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused workspace is resumed first. */
+  /** Runs a cell of Python in a dev environment as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused workspace is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
-    return this.transport.request<CodeRun>("POST", `/v2/workspaces/${encodeURIComponent(id)}:runCode`, { body: input, options });
+    return this.transport.request<CodeRun>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:runCode`, { body: input, options });
   }
 }

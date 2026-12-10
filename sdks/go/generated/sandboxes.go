@@ -14,10 +14,12 @@ import (
 type MachineStart struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
 	Cmd any `json:"cmd"`
-	// Cwd The directory it runs in; the user's home when omitted.
+	// Cwd The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it.
 	Cwd *string `json:"cwd,omitempty"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitempty"`
+	// User Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
+	User *string `json:"user,omitempty"`
 	// ReadyPort A port it listens on once ready: a create answers once something listens there. At least 1. At most 65535.
 	ReadyPort *int64 `json:"readyPort,omitempty"`
 	// ReadyCommand A shell command that exits 0 once it is ready, run by `/bin/sh -c` in `cwd` until it does: a create answers once it has.
@@ -26,10 +28,16 @@ type MachineStart struct {
 	ReadyTimeoutSeconds *int64 `json:"readyTimeoutSeconds,omitempty"`
 }
 
-// Door A TCP door: a port in the machine reached from the internet.
+// Door A door: a port in the machine reached from the internet.
 type Door struct {
 	// Port The port in the machine. At least 1. At most 65535.
 	Port int64 `json:"port"`
+	// Protocol What it carries. `postgres`: a Postgres server, at `<name>.<domain>:5432`, for a client that sends the door's name in its TLS hello (SNI): libpq 14 or later with `sslmode=require` or stricter, or Postgres 17's `sslnegotiation=direct`. Runtime ends TLS with its own certificate, and the server in the machine sees plain TCP. `tls`: a server reached over TLS by name, such as Redis or Valkey, at `<name>.<domain>:6379`, its TLS ended the same way; its client sends the name (redis-cli with `--tls --sni <name>.<domain>`). `ssh`: an SSH server, at a port of its own; a connection reaches it once it sends SSH's opening (`SSH-2.0-`). `raw`: any TCP, at a port of its own, carried as it is: any connection its `allow` admits reaches it, and resumes it when paused. `raw` when omitted.
+	Protocol *string `json:"protocol,omitempty"`
+	// Name A `postgres` or `tls` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters.
+	Name *string `json:"name,omitempty"`
+	// Allow The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches the machine or resumes it. Anyone when omitted or []. At most 64 items.
+	Allow []string `json:"allow,omitempty"`
 	// Address Where the internet reaches it, `host:port`, answered once it is open.
 	Address *string `json:"address,omitempty"`
 }
@@ -48,8 +56,10 @@ type RepoSource struct {
 	Repository string `json:"repository"`
 	// Branch The branch whose pushes it follows; the repository's default branch when omitted.
 	Branch *string `json:"branch,omitempty"`
-	// Path The folder its image is built from, relative to the repository's root; the root when omitted.
+	// Path The folder it is built from, relative to the repository's root; the root when omitted.
 	Path *string `json:"path,omitempty"`
+	// DeployOn When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted.
+	DeployOn *string `json:"deployOn,omitempty"`
 }
 
 // VolumeMount A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not.
@@ -64,7 +74,7 @@ type VolumeMount struct {
 type SandboxRun struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
 	Cmd any `json:"cmd"`
-	// Cwd The directory it runs in; the user's home when omitted.
+	// Cwd The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it.
 	Cwd *string `json:"cwd,omitempty"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitempty"`
@@ -92,17 +102,17 @@ type SandboxSettings struct {
 	Image *string `json:"image,omitempty"`
 	// Secrets The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
 	Secrets []string `json:"secrets,omitempty"`
-	// Start The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+	// Start The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
 	Start *MachineStart `json:"start,omitempty"`
-	// User Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
+	// User Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
 	User *string `json:"user,omitempty"`
-	// Doors Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted. At most 8 items.
+	// Doors Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items.
 	Doors []Door `json:"doors,omitempty"`
 	// Schedule When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
 	Schedule *Schedule `json:"schedule,omitempty"`
 	// Copies How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
 	Copies *int64 `json:"copies,omitempty"`
-	// Source The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted.
+	// Source The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
 	Source *RepoSource `json:"source,omitempty"`
 }
 
@@ -135,10 +145,12 @@ type SandboxCreate struct {
 	AutoWake *bool `json:"autoWake,omitempty"`
 	// DeleteAfterSeconds Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
-	// Files Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. At most 256.
+	// Files Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitempty"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	// RestoreHistoryDays Days of its disk's history kept off-site; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
+	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
 }
 
 // MachineStartState A machine's start as it runs it, and how it went in this life.
@@ -193,6 +205,8 @@ type SandboxInfo struct {
 	Revision *int64 `json:"revision,omitempty"`
 	// IdlePauseSeconds Seconds with nothing happening before it pauses; 0 never. Default: 300.
 	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
+	// RestoreHistoryDays Days of its disk's history kept off-site; 0 none. Default: 0.
+	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
 	// MaxCost The most it may cost in all, in US dollars; none when it has no such cap.
 	MaxCost *string `json:"maxCost,omitempty"`
 	// AutoWake Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
@@ -207,6 +221,8 @@ type SandboxInfo struct {
 	Start *MachineStartState `json:"start,omitempty"`
 	// Ready A create's answer alone, for a start with a ready check: how its wait went.
 	Ready *MachineReady `json:"ready,omitempty"`
+	// Refused What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it.
+	Refused map[string]string `json:"refused,omitempty"`
 	// Url For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
 	Url *string `json:"url,omitempty"`
 	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
@@ -247,7 +263,7 @@ type ExecRequest struct {
 	OutputEncoding *string `json:"outputEncoding,omitempty"`
 	// Pty Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end.
 	Pty *Terminal `json:"pty,omitempty"`
-	// User Who it runs as: `runtime` (uid 1000, with passwordless sudo) or `root`; the machine's `user` when omitted.
+	// User Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); the machine's `user` when omitted.
 	User *string `json:"user,omitempty"`
 }
 
@@ -473,7 +489,7 @@ type FolderUploadBegin struct {
 	Path string `json:"path"`
 	// Gzip The archive is gzip-compressed (`.tar.gz`). Default: false.
 	Gzip *bool `json:"gzip,omitempty"`
-	// User Who unpacks it: `runtime` or `root`; the machine's `user` when omitted.
+	// User Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); the machine's `user` when omitted.
 	User *string `json:"user,omitempty"`
 }
 
@@ -763,7 +779,7 @@ type MachineUpdate struct {
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
 	// DiskGb Its disk in GB (1 GB is 1,024 MiB), grown while it runs, its file system with it; a disk only grows. At least 1.
 	DiskGb *float64 `json:"diskGB,omitempty"`
-	// User Who its commands run as from now when a call names no `user`: `runtime` or `root`. Running ones keep theirs.
+	// User Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Running ones keep theirs.
 	User *string `json:"user,omitempty"`
 	// Env Environment variables to set, each over its own value, the others kept: the update answers once a running one holds the change (a paused one is given it at its wake), so each process, command and terminal it starts after the answer has them; processes already running keep the environment they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered.
 	Env map[string]string `json:"env,omitempty"`
@@ -775,12 +791,20 @@ type MachineUpdate struct {
 	AutoWake *bool `json:"autoWake,omitempty"`
 	// DeleteAfterSeconds Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
-	// Files Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. At most 256.
+	// Files Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitempty"`
 	// DeleteProtection true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	// Start Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then.
+	Start *MachineStart `json:"start,omitempty"`
 	// Secrets The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items.
 	Secrets []string `json:"secrets,omitempty"`
+	// Doors Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items.
+	Doors []Door `json:"doors,omitempty"`
+	// Source The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds.
+	Source *RepoSource `json:"source,omitempty"`
+	// RestoreHistoryDays Days of its disk's history kept off-site from now, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
+	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
 }
 
 // Action One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.
@@ -1087,7 +1111,7 @@ type SandboxDownloadFolderQuery struct {
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime` or `root`; the sandbox's `user` when omitted.
+	// User Who packs it: `runtime`, `root`, or any user its image holds; the sandbox's `user` when omitted.
 	User *string
 	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
 	Exclude *string
@@ -1112,7 +1136,7 @@ func (q SandboxDownloadFolderQuery) values() url.Values {
 type SandboxUploadFolderQuery struct {
 	// Path The folder, absolute, such as `/workspace/app`: made with its parents.
 	Path string
-	// User Who unpacks it: `runtime` or `root`; the sandbox's `user` when omitted.
+	// User Who unpacks it: `runtime`, `root`, or any user its image holds; the sandbox's `user` when omitted.
 	User *string
 }
 
@@ -1215,7 +1239,7 @@ func (c *Sandboxes) ListAll(ctx context.Context, q SandboxListQuery, opts *Reque
 // Delete Deletes a sandbox, its memory and its disk.
 func (c *Sandboxes) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "DELETE", "/v2/sandboxes/"+url.PathEscape(id), nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "DELETE", "/v2/sandboxes/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1224,7 +1248,7 @@ func (c *Sandboxes) Delete(ctx context.Context, id string, opts *RequestOptions)
 // Pause Pauses a sandbox with its memory and disk kept. A call to it resumes it.
 func (c *Sandboxes) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":pause", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1233,7 +1257,7 @@ func (c *Sandboxes) Pause(ctx context.Context, id string, opts *RequestOptions) 
 // Resume Resumes a paused sandbox where it was, its memory and processes as they were.
 func (c *Sandboxes) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":resume", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1413,7 +1437,7 @@ func (c *Sandboxes) Rename(ctx context.Context, id string, in FileRename, opts *
 // Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (c *Sandboxes) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
-	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/files:link", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/files:link", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1422,7 +1446,7 @@ func (c *Sandboxes) Link(ctx context.Context, id string, in FileLinkCreate, opts
 // RevokeLinks Ends every file link made for a sandbox so far; links made after work.
 func (c *Sandboxes) RevokeLinks(ctx context.Context, id string, opts *RequestOptions) (*FileLinksRevoked, error) {
 	out := new(FileLinksRevoked)
-	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1449,7 +1473,7 @@ func (c *Sandboxes) Metrics(ctx context.Context, id string, q SandboxMetricsQuer
 // SetNetwork Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
 func (c *Sandboxes) SetNetwork(ctx context.Context, id string, in NetworkRules, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
-	if err := c.t.Do(ctx, "PUT", "/v2/sandboxes/"+url.PathEscape(id)+"/network", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/sandboxes/"+url.PathEscape(id)+"/network", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1473,10 +1497,10 @@ func (c *Sandboxes) Snapshot(ctx context.Context, id string, in SnapshotRequest,
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (c *Sandboxes) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":update", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1826,7 +1850,7 @@ func (s *Sandbox) Snapshot(ctx context.Context, in *SnapshotRequest, opts *Reque
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (s *Sandbox) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
 	var b MachineUpdate
 	if in != nil {

@@ -13,7 +13,8 @@
 //   bun scripts/public-sdk/release/cli.ts next MIRROR SPEC
 //                                               each SDK's next version (`js=X python=X ruby=X go=X java=X`),
 //                                               for export.sh's SDK_VERSIONS; SPEC is the API's description the
-//                                               landed commit's set holds (openapi-v2.json, spec-gen's)
+//                                               landed commit's set holds (openapi-v2.json), SPEC_GEN its spec-gen,
+//                                               whose `step` says what SPEC gained since each release's
 //   bun scripts/public-sdk/release/cli.ts due MIRROR OUT js=X python=X ...
 //                                               each SDK in OUT whose tree is the release of its registry's newest
 //                                               (versions.ts), its version lines aside, put back as that release has
@@ -151,11 +152,27 @@ if (command === "record") {
   }
 } else if (command === "next") {
   const mirror = arg ?? refuse("next MIRROR SPEC");
-  const spec = read(arg2 ?? refuse("next MIRROR SPEC")) ?? refuse(`${arg2} is no API description`);
+  const specAt = arg2 ?? refuse("next MIRROR SPEC");
+  const spec = read(specAt) ?? refuse(`${specAt} is no API description`);
+  const steps = new Map<string, Step | undefined>();
+  /** What SPEC gained since `release`'s description, by the set's spec-gen (compat.rs, the one classifier): the same
+   * text gains nothing; none found, undefined. */
+  const gained = (release: string): Step | undefined => {
+    const was = git(mirror, "show", `${release}:${SDKS.js.dir}/openapi.json`);
+    if (was === undefined) return undefined;
+    if (was.trim() === spec.trim()) return "patch";
+    const old = join(mkdtempSync(join(tmpdir(), "sdk-step-")), "openapi.json");
+    writeFileSync(old, was);
+    const lines = execFileSync(process.env.SPEC_GEN ?? refuse("SPEC_GEN names no spec-gen"), ["step", old, specAt], { encoding: "utf8" }).trim().split("\n");
+    // Each gain, then the step.
+    const said = lines.pop();
+    console.error(`Since ${release}: ${lines.length ? lines.join("; ") : "nothing gained"}.`);
+    return said === "minor" || said === "patch" ? said : refuse(`spec-gen step said ${said}`);
+  };
   const counted = new Map<Pkg, string>();
   for (const [pkg, { listed, taken, release }] of await baselines(mirror, true)) {
-    const was = release ? git(mirror, "show", `${release}:${SDKS.js.dir}/openapi.json`) : undefined;
-    const step: Step = stepFor(pkg, spec, was, release);
+    if (release !== undefined && !steps.has(release)) steps.set(release, gained(release));
+    const step: Step = stepFor(pkg, release === undefined ? undefined : steps.get(release), release);
     console.error(`${pkg}: the registry's newest is ${newest(listed) ?? "none"}, released by ${release ?? "no record here"}: a ${step} step.`);
     counted.set(pkg, next(listed, step, taken));
   }

@@ -18,7 +18,7 @@ export interface NetworkSettings {
   members?: string[];
 }
 
-/** A private network: its members reach each other at `<id>.sandbox.internal`, over TCP. */
+/** A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP. */
 export interface Network extends NetworkSettings {
   /** Its ID. */
   id: string;
@@ -55,19 +55,19 @@ export class Networks {
     this.transport = transport;
   }
 
-  /** Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal`, over TCP, from its own address for life. Asked again with the same Idempotency-Key, it returns the same network. */
+  /** Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network. */
   create(input: NetworkCreate, options?: RequestOptions): Promise<Network> {
     return this.transport.request<Network>("POST", `/v2/networks`, { body: input, options, idempotent: true });
   }
 
-  /** Lists the org's private networks, by name. */
+  /** Lists the org's private networks the key reaches every member of, by name. */
   list(query: NetworkListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Network> {
     return new Paginated<Network>((cursor) => this.transport.request<Page<Network>>("GET", `/v2/networks`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
   /** Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection. */
   update(id: string, input: NetworkUpdate = {}, options?: RequestOptions): Promise<Network> {
-    return this.transport.request<Network>("POST", `/v2/networks/${encodeURIComponent(id)}:update`, { body: input, options });
+    return this.transport.request<Network>("POST", `/v2/networks/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
   /** Deletes a private network: its members reach each other through it no more. Each keeps its address. */

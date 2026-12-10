@@ -188,7 +188,7 @@ type DesktopDownloadFolderQuery struct {
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime` or `root`; the desktop's `user` when omitted.
+	// User Who packs it: `runtime`, `root`, or any user its image holds; the desktop's `user` when omitted.
 	User *string
 	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
 	Exclude *string
@@ -213,7 +213,7 @@ func (q DesktopDownloadFolderQuery) values() url.Values {
 type DesktopUploadFolderQuery struct {
 	// Path The folder, absolute, such as `/workspace/app`: made with its parents.
 	Path string
-	// User Who unpacks it: `runtime` or `root`; the desktop's `user` when omitted.
+	// User Who unpacks it: `runtime`, `root`, or any user its image holds; the desktop's `user` when omitted.
 	User *string
 }
 
@@ -316,7 +316,7 @@ func (c *Desktops) ListAll(ctx context.Context, q DesktopListQuery, opts *Reques
 // Delete Deletes a desktop, its memory and its disk.
 func (c *Desktops) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "DELETE", "/v2/desktops/"+url.PathEscape(id), nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "DELETE", "/v2/desktops/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -325,7 +325,7 @@ func (c *Desktops) Delete(ctx context.Context, id string, opts *RequestOptions) 
 // Pause Pauses a desktop with its memory and disk kept. A call to it resumes it.
 func (c *Desktops) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+":pause", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -334,7 +334,7 @@ func (c *Desktops) Pause(ctx context.Context, id string, opts *RequestOptions) (
 // Resume Resumes a paused desktop where it was, its memory and processes as they were.
 func (c *Desktops) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+":resume", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -514,7 +514,7 @@ func (c *Desktops) Rename(ctx context.Context, id string, in FileRename, opts *R
 // Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its desktop. A paused desktop is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (c *Desktops) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
-	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+"/files:link", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+"/files:link", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -523,7 +523,7 @@ func (c *Desktops) Link(ctx context.Context, id string, in FileLinkCreate, opts 
 // RevokeLinks Ends every file link made for a desktop so far; links made after work.
 func (c *Desktops) RevokeLinks(ctx context.Context, id string, opts *RequestOptions) (*FileLinksRevoked, error) {
 	out := new(FileLinksRevoked)
-	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -550,7 +550,7 @@ func (c *Desktops) Metrics(ctx context.Context, id string, q DesktopMetricsQuery
 // SetNetwork Replaces where a desktop may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
 func (c *Desktops) SetNetwork(ctx context.Context, id string, in NetworkRules, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
-	if err := c.t.Do(ctx, "PUT", "/v2/desktops/"+url.PathEscape(id)+"/network", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/desktops/"+url.PathEscape(id)+"/network", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -574,10 +574,10 @@ func (c *Desktops) Snapshot(ctx context.Context, id string, in SnapshotRequest, 
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (c *Desktops) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+":update", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -910,7 +910,7 @@ func (s *Desktop) Snapshot(ctx context.Context, in *SnapshotRequest, opts *Reque
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (s *Desktop) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
 	var b MachineUpdate
 	if in != nil {

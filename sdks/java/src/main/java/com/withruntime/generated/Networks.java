@@ -73,7 +73,7 @@ public final class Networks {
     }
   }
 
-  /** A private network: its members reach each other at `&lt;id&gt;.sandbox.internal`, over TCP. */
+  /** A private network: its members reach each other at `&lt;id&gt;.sandbox.internal`, or by their own names (`db`), over TCP. */
   public static final class Network {
     /** The machines in it, by ID; none for every machine of the org. */
     public List<String> members;
@@ -217,19 +217,19 @@ public final class Networks {
     }
   }
 
-  /** Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `&lt;id&gt;.sandbox.internal`, over TCP, from its own address for life. Asked again with the same Idempotency-Key, it returns the same network. */
+  /** Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `&lt;id&gt;.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network. */
   public Network create(NetworkCreate input, Transport.RequestOptions opts) {
     return Network.of(t.request("POST", "/v2/networks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists the org's private networks, by name. */
+  /** Lists the org's private networks the key reaches every member of, by name. */
   public Page<Network> list(NetworkListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/networks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Network::of);
   }
 
   /** Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection. */
   public Network update(String id, NetworkUpdate input, Transport.RequestOptions opts) {
-    return Network.of(t.request("POST", "/v2/networks/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Network.of(t.request("POST", "/v2/networks/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Deletes a private network: its members reach each other through it no more. Each keeps its address. */

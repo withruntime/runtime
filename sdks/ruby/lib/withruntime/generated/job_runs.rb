@@ -19,7 +19,7 @@ module Withruntime
   # - +exit_code+: Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
   # - +succeeded+: It ended with exit code 0.
   # - +output_bytes+: How many bytes its command wrote, stdout and stderr together.
-  JobRun = Struct.new(:id, :object, :job, :state, :at, :attempt, :manual, :created_at, :ended_at, :exit_code, :succeeded, :output_bytes, keyword_init: true) do
+  JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :manual, :created_at, :ended_at, :exit_code, :succeeded, :output_bytes, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -84,7 +84,93 @@ module Withruntime
     end
   end
 
-  # One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+  # One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+  class JobRun
+    # What it was when last read, and what is under it.
+    attr_reader :info
+
+    def initialize(client, info)
+      @c = client
+      @info = info
+    end
+
+    # Its id.
+    def id
+      @info.id
+    end
+
+    # Always `job.run`.
+    def object
+      @info.object
+    end
+
+    # Its job's ID.
+    def job
+      @info.job
+    end
+
+    # Its machine's state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
+    def state
+      @info.state
+    end
+
+    # The time it is for: its schedule's, or when it was asked for.
+    def at
+      @info.at
+    end
+
+    # Its attempt at that time, from 1.
+    def attempt
+      @info.attempt
+    end
+
+    # Someone asked for it (`run`), rather than its schedule.
+    def manual
+      @info.manual
+    end
+
+    # When it was made.
+    def created_at
+      @info.created_at
+    end
+
+    # When its command ended.
+    def ended_at
+      @info.ended_at
+    end
+
+    # Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
+    def exit_code
+      @info.exit_code
+    end
+
+    # It ended with exit code 0.
+    def succeeded
+      @info.succeeded
+    end
+
+    # How many bytes its command wrote, stdout and stderr together.
+    def output_bytes
+      @info.output_bytes
+    end
+
+    def inspect
+      "#<JobRun #{@info.inspect}>"
+    end
+
+    # Returns a run.
+    def refresh(wait: nil, if_state: nil)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+      self
+    end
+
+    # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+    def output(cursor: nil, max_bytes: nil)
+      @c.output(@info.id, cursor: cursor, max_bytes: max_bytes)
+    end
+  end
+
+  # Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
   class JobRuns
     attr_reader :transport
 
@@ -94,12 +180,12 @@ module Withruntime
 
     # Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
     def list(job:, order: nil, cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/job-runs", query: { "job" => job, "order" => order, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| JobRun.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/job-runs", query: { "job" => job, "order" => order, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| JobRunInfo.from(i) }
     end
 
     # Returns a run.
     def get(id, wait: nil, if_state: nil)
-      JobRun.from(@transport.request("GET", "/v2/job-runs/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true))
+      JobRun.new(self, JobRunInfo.from(@transport.request("GET", "/v2/job-runs/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
     # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.

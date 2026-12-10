@@ -6,13 +6,14 @@ require_relative "routes"
 require_relative "sandboxes"
 require_relative "functions"
 require_relative "secrets"
-require_relative "apps"
+require_relative "web_services"
+require_relative "workers"
 require_relative "sites"
-require_relative "ci"
+require_relative "ci_runners"
 require_relative "browsers"
 require_relative "desktops"
 require_relative "notebooks"
-require_relative "workspaces"
+require_relative "dev_environments"
 require_relative "containers"
 require_relative "builds"
 require_relative "jobs"
@@ -23,6 +24,9 @@ require_relative "messages"
 require_relative "cron_jobs"
 require_relative "stacks"
 require_relative "postgres"
+require_relative "mysql"
+require_relative "caches"
+require_relative "workflows"
 require_relative "snapshots"
 require_relative "images"
 require_relative "volumes"
@@ -49,20 +53,21 @@ module Withruntime
   # Runtime: every product's client over one transport. +Runtime.new+ reads
   # RUNTIME_API_KEY; +runtime.sandboxes.create+ is a sandbox to work in.
   class Runtime
-    attr_reader :transport, :sandboxes, :functions, :secrets, :apps, :sites, :ci, :browsers, :desktops, :notebooks, :workspaces, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :stacks, :postgres, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
+    attr_reader :transport, :sandboxes, :functions, :secrets, :web_services, :workers, :sites, :ci_runners, :browsers, :desktops, :notebooks, :dev_environments, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :stacks, :postgres, :mysql, :caches, :workflows, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
 
     def initialize(**options)
       @transport = Transport.new(**options)
       @sandboxes = Sandboxes.new(@transport)
       @functions = Functions.new(@transport)
       @secrets = Secrets.new(@transport)
-      @apps = Apps.new(@transport)
+      @web_services = WebServices.new(@transport)
+      @workers = Workers.new(@transport)
       @sites = Sites.new(@transport)
-      @ci = Ci.new(@transport)
+      @ci_runners = CiRunners.new(@transport)
       @browsers = Browsers.new(@transport)
       @desktops = Desktops.new(@transport)
       @notebooks = Notebooks.new(@transport)
-      @workspaces = Workspaces.new(@transport)
+      @dev_environments = DevEnvironments.new(@transport)
       @containers = Containers.new(@transport)
       @builds = Builds.new(@transport)
       @jobs = Jobs.new(@transport)
@@ -73,6 +78,9 @@ module Withruntime
       @cron_jobs = CronJobs.new(@transport)
       @stacks = Stacks.new(@transport)
       @postgres = Postgres.new(@transport)
+      @mysql = Mysql.new(@transport)
+      @caches = Caches.new(@transport)
+      @workflows = Workflows.new(@transport)
       @snapshots = Snapshots.new(@transport)
       @images = Images.new(@transport)
       @volumes = Volumes.new(@transport)

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import com.withruntime.generated.Sandboxes.OutputChunk;
 
-/** One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
+/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 public final class JobRuns {
   private final Transport t;
 

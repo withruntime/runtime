@@ -57,7 +57,7 @@ class NetworkSettings:
 
 @dataclass
 class Network:
-    """A private network: its members reach each other at `<id>.sandbox.internal`, over TCP."""
+    """A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP."""
 
     #: Its ID.
     id: str
@@ -128,16 +128,16 @@ class Networks:
         self._transport = transport
 
     def create(self, *, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
-        """Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal`, over TCP, from its own address for life. Asked again with the same Idempotency-Key, it returns the same network."""
+        """Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network."""
         return Network.from_dict(self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key, idempotent=True))
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Network]:
-        """Lists the org's private networks, by name."""
+        """Lists the org's private networks the key reaches every member of, by name."""
         return page(self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), Network.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
     def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
         """Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection."""
-        return Network.from_dict(self._transport.request("POST", f"/v2/networks/{quote(id, safe='')}:update", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key))
+        return Network.from_dict(self._transport.request("POST", f"/v2/networks/{quote(id, safe='')}:update", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Network:
         """Deletes a private network: its members reach each other through it no more. Each keeps its address."""
@@ -151,16 +151,16 @@ class AsyncNetworks:
         self._transport = transport
 
     async def create(self, *, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
-        """Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal`, over TCP, from its own address for life. Asked again with the same Idempotency-Key, it returns the same network."""
+        """Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network."""
         return Network.from_dict(await self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key, idempotent=True))
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Network]:
-        """Lists the org's private networks, by name."""
+        """Lists the org's private networks the key reaches every member of, by name."""
         return async_page(await self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), Network.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
     async def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
         """Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection."""
-        return Network.from_dict(await self._transport.request("POST", f"/v2/networks/{quote(id, safe='')}:update", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key))
+        return Network.from_dict(await self._transport.request("POST", f"/v2/networks/{quote(id, safe='')}:update", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Network:
         """Deletes a private network: its members reach each other through it no more. Each keeps its address."""

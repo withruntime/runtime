@@ -177,7 +177,7 @@ class Snapshots:
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deletes a snapshot, its memory and its disk."""
-        return Stored.from_dict(self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key))
+        return Stored.from_dict(self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
@@ -323,7 +323,7 @@ class AsyncSnapshots:
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deletes a snapshot, its memory and its disk."""
-        return Stored.from_dict(await self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key))
+        return Stored.from_dict(await self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""

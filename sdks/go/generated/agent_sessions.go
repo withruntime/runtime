@@ -188,7 +188,7 @@ type AgentSessionDownloadFolderQuery struct {
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime` or `root`; the agent.session's `user` when omitted.
+	// User Who packs it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted.
 	User *string
 	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
 	Exclude *string
@@ -213,7 +213,7 @@ func (q AgentSessionDownloadFolderQuery) values() url.Values {
 type AgentSessionUploadFolderQuery struct {
 	// Path The folder, absolute, such as `/workspace/app`: made with its parents.
 	Path string
-	// User Who unpacks it: `runtime` or `root`; the agent.session's `user` when omitted.
+	// User Who unpacks it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted.
 	User *string
 }
 
@@ -316,7 +316,7 @@ func (c *AgentSessions) ListAll(ctx context.Context, q AgentSessionListQuery, op
 // Delete Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "DELETE", "/v2/agent-sessions/"+url.PathEscape(id), nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "DELETE", "/v2/agent-sessions/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -325,7 +325,7 @@ func (c *AgentSessions) Delete(ctx context.Context, id string, opts *RequestOpti
 // Pause Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":pause", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -334,7 +334,7 @@ func (c *AgentSessions) Pause(ctx context.Context, id string, opts *RequestOptio
 // Resume Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":resume", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -357,7 +357,7 @@ func (c *AgentSessions) Read(ctx context.Context, id string, q AgentSessionReadQ
 // Write Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Write(ctx context.Context, id string, q AgentSessionWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
-	if err := c.t.Do(ctx, "PUT", "/v2/agent-sessions/"+url.PathEscape(id)+"/files", q.values(), nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/agent-sessions/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -375,7 +375,7 @@ func (c *AgentSessions) ProcessOutput(ctx context.Context, id string, process st
 // WriteProcess Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) WriteProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*ProcessWritten, error) {
 	out := new(ProcessWritten)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":write", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":write", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -411,7 +411,7 @@ func (c *AgentSessions) ListProcesses(ctx context.Context, id string, opts *Requ
 // Remove Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Remove(ctx context.Context, id string, opts *RequestOptions) (*FileRemoved, error) {
 	out := new(FileRemoved)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files:remove", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files:remove", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -452,7 +452,7 @@ func (c *AgentSessions) UploadFolder(ctx context.Context, id string, q AgentSess
 // BeginFolderUpload Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) BeginFolderUpload(ctx context.Context, id string, opts *RequestOptions) (*FolderUpload, error) {
 	out := new(FolderUpload)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files/archive/uploads", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files/archive/uploads", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -497,7 +497,7 @@ func (c *AgentSessions) Mkdir(ctx context.Context, id string, opts *RequestOptio
 // Rename Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Rename(ctx context.Context, id string, opts *RequestOptions) (*FileRenamed, error) {
 	out := new(FileRenamed)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files:rename", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files:rename", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -506,7 +506,7 @@ func (c *AgentSessions) Rename(ctx context.Context, id string, opts *RequestOpti
 // Link Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Link(ctx context.Context, id string, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files:link", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files:link", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -515,7 +515,7 @@ func (c *AgentSessions) Link(ctx context.Context, id string, opts *RequestOption
 // RevokeLinks Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) RevokeLinks(ctx context.Context, id string, opts *RequestOptions) (*FileLinksRevoked, error) {
 	out := new(FileLinksRevoked)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -542,7 +542,7 @@ func (c *AgentSessions) Metrics(ctx context.Context, id string, q AgentSessionMe
 // SetNetwork Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) SetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
-	if err := c.t.Do(ctx, "PUT", "/v2/agent-sessions/"+url.PathEscape(id)+"/network", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/agent-sessions/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -569,7 +569,7 @@ func (c *AgentSessions) Snapshot(ctx context.Context, id string, opts *RequestOp
 // Update Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Update(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":update", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":update", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -583,7 +583,7 @@ func (c *AgentSessions) Screenshot(ctx context.Context, id string, q AgentSessio
 // Act Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Act(ctx context.Context, id string, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":act", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":act", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -592,7 +592,7 @@ func (c *AgentSessions) Act(ctx context.Context, id string, opts *RequestOptions
 // RunCode Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) RunCode(ctx context.Context, id string, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
-	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":runCode", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":runCode", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

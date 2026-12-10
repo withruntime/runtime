@@ -115,7 +115,7 @@ type Previews struct {
 // Create Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
 func (c *Previews) Create(ctx context.Context, id string, in PreviewCreate, opts *RequestOptions) (*Preview, error) {
 	out := new(PreviewInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/previews", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/previews", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return newPreview(c, out), nil
@@ -150,7 +150,7 @@ func (c *Previews) Get(ctx context.Context, name string, q PreviewGetQuery, opts
 // Sign Returns a private preview with a new token; tokens signed before keep their own expiry.
 func (c *Previews) Sign(ctx context.Context, name string, q PreviewSignQuery, opts *RequestOptions) (*PreviewInfo, error) {
 	out := new(PreviewInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/previews/"+url.PathEscape(name)+":sign", q.values(), nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/previews/"+url.PathEscape(name)+":sign", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -159,7 +159,7 @@ func (c *Previews) Sign(ctx context.Context, name string, q PreviewSignQuery, op
 // Rotate Refuses every token signed for a preview so far, and returns a new one.
 func (c *Previews) Rotate(ctx context.Context, name string, opts *RequestOptions) (*PreviewInfo, error) {
 	out := new(PreviewInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/previews/"+url.PathEscape(name)+":rotate", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/previews/"+url.PathEscape(name)+":rotate", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -168,7 +168,7 @@ func (c *Previews) Rotate(ctx context.Context, name string, opts *RequestOptions
 // Delete Stops sharing a port.
 func (c *Previews) Delete(ctx context.Context, name string, opts *RequestOptions) (*PreviewInfo, error) {
 	out := new(PreviewInfo)
-	if err := c.t.Do(ctx, "DELETE", "/v2/previews/"+url.PathEscape(name), nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "DELETE", "/v2/previews/"+url.PathEscape(name), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

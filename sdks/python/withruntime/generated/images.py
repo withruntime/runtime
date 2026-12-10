@@ -578,7 +578,7 @@ class Images:
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App."""
-        return Stored.from_dict(self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key))
+        return Stored.from_dict(self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional["ImageContext"] = None, dockerignore: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Image:
         """Builds an image from an OCI image or a Dockerfile on a machine of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one."""
@@ -750,7 +750,7 @@ class AsyncImages:
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App."""
-        return Stored.from_dict(await self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key))
+        return Stored.from_dict(await self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional["ImageContext"] = None, dockerignore: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncImage:
         """Builds an image from an OCI image or a Dockerfile on a machine of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one."""

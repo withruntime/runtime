@@ -205,7 +205,7 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
     const given = args[field] as unknown[];
     if (given.length === 1) args[field] = given[0];
   }
-  // A command whose path names nothing takes its one required field bare (`runtime ci connect acme/api`).
+  // A command whose path names nothing takes its one required field bare (`runtime ciRunners connect acme/api`).
   const sole = c.flags.filter((f) => f.required && !f.secret && !f.command);
   if (c.args.length === 0 && positional.length === 1 && sole.length === 1 && args[sole[0]!.field] === undefined) {
     args[sole[0]!.field] = value(sole[0]!, positional.pop()!);

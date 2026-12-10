@@ -7,8 +7,11 @@
 //   and never published, and counting them sent npm from 1.1.2 to 1.4.58 (2 Dec; Marc: "Yes, republish 1.2.0").
 // - Against: the mirror's tree of the release that published the registry's newest (the tag whose due line names
 //   that version), the one record of what that version holds; none found, the package is due.
-// - Step: minor when the API's description (openapi v2.json) differs from that release's, or none is found; else
-//   patch. Never major: a break never ships (`nomajor`; sdks/release.sh surface and spec-gen check refuse one).
+// - Step: minor only when a client gains something to call, send or read since that release's description of the API
+//   (a path, an operation, a parameter, a field, an enum's value, a header, a shortcut: the set's `spec-gen step`,
+//   compat.rs `gained`, the one classifier), or none is found; else patch: words, examples, a fix in an SDK's own code
+//   (Marc, 9 Dec: "every thing goes up by 0.x.0 instead of 0.0.x even if it's very small"). Never major: a break
+//   never ships (`nomajor`).
 // - One line: js, Python, Ruby and Java share one version, the highest of their counts ([`LINE`]); each ships only
 //   when its own code changed, so one unchanged skips a number (Marc, 5 Dec: "only when things change"); Go keeps its own.
 // - Due: only a package whose tree differs from that release's, its version lines aside: nothing changed, nothing
@@ -83,10 +86,6 @@ export function bumped(version: string, step: Step): string {
   return step === "minor" ? `${n[0]}.${n[1]! + 1}.0` : `${n[0]}.${n[1]}.${n[2]! + 1}`;
 }
 
-/** The step every due package takes: minor when the API's description changed since the mirror's last, else patch. */
-export const stepOf = (spec: string, mirrorSpec: string | undefined): Step =>
-  mirrorSpec !== undefined && spec.trim() === mirrorSpec.trim() ? "patch" : "minor";
-
 /** A package's next version: its registry's newest live version moved by `step`, then by patches past any number it
  * has `taken` (a withdrawn one is never used again); an SDK the registry lists none of starts at 1.0.0. */
 export function next(registry: readonly string[], step: Step, taken: readonly string[] = []): string {
@@ -124,10 +123,11 @@ export function dueLine(due: readonly { pkg: Pkg; version: string }[]): string {
 export const unversioned = (text: string) =>
   text.replace(/^(.*(?:version|VERSION|Version).*?)\d+\.\d+\.\d+/gm, "$1X.Y.Z");
 
-/** The step a due package takes: an SDK's by the API's description ([`stepOf`]); an integration's minor when no release
- * here holds its registry's newest (its first from this line), else patch. */
-export const stepFor = (pkg: Pkg, spec: string, mirrorSpec: string | undefined, release: string | undefined): Step =>
-  (INTEGRATIONS as readonly Pkg[]).includes(pkg) ? (release === undefined ? "minor" : "patch") : stepOf(spec, mirrorSpec);
+/** The step a due package takes: an SDK's what the API gained since its release (`spec-gen step`; minor when no
+ * release's description is found); an integration's minor when no release here holds its registry's newest (its first
+ * from this line), else patch. */
+export const stepFor = (pkg: Pkg, gained: Step | undefined, release: string | undefined): Step =>
+  (INTEGRATIONS as readonly Pkg[]).includes(pkg) ? (release === undefined ? "minor" : "patch") : (gained ?? "minor");
 
 /** The folders of other packages inside `pkg`'s (langchain-withruntime in sdks/python), relative to it: each its own
  * package, never compared or put back as part of `pkg`. */

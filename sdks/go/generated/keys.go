@@ -184,7 +184,7 @@ func (c *Keys) Create(ctx context.Context, in KeyCreate, opts *RequestOptions) (
 // Assume Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.
 func (c *Keys) Assume(ctx context.Context, id string, opts *RequestOptions) (*KeyCreated, error) {
 	out := new(KeyCreated)
-	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":assume", nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":assume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

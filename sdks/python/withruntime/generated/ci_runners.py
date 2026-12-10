@@ -337,10 +337,10 @@ class CiConnection:
         })
 
 
-class CiMachineFiles:
-    """A cimachine's files."""
+class CiRunnerFiles:
+    """A cirunner's files."""
 
-    def __init__(self, client: "Ci", id: str) -> None:
+    def __init__(self, client: "CiRunners", id: str) -> None:
         self._c = client
         self._id = id
 
@@ -364,15 +364,15 @@ class CiMachineFiles:
         """Lists a directory's entries in path order, to a depth."""
         return self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
 
-    def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, exclude: Optional[str] = None) -> bytes:
-        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI machine. A paused ci is woken first."""
+    def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
+        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused ci is woken first."""
         return self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path)
 
-    def upload_folder(self, path: str, data: Union[bytes, str], *, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    def upload_folder(self, path: str, data: Union[bytes, str], *, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the ci as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused ci is woken first."""
         return self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key)
 
-    def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
+    def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
         """Begins a folder's upload in parts: tar starts in the ci, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused ci is woken first."""
         return self._c.begin_folder_upload(self._id, gzip=gzip, user=user, path=path, idempotency_key=idempotency_key)
 
@@ -401,14 +401,14 @@ class CiMachineFiles:
         return self._c.link(self._id, method=method, expires_in_seconds=expires_in_seconds, filename=filename, max_bytes=max_bytes, wake=wake, archive=archive, path=path, idempotency_key=idempotency_key)
 
     def revoke_links(self, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
-        """Ends every file link made for a CI machine so far; links made after work."""
+        """Ends every file link made for a CI runner so far; links made after work."""
         return self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
-class CiMachineProcesses:
-    """A cimachine's processes."""
+class CiRunnerProcesses:
+    """A cirunner's processes."""
 
-    def __init__(self, client: "Ci", id: str) -> None:
+    def __init__(self, client: "CiRunners", id: str) -> None:
         self._c = client
         self._id = id
 
@@ -429,36 +429,36 @@ class CiMachineProcesses:
         return self._c.resize_process(self._id, process, cols=cols, rows=rows, idempotency_key=idempotency_key)
 
     def list(self) -> ProcessList:
-        """Lists a CI machine's processes, newest first: those running and those that ended lately."""
+        """Lists a CI runner's processes, newest first: those running and those that ended lately."""
         return self._c.list_processes(self._id)
 
 
-class CiMachineNetwork:
-    """A cimachine's network."""
+class CiRunnerNetwork:
+    """A cirunner's network."""
 
-    def __init__(self, client: "Ci", id: str) -> None:
+    def __init__(self, client: "CiRunners", id: str) -> None:
         self._c = client
         self._id = id
 
     def get(self) -> SandboxNetwork:
-        """Returns where a CI machine may connect out."""
+        """Returns where a CI runner may connect out."""
         return self._c.get_network(self._id)
 
     def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
-        """Replaces where a CI machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
+        """Replaces where a CI runner may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
         return self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, idempotency_key=idempotency_key)
 
 
-class CiMachine:
-    """One of ci: A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then."""
+class CiRunner:
+    """One of ciRunners: A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then."""
 
-    def __init__(self, client: "Ci", info: SandboxInfo) -> None:
+    def __init__(self, client: "CiRunners", info: SandboxInfo) -> None:
         self._c = client
         #: What it was when last read.
         self.info = info
-        self.files = CiMachineFiles(client, info.id)
-        self.processes = CiMachineProcesses(client, info.id)
-        self.network = CiMachineNetwork(client, info.id)
+        self.files = CiRunnerFiles(client, info.id)
+        self.processes = CiRunnerProcesses(client, info.id)
+        self.network = CiRunnerNetwork(client, info.id)
 
     @property
     def id(self) -> str:
@@ -491,13 +491,13 @@ class CiMachine:
         return self.info.secrets
 
     @property
-    def user(self) -> Optional[Literal["runtime", "root", "unknown"]]:
-        """Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`."""
+    def user(self) -> Optional[str]:
+        """Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return self.info.user
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted."""
+        """Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted."""
         return self.info.doors
 
     @property
@@ -512,11 +512,11 @@ class CiMachine:
 
     @property
     def source(self) -> Optional["RepoSource"]:
-        """The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted."""
+        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
         return self.info.source
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "mysql", "cache", "workflows", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -556,6 +556,11 @@ class CiMachine:
         return self.info.idle_pause_seconds
 
     @property
+    def restore_history_days(self) -> Optional[int]:
+        """Days of its disk's history kept off-site; 0 none."""
+        return self.info.restore_history_days
+
+    @property
     def max_cost(self) -> Optional[str]:
         """The most it may cost in all, in US dollars; none when it has no such cap."""
         return self.info.max_cost
@@ -591,6 +596,11 @@ class CiMachine:
         return self.info.ready
 
     @property
+    def refused(self) -> Optional[Dict[str, str]]:
+        """What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it."""
+        return self.info.refused
+
+    @property
     def url(self) -> Optional[str]:
         """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -611,71 +621,71 @@ class CiMachine:
         return self.info.v1_limit
 
     def __repr__(self) -> str:
-        return f"CiMachine({self.info!r})"
+        return f"CiRunner({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "CiMachine":
-        """Makes one and returns it, as ``Runtime().ci.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> "CiRunner":
+        """Makes one and returns it, as ``Runtime().ci_runners.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return Ci(Transport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, volumes=volumes, run=run, name=name, labels=labels, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        return CiRunners(Transport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, volumes=volumes, run=run, name=name, labels=labels, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key)
 
-    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "CiMachine":
-        """Returns a CI machine."""
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "CiRunner":
+        """Returns a CI runner."""
         self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a CI machine, its memory and its disk."""
+        """Deletes a CI runner, its memory and its disk."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    def pause(self, *, idempotency_key: Optional[str] = None) -> "CiMachine":
-        """Pauses a CI machine with its memory and disk kept. A call to it resumes it."""
+    def pause(self, *, idempotency_key: Optional[str] = None) -> "CiRunner":
+        """Pauses a CI runner with its memory and disk kept. A call to it resumes it."""
         self.info = self._c.pause(self.id, idempotency_key=idempotency_key)
         return self
 
-    def resume(self, *, idempotency_key: Optional[str] = None) -> "CiMachine":
+    def resume(self, *, idempotency_key: Optional[str] = None) -> "CiRunner":
         """Resumes a paused ci where it was, its memory and processes as they were."""
         self.info = self._c.resume(self.id, idempotency_key=idempotency_key)
         return self
 
-    def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Process:
+    def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
         return self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key)
 
     def metrics(self, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Returns a CI machine's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
+        """Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return self._c.metrics(self.id, range=range)
 
     def fork(self, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Forked:
-        """Copies a CI machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
+        """Copies a CI runner as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
         return self._c.fork(self.id, count=count, name=name, labels=labels, secrets=secrets, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
 
     def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional["MachineStart"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps a CI machine's memory and disk as they are now, a snapshot to start ci from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps a CI runner's memory and disk as they are now, a snapshot to start ci-runners from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return self._c.snapshot(self.id, name=name, labels=labels, image=image, start=start, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
 
-    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, secrets: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> "CiMachine":
-        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        self.info = self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, secrets=secrets, idempotency_key=idempotency_key)
+    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, start: Optional["MachineStart"] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> "CiRunner":
+        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
+        self.info = self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, source=source, restore_history_days=restore_history_days, idempotency_key=idempotency_key)
         return self
 
     def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> bytes:
-        """Returns what a CI machine's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
+        """Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
         return self._c.screenshot(self.id, format=format, quality=quality)
 
     def act(self, actions: List["Action"], *, idempotency_key: Optional[str] = None) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI machine's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
         return self._c.act(self.id, actions=actions, idempotency_key=idempotency_key)
 
     def run_code(self, code: str, *, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a CI machine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first."""
+        """Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first."""
         return self._c.run_code(self.id, language=language, context=context, timeout_seconds=timeout_seconds, code=code, idempotency_key=idempotency_key)
 
-    def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Process:
+    def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`."""
         return self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key)
 
-    def __enter__(self) -> "CiMachine":
+    def __enter__(self) -> "CiRunner":
         return self
 
     def __exit__(self, *exc: Any) -> None:
@@ -683,165 +693,165 @@ class CiMachine:
         self.delete()
 
 
-class Ci:
+class CiRunners:
     """A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then."""
 
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> CiMachine:
-        """Creates a CI machine. Asked again with the same Idempotency-Key, it returns the same ci."""
-        return CiMachine(self, SandboxInfo.from_dict(self._transport.request("POST", f"/v2/ci", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
+    def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> CiRunner:
+        """Creates a CI runner. Asked again with the same Idempotency-Key, it returns the same ci."""
+        return CiRunner(self, SandboxInfo.from_dict(self._transport.request("POST", f"/v2/ci-runners", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True)))
 
-    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> CiMachine:
-        """Returns a CI machine."""
-        return CiMachine(self, SandboxInfo.from_dict(self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> CiRunner:
+        """Returns a CI runner."""
+        return CiRunner(self, SandboxInfo.from_dict(self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
     def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SandboxInfo]:
-        """Lists the project's ci, newest first."""
-        return page(self._transport.request("GET", f"/v2/ci", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
+        """Lists the project's ci-runners, newest first."""
+        return page(self._transport.request("GET", f"/v2/ci-runners", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a CI machine, its memory and its disk."""
-        return SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/ci/{quote(id, safe='')}", idempotency_key=idempotency_key))
+        """Deletes a CI runner, its memory and its disk."""
+        return SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/ci-runners/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Pauses a CI machine with its memory and disk kept. A call to it resumes it."""
-        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:pause", idempotency_key=idempotency_key))
+        """Pauses a CI runner with its memory and disk kept. A call to it resumes it."""
+        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True))
 
     def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
         """Resumes a paused ci where it was, its memory and processes as they were."""
-        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:resume", idempotency_key=idempotency_key))
+        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True))
 
-    def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Process:
+    def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
-        return Process.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
+        return Process.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     def read(self, id: str, *, path: str) -> bytes:
         """Returns a file's bytes."""
-        return self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/files", query={"path": path}, raw=True, idempotent=True)
+        return self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/files", query={"path": path}, raw=True, idempotent=True)
 
     def write(self, id: str, data: Union[bytes, str], *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
-        return FileWritten.from_dict(self._transport.request("PUT", f"/v2/ci/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, data=to_bytes(data), idempotency_key=idempotency_key))
+        return FileWritten.from_dict(self._transport.request("PUT", f"/v2/ci-runners/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, data=to_bytes(data), idempotency_key=idempotency_key))
 
     def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
         """Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
+        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     def write_process(self, id: str, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None) -> ProcessWritten:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
-        return ProcessWritten.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", body=compact({"data": data, "offset": offset, "eof": eof}), idempotency_key=idempotency_key))
+        return ProcessWritten.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", body=compact({"data": data, "offset": offset, "eof": eof}), idempotency_key=idempotency_key))
 
     def signal_process(self, id: str, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Process:
         """Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe."""
-        return Process.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", body=compact({"signal": signal}), idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", body=compact({"signal": signal}), idempotency_key=idempotency_key, idempotent=True))
 
     def resize_process(self, id: str, process: str, *, cols: int, rows: int, idempotency_key: Optional[str] = None) -> Process:
         """Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe."""
-        return Process.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/processes/{quote(process, safe='')}:resize", body=compact({"cols": cols, "rows": rows}), idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}:resize", body=compact({"cols": cols, "rows": rows}), idempotency_key=idempotency_key, idempotent=True))
 
     def list_processes(self, id: str) -> ProcessList:
-        """Lists a CI machine's processes, newest first: those running and those that ended lately."""
-        return ProcessList.from_dict(self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/processes", idempotent=True))
+        """Lists a CI runner's processes, newest first: those running and those that ended lately."""
+        return ProcessList.from_dict(self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/processes", idempotent=True))
 
     def remove(self, id: str, *, path: str, recursive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileRemoved:
         """Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false."""
-        return FileRemoved.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:remove", body=compact({"path": path, "recursive": recursive}), idempotency_key=idempotency_key))
+        return FileRemoved.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:remove", body=compact({"path": path, "recursive": recursive}), idempotency_key=idempotency_key))
 
     def stat(self, id: str, *, path: str, sha256: Optional[bool] = None) -> FileInfo:
         """Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too."""
-        return FileInfo.from_dict(self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/files/stat", query={"path": path, "sha256": sha256}, idempotent=True))
+        return FileInfo.from_dict(self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/files/stat", query={"path": path, "sha256": sha256}, idempotent=True))
 
     def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Lists a directory's entries in path order, to a depth."""
-        return FileList.from_dict(self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
+        return FileList.from_dict(self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
-    def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, exclude: Optional[str] = None) -> bytes:
-        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI machine. A paused ci is woken first."""
-        return self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
+    def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
+        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused ci is woken first."""
+        return self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
 
-    def upload_folder(self, id: str, data: Union[bytes, str], *, path: str, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    def upload_folder(self, id: str, data: Union[bytes, str], *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the ci as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused ci is woken first."""
-        return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/ci/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/ci-runners/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
 
-    def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
+    def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
         """Begins a folder's upload in parts: tar starts in the ci, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused ci is woken first."""
-        return FolderUpload.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files/archive/uploads", body=compact({"path": path, "gzip": gzip, "user": user}), idempotency_key=idempotency_key))
+        return FolderUpload.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files/archive/uploads", body=compact({"path": path, "gzip": gzip, "user": user}), idempotency_key=idempotency_key))
 
     def write_folder_upload(self, id: str, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
         """Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order."""
-        return FolderUploadReceived.from_dict(self._transport.request("PUT", f"/v2/ci/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadReceived.from_dict(self._transport.request("PUT", f"/v2/ci-runners/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
 
     def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended."""
-        return FolderUnpacked.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:commit", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:commit", idempotency_key=idempotency_key, idempotent=True))
 
     def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUploadAborted:
         """Stops a folder upload's tar; what it unpacked so far stays."""
-        return FolderUploadAborted.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:abort", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadAborted.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:abort", idempotency_key=idempotency_key, idempotent=True))
 
     def mkdir(self, id: str, *, path: str, parents: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileMade:
         """Makes a directory, and its parents unless parents is false. One there already is success, created false."""
-        return FileMade.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:mkdir", body=compact({"path": path, "parents": parents}), idempotency_key=idempotency_key, idempotent=True))
+        return FileMade.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:mkdir", body=compact({"path": path, "parents": parents}), idempotency_key=idempotency_key, idempotent=True))
 
     def rename(self, id: str, *, from_: str, to: str, overwrite: Optional[bool] = None, sha256: Optional[str] = None, size: Optional[int] = None, idempotency_key: Optional[str] = None) -> FileRenamed:
         """Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes."""
-        return FileRenamed.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:rename", body=compact({"from": from_, "to": to, "overwrite": overwrite, "sha256": sha256, "size": size}), idempotency_key=idempotency_key))
+        return FileRenamed.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:rename", body=compact({"from": from_, "to": to, "overwrite": overwrite, "sha256": sha256, "size": size}), idempotency_key=idempotency_key))
 
     def link(self, id: str, *, path: str, method: Optional[Literal["GET", "PUT", "unknown"]] = None, expires_in_seconds: Optional[int] = None, filename: Optional[str] = None, max_bytes: Optional[int] = None, wake: Optional[bool] = None, archive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileLink:
         """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
-        return FileLink.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:link", body=compact({"path": path, "method": method, "expiresInSeconds": expires_in_seconds, "filename": filename, "maxBytes": max_bytes, "wake": wake, "archive": archive}), idempotency_key=idempotency_key))
+        return FileLink.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:link", body=compact({"path": path, "method": method, "expiresInSeconds": expires_in_seconds, "filename": filename, "maxBytes": max_bytes, "wake": wake, "archive": archive}), idempotency_key=idempotency_key, idempotent=True))
 
     def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
-        """Ends every file link made for a CI machine so far; links made after work."""
-        return FileLinksRevoked.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:revokeLinks", idempotency_key=idempotency_key))
+        """Ends every file link made for a CI runner so far; links made after work."""
+        return FileLinksRevoked.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:revokeLinks", idempotency_key=idempotency_key, idempotent=True))
 
     def get_network(self, id: str) -> SandboxNetwork:
-        """Returns where a CI machine may connect out."""
-        return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/network", idempotent=True))
+        """Returns where a CI runner may connect out."""
+        return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/network", idempotent=True))
 
     def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Returns a CI machine's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
-        return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
+        """Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
+        return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
     def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
-        """Replaces where a CI machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/ci/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound}), idempotency_key=idempotency_key))
+        """Replaces where a CI runner may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
+        return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/ci-runners/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound}), idempotency_key=idempotency_key, idempotent=True))
 
     def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Forked:
-        """Copies a CI machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
-        return Forked.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
+        """Copies a CI runner as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
+        return Forked.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
     def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional["MachineStart"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps a CI machine's memory and disk as they are now, a snapshot to start ci from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return Stored.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "start": start, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
+        """Keeps a CI runner's memory and disk as they are now, a snapshot to start ci-runners from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        return Stored.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "start": start, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
-    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, secrets: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "secrets": secrets}), idempotency_key=idempotency_key))
+    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, start: Optional["MachineStart"] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
+        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
+        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "source": source, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True))
 
     def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> bytes:
-        """Returns what a CI machine's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
-        return self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, raw=True, idempotent=True)
+        """Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
+        return self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, raw=True, idempotent=True)
 
     def act(self, id: str, *, actions: List["Action"], idempotency_key: Optional[str] = None) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI machine's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
-        return Acted.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
+        return Acted.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
 
     def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a CI machine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first."""
-        return CodeRun.from_dict(self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
+        """Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first."""
+        return CodeRun.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
     def connect(self, *, repository: Optional[str] = None, idempotency_key: Optional[str] = None) -> CiConnection:
         """Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. A public repository's jobs never run."""
-        return CiConnection.from_dict(self._transport.request("POST", f"/v2/ci:connect", body=compact({"repository": repository}), idempotency_key=idempotency_key, idempotent=True))
+        return CiConnection.from_dict(self._transport.request("POST", f"/v2/ci-runners:connect", body=compact({"repository": repository}), idempotency_key=idempotency_key, idempotent=True))
 
 
-class AsyncCiMachineFiles:
-    """A cimachine's files."""
+class AsyncCiRunnerFiles:
+    """A cirunner's files."""
 
-    def __init__(self, client: "AsyncCi", id: str) -> None:
+    def __init__(self, client: "AsyncCiRunners", id: str) -> None:
         self._c = client
         self._id = id
 
@@ -865,15 +875,15 @@ class AsyncCiMachineFiles:
         """Lists a directory's entries in path order, to a depth."""
         return await self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
 
-    async def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, exclude: Optional[str] = None) -> bytes:
-        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI machine. A paused ci is woken first."""
+    async def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
+        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused ci is woken first."""
         return await self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path)
 
-    async def upload_folder(self, path: str, data: Union[bytes, str], *, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    async def upload_folder(self, path: str, data: Union[bytes, str], *, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the ci as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused ci is woken first."""
         return await self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key)
 
-    async def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
+    async def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
         """Begins a folder's upload in parts: tar starts in the ci, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused ci is woken first."""
         return await self._c.begin_folder_upload(self._id, gzip=gzip, user=user, path=path, idempotency_key=idempotency_key)
 
@@ -902,14 +912,14 @@ class AsyncCiMachineFiles:
         return await self._c.link(self._id, method=method, expires_in_seconds=expires_in_seconds, filename=filename, max_bytes=max_bytes, wake=wake, archive=archive, path=path, idempotency_key=idempotency_key)
 
     async def revoke_links(self, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
-        """Ends every file link made for a CI machine so far; links made after work."""
+        """Ends every file link made for a CI runner so far; links made after work."""
         return await self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
-class AsyncCiMachineProcesses:
-    """A cimachine's processes."""
+class AsyncCiRunnerProcesses:
+    """A cirunner's processes."""
 
-    def __init__(self, client: "AsyncCi", id: str) -> None:
+    def __init__(self, client: "AsyncCiRunners", id: str) -> None:
         self._c = client
         self._id = id
 
@@ -930,36 +940,36 @@ class AsyncCiMachineProcesses:
         return await self._c.resize_process(self._id, process, cols=cols, rows=rows, idempotency_key=idempotency_key)
 
     async def list(self) -> ProcessList:
-        """Lists a CI machine's processes, newest first: those running and those that ended lately."""
+        """Lists a CI runner's processes, newest first: those running and those that ended lately."""
         return await self._c.list_processes(self._id)
 
 
-class AsyncCiMachineNetwork:
-    """A cimachine's network."""
+class AsyncCiRunnerNetwork:
+    """A cirunner's network."""
 
-    def __init__(self, client: "AsyncCi", id: str) -> None:
+    def __init__(self, client: "AsyncCiRunners", id: str) -> None:
         self._c = client
         self._id = id
 
     async def get(self) -> SandboxNetwork:
-        """Returns where a CI machine may connect out."""
+        """Returns where a CI runner may connect out."""
         return await self._c.get_network(self._id)
 
     async def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
-        """Replaces where a CI machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
+        """Replaces where a CI runner may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
         return await self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, idempotency_key=idempotency_key)
 
 
-class AsyncCiMachine:
-    """One of ci: A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then."""
+class AsyncCiRunner:
+    """One of ciRunners: A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then."""
 
-    def __init__(self, client: "AsyncCi", info: SandboxInfo) -> None:
+    def __init__(self, client: "AsyncCiRunners", info: SandboxInfo) -> None:
         self._c = client
         #: What it was when last read.
         self.info = info
-        self.files = AsyncCiMachineFiles(client, info.id)
-        self.processes = AsyncCiMachineProcesses(client, info.id)
-        self.network = AsyncCiMachineNetwork(client, info.id)
+        self.files = AsyncCiRunnerFiles(client, info.id)
+        self.processes = AsyncCiRunnerProcesses(client, info.id)
+        self.network = AsyncCiRunnerNetwork(client, info.id)
 
     @property
     def id(self) -> str:
@@ -992,13 +1002,13 @@ class AsyncCiMachine:
         return self.info.secrets
 
     @property
-    def user(self) -> Optional[Literal["runtime", "root", "unknown"]]:
-        """Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`."""
+    def user(self) -> Optional[str]:
+        """Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return self.info.user
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted."""
+        """Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted."""
         return self.info.doors
 
     @property
@@ -1013,11 +1023,11 @@ class AsyncCiMachine:
 
     @property
     def source(self) -> Optional["RepoSource"]:
-        """The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted."""
+        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
         return self.info.source
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "mysql", "cache", "workflows", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -1057,6 +1067,11 @@ class AsyncCiMachine:
         return self.info.idle_pause_seconds
 
     @property
+    def restore_history_days(self) -> Optional[int]:
+        """Days of its disk's history kept off-site; 0 none."""
+        return self.info.restore_history_days
+
+    @property
     def max_cost(self) -> Optional[str]:
         """The most it may cost in all, in US dollars; none when it has no such cap."""
         return self.info.max_cost
@@ -1092,6 +1107,11 @@ class AsyncCiMachine:
         return self.info.ready
 
     @property
+    def refused(self) -> Optional[Dict[str, str]]:
+        """What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it."""
+        return self.info.refused
+
+    @property
     def url(self) -> Optional[str]:
         """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -1112,71 +1132,71 @@ class AsyncCiMachine:
         return self.info.v1_limit
 
     def __repr__(self) -> str:
-        return f"AsyncCiMachine({self.info!r})"
+        return f"AsyncCiRunner({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncCiMachine":
-        """Makes one and returns it, as ``Runtime().ci.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> "AsyncCiRunner":
+        """Makes one and returns it, as ``Runtime().ci_runners.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return await AsyncCi(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, volumes=volumes, run=run, name=name, labels=labels, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        return await AsyncCiRunners(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, volumes=volumes, run=run, name=name, labels=labels, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key)
 
-    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncCiMachine":
-        """Returns a CI machine."""
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncCiRunner":
+        """Returns a CI runner."""
         self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a CI machine, its memory and its disk."""
+        """Deletes a CI runner, its memory and its disk."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    async def pause(self, *, idempotency_key: Optional[str] = None) -> "AsyncCiMachine":
-        """Pauses a CI machine with its memory and disk kept. A call to it resumes it."""
+    async def pause(self, *, idempotency_key: Optional[str] = None) -> "AsyncCiRunner":
+        """Pauses a CI runner with its memory and disk kept. A call to it resumes it."""
         self.info = await self._c.pause(self.id, idempotency_key=idempotency_key)
         return self
 
-    async def resume(self, *, idempotency_key: Optional[str] = None) -> "AsyncCiMachine":
+    async def resume(self, *, idempotency_key: Optional[str] = None) -> "AsyncCiRunner":
         """Resumes a paused ci where it was, its memory and processes as they were."""
         self.info = await self._c.resume(self.id, idempotency_key=idempotency_key)
         return self
 
-    async def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Process:
+    async def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
         return await self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key)
 
     async def metrics(self, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Returns a CI machine's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
+        """Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return await self._c.metrics(self.id, range=range)
 
     async def fork(self, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Forked:
-        """Copies a CI machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
+        """Copies a CI runner as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
         return await self._c.fork(self.id, count=count, name=name, labels=labels, secrets=secrets, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
 
     async def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional["MachineStart"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps a CI machine's memory and disk as they are now, a snapshot to start ci from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps a CI runner's memory and disk as they are now, a snapshot to start ci-runners from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return await self._c.snapshot(self.id, name=name, labels=labels, image=image, start=start, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
 
-    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, secrets: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> "AsyncCiMachine":
-        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        self.info = await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, secrets=secrets, idempotency_key=idempotency_key)
+    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, start: Optional["MachineStart"] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> "AsyncCiRunner":
+        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
+        self.info = await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, source=source, restore_history_days=restore_history_days, idempotency_key=idempotency_key)
         return self
 
     async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> bytes:
-        """Returns what a CI machine's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
+        """Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
         return await self._c.screenshot(self.id, format=format, quality=quality)
 
     async def act(self, actions: List["Action"], *, idempotency_key: Optional[str] = None) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI machine's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
         return await self._c.act(self.id, actions=actions, idempotency_key=idempotency_key)
 
     async def run_code(self, code: str, *, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a CI machine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first."""
+        """Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first."""
         return await self._c.run_code(self.id, language=language, context=context, timeout_seconds=timeout_seconds, code=code, idempotency_key=idempotency_key)
 
-    async def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Process:
+    async def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`."""
         return await self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key)
 
-    async def __aenter__(self) -> "AsyncCiMachine":
+    async def __aenter__(self) -> "AsyncCiRunner":
         return self
 
     async def __aexit__(self, *exc: Any) -> None:
@@ -1184,159 +1204,159 @@ class AsyncCiMachine:
         await self.delete()
 
 
-class AsyncCi:
+class AsyncCiRunners:
     """A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then."""
 
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncCiMachine:
-        """Creates a CI machine. Asked again with the same Idempotency-Key, it returns the same ci."""
-        return AsyncCiMachine(self, SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/ci", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
+    async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncCiRunner:
+        """Creates a CI runner. Asked again with the same Idempotency-Key, it returns the same ci."""
+        return AsyncCiRunner(self, SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/ci-runners", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncCiMachine:
-        """Returns a CI machine."""
-        return AsyncCiMachine(self, SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncCiRunner:
+        """Returns a CI runner."""
+        return AsyncCiRunner(self, SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
     async def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[SandboxInfo]:
-        """Lists the project's ci, newest first."""
-        return async_page(await self._transport.request("GET", f"/v2/ci", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
+        """Lists the project's ci-runners, newest first."""
+        return async_page(await self._transport.request("GET", f"/v2/ci-runners", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a CI machine, its memory and its disk."""
-        return SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/ci/{quote(id, safe='')}", idempotency_key=idempotency_key))
+        """Deletes a CI runner, its memory and its disk."""
+        return SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/ci-runners/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Pauses a CI machine with its memory and disk kept. A call to it resumes it."""
-        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:pause", idempotency_key=idempotency_key))
+        """Pauses a CI runner with its memory and disk kept. A call to it resumes it."""
+        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True))
 
     async def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
         """Resumes a paused ci where it was, its memory and processes as they were."""
-        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:resume", idempotency_key=idempotency_key))
+        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True))
 
-    async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Process:
+    async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
-        return Process.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
+        return Process.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     async def read(self, id: str, *, path: str) -> bytes:
         """Returns a file's bytes."""
-        return await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/files", query={"path": path}, raw=True, idempotent=True)
+        return await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/files", query={"path": path}, raw=True, idempotent=True)
 
     async def write(self, id: str, data: Union[bytes, str], *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
-        return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/ci/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, data=to_bytes(data), idempotency_key=idempotency_key))
+        return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/ci-runners/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, data=to_bytes(data), idempotency_key=idempotency_key))
 
     async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
         """Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
+        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     async def write_process(self, id: str, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None) -> ProcessWritten:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
-        return ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", body=compact({"data": data, "offset": offset, "eof": eof}), idempotency_key=idempotency_key))
+        return ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", body=compact({"data": data, "offset": offset, "eof": eof}), idempotency_key=idempotency_key))
 
     async def signal_process(self, id: str, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Process:
         """Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe."""
-        return Process.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", body=compact({"signal": signal}), idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", body=compact({"signal": signal}), idempotency_key=idempotency_key, idempotent=True))
 
     async def resize_process(self, id: str, process: str, *, cols: int, rows: int, idempotency_key: Optional[str] = None) -> Process:
         """Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe."""
-        return Process.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/processes/{quote(process, safe='')}:resize", body=compact({"cols": cols, "rows": rows}), idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}:resize", body=compact({"cols": cols, "rows": rows}), idempotency_key=idempotency_key, idempotent=True))
 
     async def list_processes(self, id: str) -> ProcessList:
-        """Lists a CI machine's processes, newest first: those running and those that ended lately."""
-        return ProcessList.from_dict(await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/processes", idempotent=True))
+        """Lists a CI runner's processes, newest first: those running and those that ended lately."""
+        return ProcessList.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/processes", idempotent=True))
 
     async def remove(self, id: str, *, path: str, recursive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileRemoved:
         """Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false."""
-        return FileRemoved.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:remove", body=compact({"path": path, "recursive": recursive}), idempotency_key=idempotency_key))
+        return FileRemoved.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:remove", body=compact({"path": path, "recursive": recursive}), idempotency_key=idempotency_key))
 
     async def stat(self, id: str, *, path: str, sha256: Optional[bool] = None) -> FileInfo:
         """Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too."""
-        return FileInfo.from_dict(await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/files/stat", query={"path": path, "sha256": sha256}, idempotent=True))
+        return FileInfo.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/files/stat", query={"path": path, "sha256": sha256}, idempotent=True))
 
     async def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Lists a directory's entries in path order, to a depth."""
-        return FileList.from_dict(await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
+        return FileList.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
-    async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, exclude: Optional[str] = None) -> bytes:
-        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI machine. A paused ci is woken first."""
-        return await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
+    async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
+        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused ci is woken first."""
+        return await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
 
-    async def upload_folder(self, id: str, data: Union[bytes, str], *, path: str, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    async def upload_folder(self, id: str, data: Union[bytes, str], *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the ci as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused ci is woken first."""
-        return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/ci/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/ci-runners/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
 
-    async def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
+    async def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
         """Begins a folder's upload in parts: tar starts in the ci, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused ci is woken first."""
-        return FolderUpload.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files/archive/uploads", body=compact({"path": path, "gzip": gzip, "user": user}), idempotency_key=idempotency_key))
+        return FolderUpload.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files/archive/uploads", body=compact({"path": path, "gzip": gzip, "user": user}), idempotency_key=idempotency_key))
 
     async def write_folder_upload(self, id: str, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
         """Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order."""
-        return FolderUploadReceived.from_dict(await self._transport.request("PUT", f"/v2/ci/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadReceived.from_dict(await self._transport.request("PUT", f"/v2/ci-runners/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
 
     async def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended."""
-        return FolderUnpacked.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:commit", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:commit", idempotency_key=idempotency_key, idempotent=True))
 
     async def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUploadAborted:
         """Stops a folder upload's tar; what it unpacked so far stays."""
-        return FolderUploadAborted.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:abort", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadAborted.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:abort", idempotency_key=idempotency_key, idempotent=True))
 
     async def mkdir(self, id: str, *, path: str, parents: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileMade:
         """Makes a directory, and its parents unless parents is false. One there already is success, created false."""
-        return FileMade.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:mkdir", body=compact({"path": path, "parents": parents}), idempotency_key=idempotency_key, idempotent=True))
+        return FileMade.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:mkdir", body=compact({"path": path, "parents": parents}), idempotency_key=idempotency_key, idempotent=True))
 
     async def rename(self, id: str, *, from_: str, to: str, overwrite: Optional[bool] = None, sha256: Optional[str] = None, size: Optional[int] = None, idempotency_key: Optional[str] = None) -> FileRenamed:
         """Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes."""
-        return FileRenamed.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:rename", body=compact({"from": from_, "to": to, "overwrite": overwrite, "sha256": sha256, "size": size}), idempotency_key=idempotency_key))
+        return FileRenamed.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:rename", body=compact({"from": from_, "to": to, "overwrite": overwrite, "sha256": sha256, "size": size}), idempotency_key=idempotency_key))
 
     async def link(self, id: str, *, path: str, method: Optional[Literal["GET", "PUT", "unknown"]] = None, expires_in_seconds: Optional[int] = None, filename: Optional[str] = None, max_bytes: Optional[int] = None, wake: Optional[bool] = None, archive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileLink:
         """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
-        return FileLink.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:link", body=compact({"path": path, "method": method, "expiresInSeconds": expires_in_seconds, "filename": filename, "maxBytes": max_bytes, "wake": wake, "archive": archive}), idempotency_key=idempotency_key))
+        return FileLink.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:link", body=compact({"path": path, "method": method, "expiresInSeconds": expires_in_seconds, "filename": filename, "maxBytes": max_bytes, "wake": wake, "archive": archive}), idempotency_key=idempotency_key, idempotent=True))
 
     async def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
-        """Ends every file link made for a CI machine so far; links made after work."""
-        return FileLinksRevoked.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}/files:revokeLinks", idempotency_key=idempotency_key))
+        """Ends every file link made for a CI runner so far; links made after work."""
+        return FileLinksRevoked.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}/files:revokeLinks", idempotency_key=idempotency_key, idempotent=True))
 
     async def get_network(self, id: str) -> SandboxNetwork:
-        """Returns where a CI machine may connect out."""
-        return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/network", idempotent=True))
+        """Returns where a CI runner may connect out."""
+        return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/network", idempotent=True))
 
     async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Returns a CI machine's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
-        return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
+        """Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
+        return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
     async def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
-        """Replaces where a CI machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/ci/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound}), idempotency_key=idempotency_key))
+        """Replaces where a CI runner may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
+        return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/ci-runners/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound}), idempotency_key=idempotency_key, idempotent=True))
 
     async def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Forked:
-        """Copies a CI machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
-        return Forked.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
+        """Copies a CI runner as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
+        return Forked.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
     async def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional["MachineStart"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps a CI machine's memory and disk as they are now, a snapshot to start ci from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return Stored.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "start": start, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
+        """Keeps a CI runner's memory and disk as they are now, a snapshot to start ci-runners from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        return Stored.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "start": start, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
-    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[Literal["runtime", "root", "unknown"]] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, secrets: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "secrets": secrets}), idempotency_key=idempotency_key))
+    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, start: Optional["MachineStart"] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
+        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
+        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "source": source, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True))
 
     async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> bytes:
-        """Returns what a CI machine's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
-        return await self._transport.request("GET", f"/v2/ci/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, raw=True, idempotent=True)
+        """Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
+        return await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, raw=True, idempotent=True)
 
     async def act(self, id: str, *, actions: List["Action"], idempotency_key: Optional[str] = None) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI machine's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
-        return Acted.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first."""
+        return Acted.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
 
     async def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a CI machine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first."""
-        return CodeRun.from_dict(await self._transport.request("POST", f"/v2/ci/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
+        """Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first."""
+        return CodeRun.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
     async def connect(self, *, repository: Optional[str] = None, idempotency_key: Optional[str] = None) -> CiConnection:
         """Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. A public repository's jobs never run."""
-        return CiConnection.from_dict(await self._transport.request("POST", f"/v2/ci:connect", body=compact({"repository": repository}), idempotency_key=idempotency_key, idempotent=True))
+        return CiConnection.from_dict(await self._transport.request("POST", f"/v2/ci-runners:connect", body=compact({"repository": repository}), idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["CiConnect", "CiNextStep", "CiPush", "CiPullRequest", "CiCheck", "CiRunsOn", "CiUsage", "CiConnection", "Ci", "CiMachine", "CiMachineFiles", "CiMachineProcesses", "CiMachineNetwork", "AsyncCi", "AsyncCiMachine", "AsyncCiMachineFiles", "AsyncCiMachineProcesses", "AsyncCiMachineNetwork"]
+__all__ = ["CiConnect", "CiNextStep", "CiPush", "CiPullRequest", "CiCheck", "CiRunsOn", "CiUsage", "CiConnection", "CiRunners", "CiRunner", "CiRunnerFiles", "CiRunnerProcesses", "CiRunnerNetwork", "AsyncCiRunners", "AsyncCiRunner", "AsyncCiRunnerFiles", "AsyncCiRunnerProcesses", "AsyncCiRunnerNetwork"]

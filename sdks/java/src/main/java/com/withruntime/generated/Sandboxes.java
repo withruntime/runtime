@@ -20,11 +20,14 @@ public final class Sandboxes {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
     public Object cmd;
 
-    /** The directory it runs in; the user's home when omitted. */
+    /** The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it. */
     public String cwd;
 
     /** Environment variables to add. */
     public Map<String, String> env;
+
+    /** Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`. */
+    public String user;
 
     /** A port it listens on once ready: a create answers once something listens there. At least 1. At most 65535. */
     public Long readyPort;
@@ -50,6 +53,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public MachineStart user(String v) {
+      this.user = v;
+      return this;
+    }
+
     public MachineStart readyPort(Long v) {
       this.readyPort = v;
       return this;
@@ -71,6 +79,7 @@ public final class Sandboxes {
       o.cmd = m.get("cmd");
       o.cwd = KitJson.asString(m.get("cwd"));
       o.env = KitJson.asStringMap(m.get("env"));
+      o.user = KitJson.asString(m.get("user"));
       o.readyPort = KitJson.asLong(m.get("readyPort"));
       o.readyCommand = KitJson.asString(m.get("readyCommand"));
       o.readyTimeoutSeconds = KitJson.asLong(m.get("readyTimeoutSeconds"));
@@ -82,6 +91,7 @@ public final class Sandboxes {
       if (cmd != null) m.put("cmd", cmd);
       if (cwd != null) m.put("cwd", cwd);
       if (env != null) m.put("env", env);
+      if (user != null) m.put("user", user);
       if (readyPort != null) m.put("readyPort", readyPort);
       if (readyCommand != null) m.put("readyCommand", readyCommand);
       if (readyTimeoutSeconds != null) m.put("readyTimeoutSeconds", readyTimeoutSeconds);
@@ -89,16 +99,40 @@ public final class Sandboxes {
     }
   }
 
-  /** A TCP door: a port in the machine reached from the internet. */
+  /** A door: a port in the machine reached from the internet. */
   public static final class Door {
     /** The port in the machine. At least 1. At most 65535. */
     public Long port;
+
+    /** What it carries. `postgres`: a Postgres server, at `&lt;name&gt;.&lt;domain&gt;:5432`, for a client that sends the door's name in its TLS hello (SNI): libpq 14 or later with `sslmode=require` or stricter, or Postgres 17's `sslnegotiation=direct`. Runtime ends TLS with its own certificate, and the server in the machine sees plain TCP. `tls`: a server reached over TLS by name, such as Redis or Valkey, at `&lt;name&gt;.&lt;domain&gt;:6379`, its TLS ended the same way; its client sends the name (redis-cli with `--tls --sni &lt;name&gt;.&lt;domain&gt;`). `ssh`: an SSH server, at a port of its own; a connection reaches it once it sends SSH's opening (`SSH-2.0-`). `raw`: any TCP, at a port of its own, carried as it is: any connection its `allow` admits reaches it, and resumes it when paused. `raw` when omitted. */
+    public String protocol;
+
+    /** A `postgres` or `tls` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `&lt;name&gt;.&lt;domain&gt;`. The machine's ID when omitted. At least 1 character. At most 63 characters. */
+    public String name;
+
+    /** The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches the machine or resumes it. Anyone when omitted or []. At most 64 items. */
+    public List<String> allow;
 
     /** Where the internet reaches it, `host:port`, answered once it is open. */
     public String address;
 
     public Door port(Long v) {
       this.port = v;
+      return this;
+    }
+
+    public Door protocol(String v) {
+      this.protocol = v;
+      return this;
+    }
+
+    public Door name(String v) {
+      this.name = v;
+      return this;
+    }
+
+    public Door allow(List<String> v) {
+      this.allow = v;
       return this;
     }
 
@@ -111,6 +145,9 @@ public final class Sandboxes {
       Map<String, Object> m = KitJson.object(raw);
       Door o = new Door();
       o.port = KitJson.asLong(m.get("port"));
+      o.protocol = KitJson.asString(m.get("protocol"));
+      o.name = KitJson.asString(m.get("name"));
+      o.allow = KitJson.asStringList(m.get("allow"));
       o.address = KitJson.asString(m.get("address"));
       return o;
     }
@@ -118,6 +155,9 @@ public final class Sandboxes {
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
       if (port != null) m.put("port", port);
+      if (protocol != null) m.put("protocol", protocol);
+      if (name != null) m.put("name", name);
+      if (allow != null) m.put("allow", allow);
       if (address != null) m.put("address", address);
       return m;
     }
@@ -165,8 +205,11 @@ public final class Sandboxes {
     /** The branch whose pushes it follows; the repository's default branch when omitted. */
     public String branch;
 
-    /** The folder its image is built from, relative to the repository's root; the root when omitted. */
+    /** The folder it is built from, relative to the repository's root; the root when omitted. */
     public String path;
+
+    /** When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted. */
+    public String deployOn;
 
     public RepoSource repository(String v) {
       this.repository = v;
@@ -183,12 +226,18 @@ public final class Sandboxes {
       return this;
     }
 
+    public RepoSource deployOn(String v) {
+      this.deployOn = v;
+      return this;
+    }
+
     static RepoSource of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       RepoSource o = new RepoSource();
       o.repository = KitJson.asString(m.get("repository"));
       o.branch = KitJson.asString(m.get("branch"));
       o.path = KitJson.asString(m.get("path"));
+      o.deployOn = KitJson.asString(m.get("deployOn"));
       return o;
     }
 
@@ -197,6 +246,7 @@ public final class Sandboxes {
       if (repository != null) m.put("repository", repository);
       if (branch != null) m.put("branch", branch);
       if (path != null) m.put("path", path);
+      if (deployOn != null) m.put("deployOn", deployOn);
       return m;
     }
   }
@@ -240,7 +290,7 @@ public final class Sandboxes {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
     public Object cmd;
 
-    /** The directory it runs in; the user's home when omitted. */
+    /** The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it. */
     public String cwd;
 
     /** Environment variables to add. */
@@ -340,13 +390,13 @@ public final class Sandboxes {
     /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items. */
     public List<String> secrets;
 
-    /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `&lt;kind&gt;.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `&lt;kind&gt;.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
+    /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `&lt;kind&gt;.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `&lt;kind&gt;.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
     public MachineStart start;
 
-    /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
+    /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted. At most 8 items. */
+    /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
@@ -355,7 +405,7 @@ public final class Sandboxes {
     /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
     public Long copies;
 
-    /** The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted. */
+    /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
 
     public SandboxSettings vcpu(Long v) {
@@ -464,13 +514,13 @@ public final class Sandboxes {
     /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items. */
     public List<String> secrets;
 
-    /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `&lt;kind&gt;.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `&lt;kind&gt;.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
+    /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `&lt;kind&gt;.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `&lt;kind&gt;.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
     public MachineStart start;
 
-    /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
+    /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted. At most 8 items. */
+    /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
@@ -479,7 +529,7 @@ public final class Sandboxes {
     /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
     public Long copies;
 
-    /** The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted. */
+    /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
 
     /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
@@ -521,11 +571,14 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+    /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
     public Boolean deleteProtection;
+
+    /** Days of its disk's history kept off-site; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
+    public Long restoreHistoryDays;
 
     public SandboxCreate vcpu(Long v) {
       this.vcpu = v;
@@ -657,6 +710,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate restoreHistoryDays(Long v) {
+      this.restoreHistoryDays = v;
+      return this;
+    }
+
     static SandboxCreate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       SandboxCreate o = new SandboxCreate();
@@ -686,6 +744,7 @@ public final class Sandboxes {
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
       return o;
     }
 
@@ -717,6 +776,7 @@ public final class Sandboxes {
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (files != null) m.put("files", files);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
       return m;
     }
   }
@@ -726,8 +786,14 @@ public final class Sandboxes {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
     public Object cmd;
 
-    /** The directory it runs in; the user's home when omitted. */
+    /** The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it. */
     public String cwd;
+
+    /** Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`. */
+    public String user;
+
+    /** A port it listens on once ready: a create answers once something listens there. At least 1. At most 65535. */
+    public Long readyPort;
 
     /** Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for a machine made before 3 Dec 2026. */
     public String from;
@@ -751,6 +817,16 @@ public final class Sandboxes {
 
     public MachineStartState cwd(String v) {
       this.cwd = v;
+      return this;
+    }
+
+    public MachineStartState user(String v) {
+      this.user = v;
+      return this;
+    }
+
+    public MachineStartState readyPort(Long v) {
+      this.readyPort = v;
       return this;
     }
 
@@ -784,6 +860,8 @@ public final class Sandboxes {
       MachineStartState o = new MachineStartState();
       o.cmd = m.get("cmd");
       o.cwd = KitJson.asString(m.get("cwd"));
+      o.user = KitJson.asString(m.get("user"));
+      o.readyPort = KitJson.asLong(m.get("readyPort"));
       o.from = KitJson.asString(m.get("from"));
       o.state = KitJson.asString(m.get("state"));
       o.ends = KitJson.asLong(m.get("ends"));
@@ -796,6 +874,8 @@ public final class Sandboxes {
       Map<String, Object> m = new LinkedHashMap<>();
       if (cmd != null) m.put("cmd", cmd);
       if (cwd != null) m.put("cwd", cwd);
+      if (user != null) m.put("user", user);
+      if (readyPort != null) m.put("readyPort", readyPort);
       if (from != null) m.put("from", from);
       if (state != null) m.put("state", state);
       if (ends != null) m.put("ends", ends);
@@ -890,10 +970,10 @@ public final class Sandboxes {
     /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items. */
     public List<String> secrets;
 
-    /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
+    /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its TCP doors, at most 8: each a port in it reached from the internet at the door's own address, any protocol over TCP (a database, a game server, SSH). None when omitted. At most 8 items. */
+    /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
@@ -902,7 +982,7 @@ public final class Sandboxes {
     /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
     public Long copies;
 
-    /** The repository it is built from: each push to its branch builds the repository's image and moves it onto the new one, its URL unchanged; each pull request runs as a fork of it with a URL of its own until the pull request closes. Built from nothing when omitted. */
+    /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
 
     /** Its ID. */
@@ -932,6 +1012,9 @@ public final class Sandboxes {
     /** Seconds with nothing happening before it pauses; 0 never. Default: 300. */
     public Long idlePauseSeconds;
 
+    /** Days of its disk's history kept off-site; 0 none. Default: 0. */
+    public Long restoreHistoryDays;
+
     /** The most it may cost in all, in US dollars; none when it has no such cap. */
     public String maxCost;
 
@@ -952,6 +1035,9 @@ public final class Sandboxes {
 
     /** A create's answer alone, for a start with a ready check: how its wait went. */
     public MachineReady ready;
+
+    /** What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it. */
+    public Map<String, String> refused;
 
     /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
     public String url;
@@ -1060,6 +1146,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox restoreHistoryDays(Long v) {
+      this.restoreHistoryDays = v;
+      return this;
+    }
+
     public Sandbox maxCost(String v) {
       this.maxCost = v;
       return this;
@@ -1092,6 +1183,11 @@ public final class Sandboxes {
 
     public Sandbox ready(MachineReady v) {
       this.ready = v;
+      return this;
+    }
+
+    public Sandbox refused(Map<String, String> v) {
+      this.refused = v;
       return this;
     }
 
@@ -1137,6 +1233,7 @@ public final class Sandboxes {
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       o.revision = KitJson.asLong(m.get("revision"));
       o.idlePauseSeconds = KitJson.asLong(m.get("idlePauseSeconds"));
+      o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.exitCode = KitJson.asLong(m.get("exitCode"));
@@ -1144,6 +1241,7 @@ public final class Sandboxes {
       o.pausedAt = KitJson.asString(m.get("pausedAt"));
       o.start = (m.get("start") == null ? null : MachineStartState.of(m.get("start")));
       o.ready = (m.get("ready") == null ? null : MachineReady.of(m.get("ready")));
+      o.refused = KitJson.asStringMap(m.get("refused"));
       o.url = KitJson.asString(m.get("url"));
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
@@ -1172,6 +1270,7 @@ public final class Sandboxes {
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       if (revision != null) m.put("revision", revision);
       if (idlePauseSeconds != null) m.put("idlePauseSeconds", idlePauseSeconds);
+      if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
       if (maxCost != null) m.put("maxCost", maxCost);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (exitCode != null) m.put("exitCode", exitCode);
@@ -1179,6 +1278,7 @@ public final class Sandboxes {
       if (pausedAt != null) m.put("pausedAt", pausedAt);
       if (start != null) m.put("start", start.toMap());
       if (ready != null) m.put("ready", ready.toMap());
+      if (refused != null) m.put("refused", refused);
       if (url != null) m.put("url", url);
       if (deleteAt != null) m.put("deleteAt", deleteAt);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
@@ -1253,7 +1353,7 @@ public final class Sandboxes {
     /** Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end. */
     public Terminal pty;
 
-    /** Who it runs as: `runtime` (uid 1000, with passwordless sudo) or `root`; the machine's `user` when omitted. */
+    /** Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); the machine's `user` when omitted. */
     public String user;
 
     public ExecRequest cmd(Object v) {
@@ -2343,7 +2443,7 @@ public final class Sandboxes {
     /** The archive is gzip-compressed (`.tar.gz`). Default: false. */
     public Boolean gzip;
 
-    /** Who unpacks it: `runtime` or `root`; the machine's `user` when omitted. */
+    /** Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); the machine's `user` when omitted. */
     public String user;
 
     public FolderUploadBegin path(String v) {
@@ -3755,7 +3855,7 @@ public final class Sandboxes {
     /** Its disk in GB (1 GB is 1,024 MiB), grown while it runs, its file system with it; a disk only grows. At least 1. */
     public Double diskGB;
 
-    /** Who its commands run as from now when a call names no `user`: `runtime` or `root`. Running ones keep theirs. */
+    /** Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Running ones keep theirs. */
     public String user;
 
     /** Environment variables to set, each over its own value, the others kept: the update answers once a running one holds the change (a paused one is given it at its wake), so each process, command and terminal it starts after the answer has them; processes already running keep the environment they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered. */
@@ -3773,14 +3873,26 @@ public final class Sandboxes {
     /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or 409 `start_failed` when it does not within 60 seconds. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+    /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
     public Boolean deleteProtection;
 
+    /** Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then. */
+    public MachineStart start;
+
     /** The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items. */
     public List<String> secrets;
+
+    /** Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items. */
+    public List<Door> doors;
+
+    /** The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds. */
+    public RepoSource source;
+
+    /** Days of its disk's history kept off-site from now, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
+    public Long restoreHistoryDays;
 
     public MachineUpdate name(String v) {
       this.name = v;
@@ -3852,8 +3964,28 @@ public final class Sandboxes {
       return this;
     }
 
+    public MachineUpdate start(MachineStart v) {
+      this.start = v;
+      return this;
+    }
+
     public MachineUpdate secrets(List<String> v) {
       this.secrets = v;
+      return this;
+    }
+
+    public MachineUpdate doors(List<Door> v) {
+      this.doors = v;
+      return this;
+    }
+
+    public MachineUpdate source(RepoSource v) {
+      this.source = v;
+      return this;
+    }
+
+    public MachineUpdate restoreHistoryDays(Long v) {
+      this.restoreHistoryDays = v;
       return this;
     }
 
@@ -3874,7 +4006,11 @@ public final class Sandboxes {
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.start = (m.get("start") == null ? null : MachineStart.of(m.get("start")));
       o.secrets = KitJson.asStringList(m.get("secrets"));
+      o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
+      o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
+      o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
       return o;
     }
 
@@ -3894,7 +4030,11 @@ public final class Sandboxes {
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (files != null) m.put("files", files);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (start != null) m.put("start", start.toMap());
       if (secrets != null) m.put("secrets", secrets);
+      if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
+      if (source != null) m.put("source", source.toMap());
+      if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
       return m;
     }
   }
@@ -4746,7 +4886,7 @@ public final class Sandboxes {
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime` or `root`; the sandbox's `user` when omitted. */
+    /** Who packs it: `runtime`, `root`, or any user its image holds; the sandbox's `user` when omitted. */
     public String user;
 
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
@@ -4787,7 +4927,7 @@ public final class Sandboxes {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
-    /** Who unpacks it: `runtime` or `root`; the sandbox's `user` when omitted. */
+    /** Who unpacks it: `runtime`, `root`, or any user its image holds; the sandbox's `user` when omitted. */
     public String user;
 
     public SandboxUploadFolderQuery path(String v) {
@@ -4885,17 +5025,17 @@ public final class Sandboxes {
 
   /** Deletes a sandbox, its memory and its disk. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("DELETE", "/v2/sandboxes/" + Transport.path(id), null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("DELETE", "/v2/sandboxes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
   /** Pauses a sandbox with its memory and disk kept. A call to it resumes it. */
   public Sandbox pause(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":pause", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Resumes a paused sandbox where it was, its memory and processes as they were. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":resume", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused sandbox is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
@@ -4995,12 +5135,12 @@ public final class Sandboxes {
 
   /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its sandbox. A paused sandbox is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
-    return FileLink.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FileLink.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Ends every file link made for a sandbox so far; links made after work. */
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
-    return FileLinksRevoked.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(false, null), opts));
+    return FileLinksRevoked.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Returns where a sandbox may connect out. */
@@ -5015,7 +5155,7 @@ public final class Sandboxes {
 
   /** Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   public SandboxNetwork setNetwork(String id, NetworkRules input, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("PUT", "/v2/sandboxes/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return SandboxNetwork.of(t.request("PUT", "/v2/sandboxes/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
@@ -5028,9 +5168,9 @@ public final class Sandboxes {
     return Stored.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Returns what a sandbox's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused sandbox is resumed first. */

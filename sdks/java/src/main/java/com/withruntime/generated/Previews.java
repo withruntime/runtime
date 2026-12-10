@@ -293,7 +293,7 @@ public final class Previews {
 
   /** Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
   public Preview create(String id, PreviewCreate input, Transport.RequestOptions opts) {
-    return Preview.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/previews", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Preview.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/previews", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Lists a machine's previews, lowest port first. */
@@ -308,17 +308,17 @@ public final class Previews {
 
   /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
   public Preview sign(String name, PreviewSignQuery query, Transport.RequestOptions opts) {
-    return Preview.of(t.request("POST", "/v2/previews/" + Transport.path(name) + ":sign", query == null ? null : query.query(), null, new Transport.Call(false, null), opts));
+    return Preview.of(t.request("POST", "/v2/previews/" + Transport.path(name) + ":sign", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Refuses every token signed for a preview so far, and returns a new one. */
   public Preview rotate(String name, Transport.RequestOptions opts) {
-    return Preview.of(t.request("POST", "/v2/previews/" + Transport.path(name) + ":rotate", null, null, new Transport.Call(false, null), opts));
+    return Preview.of(t.request("POST", "/v2/previews/" + Transport.path(name) + ":rotate", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Stops sharing a port. */
   public Preview delete(String name, Transport.RequestOptions opts) {
-    return Preview.of(t.request("DELETE", "/v2/previews/" + Transport.path(name), null, null, new Transport.Call(false, null), opts));
+    return Preview.of(t.request("DELETE", "/v2/previews/" + Transport.path(name), null, null, new Transport.Call(true, null), opts));
   }
 
 }

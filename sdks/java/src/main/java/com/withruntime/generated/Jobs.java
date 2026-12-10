@@ -9,7 +9,7 @@ import java.util.Map;
 import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.VolumeMount;
 
-/** A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
+/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
 public final class Jobs {
   private final Transport t;
 
@@ -155,7 +155,7 @@ public final class Jobs {
     /** The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
 
-    /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
+    /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
     public String user;
 
     /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
@@ -279,7 +279,7 @@ public final class Jobs {
     /** The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
 
-    /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
+    /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
     public String user;
 
     /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
@@ -487,7 +487,7 @@ public final class Jobs {
     /** The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
 
-    /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
+    /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
     public String user;
 
     /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */

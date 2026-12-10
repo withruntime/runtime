@@ -142,8 +142,8 @@ export type CronJobDownloadFolderQuery = {
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime` or `root`; the job's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who packs it: `runtime`, `root`, or any user its image holds; the job's `user` when omitted. */
+  user?: string;
   /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
   exclude?: string;
 };
@@ -152,8 +152,8 @@ export type CronJobDownloadFolderQuery = {
 export type CronJobUploadFolderQuery = {
   /** The folder, absolute, such as `/workspace/app`: made with its parents. */
   path: string;
-  /** Who unpacks it: `runtime` or `root`; the job's `user` when omitted. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who unpacks it: `runtime`, `root`, or any user its image holds; the job's `user` when omitted. */
+  user?: string;
 };
 
 /** What writeFolderUpload takes in its query. */
@@ -200,17 +200,17 @@ export class CronJobs {
 
   /** Deletes a cron job, its memory and its disk. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("DELETE", `/v2/cron-jobs/${encodeURIComponent(id)}`, { options });
+    return this.transport.request<SandboxInfo>("DELETE", `/v2/cron-jobs/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
   /** Pauses a cron job with its memory and disk kept. A call to it resumes it. */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:pause`, { options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
   /** Resumes a paused job where it was, its memory and processes as they were. */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:resume`, { options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused job is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
@@ -310,12 +310,12 @@ export class CronJobs {
 
   /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its job. A paused job is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
-    return this.transport.request<FileLink>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}/files:link`, { body: input, options });
+    return this.transport.request<FileLink>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}/files:link`, { body: input, options, idempotent: true });
   }
 
   /** Ends every file link made for a cron job so far; links made after work. */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
-    return this.transport.request<FileLinksRevoked>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}/files:revokeLinks`, { options });
+    return this.transport.request<FileLinksRevoked>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
   }
 
   /** Returns where a cron job may connect out. */
@@ -330,7 +330,7 @@ export class CronJobs {
 
   /** Replaces where a cron job may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   setNetwork(id: string, input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
-    return this.transport.request<SandboxNetwork>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/network`, { body: input, options });
+    return this.transport.request<SandboxNetwork>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/network`, { body: input, options, idempotent: true });
   }
 
   /** Copies a cron job as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
@@ -343,9 +343,9 @@ export class CronJobs {
     return this.transport.request<Stored>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdate = {}, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:update`, { body: input, options });
+    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
   /** Returns what a cron job's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused job is resumed first. */

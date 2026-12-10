@@ -6,7 +6,7 @@ import { Paginated } from "./runtime.js";
 import type { OutputChunk } from "./sandboxes.js";
 
 /** One run of a job: a machine made at one of its times, deleted when its command ended. */
-export interface JobRun {
+export interface JobRunInfo {
   /** Its ID. */
   id: string;
   /** Always `job.run`. */
@@ -71,7 +71,90 @@ export type JobRunOutputQuery = {
   maxBytes?: number;
 };
 
-/** One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
+/** One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
+export class JobRun {
+  readonly #c: JobRuns;
+  /** What it was when last read. */
+  info: JobRunInfo;
+
+  constructor(client: JobRuns, info: JobRunInfo) {
+    this.#c = client;
+    this.info = info;
+  }
+
+  /** Its id. */
+  get id(): string {
+    return this.info.id;
+  }
+
+  /** Always `job.run`. */
+  get object(): "job.run" | (string & {}) {
+    return this.info.object;
+  }
+
+  /** Its job's ID. */
+  get job(): string {
+    return this.info.job;
+  }
+
+  /** Its machine's state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
+  get state(): "starting" | "running" | "paused" | "deleted" | "error" | (string & {}) {
+    return this.info.state;
+  }
+
+  /** The time it is for: its schedule's, or when it was asked for. */
+  get at(): string {
+    return this.info.at;
+  }
+
+  /** Its attempt at that time, from 1. */
+  get attempt(): number {
+    return this.info.attempt;
+  }
+
+  /** Someone asked for it (`run`), rather than its schedule. */
+  get manual(): boolean {
+    return this.info.manual;
+  }
+
+  /** When it was made. */
+  get createdAt(): string {
+    return this.info.createdAt;
+  }
+
+  /** When its command ended. */
+  get endedAt(): string | undefined {
+    return this.info.endedAt;
+  }
+
+  /** Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end. */
+  get exitCode(): number | undefined {
+    return this.info.exitCode;
+  }
+
+  /** It ended with exit code 0. */
+  get succeeded(): boolean {
+    return this.info.succeeded;
+  }
+
+  /** How many bytes its command wrote, stdout and stderr together. */
+  get outputBytes(): number | undefined {
+    return this.info.outputBytes;
+  }
+
+  /** Returns a run. */
+  async refresh(query: JobRunGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
+    this.info = (await this.#c.get(this.id, query, options)).info;
+    return this;
+  }
+
+  /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  output(query: JobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
+    return this.#c.output(this.id, query, options);
+  }
+}
+
+/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 export class JobRuns {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -79,13 +162,13 @@ export class JobRuns {
   }
 
   /** Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept. */
-  list(query: JobRunListQuery & RequestOptions, options?: RequestOptions): Paginated<JobRun> {
-    return new Paginated<JobRun>((cursor) => this.transport.request<Page<JobRun>>("GET", `/v2/job-runs`, { query: { ...query, cursor }, options, idempotent: true }));
+  list(query: JobRunListQuery & RequestOptions, options?: RequestOptions): Paginated<JobRunInfo> {
+    return new Paginated<JobRunInfo>((cursor) => this.transport.request<Page<JobRunInfo>>("GET", `/v2/job-runs`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
   /** Returns a run. */
-  get(id: string, query: JobRunGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRun> {
-    return this.transport.request<JobRun>("GET", `/v2/job-runs/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true });
+  async get(id: string, query: JobRunGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRun> {
+    return new JobRun(this, await this.transport.request<JobRunInfo>("GET", `/v2/job-runs/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
   /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */

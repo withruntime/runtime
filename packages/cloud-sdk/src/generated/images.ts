@@ -361,7 +361,7 @@ export class Images {
 
   /** Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("DELETE", `/v2/images/${encodeURIComponent(id)}`, { options });
+    return this.transport.request<Stored>("DELETE", `/v2/images/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
   /** Builds an image from an OCI image or a Dockerfile on a machine of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */

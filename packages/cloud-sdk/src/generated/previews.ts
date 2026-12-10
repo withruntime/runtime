@@ -182,7 +182,7 @@ export class Previews {
 
   /** Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
   async create(id: string, input: PreviewCreate, options?: RequestOptions): Promise<Preview> {
-    return new Preview(this, await this.transport.request<PreviewInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/previews`, { body: input, options }));
+    return new Preview(this, await this.transport.request<PreviewInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/previews`, { body: input, options, idempotent: true }));
   }
 
   /** Lists a machine's previews, lowest port first. */
@@ -197,16 +197,16 @@ export class Previews {
 
   /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
   sign(name: string, query: PreviewSignQuery & RequestOptions = {}, options?: RequestOptions): Promise<PreviewInfo> {
-    return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:sign`, { query: { ...query }, options });
+    return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:sign`, { query: { ...query }, options, idempotent: true });
   }
 
   /** Refuses every token signed for a preview so far, and returns a new one. */
   rotate(name: string, options?: RequestOptions): Promise<PreviewInfo> {
-    return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:rotate`, { options });
+    return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:rotate`, { options, idempotent: true });
   }
 
   /** Stops sharing a port. */
   delete(name: string, options?: RequestOptions): Promise<PreviewInfo> {
-    return this.transport.request<PreviewInfo>("DELETE", `/v2/previews/${encodeURIComponent(name)}`, { options });
+    return this.transport.request<PreviewInfo>("DELETE", `/v2/previews/${encodeURIComponent(name)}`, { options, idempotent: true });
   }
 }

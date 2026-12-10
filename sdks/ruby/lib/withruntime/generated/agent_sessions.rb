@@ -31,17 +31,17 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def delete(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("DELETE", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key))
+      SandboxInfo.from(@transport.request("DELETE", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def pause(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key))
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def resume(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key))
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -56,7 +56,7 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def write(id, path:, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
-      FileWritten.from(@transport.request("PUT", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, idempotency_key: idempotency_key))
+      FileWritten.from(@transport.request("PUT", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
@@ -66,7 +66,7 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def write_process(id, process, idempotency_key: nil)
-      ProcessWritten.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", idempotency_key: idempotency_key))
+      ProcessWritten.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -86,7 +86,7 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def remove(id, idempotency_key: nil)
-      FileRemoved.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:remove", idempotency_key: idempotency_key))
+      FileRemoved.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:remove", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
@@ -111,7 +111,7 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def begin_folder_upload(id, idempotency_key: nil)
-      FolderUpload.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/archive/uploads", idempotency_key: idempotency_key))
+      FolderUpload.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/archive/uploads", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -136,17 +136,17 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def rename(id, idempotency_key: nil)
-      FileRenamed.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:rename", idempotency_key: idempotency_key))
+      FileRenamed.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:rename", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def link(id, idempotency_key: nil)
-      FileLink.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:link", idempotency_key: idempotency_key))
+      FileLink.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:link", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def revoke_links(id, idempotency_key: nil)
-      FileLinksRevoked.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:revokeLinks", idempotency_key: idempotency_key))
+      FileLinksRevoked.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:revokeLinks", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
@@ -161,7 +161,7 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def set_network(id, idempotency_key: nil)
-      SandboxNetwork.from(@transport.request("PUT", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/network", idempotency_key: idempotency_key))
+      SandboxNetwork.from(@transport.request("PUT", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/network", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -176,7 +176,7 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def update(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:update", idempotency_key: idempotency_key))
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:update", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
@@ -186,12 +186,12 @@ module Withruntime
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def act(id, idempotency_key: nil)
-      Acted.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:act", idempotency_key: idempotency_key))
+      Acted.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:act", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def run_code(id, idempotency_key: nil)
-      CodeRun.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:runCode", idempotency_key: idempotency_key))
+      CodeRun.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:runCode", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

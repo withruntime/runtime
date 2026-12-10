@@ -328,7 +328,7 @@ public final class AgentSessions {
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime` or `root`; the agent.session's `user` when omitted. */
+    /** Who packs it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted. */
     public String user;
 
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
@@ -369,7 +369,7 @@ public final class AgentSessions {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
-    /** Who unpacks it: `runtime` or `root`; the agent.session's `user` when omitted. */
+    /** Who unpacks it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted. */
     public String user;
 
     public AgentSessionUploadFolderQuery path(String v) {
@@ -467,17 +467,17 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("DELETE", "/v2/agent-sessions/" + Transport.path(id), null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("DELETE", "/v2/agent-sessions/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public Sandbox pause(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":pause", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":resume", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
@@ -492,7 +492,7 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public FileWritten write(String id, AgentSessionWriteQuery query, Transport.RequestOptions opts) {
-    return FileWritten.of(t.request("PUT", "/v2/agent-sessions/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(false, null), opts));
+    return FileWritten.of(t.request("PUT", "/v2/agent-sessions/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
@@ -502,7 +502,7 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public ProcessWritten writeProcess(String id, String process, Transport.RequestOptions opts) {
-    return ProcessWritten.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, null, new Transport.Call(false, null), opts));
+    return ProcessWritten.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
@@ -522,7 +522,7 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public FileRemoved remove(String id, Transport.RequestOptions opts) {
-    return FileRemoved.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files:remove", null, null, new Transport.Call(false, null), opts));
+    return FileRemoved.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files:remove", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
@@ -547,7 +547,7 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public FolderUpload beginFolderUpload(String id, Transport.RequestOptions opts) {
-    return FolderUpload.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files/archive/uploads", null, null, new Transport.Call(false, null), opts));
+    return FolderUpload.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files/archive/uploads", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
@@ -572,17 +572,17 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public FileRenamed rename(String id, Transport.RequestOptions opts) {
-    return FileRenamed.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files:rename", null, null, new Transport.Call(false, null), opts));
+    return FileRenamed.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files:rename", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public FileLink link(String id, Transport.RequestOptions opts) {
-    return FileLink.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files:link", null, null, new Transport.Call(false, null), opts));
+    return FileLink.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files:link", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
-    return FileLinksRevoked.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(false, null), opts));
+    return FileLinksRevoked.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
@@ -597,7 +597,7 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public SandboxNetwork setNetwork(String id, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("PUT", "/v2/agent-sessions/" + Transport.path(id) + "/network", null, null, new Transport.Call(false, null), opts));
+    return SandboxNetwork.of(t.request("PUT", "/v2/agent-sessions/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
@@ -612,7 +612,7 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public Sandbox update(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":update", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":update", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */
@@ -622,12 +622,12 @@ public final class AgentSessions {
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public Acted act(String id, Transport.RequestOptions opts) {
-    return Acted.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":act", null, null, new Transport.Call(false, null), opts));
+    return Acted.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":act", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public CodeRun runCode(String id, Transport.RequestOptions opts) {
-    return CodeRun.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(false, null), opts));
+    return CodeRun.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), opts));
   }
 
 }

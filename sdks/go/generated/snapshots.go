@@ -115,7 +115,7 @@ func (c *Snapshots) Get(ctx context.Context, id string, q SnapshotGetQuery, opts
 // Delete Deletes a snapshot, its memory and its disk.
 func (c *Snapshots) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
-	if err := c.t.Do(ctx, "DELETE", "/v2/snapshots/"+url.PathEscape(id), nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "DELETE", "/v2/snapshots/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

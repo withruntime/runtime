@@ -50,8 +50,8 @@ export interface JobSettings {
   diskGB?: number;
   /** The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
   image?: string;
-  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
-  user?: "runtime" | "root" | (string & {});
+  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
+  user?: string;
   /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
   volumes?: VolumeMount[];
   /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does. */
@@ -120,7 +120,7 @@ export type JobListQuery = {
   limit?: number;
 };
 
-/** One of jobs: A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
+/** One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
 export class Job {
   readonly #c: Jobs;
   /** What it was when last read. */
@@ -171,8 +171,8 @@ export class Job {
     return this.info.image;
   }
 
-  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`. */
-  get user(): "runtime" | "root" | (string & {}) | undefined {
+  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
+  get user(): string | undefined {
     return this.info.user;
   }
 
@@ -277,7 +277,7 @@ export class Job {
   }
 }
 
-/** A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
+/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
 export class Jobs {
   readonly transport: Transport;
   constructor(transport: Transport) {

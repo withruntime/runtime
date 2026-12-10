@@ -259,7 +259,7 @@ class Volumes:
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted."""
-        return Stored.from_dict(self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key))
+        return Stored.from_dict(self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
@@ -424,7 +424,7 @@ class AsyncVolumes:
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted."""
-        return Stored.from_dict(await self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key))
+        return Stored.from_dict(await self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""

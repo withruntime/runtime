@@ -54,7 +54,7 @@ type JobSettings struct {
 	DiskGb *float64 `json:"diskGB,omitempty"`
 	// Image The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
 	Image *string `json:"image,omitempty"`
-	// User Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
+	// User Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
 	User *string `json:"user,omitempty"`
 	// Volumes Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitempty"`
@@ -153,7 +153,7 @@ func (q JobListQuery) values() url.Values {
 	return v
 }
 
-// Jobs A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
+// Jobs Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
 type Jobs struct {
 	t *Transport
 }
@@ -238,7 +238,7 @@ func (c *Jobs) Run(ctx context.Context, id string, opts *RequestOptions) (*JobIn
 	return out, nil
 }
 
-// Job is one of jobs: A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
+// Job is one of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
 type Job struct {
 	c *Jobs
 	// Info is what it was when last read.

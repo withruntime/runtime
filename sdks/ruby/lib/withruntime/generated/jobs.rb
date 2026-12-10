@@ -81,7 +81,7 @@ module Withruntime
   # - +memory_gb+: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
   # - +disk_gb+: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
+  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
   JobSettings = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, keyword_init: true) do
@@ -129,7 +129,7 @@ module Withruntime
   # - +memory_gb+: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
   # - +disk_gb+: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
+  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
   # - +name+: Its name, unique in its project.
@@ -213,7 +213,7 @@ module Withruntime
   # - +memory_gb+: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
   # - +disk_gb+: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
+  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
   # - +id+: Its ID.
@@ -282,7 +282,7 @@ module Withruntime
     end
   end
 
-  # One of jobs: A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
+  # One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
   class Job
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -332,7 +332,7 @@ module Withruntime
       @info.image
     end
 
-    # Who its command runs as: `runtime` (uid 1000, with passwordless sudo) or `root`. Its image's when omitted, else `runtime`.
+    # Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
     def user
       @info.user
     end
@@ -432,7 +432,7 @@ module Withruntime
     end
   end
 
-  # A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
+  # Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
   class Jobs
     attr_reader :transport
 

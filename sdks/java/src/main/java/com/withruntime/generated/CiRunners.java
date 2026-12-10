@@ -68,10 +68,10 @@ import com.withruntime.generated.Sandboxes.CodeError;
 import com.withruntime.generated.Sandboxes.CodeRun;
 
 /** A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. */
-public final class Ci {
+public final class CiRunners {
   private final Transport t;
 
-  public Ci(Transport t) {
+  public CiRunners(Transport t) {
     this.t = t;
   }
 
@@ -548,19 +548,19 @@ public final class Ci {
   }
 
   /** What get takes in its query. */
-  public static final class CiGetQuery {
+  public static final class CiRunnerGetQuery {
     /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */
     public String ifState;
 
-    public CiGetQuery wait(Double v) {
+    public CiRunnerGetQuery wait(Double v) {
       this.wait = v;
       return this;
     }
 
-    public CiGetQuery ifState(String v) {
+    public CiRunnerGetQuery ifState(String v) {
       this.ifState = v;
       return this;
     }
@@ -574,7 +574,7 @@ public final class Ci {
   }
 
   /** What list takes in its query. */
-  public static final class CiListQuery {
+  public static final class CiRunnerListQuery {
     /** Only those in these states, comma-separated. */
     public String state;
 
@@ -590,27 +590,27 @@ public final class Ci {
     /** The most items the page holds. At least 1. At most 200. Default: 50. */
     public Long limit;
 
-    public CiListQuery state(String v) {
+    public CiRunnerListQuery state(String v) {
       this.state = v;
       return this;
     }
 
-    public CiListQuery name(String v) {
+    public CiRunnerListQuery name(String v) {
       this.name = v;
       return this;
     }
 
-    public CiListQuery label(List<String> v) {
+    public CiRunnerListQuery label(List<String> v) {
       this.label = v;
       return this;
     }
 
-    public CiListQuery cursor(String v) {
+    public CiRunnerListQuery cursor(String v) {
       this.cursor = v;
       return this;
     }
 
-    public CiListQuery limit(Long v) {
+    public CiRunnerListQuery limit(Long v) {
       this.limit = v;
       return this;
     }
@@ -627,11 +627,11 @@ public final class Ci {
   }
 
   /** What read takes in its query. */
-  public static final class CiReadQuery {
+  public static final class CiRunnerReadQuery {
     /** The file's path in the machine. */
     public String path;
 
-    public CiReadQuery path(String v) {
+    public CiRunnerReadQuery path(String v) {
       this.path = v;
       return this;
     }
@@ -644,7 +644,7 @@ public final class Ci {
   }
 
   /** What write takes in its query. */
-  public static final class CiWriteQuery {
+  public static final class CiRunnerWriteQuery {
     /** The file's path in the machine. */
     public String path;
 
@@ -657,22 +657,22 @@ public final class Ci {
     /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset. */
     public String sha256;
 
-    public CiWriteQuery path(String v) {
+    public CiRunnerWriteQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CiWriteQuery mode(String v) {
+    public CiRunnerWriteQuery mode(String v) {
       this.mode = v;
       return this;
     }
 
-    public CiWriteQuery offset(Long v) {
+    public CiRunnerWriteQuery offset(Long v) {
       this.offset = v;
       return this;
     }
 
-    public CiWriteQuery sha256(String v) {
+    public CiRunnerWriteQuery sha256(String v) {
       this.sha256 = v;
       return this;
     }
@@ -688,7 +688,7 @@ public final class Ci {
   }
 
   /** What processOutput takes in its query. */
-  public static final class CiProcessOutputQuery {
+  public static final class CiRunnerProcessOutputQuery {
     /** Output after this byte. At least 0. Default: 0. */
     public Long cursor;
 
@@ -701,22 +701,22 @@ public final class Ci {
     /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. */
     public Boolean follow;
 
-    public CiProcessOutputQuery cursor(Long v) {
+    public CiRunnerProcessOutputQuery cursor(Long v) {
       this.cursor = v;
       return this;
     }
 
-    public CiProcessOutputQuery waitSeconds(Double v) {
+    public CiRunnerProcessOutputQuery waitSeconds(Double v) {
       this.waitSeconds = v;
       return this;
     }
 
-    public CiProcessOutputQuery maxBytes(Long v) {
+    public CiRunnerProcessOutputQuery maxBytes(Long v) {
       this.maxBytes = v;
       return this;
     }
 
-    public CiProcessOutputQuery follow(Boolean v) {
+    public CiRunnerProcessOutputQuery follow(Boolean v) {
       this.follow = v;
       return this;
     }
@@ -732,19 +732,19 @@ public final class Ci {
   }
 
   /** What stat takes in its query. */
-  public static final class CiStatQuery {
+  public static final class CiRunnerStatQuery {
     /** The file's path in the machine. */
     public String path;
 
     /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
     public Boolean sha256;
 
-    public CiStatQuery path(String v) {
+    public CiRunnerStatQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CiStatQuery sha256(Boolean v) {
+    public CiRunnerStatQuery sha256(Boolean v) {
       this.sha256 = v;
       return this;
     }
@@ -758,7 +758,7 @@ public final class Ci {
   }
 
   /** What listFiles takes in its query. */
-  public static final class CiListFilesQuery {
+  public static final class CiRunnerListFilesQuery {
     /** The directory. Default: "/workspace". */
     public String path;
 
@@ -774,27 +774,27 @@ public final class Ci {
     /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
     public String glob;
 
-    public CiListFilesQuery path(String v) {
+    public CiRunnerListFilesQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CiListFilesQuery depth(Long v) {
+    public CiRunnerListFilesQuery depth(Long v) {
       this.depth = v;
       return this;
     }
 
-    public CiListFilesQuery limit(Long v) {
+    public CiRunnerListFilesQuery limit(Long v) {
       this.limit = v;
       return this;
     }
 
-    public CiListFilesQuery hidden(Boolean v) {
+    public CiRunnerListFilesQuery hidden(Boolean v) {
       this.hidden = v;
       return this;
     }
 
-    public CiListFilesQuery glob(String v) {
+    public CiRunnerListFilesQuery glob(String v) {
       this.glob = v;
       return this;
     }
@@ -811,35 +811,35 @@ public final class Ci {
   }
 
   /** What downloadFolder takes in its query. */
-  public static final class CiDownloadFolderQuery {
+  public static final class CiRunnerDownloadFolderQuery {
     /** The folder, absolute, such as `/workspace/app`. */
     public String path;
 
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime` or `root`; the ci's `user` when omitted. */
+    /** Who packs it: `runtime`, `root`, or any user its image holds; the ci's `user` when omitted. */
     public String user;
 
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
     public String exclude;
 
-    public CiDownloadFolderQuery path(String v) {
+    public CiRunnerDownloadFolderQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CiDownloadFolderQuery gzip(Boolean v) {
+    public CiRunnerDownloadFolderQuery gzip(Boolean v) {
       this.gzip = v;
       return this;
     }
 
-    public CiDownloadFolderQuery user(String v) {
+    public CiRunnerDownloadFolderQuery user(String v) {
       this.user = v;
       return this;
     }
 
-    public CiDownloadFolderQuery exclude(String v) {
+    public CiRunnerDownloadFolderQuery exclude(String v) {
       this.exclude = v;
       return this;
     }
@@ -855,19 +855,19 @@ public final class Ci {
   }
 
   /** What uploadFolder takes in its query. */
-  public static final class CiUploadFolderQuery {
+  public static final class CiRunnerUploadFolderQuery {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
-    /** Who unpacks it: `runtime` or `root`; the ci's `user` when omitted. */
+    /** Who unpacks it: `runtime`, `root`, or any user its image holds; the ci's `user` when omitted. */
     public String user;
 
-    public CiUploadFolderQuery path(String v) {
+    public CiRunnerUploadFolderQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CiUploadFolderQuery user(String v) {
+    public CiRunnerUploadFolderQuery user(String v) {
       this.user = v;
       return this;
     }
@@ -881,11 +881,11 @@ public final class Ci {
   }
 
   /** What writeFolderUpload takes in its query. */
-  public static final class CiWriteFolderUploadQuery {
+  public static final class CiRunnerWriteFolderUploadQuery {
     /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
     public Long offset;
 
-    public CiWriteFolderUploadQuery offset(Long v) {
+    public CiRunnerWriteFolderUploadQuery offset(Long v) {
       this.offset = v;
       return this;
     }
@@ -898,11 +898,11 @@ public final class Ci {
   }
 
   /** What metrics takes in its query. */
-  public static final class CiMetricsQuery {
+  public static final class CiRunnerMetricsQuery {
     /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
     public String range;
 
-    public CiMetricsQuery range(String v) {
+    public CiRunnerMetricsQuery range(String v) {
       this.range = v;
       return this;
     }
@@ -915,19 +915,19 @@ public final class Ci {
   }
 
   /** What screenshot takes in its query. */
-  public static final class CiScreenshotQuery {
+  public static final class CiRunnerScreenshotQuery {
     /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
     public String format;
 
     /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
     public Long quality;
 
-    public CiScreenshotQuery format(String v) {
+    public CiRunnerScreenshotQuery format(String v) {
       this.format = v;
       return this;
     }
 
-    public CiScreenshotQuery quality(Long v) {
+    public CiRunnerScreenshotQuery quality(Long v) {
       this.quality = v;
       return this;
     }
@@ -940,189 +940,189 @@ public final class Ci {
     }
   }
 
-  /** Creates a CI machine. Asked again with the same Idempotency-Key, it returns the same ci. */
+  /** Creates a CI runner. Asked again with the same Idempotency-Key, it returns the same ci. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/ci", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/ci-runners", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns a CI machine. */
-  public Sandbox get(String id, CiGetQuery query, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("GET", "/v2/ci/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  /** Returns a CI runner. */
+  public Sandbox get(String id, CiRunnerGetQuery query, Transport.RequestOptions opts) {
+    return Sandbox.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Lists the project's ci, newest first. */
-  public Page<Sandbox> list(CiListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/ci", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
+  /** Lists the project's ci-runners, newest first. */
+  public Page<Sandbox> list(CiRunnerListQuery query, Transport.RequestOptions opts) {
+    return Page.of(t.request("GET", "/v2/ci-runners", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a CI machine, its memory and its disk. */
+  /** Deletes a CI runner, its memory and its disk. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("DELETE", "/v2/ci/" + Transport.path(id), null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("DELETE", "/v2/ci-runners/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Pauses a CI machine with its memory and disk kept. A call to it resumes it. */
+  /** Pauses a CI runner with its memory and disk kept. A call to it resumes it. */
   public Sandbox pause(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":pause", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Resumes a paused ci where it was, its memory and processes as they were. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":resume", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
+    return Process.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
   }
 
   /** Returns a file's bytes. */
-  public byte[] read(String id, CiReadQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/ci/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  public byte[] read(String id, CiRunnerReadQuery query, Transport.RequestOptions opts) {
+    return t.requestBytes("GET", "/v2/ci-runners/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
-  public FileWritten write(String id, byte[] data, CiWriteQuery query, Transport.RequestOptions opts) {
-    return FileWritten.of(t.requestData("PUT", "/v2/ci/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(false, null), opts));
+  public FileWritten write(String id, byte[] data, CiRunnerWriteQuery query, Transport.RequestOptions opts) {
+    return FileWritten.of(t.requestData("PUT", "/v2/ci-runners/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(false, null), opts));
   }
 
   /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
-  public ProcessOutput processOutput(String id, String process, CiProcessOutputQuery query, Transport.RequestOptions opts) {
-    return ProcessOutput.of(t.request("GET", "/v2/ci/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public ProcessOutput processOutput(String id, String process, CiRunnerProcessOutputQuery query, Transport.RequestOptions opts) {
+    return ProcessOutput.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
   public ProcessWritten writeProcess(String id, String process, ProcessInput input, Transport.RequestOptions opts) {
-    return ProcessWritten.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return ProcessWritten.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
   public Process signalProcess(String id, String process, ProcessSignal input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Process.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
   public Process resizeProcess(String id, String process, Terminal input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":resize", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Process.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":resize", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists a CI machine's processes, newest first: those running and those that ended lately. */
+  /** Lists a CI runner's processes, newest first: those running and those that ended lately. */
   public ProcessList listProcesses(String id, Transport.RequestOptions opts) {
-    return ProcessList.of(t.request("GET", "/v2/ci/" + Transport.path(id) + "/processes", null, null, new Transport.Call(true, null), opts));
+    return ProcessList.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/processes", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
   public FileRemoved remove(String id, FileRemove input, Transport.RequestOptions opts) {
-    return FileRemoved.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files:remove", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FileRemoved.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files:remove", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
-  public FileInfo stat(String id, CiStatQuery query, Transport.RequestOptions opts) {
-    return FileInfo.of(t.request("GET", "/v2/ci/" + Transport.path(id) + "/files/stat", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public FileInfo stat(String id, CiRunnerStatQuery query, Transport.RequestOptions opts) {
+    return FileInfo.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/files/stat", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Lists a directory's entries in path order, to a depth. */
-  public FileList listFiles(String id, CiListFilesQuery query, Transport.RequestOptions opts) {
-    return FileList.of(t.request("GET", "/v2/ci/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public FileList listFiles(String id, CiRunnerListFilesQuery query, Transport.RequestOptions opts) {
+    return FileList.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI machine. A paused ci is woken first. */
-  public byte[] downloadFolder(String id, CiDownloadFolderQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/ci/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused ci is woken first. */
+  public byte[] downloadFolder(String id, CiRunnerDownloadFolderQuery query, Transport.RequestOptions opts) {
+    return t.requestBytes("GET", "/v2/ci-runners/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
   /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the ci as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused ci is woken first. */
-  public FolderUnpacked uploadFolder(String id, byte[] data, CiUploadFolderQuery query, Transport.RequestOptions opts) {
-    return FolderUnpacked.of(t.requestData("PUT", "/v2/ci/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
+  public FolderUnpacked uploadFolder(String id, byte[] data, CiRunnerUploadFolderQuery query, Transport.RequestOptions opts) {
+    return FolderUnpacked.of(t.requestData("PUT", "/v2/ci-runners/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
   /** Begins a folder's upload in parts: tar starts in the ci, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused ci is woken first. */
   public FolderUpload beginFolderUpload(String id, FolderUploadBegin input, Transport.RequestOptions opts) {
-    return FolderUpload.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FolderUpload.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
-  public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, CiWriteFolderUploadQuery query, Transport.RequestOptions opts) {
-    return FolderUploadReceived.of(t.requestData("PUT", "/v2/ci/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
+  public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, CiRunnerWriteFolderUploadQuery query, Transport.RequestOptions opts) {
+    return FolderUploadReceived.of(t.requestData("PUT", "/v2/ci-runners/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
   /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
-    return FolderUnpacked.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
+    return FolderUnpacked.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Stops a folder upload's tar; what it unpacked so far stays. */
   public FolderUploadAborted abortFolderUpload(String id, String upload, Transport.RequestOptions opts) {
-    return FolderUploadAborted.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":abort", null, null, new Transport.Call(true, null), opts));
+    return FolderUploadAborted.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":abort", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
   public FileMade mkdir(String id, FileMkdir input, Transport.RequestOptions opts) {
-    return FileMade.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files:mkdir", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return FileMade.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files:mkdir", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes. */
   public FileRenamed rename(String id, FileRename input, Transport.RequestOptions opts) {
-    return FileRenamed.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FileRenamed.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
-    return FileLink.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FileLink.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Ends every file link made for a CI machine so far; links made after work. */
+  /** Ends every file link made for a CI runner so far; links made after work. */
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
-    return FileLinksRevoked.of(t.request("POST", "/v2/ci/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(false, null), opts));
+    return FileLinksRevoked.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns where a CI machine may connect out. */
+  /** Returns where a CI runner may connect out. */
   public SandboxNetwork getNetwork(String id, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("GET", "/v2/ci/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
+    return SandboxNetwork.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a CI machine's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
-  public SandboxMetrics metrics(String id, CiMetricsQuery query, Transport.RequestOptions opts) {
-    return SandboxMetrics.of(t.request("GET", "/v2/ci/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  /** Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  public SandboxMetrics metrics(String id, CiRunnerMetricsQuery query, Transport.RequestOptions opts) {
+    return SandboxMetrics.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Replaces where a CI machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
+  /** Replaces where a CI runner may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   public SandboxNetwork setNetwork(String id, NetworkRules input, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("PUT", "/v2/ci/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return SandboxNetwork.of(t.request("PUT", "/v2/ci-runners/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Copies a CI machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Copies a CI runner as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   public Forked fork(String id, ForkRequest input, Transport.RequestOptions opts) {
-    return Forked.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Forked.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Keeps a CI machine's memory and disk as they are now, a snapshot to start ci from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a CI runner's memory and disk as they are now, a snapshot to start ci-runners from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   public Stored snapshot(String id, SnapshotRequest input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Stored.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns what a CI machine's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first. */
-  public byte[] screenshot(String id, CiScreenshotQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/ci/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  /** Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first. */
+  public byte[] screenshot(String id, CiRunnerScreenshotQuery query, Transport.RequestOptions opts) {
+    return t.requestBytes("GET", "/v2/ci-runners/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI machine's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first. */
   public Acted act(String id, ActRequest input, Transport.RequestOptions opts) {
-    return Acted.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Acted.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Runs a cell of Python in a CI machine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first. */
+  /** Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
-    return CodeRun.of(t.request("POST", "/v2/ci/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return CodeRun.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. A public repository's jobs never run. */
   public CiConnection connect(CiConnect input, Transport.RequestOptions opts) {
-    return CiConnection.of(t.request("POST", "/v2/ci:connect", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return CiConnection.of(t.request("POST", "/v2/ci-runners:connect", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
 }

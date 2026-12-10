@@ -346,7 +346,7 @@ public final class Builds {
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime` or `root`; the build's `user` when omitted. */
+    /** Who packs it: `runtime`, `root`, or any user its image holds; the build's `user` when omitted. */
     public String user;
 
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
@@ -387,7 +387,7 @@ public final class Builds {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
-    /** Who unpacks it: `runtime` or `root`; the build's `user` when omitted. */
+    /** Who unpacks it: `runtime`, `root`, or any user its image holds; the build's `user` when omitted. */
     public String user;
 
     public BuildUploadFolderQuery path(String v) {
@@ -485,17 +485,17 @@ public final class Builds {
 
   /** Deletes a build, its memory and its disk. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("DELETE", "/v2/builds/" + Transport.path(id), null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("DELETE", "/v2/builds/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
   /** Pauses a build with its memory and disk kept. A call to it resumes it. */
   public Sandbox pause(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":pause", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Resumes a paused build where it was, its memory and processes as they were. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":resume", null, null, new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused build is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
@@ -595,12 +595,12 @@ public final class Builds {
 
   /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its build. A paused build is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
-    return FileLink.of(t.request("POST", "/v2/builds/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FileLink.of(t.request("POST", "/v2/builds/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Ends every file link made for a build so far; links made after work. */
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
-    return FileLinksRevoked.of(t.request("POST", "/v2/builds/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(false, null), opts));
+    return FileLinksRevoked.of(t.request("POST", "/v2/builds/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Returns where a build may connect out. */
@@ -615,7 +615,7 @@ public final class Builds {
 
   /** Replaces where a build may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   public SandboxNetwork setNetwork(String id, NetworkRules input, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("PUT", "/v2/builds/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return SandboxNetwork.of(t.request("PUT", "/v2/builds/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Copies a build as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
@@ -628,9 +628,9 @@ public final class Builds {
     return Stored.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment or sizes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Returns what a build's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused build is resumed first. */

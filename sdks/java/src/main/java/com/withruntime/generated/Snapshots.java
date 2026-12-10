@@ -160,7 +160,7 @@ public final class Snapshots {
 
   /** Deletes a snapshot, its memory and its disk. */
   public Stored delete(String id, Transport.RequestOptions opts) {
-    return Stored.of(t.request("DELETE", "/v2/snapshots/" + Transport.path(id), null, null, new Transport.Call(false, null), opts));
+    return Stored.of(t.request("DELETE", "/v2/snapshots/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
   /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is. */

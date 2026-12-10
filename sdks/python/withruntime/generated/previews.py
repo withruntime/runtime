@@ -222,7 +222,7 @@ class Previews:
 
     def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> Preview:
         """Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
-        return Preview(self, PreviewInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key)))
+        return Preview(self, PreviewInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[PreviewInfo]:
         """Lists a machine's previews, lowest port first."""
@@ -234,15 +234,15 @@ class Previews:
 
     def sign(self, name: str, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> PreviewInfo:
         """Returns a private preview with a new token; tokens signed before keep their own expiry."""
-        return PreviewInfo.from_dict(self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:sign", query={"ttlSeconds": ttl_seconds}, idempotency_key=idempotency_key))
+        return PreviewInfo.from_dict(self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:sign", query={"ttlSeconds": ttl_seconds}, idempotency_key=idempotency_key, idempotent=True))
 
     def rotate(self, name: str, *, idempotency_key: Optional[str] = None) -> PreviewInfo:
         """Refuses every token signed for a preview so far, and returns a new one."""
-        return PreviewInfo.from_dict(self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:rotate", idempotency_key=idempotency_key))
+        return PreviewInfo.from_dict(self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:rotate", idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, name: str, *, idempotency_key: Optional[str] = None) -> PreviewInfo:
         """Stops sharing a port."""
-        return PreviewInfo.from_dict(self._transport.request("DELETE", f"/v2/previews/{quote(name, safe='')}", idempotency_key=idempotency_key))
+        return PreviewInfo.from_dict(self._transport.request("DELETE", f"/v2/previews/{quote(name, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
 class AsyncPreview:
@@ -356,7 +356,7 @@ class AsyncPreviews:
 
     async def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncPreview:
         """Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
-        return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key)))
+        return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key, idempotent=True)))
 
     async def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[PreviewInfo]:
         """Lists a machine's previews, lowest port first."""
@@ -368,15 +368,15 @@ class AsyncPreviews:
 
     async def sign(self, name: str, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> PreviewInfo:
         """Returns a private preview with a new token; tokens signed before keep their own expiry."""
-        return PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:sign", query={"ttlSeconds": ttl_seconds}, idempotency_key=idempotency_key))
+        return PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:sign", query={"ttlSeconds": ttl_seconds}, idempotency_key=idempotency_key, idempotent=True))
 
     async def rotate(self, name: str, *, idempotency_key: Optional[str] = None) -> PreviewInfo:
         """Refuses every token signed for a preview so far, and returns a new one."""
-        return PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:rotate", idempotency_key=idempotency_key))
+        return PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:rotate", idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, name: str, *, idempotency_key: Optional[str] = None) -> PreviewInfo:
         """Stops sharing a port."""
-        return PreviewInfo.from_dict(await self._transport.request("DELETE", f"/v2/previews/{quote(name, safe='')}", idempotency_key=idempotency_key))
+        return PreviewInfo.from_dict(await self._transport.request("DELETE", f"/v2/previews/{quote(name, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
 __all__ = ["PreviewCreate", "PreviewInfo", "Previews", "Preview", "AsyncPreviews", "AsyncPreview"]

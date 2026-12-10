@@ -181,7 +181,7 @@ export class Snapshots {
 
   /** Deletes a snapshot, its memory and its disk. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("DELETE", `/v2/snapshots/${encodeURIComponent(id)}`, { options });
+    return this.transport.request<Stored>("DELETE", `/v2/snapshots/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
   /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is. */

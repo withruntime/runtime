@@ -299,7 +299,7 @@ func (c *Images) Put(ctx context.Context, digest string, data []byte, opts *Requ
 // Delete Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App.
 func (c *Images) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
-	if err := c.t.Do(ctx, "DELETE", "/v2/images/"+url.PathEscape(id), nil, nil, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "DELETE", "/v2/images/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

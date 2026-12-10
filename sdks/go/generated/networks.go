@@ -24,7 +24,7 @@ type NetworkSettings struct {
 	Members []string `json:"members,omitempty"`
 }
 
-// Network A private network: its members reach each other at `<id>.sandbox.internal`, over TCP.
+// Network A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP.
 type Network struct {
 	NetworkSettings
 	// ID Its ID.
@@ -73,7 +73,7 @@ type Networks struct {
 	t *Transport
 }
 
-// Create Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal`, over TCP, from its own address for life. Asked again with the same Idempotency-Key, it returns the same network.
+// Create Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.
 func (c *Networks) Create(ctx context.Context, in NetworkCreate, opts *RequestOptions) (*Network, error) {
 	out := new(Network)
 	if err := c.t.Do(ctx, "POST", "/v2/networks", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -82,7 +82,7 @@ func (c *Networks) Create(ctx context.Context, in NetworkCreate, opts *RequestOp
 	return out, nil
 }
 
-// List Lists the org's private networks, by name.
+// List Lists the org's private networks the key reaches every member of, by name.
 func (c *Networks) List(ctx context.Context, q NetworkListQuery, opts *RequestOptions) (*Page[Network], error) {
 	out := new(Page[Network])
 	if err := c.t.Do(ctx, "GET", "/v2/networks", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -102,7 +102,7 @@ func (c *Networks) ListAll(ctx context.Context, q NetworkListQuery, opts *Reques
 // Update Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection.
 func (c *Networks) Update(ctx context.Context, id string, in NetworkUpdate, opts *RequestOptions) (*Network, error) {
 	out := new(Network)
-	if err := c.t.Do(ctx, "POST", "/v2/networks/"+url.PathEscape(id)+":update", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/networks/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
