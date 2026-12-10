@@ -201,7 +201,7 @@ public final class Sandboxes {
     }
   }
 
-  /** A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted. */
+  /** A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not. */
   public static final class VolumeMount {
     /** The volume, by name or ID, in the machine's project. */
     public String volume;

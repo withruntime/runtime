@@ -52,7 +52,7 @@ type RepoSource struct {
 	Path *string `json:"path,omitempty"`
 }
 
-// VolumeMount A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted.
+// VolumeMount A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not.
 type VolumeMount struct {
 	// Volume The volume, by name or ID, in the machine's project.
 	Volume string `json:"volume"`

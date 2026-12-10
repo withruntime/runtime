@@ -105,7 +105,7 @@ module Withruntime
     end
   end
 
-  # A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted.
+  # A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not.
   # - +volume+: The volume, by name or ID, in the machine's project.
   # - +path+: Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`.
   VolumeMount = Struct.new(:volume, :path, keyword_init: true) do

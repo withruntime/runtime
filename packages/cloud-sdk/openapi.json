@@ -79928,7 +79928,7 @@
       },
       "VolumeMount": {
         "type": "object",
-        "description": "A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted.",
+        "description": "A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not.",
         "properties": {
           "volume": {
             "type": "string",
