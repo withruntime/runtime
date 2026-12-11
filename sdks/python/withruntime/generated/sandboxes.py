@@ -66,8 +66,8 @@ class Door:
 
     #: The port in the machine. At least 1. At most 65535.
     port: int
-    #: What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14 or later with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni <name>.<domain>`); `kafka` and `mongodb`, a Kafka broker and a MongoDB server, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka` or `mongodb` door is at `<name>.<domain>` on its engine's port (5432, 6379, 9092, 27017), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
-    protocol: Optional[Literal["postgres", "tls", "kafka", "mongodb", "mysql", "ssh", "raw", "unknown"]] = None
+    #: What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14 or later with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni <name>.<domain>`); `kafka` and `mongodb`, a Kafka broker and a MongoDB server, the same way; `opensearch` and `clickhouse`, an OpenSearch or a ClickHouse server over HTTPS, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch`, `clickhouse` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door is at `<name>.<domain>` on its engine's port (5432, 6379, 9092, 27017, 9200, 8443), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
+    protocol: Optional[Literal["postgres", "tls", "kafka", "mongodb", "opensearch", "clickhouse", "mysql", "ssh", "raw", "unknown"]] = None
     #: A `postgres`, `tls`, `kafka` or `mongodb` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters.
     name: Optional[str] = None
     #: The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches the machine or resumes it. Anyone when omitted or []. At most 64 items.
@@ -79,7 +79,7 @@ class Door:
     def from_dict(cls, d: Dict[str, Any]) -> "Door":
         return cls(
             port=d["port"],
-            protocol=open_enum(d["protocol"], ("postgres", "tls", "kafka", "mongodb", "mysql", "ssh", "raw",)) if d.get("protocol") is not None else None,
+            protocol=open_enum(d["protocol"], ("postgres", "tls", "kafka", "mongodb", "opensearch", "clickhouse", "mysql", "ssh", "raw",)) if d.get("protocol") is not None else None,
             name=d.get("name"),
             allow=d["allow"] if d.get("allow") is not None else None,
             address=d.get("address"),

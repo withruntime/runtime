@@ -95,11 +95,12 @@ class Ctx:
         # Set once this replay has stopped (Lost, Park): a workflow that catches either keeps no step after it.
         self.stopped = None
 
-    def keep(self, k, res, fail=False):
+    def keep(self, k, res, fail, name, kind):
         """Step `k`'s result, or with `fail` its error, kept: what was kept, {"result", "failed"}."""
         if self.stopped:
             raise self.stopped
-        kept = self.wf.q("select wf.step(%s, %s, %s, %s, %s, %s)", self.id, self.who, k, json.dumps(res), LEASE, fail, keep=True)[0][0]
+        kept = self.wf.q("select wf.step(%s, %s, %s, %s, %s, %s, %s, %s)", self.id, self.who, k, json.dumps(res), LEASE, fail,
+                           name, kind, keep=True)[0][0]
         if kept is None:
             self.stopped = Lost()
             raise self.stopped
@@ -110,6 +111,9 @@ class Ctx:
         raises (a FatalError is not tried again); its last error kept and raised into the workflow, and raised again by
         every replay, never run again."""
         k, self.k = self.k, self.k + 1
+        # Named by its function, as the code names it; a lambda's is none.
+        name = getattr(fn, "__name__", None)
+        name = None if name == "<lambda>" else name
         if str(k) in self.kept:
             return self.kept[str(k)]
         if str(k) in self.failed:
@@ -128,11 +132,11 @@ class Ctx:
                 if attempt < retries and not isinstance(e, FatalError):
                     time.sleep(delay * 2 ** attempt)
                     continue
-                kept = self.keep(k, described(e), True)
+                kept = self.keep(k, described(e), True, name, "run")
                 if kept["failed"]:
                     raise
                 return kept["result"]
-        kept = self.keep(k, res)
+        kept = self.keep(k, res, False, name, "run")
         if kept["failed"]:
             raise failure(kept["result"])
         return kept["result"]
@@ -141,7 +145,7 @@ class Ctx:
         k, self.k = self.k, self.k + 1
         wake = self.kept.get(str(k))
         if wake is None:
-            wake = self.keep(k, time.time() + secs)["result"]
+            wake = self.keep(k, time.time() + secs, False, None, "sleep")["result"]
         left = wake - time.time()
         if left > 5:
             self.wf.q("select wf.park(%s, %s, to_timestamp(%s))", self.id, self.who, wake, keep=True)
@@ -158,7 +162,7 @@ class Ctx:
         if str(d) in self.kept:
             until = self.kept[str(d)]
         else:
-            until = self.keep(d, None if timeout is None else time.time() + timeout)["result"]
+            until = self.keep(d, None if timeout is None else time.time() + timeout, False, name, "deadline")["result"]
         got = self.kept.get(str(k))
         if got is None:
             if self.stopped:

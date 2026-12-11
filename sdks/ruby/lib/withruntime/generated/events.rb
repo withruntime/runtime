@@ -11,7 +11,7 @@ module Withruntime
   # - +type+: What happened (`sandbox.created`, `sandbox.paused`), a webhook's `runtime-event-type`.
   # - +resource_id+: The ID of the resource it happened to.
   # - +state+: The resource's state after it, when it says one.
-  # - +reason+: Why, when it says why: a stop's, a failure's, a pause Runtime made (a machine that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), why its start is not started again (`start_given_up`), or the release a failed one is started once more on (`retried`) and, once it runs, runs again on (`repaired`).
+  # - +reason+: Why, when it says why: a stop's, a failure's, a pause Runtime made (a machine that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`).
   # - +exit_code+: The exit code of a run or a start that ended.
   # - +paused_at+: When the resource's pause began (or its run ended), on an event of it paused or stopped.
   # - +created_at+: When it happened.

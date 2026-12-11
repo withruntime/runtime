@@ -5,9 +5,9 @@
    each `step.run`'s result is kept in the customer's workflows machine (its engine, workflows.sql, installed by the
    first connect) before the run goes on, so a run replayed after any crash skips every step already kept. A step runs
    at least once, and again only when its worker died between running it and keeping it. The same engine and rules as
-   the Python client (workflows.py), so workers of both share one database. Node.js 22+ and Bun, no dependency: its
-   own Postgres connection (`node:net`), each call bounded, so a cut link fails a call in seconds and the call is tried
-   again, never hung on TCP's minutes of retrying.
+   the Python, Go, Ruby and Java clients, so workers of each share one database. Node.js 22+ and Bun, on pg, Postgres's
+   own Node driver (`npm install pg`; the SDK does not bring it), each call bounded, so a cut link fails a call in
+   seconds and the call is tried again, never hung on TCP's minutes of retrying.
 
      const wf = new Workflows("my-workflows");             // the machine's name, or a postgresql:// URL
      const order = wf.workflow("order", async (step, id: string) => {
@@ -20,10 +20,8 @@
      await order.schedule("nightly", "0 3 * * *", { args: ["all"], timezone: "America/Denver" }); // a run each night
      await order.result("order-42");                         // its result, waited for
      await wf.serve();                                       // a worker: every run due of its workflows, 64 at once */
-import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
-import { connect as tcp, type Socket } from "node:net";
+import { randomBytes } from "node:crypto";
 import { hostname } from "node:os";
-import { connect as tlsConnect } from "node:tls";
 
 /** How long a run's claim lasts unrenewed: a worker gone for good, its runs are taken on after it. A worker that lives
  * keeps trying to keep a step's result however long its database is gone, and keeps it unless another worker has
@@ -36,7 +34,7 @@ const CONNECT_MS = 3_000;
 const PARK_S = 5;
 /** A wait with no deadline is set down till 9999-12-31 (Postgres before 17 takes no arithmetic on infinity). */
 const FOREVER = 253402300799;
-const ENGINE: string = "-- Durable workflows, the engine (`wfengine`): functions in the customer's own Postgres, no process of ours. A run is a\n-- row; each step's result a row beside it. A worker leases a run, replays its function over the results kept and keeps\n-- the next; a worker gone for good loses its lease and any worker takes the run on. Made again whole at every install:\n-- a newer engine replaces each function in place, the tables are kept, and every function an older client calls stays,\n-- so workers of two client versions share one database through a deploy.\ncreate schema if not exists wf;\ncreate table if not exists wf.runs (id text primary key, name text not null, args jsonb not null,\n  done boolean not null default false, result jsonb, due timestamptz not null default now(), lease timestamptz, owner text,\n  error jsonb);\ncreate index if not exists runs_due on wf.runs (due) where not done;\n-- A step kept: its result, or with `failed` the error it raised after its retries, which a replay raises again and\n-- never runs it again (a declined card charged once, however often its run is replayed).\ncreate table if not exists wf.steps (run text not null, n int not null, result jsonb not null, primary key (run, n),\n  failed boolean not null default false);\n-- A run ended by its function's error (`error` set, `result` null), and a step's error kept: added to an engine made\n-- before them.\ndo $$ begin\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'runs' and column_name = 'error') then\n    alter table wf.runs add column error jsonb;\n  end if;\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'steps' and column_name = 'failed') then\n    alter table wf.steps add column failed boolean not null default false;\n  end if;\n  -- When each run was started, for its listing (`wf.list`): a run started before this column reads as started now.\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'runs' and column_name = 'created') then\n    alter table wf.runs add column created timestamptz not null default now();\n  end if;\nend $$;\ncreate index if not exists runs_created on wf.runs (created desc);\n\n-- Schedules (Temporal's Schedules, Inngest's cron): a workflow started at each time a cron expression names, in its\n-- time zone. Each time is fired once, as run `<schedule>@<time in epoch seconds>`, by whichever worker claims first;\n-- times missed while no worker ran are skipped, the next one fired.\ncreate table if not exists wf.schedules (id text primary key, name text not null, cron text not null, args jsonb not null,\n  tz text not null, next timestamptz not null);\n\n-- The values of one cron field from `lo` to `hi`: `*`, `n`, `a-b`, any with `/step`, comma-separated.\ncreate or replace function wf.cron_field(f text, lo int, hi int) returns int[] language plpgsql immutable as $$\ndeclare part text; r text; st int; a int; b int; out int[] := '{}';\nbegin\n  foreach part in array string_to_array(f, ',') loop\n    r := split_part(part, '/', 1);\n    st := coalesce(nullif(split_part(part, '/', 2), '')::int, 1);\n    if r = '*' then a := lo; b := hi;\n    elsif r like '%-%' then a := split_part(r, '-', 1)::int; b := split_part(r, '-', 2)::int;\n    else a := r::int; b := case when part like '%/%' then hi else a end;\n    end if;\n    if a < lo or b > hi or a > b or st < 1 then raise exception 'cron field % out of %-%', part, lo, hi; end if;\n    out := out || array(select generate_series(a, b, st));\n  end loop;\n  return out;\nend $$;\n\n-- The first time after `after` that five-field cron `c` (minute hour day-of-month month day-of-week, Sunday 0 or 7)\n-- names, read in time zone `tz`. As cron reads them, a day matches either day field when both are set.\ncreate or replace function wf.cron_next(c text, after timestamptz, tz text) returns timestamptz language plpgsql stable as $$\ndeclare f text[] := regexp_split_to_array(trim(c), '\\s+'); mi int[]; hr int[]; dm int[]; mo int[]; dw int[];\n  t timestamp := date_trunc('minute', after at time zone tz) + interval '1 minute'; day_ok boolean; n int := 0;\nbegin\n  if array_length(f, 1) <> 5 then raise exception 'cron needs five fields: %', c; end if;\n  mi := wf.cron_field(f[1], 0, 59); hr := wf.cron_field(f[2], 0, 23); dm := wf.cron_field(f[3], 1, 31);\n  mo := wf.cron_field(f[4], 1, 12); dw := array(select d % 7 from unnest(wf.cron_field(f[5], 0, 7)) d);\n  loop\n    n := n + 1;\n    if n > 100000 then raise exception 'cron % names no time', c; end if;\n    if not extract(month from t)::int = any(mo) then t := date_trunc('month', t) + interval '1 month'; continue; end if;\n    day_ok := case when f[3] <> '*' and f[5] <> '*' then extract(day from t)::int = any(dm) or extract(dow from t)::int = any(dw)\n                   else extract(day from t)::int = any(dm) and extract(dow from t)::int = any(dw) end;\n    if not day_ok then t := date_trunc('day', t) + interval '1 day'; continue; end if;\n    if not extract(hour from t)::int = any(hr) then t := date_trunc('hour', t) + interval '1 hour'; continue; end if;\n    if not extract(minute from t)::int = any(mi) then t := t + interval '1 minute'; continue; end if;\n    return t at time zone tz;\n  end loop;\nend $$;\n\n-- Schedule `i`: workflow `nm` started with `a` at each time `c` names in `tz`; made again whole when set again.\ncreate or replace function wf.schedule(i text, nm text, c text, a jsonb, tz text) returns timestamptz language sql as $$\n  insert into wf.schedules (id, name, cron, args, tz, next) values (i, nm, c, a, tz, wf.cron_next(c, now(), tz))\n  on conflict (id) do update set name = excluded.name, cron = excluded.cron, args = excluded.args, tz = excluded.tz, next = excluded.next;\n  select pg_notify('wf', '');\n  select next from wf.schedules where id = i;\n$$;\ncreate or replace function wf.unschedule(i text) returns boolean language sql as $$\n  with d as (delete from wf.schedules where id = i returning 1) select exists (select 1 from d);\n$$;\n\n-- Every schedule due, of a workflow in `names`, fired once: its run started, its next time set.\ncreate or replace function wf.fire(names text[]) returns void language sql as $$\n  with due as (\n    select id, name, args, next from wf.schedules where next <= now() and name = any(names) for update skip locked),\n  moved as (\n    update wf.schedules s set next = wf.cron_next(s.cron, greatest(now(), due.next), s.tz) from due where s.id = due.id)\n  insert into wf.runs (id, name, args)\n  select id || '@' || extract(epoch from next)::bigint, name, args from due on conflict do nothing;\n$$;\n\n-- Seconds till the next run or schedule of a workflow in `names` falls due (or a held run's lease runs out): a\n-- worker's longest wait.\ncreate or replace function wf.next_due(names text[]) returns float language sql stable as $$\n  select extract(epoch from least(\n    (select min(greatest(due, coalesce(lease, due))) from wf.runs where not done and name = any(names)),\n    (select min(next) from wf.schedules where name = any(names))) - now())::float;\n$$;\n\n-- A run started once per id: starting it again is the same run.\ncreate or replace function wf.start(i text, nm text, a jsonb) returns void language sql as $$\n  insert into wf.runs (id, name, args) values (i, nm, a) on conflict do nothing;\n  select pg_notify('wf', '');\n$$;\n\n-- The next run due and free of a workflow in `names` (those the claiming worker has: a worker deployed before a\n-- workflow was written never takes its runs), but none of `busy` (the runs the claiming worker is running: its lease\n-- may have run out while its database was gone), leased to `who` for `secs`, with every result it has kept and every\n-- step's error kept (`failed`). A claim tried again after its answer was lost gets the run it took: `who` is each\n-- claim's own.\ncreate or replace function wf.claim(who text, secs float, busy text[], names text[])\nreturns table (id text, name text, args jsonb, kept jsonb, failed jsonb) language sql as $$\n  select wf.fire(names);\n  with r as (\n    update wf.runs r set lease = now() + make_interval(secs => secs), owner = who\n    where r.id = (select id from wf.runs where not done and due <= now() and (lease is null or lease < now() or owner = who)\n                  and id <> all(busy) and name = any(names) order by due limit 1 for update skip locked)\n    returning r.id, r.name, r.args)\n  select r.id, r.name, r.args,\n    coalesce((select jsonb_object_agg(n, result) from wf.steps s where s.run = r.id and not s.failed), '{}'),\n    coalesce((select jsonb_object_agg(n, result) from wf.steps s where s.run = r.id and s.failed), '{}') from r;\n$$;\n-- The first engine's claim, of any workflow, for its clients.\ncreate or replace function wf.claim(who text, secs float, busy text[]) returns table (id text, name text, args jsonb, kept jsonb)\nlanguage sql as $$\n  select c.id, c.name, c.args, c.kept from wf.claim(who, secs, busy, array(select distinct name from wf.runs where not done)) c;\n$$;\n\n-- Step `k`'s result, or with `failed` its error, kept once while `who` holds the lease, and the lease renewed: what is\n-- kept ({\"result\", \"failed\"}), or null when the lease went to another claim (that one goes on; this one stops).\ncreate or replace function wf.step(i text, who text, k int, res jsonb, secs float, fail boolean) returns jsonb language plpgsql as $$\ndeclare kept jsonb;\nbegin\n  update wf.runs set lease = now() + make_interval(secs => secs) where id = i and owner = who and not done;\n  if not found then return null; end if;\n  insert into wf.steps (run, n, result, failed) values (i, k, res, fail) on conflict do nothing;\n  select jsonb_build_object('result', s.result, 'failed', s.failed) into kept from wf.steps s where s.run = i and s.n = k;\n  return kept;\nend $$;\n-- The first engine's: a result alone, the kept result answered.\ncreate or replace function wf.step(i text, who text, k int, res jsonb, secs float) returns jsonb language sql as $$\n  select (wf.step(i, who, k, res, secs, false))->'result';\n$$;\n\n-- A run set down until `at` (a long sleep), or ended: with its result, or by its function's error.\ncreate or replace function wf.park(i text, who text, at timestamptz) returns void language sql as $$\n  update wf.runs set due = at, lease = null where id = i and owner = who and not done;\n$$;\ncreate or replace function wf.finish(i text, who text, res jsonb) returns void language sql as $$\n  update wf.runs set done = true, result = res, lease = null where id = i and owner = who and not done;\n  select pg_notify('wf_done', i);\n$$;\ncreate or replace function wf.fail(i text, who text, err jsonb) returns void language sql as $$\n  update wf.runs set done = true, error = err, lease = null where id = i and owner = who and not done;\n  select pg_notify('wf_done', i);\n$$;\n\n-- Events into a run (Temporal's signals): each kept once by its key (a send tried again after its answer was lost is the\n-- same event) and taken by one step, oldest first, so a run reads every event sent it, in order, each once.\ncreate table if not exists wf.events (run text not null, seq bigserial, key text not null, name text not null,\n  payload jsonb not null, taken int, primary key (run, seq), unique (run, key));\n\n-- Event `nm` sent to run `i`, kept once by `k`, and the run woken if set down: false when no such run is going. The\n-- run's row is locked first, so a send and a step setting the run down to wait (`wf.take`) take turns: the event is\n-- either seen by the step or wakes the run it set down, never missed till the deadline.\ncreate or replace function wf.send(i text, nm text, p jsonb, k text) returns boolean language plpgsql as $$\nbegin\n  perform 1 from wf.runs where id = i and not done for update;\n  if not found then return false; end if;\n  insert into wf.events (run, key, name, payload) values (i, k, nm, p) on conflict do nothing;\n  update wf.runs set due = now() where id = i and not done and due > now();\n  perform pg_notify('wf', '');\n  return true;\nend $$;\n\n-- Step `k` of run `i`, waiting for event `nm`, while `who` holds the lease: kept already, it; else the oldest event\n-- `nm` not taken, taken by this step and kept ({\"event\": payload}); else, past its deadline `until`, kept as timed out\n-- ({\"timeout\": true}); else nothing yet ({}), and the run set down till `until` or an event. Null when the lease is\n-- lost.\ncreate or replace function wf.take(i text, who text, k int, nm text, until timestamptz, secs float) returns jsonb language plpgsql as $$\ndeclare e bigint;\nbegin\n  update wf.runs set lease = now() + make_interval(secs => secs) where id = i and owner = who and not done;\n  if not found then return null; end if;\n  if not exists (select 1 from wf.steps where run = i and n = k) then\n    select seq into e from wf.events where run = i and name = nm and taken is null order by seq limit 1 for update;\n    if e is not null then\n      update wf.events set taken = k where run = i and seq = e;\n      insert into wf.steps (run, n, result) select i, k, jsonb_build_object('event', payload) from wf.events where run = i and seq = e;\n    elsif until <= now() then\n      insert into wf.steps (run, n, result) values (i, k, '{\"timeout\": true}');\n    else\n      -- Its owner cleared too, so its worker's lease beat never holds it again.\n      update wf.runs set due = until, lease = null, owner = null where id = i;\n      return '{}';\n    end if;\n  end if;\n  return (select jsonb_build_object('result', s.result, 'failed', s.failed) from wf.steps s where s.run = i and s.n = k);\nend $$;\n\n-- Runs as they stand, newest first (Temporal's list of executions): those in state `st` (queued, running, waiting,\n-- completed, failed; null for every one), of workflow `nm` (null: every one), listed after run `past` (the last one\n-- of the page before; null: from the newest), `lim` of them. Paged by when each started and its id, so runs started in\n-- one instant are never skipped. Waiting is set down: asleep, or awaiting an event.\ncreate or replace function wf.list(st text, nm text, lim int, past text)\nreturns table (id text, name text, state text, created timestamptz, due timestamptz, steps int, result jsonb, error jsonb)\nlanguage sql stable as $$\n  select * from (\n    select r.id, r.name,\n      case when r.done and r.error is not null then 'failed' when r.done then 'completed' when r.lease > now() then 'running'\n           when r.due > now() then 'waiting' else 'queued' end,\n      r.created, r.due, (select count(*)::int from wf.steps s where s.run = r.id), r.result, r.error\n    from wf.runs r where (nm is null or r.name = nm)\n      and (past is null or (r.created, r.id) < (select p.created, p.id from wf.runs p where p.id = past))) x (id, name, state, created, due, steps, result, error)\n  where st is null or x.state = st order by x.created desc, x.id desc limit lim;\n$$;\n\n-- A run its function's error ended, taken on again (its code fixed): every step it kept is skipped but its last when\n-- that one failed (the error that ended it), which runs again. True when it was such a run.\ncreate or replace function wf.rerun(i text) returns boolean language plpgsql as $$\nbegin\n  update wf.runs set done = false, error = null, due = now(), lease = null, owner = null where id = i and done and error is not null;\n  if not found then return false; end if;\n  delete from wf.steps s where s.run = i and s.failed and s.n = (select max(n) from wf.steps where run = i);\n  perform pg_notify('wf', '');\n  return true;\nend $$;\n";
+const ENGINE: string = "-- Durable workflows, the engine (`wfengine`): functions in the customer's own Postgres, no process of ours. A run is a\n-- row; each step's result a row beside it. A worker leases a run, replays its function over the results kept and keeps\n-- the next; a worker gone for good loses its lease and any worker takes the run on. Made again whole at every install:\n-- a newer engine replaces each function in place, the tables are kept, and every function an older client calls stays,\n-- so workers of two client versions share one database through a deploy.\ncreate schema if not exists wf;\ncreate table if not exists wf.runs (id text primary key, name text not null, args jsonb not null,\n  done boolean not null default false, result jsonb, due timestamptz not null default now(), lease timestamptz, owner text,\n  error jsonb);\ncreate index if not exists runs_due on wf.runs (due) where not done;\n-- A step kept: its result, or with `failed` the error it raised after its retries, which a replay raises again and\n-- never runs it again (a declined card charged once, however often its run is replayed).\ncreate table if not exists wf.steps (run text not null, n int not null, result jsonb not null, primary key (run, n),\n  failed boolean not null default false);\n-- A run ended by its function's error (`error` set, `result` null), and a step's error kept: added to an engine made\n-- before them.\ndo $$ begin\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'runs' and column_name = 'error') then\n    alter table wf.runs add column error jsonb;\n  end if;\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'steps' and column_name = 'failed') then\n    alter table wf.steps add column failed boolean not null default false;\n  end if;\n  -- When each run was started, for its listing (`wf.list`): a run started before this column reads as started now.\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'runs' and column_name = 'created') then\n    alter table wf.runs add column created timestamptz not null default now();\n  end if;\n  -- When each step was kept, and the event a run set down waits for (`wf.take`), for a run's page (`wf.page`): a step\n  -- kept before this column has no time.\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'steps' and column_name = 'at') then\n    alter table wf.steps add column at timestamptz;\n    alter table wf.steps alter column at set default now();\n  end if;\n  -- Each step's name, as its code names it, and its kind: run (a step's function), sleep (its wake time), deadline\n  -- (an event wait's), event (what the wait took). A step kept before these columns has neither.\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'steps' and column_name = 'name') then\n    alter table wf.steps add column name text, add column kind text;\n  end if;\n  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'runs' and column_name = 'waits') then\n    alter table wf.runs add column waits text;\n  end if;\nend $$;\ncreate index if not exists runs_created on wf.runs (created desc);\n\n-- Schedules (Temporal's Schedules, Inngest's cron): a workflow started at each time a cron expression names, in its\n-- time zone. Each time is fired once, as run `<schedule>@<time in epoch seconds>`, by whichever worker claims first;\n-- times missed while no worker ran are skipped, the next one fired.\ncreate table if not exists wf.schedules (id text primary key, name text not null, cron text not null, args jsonb not null,\n  tz text not null, next timestamptz not null);\n\n-- The values of one cron field from `lo` to `hi`: `*`, `n`, `a-b`, any with `/step`, comma-separated.\ncreate or replace function wf.cron_field(f text, lo int, hi int) returns int[] language plpgsql immutable as $$\ndeclare part text; r text; st int; a int; b int; out int[] := '{}';\nbegin\n  foreach part in array string_to_array(f, ',') loop\n    r := split_part(part, '/', 1);\n    st := coalesce(nullif(split_part(part, '/', 2), '')::int, 1);\n    if r = '*' then a := lo; b := hi;\n    elsif r like '%-%' then a := split_part(r, '-', 1)::int; b := split_part(r, '-', 2)::int;\n    else a := r::int; b := case when part like '%/%' then hi else a end;\n    end if;\n    if a < lo or b > hi or a > b or st < 1 then raise exception 'cron field % out of %-%', part, lo, hi; end if;\n    out := out || array(select generate_series(a, b, st));\n  end loop;\n  return out;\nend $$;\n\n-- The first time after `after` that five-field cron `c` (minute hour day-of-month month day-of-week, Sunday 0 or 7)\n-- names, read in time zone `tz`. As cron reads them, a day matches either day field when both are set.\ncreate or replace function wf.cron_next(c text, after timestamptz, tz text) returns timestamptz language plpgsql stable as $$\ndeclare f text[] := regexp_split_to_array(trim(c), '\\s+'); mi int[]; hr int[]; dm int[]; mo int[]; dw int[];\n  t timestamp := date_trunc('minute', after at time zone tz) + interval '1 minute'; day_ok boolean; n int := 0;\nbegin\n  if array_length(f, 1) <> 5 then raise exception 'cron needs five fields: %', c; end if;\n  mi := wf.cron_field(f[1], 0, 59); hr := wf.cron_field(f[2], 0, 23); dm := wf.cron_field(f[3], 1, 31);\n  mo := wf.cron_field(f[4], 1, 12); dw := array(select d % 7 from unnest(wf.cron_field(f[5], 0, 7)) d);\n  loop\n    n := n + 1;\n    if n > 100000 then raise exception 'cron % names no time', c; end if;\n    if not extract(month from t)::int = any(mo) then t := date_trunc('month', t) + interval '1 month'; continue; end if;\n    day_ok := case when f[3] <> '*' and f[5] <> '*' then extract(day from t)::int = any(dm) or extract(dow from t)::int = any(dw)\n                   else extract(day from t)::int = any(dm) and extract(dow from t)::int = any(dw) end;\n    if not day_ok then t := date_trunc('day', t) + interval '1 day'; continue; end if;\n    if not extract(hour from t)::int = any(hr) then t := date_trunc('hour', t) + interval '1 hour'; continue; end if;\n    if not extract(minute from t)::int = any(mi) then t := t + interval '1 minute'; continue; end if;\n    return t at time zone tz;\n  end loop;\nend $$;\n\n-- Schedule `i`: workflow `nm` started with `a` at each time `c` names in `tz`; made again whole when set again.\ncreate or replace function wf.schedule(i text, nm text, c text, a jsonb, tz text) returns timestamptz language sql as $$\n  insert into wf.schedules (id, name, cron, args, tz, next) values (i, nm, c, a, tz, wf.cron_next(c, now(), tz))\n  on conflict (id) do update set name = excluded.name, cron = excluded.cron, args = excluded.args, tz = excluded.tz, next = excluded.next;\n  select pg_notify('wf', '');\n  select next from wf.schedules where id = i;\n$$;\ncreate or replace function wf.unschedule(i text) returns boolean language sql as $$\n  with d as (delete from wf.schedules where id = i returning 1) select exists (select 1 from d);\n$$;\n\n-- Every schedule due, of a workflow in `names`, fired once: its run started, its next time set.\ncreate or replace function wf.fire(names text[]) returns void language sql as $$\n  with due as (\n    select id, name, args, next from wf.schedules where next <= now() and name = any(names) for update skip locked),\n  moved as (\n    update wf.schedules s set next = wf.cron_next(s.cron, greatest(now(), due.next), s.tz) from due where s.id = due.id)\n  insert into wf.runs (id, name, args)\n  select id || '@' || extract(epoch from next)::bigint, name, args from due on conflict do nothing;\n$$;\n\n-- Seconds till the next run or schedule of a workflow in `names` falls due (or a held run's lease runs out): a\n-- worker's longest wait.\ncreate or replace function wf.next_due(names text[]) returns float language sql stable as $$\n  select extract(epoch from least(\n    (select min(greatest(due, coalesce(lease, due))) from wf.runs where not done and name = any(names)),\n    (select min(next) from wf.schedules where name = any(names))) - now())::float;\n$$;\n\n-- A run started once per id: starting it again is the same run.\ncreate or replace function wf.start(i text, nm text, a jsonb) returns void language sql as $$\n  insert into wf.runs (id, name, args) values (i, nm, a) on conflict do nothing;\n  select pg_notify('wf', '');\n$$;\n\n-- The next run due and free of a workflow in `names` (those the claiming worker has: a worker deployed before a\n-- workflow was written never takes its runs), but none of `busy` (the runs the claiming worker is running: its lease\n-- may have run out while its database was gone), leased to `who` for `secs`, with every result it has kept and every\n-- step's error kept (`failed`). A claim tried again after its answer was lost gets the run it took: `who` is each\n-- claim's own.\ncreate or replace function wf.claim(who text, secs float, busy text[], names text[])\nreturns table (id text, name text, args jsonb, kept jsonb, failed jsonb) language sql as $$\n  select wf.fire(names);\n  with r as (\n    update wf.runs r set lease = now() + make_interval(secs => secs), owner = who\n    where r.id = (select id from wf.runs where not done and due <= now() and (lease is null or lease < now() or owner = who)\n                  and id <> all(busy) and name = any(names) order by due limit 1 for update skip locked)\n    returning r.id, r.name, r.args)\n  select r.id, r.name, r.args,\n    coalesce((select jsonb_object_agg(n, result) from wf.steps s where s.run = r.id and not s.failed), '{}'),\n    coalesce((select jsonb_object_agg(n, result) from wf.steps s where s.run = r.id and s.failed), '{}') from r;\n$$;\n-- The first engine's claim, of any workflow, for its clients.\ncreate or replace function wf.claim(who text, secs float, busy text[]) returns table (id text, name text, args jsonb, kept jsonb)\nlanguage sql as $$\n  select c.id, c.name, c.args, c.kept from wf.claim(who, secs, busy, array(select distinct name from wf.runs where not done)) c;\n$$;\n\n-- Step `k`'s result, or with `failed` its error, kept once while `who` holds the lease, with its name `nm` and kind\n-- `kd`, and the lease renewed: what is kept ({\"result\", \"failed\"}), or null when the lease went to another claim (that\n-- one goes on; this one stops).\ncreate or replace function wf.step(i text, who text, k int, res jsonb, secs float, fail boolean, nm text, kd text)\nreturns jsonb language plpgsql as $$\ndeclare kept jsonb;\nbegin\n  update wf.runs set lease = now() + make_interval(secs => secs) where id = i and owner = who and not done;\n  if not found then return null; end if;\n  insert into wf.steps (run, n, result, failed, name, kind) values (i, k, res, fail, nm, kd) on conflict do nothing;\n  select jsonb_build_object('result', s.result, 'failed', s.failed) into kept from wf.steps s where s.run = i and s.n = k;\n  return kept;\nend $$;\n-- A client before step names: its steps kept unnamed.\ncreate or replace function wf.step(i text, who text, k int, res jsonb, secs float, fail boolean) returns jsonb language sql as $$\n  select wf.step(i, who, k, res, secs, fail, null, null);\n$$;\n-- The first engine's: a result alone, the kept result answered.\ncreate or replace function wf.step(i text, who text, k int, res jsonb, secs float) returns jsonb language sql as $$\n  select (wf.step(i, who, k, res, secs, false))->'result';\n$$;\n\n-- A run set down until `at` (a long sleep), or ended: with its result, or by its function's error.\ncreate or replace function wf.park(i text, who text, at timestamptz) returns void language sql as $$\n  update wf.runs set due = at, lease = null where id = i and owner = who and not done;\n$$;\ncreate or replace function wf.finish(i text, who text, res jsonb) returns void language sql as $$\n  update wf.runs set done = true, result = res, lease = null where id = i and owner = who and not done;\n  select pg_notify('wf_done', i);\n$$;\ncreate or replace function wf.fail(i text, who text, err jsonb) returns void language sql as $$\n  update wf.runs set done = true, error = err, lease = null where id = i and owner = who and not done;\n  select pg_notify('wf_done', i);\n$$;\n\n-- Events into a run (Temporal's signals): each kept once by its key (a send tried again after its answer was lost is the\n-- same event) and taken by one step, oldest first, so a run reads every event sent it, in order, each once.\ncreate table if not exists wf.events (run text not null, seq bigserial, key text not null, name text not null,\n  payload jsonb not null, taken int, primary key (run, seq), unique (run, key));\n\n-- Event `nm` sent to run `i`, kept once by `k`, and the run woken if set down: false when no such run is going. The\n-- run's row is locked first, so a send and a step setting the run down to wait (`wf.take`) take turns: the event is\n-- either seen by the step or wakes the run it set down, never missed till the deadline.\ncreate or replace function wf.send(i text, nm text, p jsonb, k text) returns boolean language plpgsql as $$\nbegin\n  perform 1 from wf.runs where id = i and not done for update;\n  if not found then return false; end if;\n  insert into wf.events (run, key, name, payload) values (i, k, nm, p) on conflict do nothing;\n  update wf.runs set due = now() where id = i and not done and due > now();\n  perform pg_notify('wf', '');\n  return true;\nend $$;\n\n-- Step `k` of run `i`, waiting for event `nm`, while `who` holds the lease: kept already, it; else the oldest event\n-- `nm` not taken, taken by this step and kept ({\"event\": payload}); else, past its deadline `until`, kept as timed out\n-- ({\"timeout\": true}); else nothing yet ({}), and the run set down till `until` or an event. Null when the lease is\n-- lost.\ncreate or replace function wf.take(i text, who text, k int, nm text, until timestamptz, secs float) returns jsonb language plpgsql as $$\ndeclare e bigint;\nbegin\n  update wf.runs set lease = now() + make_interval(secs => secs), waits = null where id = i and owner = who and not done;\n  if not found then return null; end if;\n  if not exists (select 1 from wf.steps where run = i and n = k) then\n    select seq into e from wf.events where run = i and name = nm and taken is null order by seq limit 1 for update;\n    if e is not null then\n      update wf.events set taken = k where run = i and seq = e;\n      insert into wf.steps (run, n, result, name, kind) select i, k, jsonb_build_object('event', payload), nm, 'event' from wf.events where run = i and seq = e;\n    elsif until <= now() then\n      insert into wf.steps (run, n, result, name, kind) values (i, k, '{\"timeout\": true}', nm, 'event');\n    else\n      -- Its owner cleared too, so its worker's lease beat never holds it again.\n      update wf.runs set due = until, lease = null, owner = null, waits = nm where id = i;\n      return '{}';\n    end if;\n  end if;\n  return (select jsonb_build_object('result', s.result, 'failed', s.failed) from wf.steps s where s.run = i and s.n = k);\nend $$;\n\n-- Where a run stands: queued, running, waiting (set down: asleep, or awaiting an event), completed or failed.\ncreate or replace function wf.state(done boolean, error jsonb, lease timestamptz, due timestamptz) returns text\nlanguage sql stable as $$\n  select case when done and error is not null then 'failed' when done then 'completed' when lease > now() then 'running'\n              when due > now() then 'waiting' else 'queued' end;\n$$;\n\n-- Runs as they stand, newest first (Temporal's list of executions): those in state `st` (queued, running, waiting,\n-- completed, failed; null for every one), of workflow `nm` (null: every one), listed after run `past` (the last one\n-- of the page before; null: from the newest), `lim` of them. Paged by when each started and its id, so runs started in\n-- one instant are never skipped. Waiting is set down: asleep, or awaiting an event.\ncreate or replace function wf.list(st text, nm text, lim int, past text)\nreturns table (id text, name text, state text, created timestamptz, due timestamptz, steps int, result jsonb, error jsonb)\nlanguage sql stable as $$\n  select * from (\n    select r.id, r.name,\n      wf.state(r.done, r.error, r.lease, r.due),\n      r.created, r.due, (select count(*)::int from wf.steps s where s.run = r.id), r.result, r.error\n    from wf.runs r where (nm is null or r.name = nm)\n      and (past is null or (r.created, r.id) < (select p.created, p.id from wf.runs p where p.id = past))) x (id, name, state, created, due, steps, result, error)\n  where st is null or x.state = st order by x.created desc, x.id desc limit lim;\n$$;\n\n-- The console's page of runs, in one call: how many stand in each state (of workflow `nm`, or every one), the page\n-- `wf.list` gives with what each waiting run waits for, and run `opened` whole with its last 200 steps, each with its\n-- name, its kind and when it was kept. Values past 2,000 characters are cut, so a page stays small however large a\n-- run's arguments or results.\ncreate or replace function wf.page(st text, nm text, lim int, past text, opened text) returns jsonb language sql stable as $$\n  select jsonb_build_object(\n    'counts', coalesce((select jsonb_object_agg(s, c) from (select wf.state(r.done, r.error, r.lease, r.due) s, count(*) c\n      from wf.runs r where nm is null or r.name = nm group by 1) x), '{}'),\n    'runs', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'name', l.name, 'state', l.state, 'created', l.created,\n      'due', l.due, 'steps', l.steps, 'error', l.error, 'waits', r.waits) order by l.created desc, l.id desc)\n      from wf.list(st, nm, lim, past) l join wf.runs r on r.id = l.id), '[]'),\n    'run', (select jsonb_build_object('id', r.id, 'name', r.name, 'state', wf.state(r.done, r.error, r.lease, r.due),\n      'created', r.created, 'due', r.due, 'waits', r.waits, 'args', left(r.args::text, 2000),\n      'result', left(r.result::text, 2000), 'error', r.error, 'kept', (select count(*) from wf.steps where run = r.id),\n      'steps', coalesce((select jsonb_agg(jsonb_build_object('n', s.n, 'at', s.at, 'name', s.name, 'kind', s.kind,\n        'result', left(s.result::text, 2000), 'failed', s.failed) order by s.n) from (select * from wf.steps where run = r.id order by n desc limit 200) s), '[]'))\n      from wf.runs r where r.id = opened));\n$$;\n\n-- A run its function's error ended, taken on again (its code fixed): every step it kept is skipped but its last when\n-- that one failed (the error that ended it), which runs again. True when it was such a run.\ncreate or replace function wf.rerun(i text) returns boolean language plpgsql as $$\nbegin\n  update wf.runs set done = false, error = null, due = now(), lease = null, owner = null where id = i and done and error is not null;\n  if not found then return false; end if;\n  delete from wf.steps s where s.run = i and s.failed and s.n = (select max(n) from wf.steps where run = i);\n  perform pg_notify('wf', '');\n  return true;\nend $$;\n";
 
 /** A run its workflow's error ended; `rerun` takes it on again once its code is fixed. */
 export class WorkflowFailed extends Error {
@@ -77,262 +75,90 @@ class PgError extends Error {
 }
 const retried = (code: string) => /^(08|53|57|58)/.test(code) || code === "40001" || code === "40P01";
 
-interface Target {
-  host: string;
-  port: number;
-  user: string;
-  password?: string;
-  database: string;
-  tls: boolean;
-}
+/** The Postgres driver, pg, the one this client needs: an optional peer of the SDK, installed beside it. */
+type PgClient = {
+  connect(): Promise<void>;
+  query(q: { text: string; values?: (string | null)[]; rowMode: "array"; types: unknown }): Promise<{ rows: unknown[][] } | { rows: unknown[][] }[]>;
+  on(event: "notification", f: (m: { channel: string; payload?: string }) => void): void;
+  on(event: "error" | "end", f: (e?: Error) => void): void;
+  end(): Promise<void>;
+};
+const pg: { Client: new (config: Record<string, unknown>) => PgClient; types: { builtins: Record<string, number>; getTypeParser(oid: number): (s: string) => unknown } } = await import("pg" as string).then(
+  (m) => (m.default ?? m) as never,
+  (e) => {
+    throw new Error(`Runtime's workflows client needs pg: npm install pg (${(e as Error).message})`);
+  },
+);
+/** Values as the engine's callers read them: json and jsonb, booleans and every number decoded (bigint and numeric
+ * too: a count, an epoch), the rest as text. */
+const TYPES = {
+  getTypeParser: (oid: number) => (oid === 20 || oid === 1700 ? Number : pg.types.getTypeParser(oid)),
+};
 
-/** A machine's name alone is a workflows machine on this machine's private network, reached with no password. */
-function target(url: string): Target {
-  if (!url.includes("://")) return { host: url, port: 5432, user: "postgres", database: "postgres", tls: false };
+/** A machine's name alone is a workflows machine on this machine's private network, reached with no password; a URL is
+ * read as libpq reads it (its `sslmode`, `sslrootcert`, a `?host=` folder for a Unix socket). */
+function config(url: string): Record<string, unknown> {
+  if (!url.includes("://")) return { host: url, port: 5432, user: "postgres", database: "postgres" };
   const u = new URL(url);
-  const mode = u.searchParams.get("sslmode") ?? "disable";
-  return {
-    // libpq's `?host=`, a folder for a Unix socket's: what a test's own Postgres listens on.
-    host: u.searchParams.get("host") ?? decodeURIComponent(u.hostname),
-    port: Number(u.port || 5432),
-    user: decodeURIComponent(u.username || "postgres"),
-    password: u.password ? decodeURIComponent(u.password) : undefined,
-    database: decodeURIComponent(u.pathname.slice(1) || "postgres"),
-    tls: mode !== "disable" && mode !== "allow" && mode !== "prefer",
-  };
+  if (u.searchParams.has("sslmode") && !u.searchParams.has("uselibpqcompat")) u.searchParams.set("uselibpqcompat", "true");
+  return { connectionString: u.toString() };
 }
 
 type Row = unknown[];
 
-/** One Postgres connection (protocol 3): a call at a time, each answered or failed within its bound. */
+/** One Postgres connection: a call at a time, each answered or failed within its bound, a cut link failing a call in
+ * seconds, never hung on TCP's minutes of retrying. */
 class Conn {
-  private buf: Buffer = Buffer.alloc(0);
-  private waiting: ((m: [string, Buffer]) => void) | null = null;
-  private queue: [string, Buffer][] = [];
   private dead: Error | null = null;
   onNotify: ((channel: string, payload: string) => void) | null = null;
 
-  private constructor(private sock: Socket) {}
-
-  static async open(t: Target): Promise<Conn> {
-    let sock: Socket = t.host.startsWith("/") ? tcp({ path: `${t.host}/.s.PGSQL.${t.port}` }) : tcp({ host: t.host, port: t.port });
-    sock.setNoDelay(true);
-    sock.setKeepAlive(true, 2_000);
-    const timer = setTimeout(() => sock.destroy(new Unreached(`connect to ${t.host}:${t.port} timed out`)), CONNECT_MS);
-    try {
-      await new Promise<void>((ok, no) => {
-        sock.once("connect", ok);
-        sock.once("error", no);
-      });
-      if (t.tls) {
-        sock.write(i32s(8, 80877103));
-        const yes = await new Promise<Buffer>((ok, no) => {
-          sock.once("data", ok);
-          sock.once("error", no);
-        });
-        if (yes[0] !== 0x53) throw new Unreached(`${t.host} does not speak TLS`);
-        const plain = sock;
-        sock = tlsConnect({ socket: plain, servername: t.host });
-        await new Promise<void>((ok, no) => {
-          sock.once("secureConnect", ok);
-          sock.once("error", no);
-        });
-      }
-      const c = new Conn(sock);
-      sock.on("data", (d: Buffer) => c.read(d));
-      sock.on("error", (e) => c.fail(e));
-      sock.on("close", () => c.fail(new Unreached("connection closed")));
-      await c.start(t);
-      return c;
-    } catch (e) {
-      sock.destroy();
-      throw e instanceof PgError && !retried(e.code) ? e : new Unreached(String((e as Error).message ?? e));
-    } finally {
-      clearTimeout(timer);
-    }
+  private constructor(private c: PgClient) {
+    c.on("notification", (m) => this.onNotify?.(m.channel, m.payload ?? ""));
+    c.on("error", (e) => (this.dead ??= new Unreached(String(e?.message ?? "connection lost"))));
+    c.on("end", () => (this.dead ??= new Unreached("connection closed")));
   }
 
-  get closed() {
+  static async open(url: string): Promise<Conn> {
+    const c = new pg.Client({ ...config(url), connectionTimeoutMillis: CONNECT_MS, query_timeout: CALL_MS, keepAlive: true, keepAliveInitialDelayMillis: 2_000 });
+    try {
+      await c.connect();
+    } catch (e) {
+      void c.end().catch(() => {});
+      throw unreached(e);
+    }
+    return new Conn(c);
+  }
+
+  get closed(): boolean {
     return this.dead !== null;
   }
 
   close() {
-    this.fail(new Unreached("closed"));
-    this.sock.destroy();
-  }
-
-  private fail(e: Error) {
-    if (this.dead) return;
-    this.dead = e instanceof Unreached || e instanceof PgError ? e : new Unreached(e.message);
-    this.waiting?.(["!", Buffer.alloc(0)]);
-  }
-
-  private read(d: Buffer) {
-    this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
-    while (this.buf.length >= 5) {
-      const len = this.buf.readInt32BE(1);
-      if (this.buf.length < len + 1) break;
-      const type = String.fromCharCode(this.buf[0]!);
-      const body = this.buf.subarray(5, len + 1);
-      this.buf = this.buf.subarray(len + 1);
-      if (type === "A") {
-        const pid = 4;
-        const ch = cstr(body, pid);
-        this.onNotify?.(ch.s, cstr(body, ch.end).s);
-      } else if (type === "N" || type === "S" || type === "K") {
-        // A notice, a parameter's value, the key to cancel: nothing a workflow needs.
-      } else if (this.waiting) {
-        const w = this.waiting;
-        this.waiting = null;
-        w([type, body]);
-      } else {
-        this.queue.push([type, body]);
-      }
-    }
-  }
-
-  private next(): Promise<[string, Buffer]> {
-    const m = this.queue.shift();
-    if (m) return Promise.resolve(m);
-    if (this.dead) return Promise.reject(this.dead);
-    return new Promise((ok, no) => {
-      this.waiting = (m) => (m[0] === "!" ? no(this.dead) : ok(m));
-    });
-  }
-
-  private send(type: string, ...parts: Buffer[]) {
-    const body = Buffer.concat(parts);
-    const head = Buffer.alloc(5);
-    head.write(type, 0, "latin1");
-    head.writeInt32BE(body.length + 4, 1);
-    this.sock.write(Buffer.concat([head, body]));
-  }
-
-  private async start(t: Target) {
-    const kv = ["user", t.user, "database", t.database, "application_name", "withruntime-workflows"];
-    const body = Buffer.concat([i32s(196608), ...kv.map(z), Buffer.from([0])]);
-    this.sock.write(Buffer.concat([i32s(body.length + 4), body]));
-    let scram: { nonce: string; first: string; salted?: Buffer; auth?: string } | null = null;
-    for (;;) {
-      const [type, b] = await this.next();
-      if (type === "E") throw pgError(b);
-      if (type === "Z") return;
-      if (type !== "R") continue;
-      const kind = b.readInt32BE(0);
-      if (kind === 0) continue;
-      if (t.password === undefined) throw new PgError("28000", `${t.host} asks a password: give it in the URL`);
-      if (kind === 3) this.send("p", z(t.password));
-      else if (kind === 5) {
-        const inner = createHash("md5").update(t.password + t.user).digest("hex");
-        this.send("p", z("md5" + createHash("md5").update(inner).update(b.subarray(4, 8)).digest("hex")));
-      } else if (kind === 10) {
-        const nonce = randomBytes(18).toString("base64");
-        scram = { nonce, first: `n=*,r=${nonce}` };
-        const msg = Buffer.from("n,," + scram.first);
-        this.send("p", z("SCRAM-SHA-256"), i32s(msg.length), msg);
-      } else if (kind === 11 && scram) {
-        const server = b.subarray(4).toString();
-        const f = Object.fromEntries(server.split(",").map((p) => [p[0], p.slice(2)]));
-        if (!f.r?.startsWith(scram.nonce)) throw new PgError("28000", "the server's SCRAM nonce is not ours");
-        scram.salted = pbkdf2Sync(t.password, Buffer.from(f.s ?? "", "base64"), Number(f.i), 32, "sha256");
-        const bare = `c=biws,r=${f.r}`;
-        scram.auth = `${scram.first},${server},${bare}`;
-        const key = hmac(scram.salted, "Client Key");
-        const sig = hmac(createHash("sha256").update(key).digest(), scram.auth);
-        const proof = Buffer.from(key.map((x, i) => x ^ sig[i]!)).toString("base64");
-        this.send("p", Buffer.from(`${bare},p=${proof}`));
-      } else if (kind === 12 && scram?.salted && scram.auth) {
-        const want = hmac(hmac(scram.salted, "Server Key"), scram.auth).toString("base64");
-        if (b.subarray(4).toString() !== `v=${want}`) throw new PgError("28000", "the server's SCRAM signature is wrong");
-      } else throw new PgError("28000", `authentication method ${kind} is not supported`);
-    }
+    this.dead ??= new Unreached("closed");
+    void this.c.end().catch(() => {});
   }
 
   /** `sql` with its `$n` parameters (text, or null), its rows; several statements go as one when there are none. */
   async query(sql: string, params: (string | null)[] = []): Promise<Row[]> {
     if (this.dead) throw this.dead;
-    const timer = setTimeout(() => {
-      this.fail(new Unreached("call unanswered: the link is taken for cut"));
-      this.sock.destroy();
-    }, CALL_MS);
     try {
-      if (params.length === 0) this.send("Q", z(sql));
-      else {
-        const vals = params.map((p) => (p === null ? i32s(-1) : (() => { const v = Buffer.from(p); return Buffer.concat([i32s(v.length), v]); })()));
-        this.send("P", z(""), z(sql), i16s(0));
-        this.send("B", z(""), z(""), i16s(0), i16s(params.length), ...vals, i16s(0));
-        this.send("D", z("P"));
-        this.send("E", z(""), i32s(0));
-        this.send("S");
-      }
-      let types: number[] = [];
-      const rows: Row[] = [];
-      let err: PgError | null = null;
-      for (;;) {
-        const [type, b] = await this.next();
-        if (type === "T") {
-          types = [];
-          let at = 2;
-          for (let i = 0; i < b.readInt16BE(0); i++) {
-            at = cstr(b, at).end;
-            types.push(b.readInt32BE(at + 6));
-            at += 18;
-          }
-        } else if (type === "D") {
-          const row: unknown[] = [];
-          let at = 2;
-          for (let i = 0; i < b.readInt16BE(0); i++) {
-            const n = b.readInt32BE(at);
-            at += 4;
-            row.push(n < 0 ? null : value(types[i] ?? 25, b.toString("utf8", at, at + n)));
-            if (n > 0) at += n;
-          }
-          rows.push(row);
-        } else if (type === "E") err ??= pgError(b);
-        else if (type === "Z") {
-          if (err) throw err;
-          return rows;
-        }
-      }
-    } finally {
-      clearTimeout(timer);
+      const r = await this.c.query({ text: sql, ...(params.length ? { values: params } : {}), rowMode: "array", types: TYPES });
+      return Array.isArray(r) ? r.flatMap((x) => x.rows ?? []) : r.rows;
+    } catch (e) {
+      const err = unreached(e);
+      if (err instanceof Unreached) this.close();
+      throw err;
     }
   }
 }
 
-const z = (s: string) => Buffer.from(s + "\0");
-const i32s = (...n: number[]) => {
-  const b = Buffer.alloc(4 * n.length);
-  n.forEach((x, i) => b.writeInt32BE(x, 4 * i));
-  return b;
-};
-const i16s = (n: number) => {
-  const b = Buffer.alloc(2);
-  b.writeInt16BE(n);
-  return b;
-};
-const hmac = (key: Buffer, s: string) => createHmac("sha256", key).update(s).digest();
-function cstr(b: Buffer, at: number) {
-  const end = b.indexOf(0, at);
-  return { s: b.toString("utf8", at, end), end: end + 1 };
+/** pg's error as this client reads it: the database's own (its code), else the link's. */
+function unreached(e: unknown): Error {
+  const x = e as { code?: string; severity?: string; message?: string };
+  if (typeof x?.code === "string" && /^[0-9A-Z]{5}$/.test(x.code) && x.severity) return retried(x.code) ? new Unreached(`${x.message} (${x.code})`) : new PgError(x.code, `${x.message} (${x.code})`);
+  return new Unreached(String(x?.message ?? e));
 }
-function pgError(b: Buffer): PgError {
-  const f: Record<string, string> = {};
-  for (let at = 0; at < b.length && b[at] !== 0; ) {
-    const k = String.fromCharCode(b[at]!);
-    const v = cstr(b, at + 1);
-    f[k] = v.s;
-    at = v.end;
-  }
-  return new PgError(f.C ?? "XX000", `${f.M ?? "error"} (${f.C ?? "?"})`);
-}
-/** A text-format value by its type: json and jsonb, booleans and numbers decoded, the rest as text. */
-function value(oid: number, s: string): unknown {
-  if (oid === 114 || oid === 3802) return JSON.parse(s);
-  if (oid === 16) return s === "t";
-  if (oid === 20 || oid === 21 || oid === 23 || oid === 700 || oid === 701 || oid === 1700) return Number(s);
-  return s;
-}
+
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 /** An error as it is kept, and made again from what was kept: its name and message. */
 type Failure = { name?: string; message?: string };
@@ -385,15 +211,16 @@ class Ctx implements Step {
   constructor(private wf: Workflows, readonly id: string, private who: string, private kept: Record<string, unknown>, private failed: Record<string, Failure>) {}
 
   /** Step `k`'s result, or with `fail` its error, kept: what was kept. */
-  private async keep(k: number, res: unknown, fail = false): Promise<{ result: unknown; failed: boolean }> {
+  private async keep(k: number, res: unknown, fail: boolean, name: string | null, kind: string): Promise<{ result: unknown; failed: boolean }> {
     if (this.stopped) throw this.stopped;
-    const [row] = await this.wf.q("select wf.step($1, $2, $3, $4, $5, $6)", [this.id, this.who, String(k), json(res), String(LEASE), String(fail)], true);
+    const [row] = await this.wf.q("select wf.step($1, $2, $3, $4, $5, $6, $7, $8)", [this.id, this.who, String(k), json(res), String(LEASE), String(fail), name, kind], true);
     if (row?.[0] == null) throw (this.stopped = new Stopped("lost"));
     return row[0] as { result: unknown; failed: boolean };
   }
 
   async run<T>(a: string | (() => T | Promise<T>), b?: unknown, c?: { retries?: number; delaySeconds?: number }): Promise<T> {
     const fn = (typeof a === "string" ? b : a) as () => T | Promise<T>;
+    const name = typeof a === "string" ? a : fn.name || null;
     const opts = (typeof a === "string" ? c : (b as typeof c)) ?? {};
     const k = this.k++;
     if (Object.hasOwn(this.kept, String(k))) return this.kept[String(k)] as T;
@@ -411,11 +238,11 @@ class Ctx implements Step {
           await sleep((opts.delaySeconds ?? 1) * 1000 * 2 ** attempt);
           continue;
         }
-        const kept = await this.keep(k, described(e), true);
+        const kept = await this.keep(k, described(e), true, name, "run");
         if (kept.failed) throw e;
         return kept.result as T;
       }
-      const kept = await this.keep(k, res);
+      const kept = await this.keep(k, res, false, name, "run");
       if (kept.failed) throw failure(kept.result as Failure);
       return kept.result as T;
     }
@@ -424,7 +251,7 @@ class Ctx implements Step {
   async sleep(seconds: number): Promise<void> {
     const k = this.k++;
     let wake = this.kept[String(k)] as number | undefined;
-    if (wake === undefined) wake = (await this.keep(k, Date.now() / 1000 + seconds)).result as number;
+    if (wake === undefined) wake = (await this.keep(k, Date.now() / 1000 + seconds, false, null, "sleep")).result as number;
     const left = wake - Date.now() / 1000;
     if (left > PARK_S) {
       await this.wf.q("select wf.park($1, $2, to_timestamp($3))", [this.id, this.who, String(wake)], true);
@@ -441,7 +268,7 @@ class Ctx implements Step {
     // Two steps: its deadline (null: none), kept so every replay waits to the same one, then the event or the timeout.
     const d = this.k++;
     let until = this.kept[String(d)] as number | null | undefined;
-    if (until === undefined) until = (await this.keep(d, opts.timeoutSeconds === undefined ? null : Date.now() / 1000 + opts.timeoutSeconds)).result as number | null;
+    if (until === undefined) until = (await this.keep(d, opts.timeoutSeconds === undefined ? null : Date.now() / 1000 + opts.timeoutSeconds, false, name, "deadline")).result as number | null;
     const k = this.k++;
     let got = this.kept[String(k)] as { event?: T; timeout?: boolean } | undefined;
     if (got === undefined) {
@@ -475,7 +302,7 @@ export class Workflow<A extends unknown[], R> {
 
 /** The workflows of one workflows machine: its client and, with `serve`, a worker. */
 export class Workflows {
-  private t: Target;
+  private url: string;
   private idle: Conn[] = [];
   private free: number;
   private queued: (() => void)[] = [];
@@ -485,7 +312,7 @@ export class Workflows {
   /** `url`: the workflows machine's name, on one of this machine's private networks, or a postgresql:// URL. */
   constructor(url: string = process.env.RUNTIME_WORKFLOWS_URL ?? "", opts: { connections?: number } = {}) {
     if (!url) throw new Error("new Workflows(url): the workflows machine's name, or set RUNTIME_WORKFLOWS_URL");
-    this.t = target(url);
+    this.url = url;
     this.free = opts.connections ?? 16;
   }
 
@@ -508,7 +335,7 @@ export class Workflows {
     const c = this.idle.pop();
     if (c && !c.closed) return c;
     try {
-      return await Conn.open(this.t);
+      return await Conn.open(this.url);
     } catch (e) {
       this.give(null);
       throw e;
@@ -631,7 +458,7 @@ export class Workflows {
       while (out.size < ids.length && Date.now() < until) {
         try {
           if (!c || c.closed) {
-            c = await Conn.open(this.t);
+            c = await Conn.open(this.url);
             c.onNotify = () => wake?.();
             await c.query("listen wf_done");
           }
@@ -712,7 +539,7 @@ export class Workflows {
         // Until a run is started or the next one falls due, 5 s at most.
         try {
           if (!listener || listener.closed) {
-            listener = await Conn.open(this.t);
+            listener = await Conn.open(this.url);
             listener.onNotify = () => wake?.();
             await listener.query("listen wf");
           }

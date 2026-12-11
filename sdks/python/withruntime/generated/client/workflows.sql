@@ -28,6 +28,20 @@ do $$ begin
   if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'runs' and column_name = 'created') then
     alter table wf.runs add column created timestamptz not null default now();
   end if;
+  -- When each step was kept, and the event a run set down waits for (`wf.take`), for a run's page (`wf.page`): a step
+  -- kept before this column has no time.
+  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'steps' and column_name = 'at') then
+    alter table wf.steps add column at timestamptz;
+    alter table wf.steps alter column at set default now();
+  end if;
+  -- Each step's name, as its code names it, and its kind: run (a step's function), sleep (its wake time), deadline
+  -- (an event wait's), event (what the wait took). A step kept before these columns has neither.
+  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'steps' and column_name = 'name') then
+    alter table wf.steps add column name text, add column kind text;
+  end if;
+  if not exists (select 1 from information_schema.columns where table_schema = 'wf' and table_name = 'runs' and column_name = 'waits') then
+    alter table wf.runs add column waits text;
+  end if;
 end $$;
 create index if not exists runs_created on wf.runs (created desc);
 
@@ -134,17 +148,23 @@ language sql as $$
   select c.id, c.name, c.args, c.kept from wf.claim(who, secs, busy, array(select distinct name from wf.runs where not done)) c;
 $$;
 
--- Step `k`'s result, or with `failed` its error, kept once while `who` holds the lease, and the lease renewed: what is
--- kept ({"result", "failed"}), or null when the lease went to another claim (that one goes on; this one stops).
-create or replace function wf.step(i text, who text, k int, res jsonb, secs float, fail boolean) returns jsonb language plpgsql as $$
+-- Step `k`'s result, or with `failed` its error, kept once while `who` holds the lease, with its name `nm` and kind
+-- `kd`, and the lease renewed: what is kept ({"result", "failed"}), or null when the lease went to another claim (that
+-- one goes on; this one stops).
+create or replace function wf.step(i text, who text, k int, res jsonb, secs float, fail boolean, nm text, kd text)
+returns jsonb language plpgsql as $$
 declare kept jsonb;
 begin
   update wf.runs set lease = now() + make_interval(secs => secs) where id = i and owner = who and not done;
   if not found then return null; end if;
-  insert into wf.steps (run, n, result, failed) values (i, k, res, fail) on conflict do nothing;
+  insert into wf.steps (run, n, result, failed, name, kind) values (i, k, res, fail, nm, kd) on conflict do nothing;
   select jsonb_build_object('result', s.result, 'failed', s.failed) into kept from wf.steps s where s.run = i and s.n = k;
   return kept;
 end $$;
+-- A client before step names: its steps kept unnamed.
+create or replace function wf.step(i text, who text, k int, res jsonb, secs float, fail boolean) returns jsonb language sql as $$
+  select wf.step(i, who, k, res, secs, fail, null, null);
+$$;
 -- The first engine's: a result alone, the kept result answered.
 create or replace function wf.step(i text, who text, k int, res jsonb, secs float) returns jsonb language sql as $$
   select (wf.step(i, who, k, res, secs, false))->'result';
@@ -188,23 +208,30 @@ end $$;
 create or replace function wf.take(i text, who text, k int, nm text, until timestamptz, secs float) returns jsonb language plpgsql as $$
 declare e bigint;
 begin
-  update wf.runs set lease = now() + make_interval(secs => secs) where id = i and owner = who and not done;
+  update wf.runs set lease = now() + make_interval(secs => secs), waits = null where id = i and owner = who and not done;
   if not found then return null; end if;
   if not exists (select 1 from wf.steps where run = i and n = k) then
     select seq into e from wf.events where run = i and name = nm and taken is null order by seq limit 1 for update;
     if e is not null then
       update wf.events set taken = k where run = i and seq = e;
-      insert into wf.steps (run, n, result) select i, k, jsonb_build_object('event', payload) from wf.events where run = i and seq = e;
+      insert into wf.steps (run, n, result, name, kind) select i, k, jsonb_build_object('event', payload), nm, 'event' from wf.events where run = i and seq = e;
     elsif until <= now() then
-      insert into wf.steps (run, n, result) values (i, k, '{"timeout": true}');
+      insert into wf.steps (run, n, result, name, kind) values (i, k, '{"timeout": true}', nm, 'event');
     else
       -- Its owner cleared too, so its worker's lease beat never holds it again.
-      update wf.runs set due = until, lease = null, owner = null where id = i;
+      update wf.runs set due = until, lease = null, owner = null, waits = nm where id = i;
       return '{}';
     end if;
   end if;
   return (select jsonb_build_object('result', s.result, 'failed', s.failed) from wf.steps s where s.run = i and s.n = k);
 end $$;
+
+-- Where a run stands: queued, running, waiting (set down: asleep, or awaiting an event), completed or failed.
+create or replace function wf.state(done boolean, error jsonb, lease timestamptz, due timestamptz) returns text
+language sql stable as $$
+  select case when done and error is not null then 'failed' when done then 'completed' when lease > now() then 'running'
+              when due > now() then 'waiting' else 'queued' end;
+$$;
 
 -- Runs as they stand, newest first (Temporal's list of executions): those in state `st` (queued, running, waiting,
 -- completed, failed; null for every one), of workflow `nm` (null: every one), listed after run `past` (the last one
@@ -215,12 +242,30 @@ returns table (id text, name text, state text, created timestamptz, due timestam
 language sql stable as $$
   select * from (
     select r.id, r.name,
-      case when r.done and r.error is not null then 'failed' when r.done then 'completed' when r.lease > now() then 'running'
-           when r.due > now() then 'waiting' else 'queued' end,
+      wf.state(r.done, r.error, r.lease, r.due),
       r.created, r.due, (select count(*)::int from wf.steps s where s.run = r.id), r.result, r.error
     from wf.runs r where (nm is null or r.name = nm)
       and (past is null or (r.created, r.id) < (select p.created, p.id from wf.runs p where p.id = past))) x (id, name, state, created, due, steps, result, error)
   where st is null or x.state = st order by x.created desc, x.id desc limit lim;
+$$;
+
+-- The console's page of runs, in one call: how many stand in each state (of workflow `nm`, or every one), the page
+-- `wf.list` gives with what each waiting run waits for, and run `opened` whole with its last 200 steps, each with its
+-- name, its kind and when it was kept. Values past 2,000 characters are cut, so a page stays small however large a
+-- run's arguments or results.
+create or replace function wf.page(st text, nm text, lim int, past text, opened text) returns jsonb language sql stable as $$
+  select jsonb_build_object(
+    'counts', coalesce((select jsonb_object_agg(s, c) from (select wf.state(r.done, r.error, r.lease, r.due) s, count(*) c
+      from wf.runs r where nm is null or r.name = nm group by 1) x), '{}'),
+    'runs', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'name', l.name, 'state', l.state, 'created', l.created,
+      'due', l.due, 'steps', l.steps, 'error', l.error, 'waits', r.waits) order by l.created desc, l.id desc)
+      from wf.list(st, nm, lim, past) l join wf.runs r on r.id = l.id), '[]'),
+    'run', (select jsonb_build_object('id', r.id, 'name', r.name, 'state', wf.state(r.done, r.error, r.lease, r.due),
+      'created', r.created, 'due', r.due, 'waits', r.waits, 'args', left(r.args::text, 2000),
+      'result', left(r.result::text, 2000), 'error', r.error, 'kept', (select count(*) from wf.steps where run = r.id),
+      'steps', coalesce((select jsonb_agg(jsonb_build_object('n', s.n, 'at', s.at, 'name', s.name, 'kind', s.kind,
+        'result', left(s.result::text, 2000), 'failed', s.failed) order by s.n) from (select * from wf.steps where run = r.id order by n desc limit 200) s), '[]'))
+      from wf.runs r where r.id = opened));
 $$;
 
 -- A run its function's error ended, taken on again (its code fixed): every step it kept is skipped but its last when

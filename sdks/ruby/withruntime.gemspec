@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
   spec.homepage = "https://withruntime.com"
   spec.license = "Apache-2.0"
   spec.required_ruby_version = ">= 3.2"
-  spec.files = Dir["lib/**/*.rb"] + ["LICENSE", "README.md", "CHANGELOG.md"]
+  spec.files = Dir["lib/**/*.rb"] + Dir["lib/**/*.sql"] + ["LICENSE", "README.md", "CHANGELOG.md"]
   spec.metadata = {
     "homepage_uri" => "https://withruntime.com",
     "documentation_uri" => "https://withruntime.com/docs",

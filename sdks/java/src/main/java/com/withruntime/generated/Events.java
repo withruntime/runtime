@@ -32,7 +32,7 @@ public final class Events {
     /** The resource's state after it, when it says one. */
     public String state;
 
-    /** Why, when it says why: a stop's, a failure's, a pause Runtime made (a machine that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), why its start is not started again (`start_given_up`), or the release a failed one is started once more on (`retried`) and, once it runs, runs again on (`repaired`). */
+    /** Why, when it says why: a stop's, a failure's, a pause Runtime made (a machine that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`). */
     public String reason;
 
     /** The exit code of a run or a start that ended. */
