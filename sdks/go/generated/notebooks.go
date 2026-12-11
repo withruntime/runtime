@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// NotebookGetRunQuery is what GetRun takes in its query.
+type NotebookGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q NotebookGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // NotebookGetQuery is what Get takes in its query.
 type NotebookGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -273,21 +287,39 @@ func (q NotebookScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Notebooks Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. A machine running JupyterLab on port 8888 over /workspace, with NumPy, pandas and matplotlib, reached at its private preview. It pauses after 300 seconds with nothing happening, its memory saved with it, and a visit resumes it where it was, its kernels as they were.
+// Notebooks Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead.
 type Notebooks struct {
 	t *Transport
 }
 
-// Create Creates a notebook. Asked again with the same Idempotency-Key, it returns the same notebook.
-func (c *Notebooks) Create(ctx context.Context, in SandboxCreate, opts *RequestOptions) (*Notebook, error) {
+// Create Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Create(ctx context.Context, opts *RequestOptions) (*Notebook, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return newNotebook(c, out), nil
 }
 
-// Get Returns a notebook.
+// Run Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Run(ctx context.Context, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks:run", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) GetRun(ctx context.Context, id string, q NotebookGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Get Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Get(ctx context.Context, id string, q NotebookGetQuery, opts *RequestOptions) (*Notebook, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -296,7 +328,7 @@ func (c *Notebooks) Get(ctx context.Context, id string, q NotebookGetQuery, opts
 	return newNotebook(c, out), nil
 }
 
-// List Lists the project's notebooks, newest first.
+// List Deprecated: notebooks were removed. Returns an empty page.
 func (c *Notebooks) List(ctx context.Context, q NotebookListQuery, opts *RequestOptions) (*Page[SandboxInfo], error) {
 	out := new(Page[SandboxInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -313,7 +345,7 @@ func (c *Notebooks) ListAll(ctx context.Context, q NotebookListQuery, opts *Requ
 	})
 }
 
-// Delete Deletes a notebook, its memory and its disk.
+// Delete Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/notebooks/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -322,7 +354,7 @@ func (c *Notebooks) Delete(ctx context.Context, id string, opts *RequestOptions)
 	return out, nil
 }
 
-// Pause Pauses a notebook with its memory and disk kept. A call to it resumes it.
+// Pause Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -331,7 +363,7 @@ func (c *Notebooks) Pause(ctx context.Context, id string, opts *RequestOptions) 
 	return out, nil
 }
 
-// Resume Resumes a paused notebook where it was, its memory and processes as they were.
+// Resume Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -340,34 +372,30 @@ func (c *Notebooks) Resume(ctx context.Context, id string, opts *RequestOptions)
 	return out, nil
 }
 
-// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused notebook is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
-func (c *Notebooks) Exec(ctx context.Context, id string, in ExecRequest, opts *RequestOptions) (*Process, error) {
+// Exec Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Exec(ctx context.Context, id string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":exec", nil, in, Call{Idempotent: true, Runs: true, RunsSeconds: in.TimeoutSeconds}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":exec", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Read Returns a file's bytes.
-func (c *Notebooks) Read(ctx context.Context, id string, q NotebookReadQuery, opts *RequestOptions) ([]byte, error) {
-	var out []byte
-	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+// Read Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Read(ctx context.Context, id string, q NotebookReadQuery, opts *RequestOptions) error {
+	return c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
-// Write Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
-func (c *Notebooks) Write(ctx context.Context, id string, data []byte, q NotebookWriteQuery, opts *RequestOptions) (*FileWritten, error) {
+// Write Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Write(ctx context.Context, id string, q NotebookWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
-	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files", q.values(), data, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// ProcessOutput Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// ProcessOutput Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) ProcessOutput(ctx context.Context, id string, process string, q NotebookProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -376,34 +404,34 @@ func (c *Notebooks) ProcessOutput(ctx context.Context, id string, process string
 	return out, nil
 }
 
-// WriteProcess Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
-func (c *Notebooks) WriteProcess(ctx context.Context, id string, process string, in ProcessInput, opts *RequestOptions) (*ProcessWritten, error) {
+// WriteProcess Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) WriteProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*ProcessWritten, error) {
 	out := new(ProcessWritten)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":write", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":write", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// SignalProcess Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
-func (c *Notebooks) SignalProcess(ctx context.Context, id string, process string, in ProcessSignal, opts *RequestOptions) (*Process, error) {
+// SignalProcess Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) SignalProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":signal", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":signal", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// ResizeProcess Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
-func (c *Notebooks) ResizeProcess(ctx context.Context, id string, process string, in Terminal, opts *RequestOptions) (*Process, error) {
+// ResizeProcess Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) ResizeProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":resize", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":resize", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// ListProcesses Lists a notebook's processes, newest first: those running and those that ended lately.
+// ListProcesses Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) ListProcesses(ctx context.Context, id string, opts *RequestOptions) (*ProcessList, error) {
 	out := new(ProcessList)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/processes", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -412,16 +440,16 @@ func (c *Notebooks) ListProcesses(ctx context.Context, id string, opts *RequestO
 	return out, nil
 }
 
-// Remove Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
-func (c *Notebooks) Remove(ctx context.Context, id string, in FileRemove, opts *RequestOptions) (*FileRemoved, error) {
+// Remove Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Remove(ctx context.Context, id string, opts *RequestOptions) (*FileRemoved, error) {
 	out := new(FileRemoved)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:remove", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:remove", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Stat Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
+// Stat Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Stat(ctx context.Context, id string, q NotebookStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	out := new(FileInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files/stat", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -430,7 +458,7 @@ func (c *Notebooks) Stat(ctx context.Context, id string, q NotebookStatQuery, op
 	return out, nil
 }
 
-// ListFiles Lists a directory's entries in path order, to a depth.
+// ListFiles Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) ListFiles(ctx context.Context, id string, q NotebookListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	out := new(FileList)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files/list", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -439,43 +467,39 @@ func (c *Notebooks) ListFiles(ctx context.Context, id string, q NotebookListFile
 	return out, nil
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the notebook as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a notebook. A paused notebook is woken first.
-func (c *Notebooks) DownloadFolder(ctx context.Context, id string, q NotebookDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
-	var out []byte
-	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+// DownloadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) DownloadFolder(ctx context.Context, id string, q NotebookDownloadFolderQuery, opts *RequestOptions) error {
+	return c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the notebook as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused notebook is woken first.
-func (c *Notebooks) UploadFolder(ctx context.Context, id string, data []byte, q NotebookUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
+// UploadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) UploadFolder(ctx context.Context, id string, q NotebookUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
-	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts in the notebook, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused notebook is woken first.
-func (c *Notebooks) BeginFolderUpload(ctx context.Context, id string, in FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
+// BeginFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) BeginFolderUpload(ctx context.Context, id string, opts *RequestOptions) (*FolderUpload, error) {
 	out := new(FolderUpload)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
-func (c *Notebooks) WriteFolderUpload(ctx context.Context, id string, upload string, data []byte, q NotebookWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
+// WriteFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) WriteFolderUpload(ctx context.Context, id string, upload string, q NotebookWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	out := new(FolderUploadReceived)
-	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -484,7 +508,7 @@ func (c *Notebooks) CommitFolderUpload(ctx context.Context, id string, upload st
 	return out, nil
 }
 
-// AbortFolderUpload Stops a folder upload's tar; what it unpacked so far stays.
+// AbortFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) AbortFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	out := new(FolderUploadAborted)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":abort", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -493,34 +517,34 @@ func (c *Notebooks) AbortFolderUpload(ctx context.Context, id string, upload str
 	return out, nil
 }
 
-// Mkdir Makes a directory, and its parents unless parents is false. One there already is success, created false.
-func (c *Notebooks) Mkdir(ctx context.Context, id string, in FileMkdir, opts *RequestOptions) (*FileMade, error) {
+// Mkdir Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Mkdir(ctx context.Context, id string, opts *RequestOptions) (*FileMade, error) {
 	out := new(FileMade)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:mkdir", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:mkdir", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Rename Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
-func (c *Notebooks) Rename(ctx context.Context, id string, in FileRename, opts *RequestOptions) (*FileRenamed, error) {
+// Rename Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Rename(ctx context.Context, id string, opts *RequestOptions) (*FileRenamed, error) {
 	out := new(FileRenamed)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:rename", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:rename", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its notebook. A paused notebook is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
-func (c *Notebooks) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
+// Link Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Link(ctx context.Context, id string, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:link", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:link", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// RevokeLinks Ends every file link made for a notebook so far; links made after work.
+// RevokeLinks Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) RevokeLinks(ctx context.Context, id string, opts *RequestOptions) (*FileLinksRevoked, error) {
 	out := new(FileLinksRevoked)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -529,7 +553,7 @@ func (c *Notebooks) RevokeLinks(ctx context.Context, id string, opts *RequestOpt
 	return out, nil
 }
 
-// GetNetwork Returns where a notebook may connect out.
+// GetNetwork Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) GetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -538,7 +562,7 @@ func (c *Notebooks) GetNetwork(ctx context.Context, id string, opts *RequestOpti
 	return out, nil
 }
 
-// Metrics Returns a notebook's CPU, memory, disks and pressure, as its host reads them from the notebook's own cgroup over a fifth of a second: never a call into the notebook, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Metrics(ctx context.Context, id string, q NotebookMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	out := new(SandboxMetrics)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/metrics", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -547,76 +571,87 @@ func (c *Notebooks) Metrics(ctx context.Context, id string, q NotebookMetricsQue
 	return out, nil
 }
 
-// SetNetwork Replaces where a notebook may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-func (c *Notebooks) SetNetwork(ctx context.Context, id string, in NetworkRules, opts *RequestOptions) (*SandboxNetwork, error) {
+// SetNetwork Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) SetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
-	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/network", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Fork Copies a notebook as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
-func (c *Notebooks) Fork(ctx context.Context, id string, in ForkRequest, opts *RequestOptions) (*Forked, error) {
+// Fork Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Fork(ctx context.Context, id string, opts *RequestOptions) (*Forked, error) {
 	out := new(Forked)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":fork", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":fork", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Restore Restores a notebook's disk to a past second and boots it fresh from it, as after a power cut at that second: the same notebook, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
-func (c *Notebooks) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
+// Restore Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Restore(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":restore", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Snapshot Keeps a notebook's memory and disk as they are now, a snapshot to start notebooks from; with `image`, its disk alone as that image's next version. The notebook runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
-func (c *Notebooks) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
+// Snapshot Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Snapshot(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":snapshot", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-func (c *Notebooks) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
+// Update Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Update(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":update", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Screenshot Returns what a notebook's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused notebook is resumed first.
-func (c *Notebooks) Screenshot(ctx context.Context, id string, q NotebookScreenshotQuery, opts *RequestOptions) ([]byte, error) {
-	var out []byte
-	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+// Screenshot Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Screenshot(ctx context.Context, id string, q NotebookScreenshotQuery, opts *RequestOptions) error {
+	return c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a notebook's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused notebook is resumed first.
-func (c *Notebooks) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
+// Act Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) Act(ctx context.Context, id string, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":act", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// RunCode Runs a cell of Python in a notebook as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused notebook is resumed first.
-func (c *Notebooks) RunCode(ctx context.Context, id string, in RunCode, opts *RequestOptions) (*CodeRun, error) {
+// RunCode Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) RunCode(ctx context.Context, id string, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
-	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":runCode", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":runCode", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// NotebookRun is a notebook's run.
+type NotebookRun struct {
+	c  *Notebooks
+	id string
+}
+
+// Get Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookRun) Get(ctx context.Context, q *NotebookGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb NotebookGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
 }
 
 // NotebookFiles is a notebook's files.
@@ -625,8 +660,8 @@ type NotebookFiles struct {
 	id string
 }
 
-// Read Returns a file's bytes.
-func (g *NotebookFiles) Read(ctx context.Context, path string, q *NotebookReadQuery, opts *RequestOptions) ([]byte, error) {
+// Read Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) Read(ctx context.Context, path string, q *NotebookReadQuery, opts *RequestOptions) error {
 	var qb NotebookReadQuery
 	if q != nil {
 		qb = *q
@@ -635,27 +670,22 @@ func (g *NotebookFiles) Read(ctx context.Context, path string, q *NotebookReadQu
 	return g.c.Read(ctx, g.id, qb, opts)
 }
 
-// Write Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
-func (g *NotebookFiles) Write(ctx context.Context, path string, data []byte, q *NotebookWriteQuery, opts *RequestOptions) (*FileWritten, error) {
+// Write Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) Write(ctx context.Context, path string, q *NotebookWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	var qb NotebookWriteQuery
 	if q != nil {
 		qb = *q
 	}
 	qb.Path = path
-	return g.c.Write(ctx, g.id, data, qb, opts)
+	return g.c.Write(ctx, g.id, qb, opts)
 }
 
-// Remove Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
-func (g *NotebookFiles) Remove(ctx context.Context, path string, in *FileRemove, opts *RequestOptions) (*FileRemoved, error) {
-	var b FileRemove
-	if in != nil {
-		b = *in
-	}
-	b.Path = path
-	return g.c.Remove(ctx, g.id, b, opts)
+// Remove Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) Remove(ctx context.Context, opts *RequestOptions) (*FileRemoved, error) {
+	return g.c.Remove(ctx, g.id, opts)
 }
 
-// Stat Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
+// Stat Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) Stat(ctx context.Context, path string, q *NotebookStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	var qb NotebookStatQuery
 	if q != nil {
@@ -665,7 +695,7 @@ func (g *NotebookFiles) Stat(ctx context.Context, path string, q *NotebookStatQu
 	return g.c.Stat(ctx, g.id, qb, opts)
 }
 
-// List Lists a directory's entries in path order, to a depth.
+// List Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) List(ctx context.Context, q *NotebookListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	var qb NotebookListFilesQuery
 	if q != nil {
@@ -674,8 +704,8 @@ func (g *NotebookFiles) List(ctx context.Context, q *NotebookListFilesQuery, opt
 	return g.c.ListFiles(ctx, g.id, qb, opts)
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the notebook as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a notebook. A paused notebook is woken first.
-func (g *NotebookFiles) DownloadFolder(ctx context.Context, path string, q *NotebookDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
+// DownloadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) DownloadFolder(ctx context.Context, path string, q *NotebookDownloadFolderQuery, opts *RequestOptions) error {
 	var qb NotebookDownloadFolderQuery
 	if q != nil {
 		qb = *q
@@ -684,75 +714,56 @@ func (g *NotebookFiles) DownloadFolder(ctx context.Context, path string, q *Note
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the notebook as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused notebook is woken first.
-func (g *NotebookFiles) UploadFolder(ctx context.Context, path string, data []byte, q *NotebookUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
+// UploadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) UploadFolder(ctx context.Context, path string, q *NotebookUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb NotebookUploadFolderQuery
 	if q != nil {
 		qb = *q
 	}
 	qb.Path = path
-	return g.c.UploadFolder(ctx, g.id, data, qb, opts)
+	return g.c.UploadFolder(ctx, g.id, qb, opts)
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts in the notebook, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused notebook is woken first.
-func (g *NotebookFiles) BeginFolderUpload(ctx context.Context, path string, in *FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
-	var b FolderUploadBegin
-	if in != nil {
-		b = *in
-	}
-	b.Path = path
-	return g.c.BeginFolderUpload(ctx, g.id, b, opts)
+// BeginFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) BeginFolderUpload(ctx context.Context, opts *RequestOptions) (*FolderUpload, error) {
+	return g.c.BeginFolderUpload(ctx, g.id, opts)
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
-func (g *NotebookFiles) WriteFolderUpload(ctx context.Context, upload string, data []byte, q *NotebookWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
+// WriteFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) WriteFolderUpload(ctx context.Context, upload string, q *NotebookWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	var qb NotebookWriteFolderUploadQuery
 	if q != nil {
 		qb = *q
 	}
-	return g.c.WriteFolderUpload(ctx, g.id, upload, data, qb, opts)
+	return g.c.WriteFolderUpload(ctx, g.id, upload, qb, opts)
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
 
-// AbortFolderUpload Stops a folder upload's tar; what it unpacked so far stays.
+// AbortFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) AbortFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	return g.c.AbortFolderUpload(ctx, g.id, upload, opts)
 }
 
-// Mkdir Makes a directory, and its parents unless parents is false. One there already is success, created false.
-func (g *NotebookFiles) Mkdir(ctx context.Context, path string, in *FileMkdir, opts *RequestOptions) (*FileMade, error) {
-	var b FileMkdir
-	if in != nil {
-		b = *in
-	}
-	b.Path = path
-	return g.c.Mkdir(ctx, g.id, b, opts)
+// Mkdir Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) Mkdir(ctx context.Context, opts *RequestOptions) (*FileMade, error) {
+	return g.c.Mkdir(ctx, g.id, opts)
 }
 
-// Rename Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
-func (g *NotebookFiles) Rename(ctx context.Context, in *FileRename, opts *RequestOptions) (*FileRenamed, error) {
-	var b FileRename
-	if in != nil {
-		b = *in
-	}
-	return g.c.Rename(ctx, g.id, b, opts)
+// Rename Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) Rename(ctx context.Context, opts *RequestOptions) (*FileRenamed, error) {
+	return g.c.Rename(ctx, g.id, opts)
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its notebook. A paused notebook is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
-func (g *NotebookFiles) Link(ctx context.Context, path string, in *FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
-	var b FileLinkCreate
-	if in != nil {
-		b = *in
-	}
-	b.Path = path
-	return g.c.Link(ctx, g.id, b, opts)
+// Link Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookFiles) Link(ctx context.Context, opts *RequestOptions) (*FileLink, error) {
+	return g.c.Link(ctx, g.id, opts)
 }
 
-// RevokeLinks Ends every file link made for a notebook so far; links made after work.
+// RevokeLinks Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) RevokeLinks(ctx context.Context, opts *RequestOptions) (*FileLinksRevoked, error) {
 	return g.c.RevokeLinks(ctx, g.id, opts)
 }
@@ -763,7 +774,7 @@ type NotebookProcesses struct {
 	id string
 }
 
-// Output Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// Output Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookProcesses) Output(ctx context.Context, process string, q *NotebookProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb NotebookProcessOutputQuery
 	if q != nil {
@@ -772,34 +783,22 @@ func (g *NotebookProcesses) Output(ctx context.Context, process string, q *Noteb
 	return g.c.ProcessOutput(ctx, g.id, process, qb, opts)
 }
 
-// Write Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
-func (g *NotebookProcesses) Write(ctx context.Context, process string, in *ProcessInput, opts *RequestOptions) (*ProcessWritten, error) {
-	var b ProcessInput
-	if in != nil {
-		b = *in
-	}
-	return g.c.WriteProcess(ctx, g.id, process, b, opts)
+// Write Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookProcesses) Write(ctx context.Context, process string, opts *RequestOptions) (*ProcessWritten, error) {
+	return g.c.WriteProcess(ctx, g.id, process, opts)
 }
 
-// Signal Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
-func (g *NotebookProcesses) Signal(ctx context.Context, process string, in *ProcessSignal, opts *RequestOptions) (*Process, error) {
-	var b ProcessSignal
-	if in != nil {
-		b = *in
-	}
-	return g.c.SignalProcess(ctx, g.id, process, b, opts)
+// Signal Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookProcesses) Signal(ctx context.Context, process string, opts *RequestOptions) (*Process, error) {
+	return g.c.SignalProcess(ctx, g.id, process, opts)
 }
 
-// Resize Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
-func (g *NotebookProcesses) Resize(ctx context.Context, process string, in *Terminal, opts *RequestOptions) (*Process, error) {
-	var b Terminal
-	if in != nil {
-		b = *in
-	}
-	return g.c.ResizeProcess(ctx, g.id, process, b, opts)
+// Resize Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookProcesses) Resize(ctx context.Context, process string, opts *RequestOptions) (*Process, error) {
+	return g.c.ResizeProcess(ctx, g.id, process, opts)
 }
 
-// List Lists a notebook's processes, newest first: those running and those that ended lately.
+// List Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookProcesses) List(ctx context.Context, opts *RequestOptions) (*ProcessList, error) {
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
@@ -810,38 +809,35 @@ type NotebookNetwork struct {
 	id string
 }
 
-// Get Returns where a notebook may connect out.
+// Get Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookNetwork) Get(ctx context.Context, opts *RequestOptions) (*SandboxNetwork, error) {
 	return g.c.GetNetwork(ctx, g.id, opts)
 }
 
-// Set Replaces where a notebook may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-func (g *NotebookNetwork) Set(ctx context.Context, in *NetworkRules, opts *RequestOptions) (*SandboxNetwork, error) {
-	var b NetworkRules
-	if in != nil {
-		b = *in
-	}
-	return g.c.SetNetwork(ctx, g.id, b, opts)
+// Set Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookNetwork) Set(ctx context.Context, opts *RequestOptions) (*SandboxNetwork, error) {
+	return g.c.SetNetwork(ctx, g.id, opts)
 }
 
-// Notebook is one of notebooks: Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. A machine running JupyterLab on port 8888 over /workspace, with NumPy, pandas and matplotlib, reached at its private preview. It pauses after 300 seconds with nothing happening, its memory saved with it, and a visit resumes it where it was, its kernels as they were.
+// Notebook is one of notebooks: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead.
 type Notebook struct {
 	c *Notebooks
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *NotebookRun
 	Files     *NotebookFiles
 	Processes *NotebookProcesses
 	Network   *NotebookNetwork
 }
 
 func newNotebook(c *Notebooks, info *SandboxInfo) *Notebook {
-	return &Notebook{c: c, Info: info, Files: &NotebookFiles{c: c, id: info.ID}, Processes: &NotebookProcesses{c: c, id: info.ID}, Network: &NotebookNetwork{c: c, id: info.ID}}
+	return &Notebook{c: c, Info: info, Run: &NotebookRun{c: c, id: info.ID}, Files: &NotebookFiles{c: c, id: info.ID}, Processes: &NotebookProcesses{c: c, id: info.ID}, Network: &NotebookNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.
 func (s *Notebook) ID() string { return s.Info.ID }
 
-// Refresh Returns a notebook.
+// Refresh Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Refresh(ctx context.Context, q *NotebookGetQuery, opts *RequestOptions) error {
 	var qb NotebookGetQuery
 	if q != nil {
@@ -855,12 +851,12 @@ func (s *Notebook) Refresh(ctx context.Context, q *NotebookGetQuery, opts *Reque
 	return nil
 }
 
-// Delete Deletes a notebook, its memory and its disk.
+// Delete Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Pause Pauses a notebook with its memory and disk kept. A call to it resumes it.
+// Pause Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Pause(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Pause(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -870,7 +866,7 @@ func (s *Notebook) Pause(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Resume Resumes a paused notebook where it was, its memory and processes as they were.
+// Resume Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Resume(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Resume(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -880,19 +876,12 @@ func (s *Notebook) Resume(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused notebook is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
-func (s *Notebook) Exec(ctx context.Context, cmd string, in *ExecRequest, opts *RequestOptions) (*Process, error) {
-	var b ExecRequest
-	if in != nil {
-		b = *in
-	}
-	if cmd != "" {
-		b.Cmd = cmd
-	}
-	return s.c.Exec(ctx, s.Info.ID, b, opts)
+// Exec Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (s *Notebook) Exec(ctx context.Context, opts *RequestOptions) (*Process, error) {
+	return s.c.Exec(ctx, s.Info.ID, opts)
 }
 
-// Metrics Returns a notebook's CPU, memory, disks and pressure, as its host reads them from the notebook's own cgroup over a fifth of a second: never a call into the notebook, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Metrics(ctx context.Context, q *NotebookMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	var qb NotebookMetricsQuery
 	if q != nil {
@@ -901,23 +890,14 @@ func (s *Notebook) Metrics(ctx context.Context, q *NotebookMetricsQuery, opts *R
 	return s.c.Metrics(ctx, s.Info.ID, qb, opts)
 }
 
-// Fork Copies a notebook as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
-func (s *Notebook) Fork(ctx context.Context, in *ForkRequest, opts *RequestOptions) (*Forked, error) {
-	var b ForkRequest
-	if in != nil {
-		b = *in
-	}
-	return s.c.Fork(ctx, s.Info.ID, b, opts)
+// Fork Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (s *Notebook) Fork(ctx context.Context, opts *RequestOptions) (*Forked, error) {
+	return s.c.Fork(ctx, s.Info.ID, opts)
 }
 
-// Restore Restores a notebook's disk to a past second and boots it fresh from it, as after a power cut at that second: the same notebook, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
-func (s *Notebook) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
-	var b RestoreRequest
-	if in != nil {
-		b = *in
-	}
-	b.At = at
-	got, err := s.c.Restore(ctx, s.Info.ID, b, opts)
+// Restore Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (s *Notebook) Restore(ctx context.Context, opts *RequestOptions) error {
+	got, err := s.c.Restore(ctx, s.Info.ID, opts)
 	if err != nil {
 		return err
 	}
@@ -925,22 +905,14 @@ func (s *Notebook) Restore(ctx context.Context, at string, in *RestoreRequest, o
 	return nil
 }
 
-// Snapshot Keeps a notebook's memory and disk as they are now, a snapshot to start notebooks from; with `image`, its disk alone as that image's next version. The notebook runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
-func (s *Notebook) Snapshot(ctx context.Context, in *SnapshotRequest, opts *RequestOptions) (*Stored, error) {
-	var b SnapshotRequest
-	if in != nil {
-		b = *in
-	}
-	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
+// Snapshot Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (s *Notebook) Snapshot(ctx context.Context, opts *RequestOptions) (*Stored, error) {
+	return s.c.Snapshot(ctx, s.Info.ID, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-func (s *Notebook) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
-	var b MachineUpdate
-	if in != nil {
-		b = *in
-	}
-	got, err := s.c.Update(ctx, s.Info.ID, b, opts)
+// Update Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (s *Notebook) Update(ctx context.Context, opts *RequestOptions) error {
+	got, err := s.c.Update(ctx, s.Info.ID, opts)
 	if err != nil {
 		return err
 	}
@@ -948,8 +920,8 @@ func (s *Notebook) Update(ctx context.Context, in *MachineUpdate, opts *RequestO
 	return nil
 }
 
-// Screenshot Returns what a notebook's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused notebook is resumed first.
-func (s *Notebook) Screenshot(ctx context.Context, q *NotebookScreenshotQuery, opts *RequestOptions) ([]byte, error) {
+// Screenshot Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (s *Notebook) Screenshot(ctx context.Context, q *NotebookScreenshotQuery, opts *RequestOptions) error {
 	var qb NotebookScreenshotQuery
 	if q != nil {
 		qb = *q
@@ -957,22 +929,12 @@ func (s *Notebook) Screenshot(ctx context.Context, q *NotebookScreenshotQuery, o
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a notebook's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused notebook is resumed first.
-func (s *Notebook) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
-	var b ActRequest
-	if in != nil {
-		b = *in
-	}
-	b.Actions = actions
-	return s.c.Act(ctx, s.Info.ID, b, opts)
+// Act Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (s *Notebook) Act(ctx context.Context, opts *RequestOptions) (*Acted, error) {
+	return s.c.Act(ctx, s.Info.ID, opts)
 }
 
-// RunCode Runs a cell of Python in a notebook as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused notebook is resumed first.
-func (s *Notebook) RunCode(ctx context.Context, code string, in *RunCode, opts *RequestOptions) (*CodeRun, error) {
-	var b RunCode
-	if in != nil {
-		b = *in
-	}
-	b.Code = code
-	return s.c.RunCode(ctx, s.Info.ID, b, opts)
+// RunCode Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (s *Notebook) RunCode(ctx context.Context, opts *RequestOptions) (*CodeRun, error) {
+	return s.c.RunCode(ctx, s.Info.ID, opts)
 }

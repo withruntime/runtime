@@ -8,11 +8,9 @@ package generated
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -21,6 +19,7 @@ import (
 	"iter"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"reflect"
@@ -81,11 +80,10 @@ func retryable(status int, code string, retryAfterMs *int64) bool {
 
 // Options configure a Transport.
 type Options struct {
-	// APIKey defaults to the RUNTIME_API_KEY environment variable: a bearer
-	// key, or a key pair's rtsk_ secret, which signs each request and is
-	// never sent.
+	// APIKey defaults to the RUNTIME_API_KEY environment variable: sent as a
+	// bearer key.
 	APIKey string
-	// Project is the one every call acts in (Runtime-Project), and a key pair signs for; it defaults
+	// Project is the one every call acts in (Runtime-Project); it defaults
 	// to the RUNTIME_PROJECT environment variable.
 	Project string
 	// BaseURL defaults to RUNTIME_API_URL, then https://api.withruntime.com.
@@ -93,6 +91,9 @@ type Options struct {
 	// MaxRetries of a retryable error, or of a lost connection on a call safe
 	// to send again; 0 means 3, -1 none.
 	MaxRetries int
+	// HTTPClient sends every request; the default is http.DefaultClient's
+	// transport, except that an address that refuses the TLS handshake is
+	// passed over for the host's next.
 	HTTPClient *http.Client
 }
 
@@ -464,7 +465,7 @@ func NewTransport(o Options) *Transport {
 		t.maxRetries = 3
 	}
 	if t.http == nil {
-		t.http = http.DefaultClient
+		t.http = defaultClient
 	}
 	return t
 }
@@ -475,79 +476,14 @@ func newKey() string {
 	return hex.EncodeToString(b)
 }
 
-// signingKeyPrefix starts a key pair's secret, rtsk_<credential>_<private
-// key>: a private key, which signs each request and is never sent
-// (ARCHITECTURE.md section 11; the SDK's signing.go and the front's
-// engines/front/crates/front/src/signed.rs sign and check the same bytes).
-const signingKeyPrefix = "rtsk_"
-
-// keyPairError refuses a key pair's secret before anything is sent.
-type keyPairError string
-
-func (e keyPairError) Error() string { return string(e) }
-
-func lowerHex(s string, n int) ([]byte, bool) {
-	if len(s) != 2*n || strings.ToLower(s) != s {
-		return nil, false
+// authorize sets req's credential: Authorization: Bearer, and the project,
+// which goes with every call: a key that reaches the whole org would
+// otherwise list, change and delete in every project.
+func authorize(req *http.Request, apiKey, project string) {
+	req.Header.Set("authorization", "Bearer "+apiKey)
+	if project != "" {
+		req.Header.Set("runtime-project", project)
 	}
-	b, err := hex.DecodeString(s)
-	return b, err == nil
-}
-
-// idLE is a 128-bit ID's 16 bytes, little-endian, as the server reads it.
-func idLE(b []byte) []byte {
-	out := make([]byte, 16)
-	for i := range 16 {
-		out[i] = b[15-i]
-	}
-	return out
-}
-
-// authorize sets req's credential for one attempt: a key pair's signature
-// over method, path and query, idempotencyKey and body as sent, with
-// Runtime-Project; else Authorization: Bearer. A malformed rtsk_ secret, or
-// one with no project, is an error and nothing is set.
-func authorize(req *http.Request, apiKey, project, idempotencyKey string, body []byte) error {
-	rest, signed := strings.CutPrefix(apiKey, signingKeyPrefix)
-	if !signed {
-		req.Header.Set("authorization", "Bearer "+apiKey)
-		// The project goes with every call, a bearer key's too: a key that reaches the whole org would otherwise
-		// list, change and delete in every project.
-		if project != "" {
-			req.Header.Set("runtime-project", project)
-		}
-		return nil
-	}
-	credentialHex, seedHex, _ := strings.Cut(rest, "_")
-	credential, okCredential := lowerHex(credentialHex, 16)
-	seed, okSeed := lowerHex(seedHex, 32)
-	if !okCredential || !okSeed {
-		return keyPairError("withruntime: the API key starts with rtsk_ but is not a key pair's secret (rtsk_<32 hex>_<64 hex>). Nothing was sent.")
-	}
-	projectID, okProject := lowerHex(project, 16)
-	if !okProject {
-		return keyPairError("withruntime: a signing key (rtsk_) signs each request for one project, and none was given: set RUNTIME_PROJECT or Options.Project. Nothing was sent.")
-	}
-	nonce := make([]byte, 16)
-	if _, err := rand.Read(nonce); err != nil {
-		return err
-	}
-	at := uint64(time.Now().UnixNano())
-	digest := sha256.Sum256(body)
-	target := req.URL.RequestURI()
-	m := make([]byte, 0, 92+len(req.Method)+len(target)+len(idempotencyKey)+2)
-	m = append(m, "rtr\x01"...)
-	m = append(m, idLE(credential)...)
-	m = append(m, idLE(projectID)...)
-	m = binary.LittleEndian.AppendUint64(m, at)
-	m = append(m, nonce...)
-	m = append(m, digest[:]...)
-	m = append(m, req.Method+"\n"+target+"\n"+idempotencyKey...)
-	signature := ed25519.Sign(ed25519.NewKeyFromSeed(seed), m)
-	req.Header.Set("authorization", "Runtime-Ed25519 Credential="+credentialHex+",Timestamp="+strconv.FormatUint(at, 10)+
-		",Nonce="+hex.EncodeToString(nonce)+",Signature="+hex.EncodeToString(signature))
-	req.Header.Set("runtime-project", project)
-	return nil
 }
 
 // sleep waits d, or until ctx ends: its error then.
@@ -560,6 +496,70 @@ func sleep(ctx context.Context, d time.Duration) error {
 	case <-timer.C:
 		return nil
 	}
+}
+
+// defaultClient is http.DefaultClient's transport, except that an address
+// that refuses the TLS handshake (a server whose router has no certificate:
+// 2 Dec 2026, one of api.withruntime.com's three for 3 min 25 s) is passed
+// over for the host's next: Go's dialer goes on to the next address only when
+// a connect fails. A request through a proxy never comes here.
+var defaultClient = func() *http.Client {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	handshake := func(ctx context.Context, network, addr, host string) (*tls.Conn, string, error) {
+		raw, err := dialer.DialContext(ctx, network, addr)
+		if err != nil {
+			return nil, "", err
+		}
+		c := tls.Client(raw, &tls.Config{ServerName: host, NextProtos: []string{"h2", "http/1.1"}})
+		if err := c.HandshakeContext(ctx); err != nil {
+			raw.Close()
+			return nil, raw.RemoteAddr().String(), err
+		}
+		return c, "", nil
+	}
+	tr.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		c, refused, err := handshake(ctx, network, addr, host)
+		if refused == "" || net.ParseIP(host) != nil {
+			return c, err
+		}
+		// The handshake failed: each other address in turn.
+		ips, lerr := net.DefaultResolver.LookupHost(ctx, host)
+		if lerr != nil {
+			return nil, err
+		}
+		for _, ip := range ips {
+			at := net.JoinHostPort(ip, port)
+			if at == refused {
+				continue
+			}
+			if c, _, err2 := handshake(ctx, network, at, host); err2 == nil {
+				return c, nil
+			}
+		}
+		return nil, err
+	}
+	return &http.Client{Transport: tr}
+}()
+
+// notSent is whether a request failed before any of it was sent: no
+// connection was handed to it, and its error is a dial's, a name's or a TLS
+// handshake's. Such a request is safe to send again whatever it does.
+func notSent(err error, gotConn bool) bool {
+	if gotConn {
+		return false
+	}
+	var op *net.OpError
+	var dns *net.DNSError
+	var alert tls.AlertError
+	var cert *tls.CertificateVerificationError
+	var record tls.RecordHeaderError
+	return errors.As(err, &dns) || errors.As(err, &alert) || errors.As(err, &cert) || errors.As(err, &record) ||
+		(errors.As(err, &op) && (op.Op == "dial" || op.Op == "remote error"))
 }
 
 // Call is what a verb's call tells its transport.
@@ -643,13 +643,8 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		req.Header.Set("runtime-version", APIVersion)
 		req.Header.Set("x-runtime-client", "go")
-		// Each attempt authorized anew: a key pair signs it, as the server
-		// takes a nonce once; a malformed rtsk_ secret is refused unsent.
 		if apiKey != "" {
-			if err := authorize(req, apiKey, t.project, key, payload); err != nil {
-				cancel()
-				return err
-			}
+			authorize(req, apiKey, t.project)
 		}
 		if key != "" {
 			req.Header.Set("idempotency-key", key)
@@ -659,6 +654,8 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		} else if body != nil {
 			req.Header.Set("content-type", "application/json")
 		}
+		gotConn := false
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { gotConn = true }}))
 		res, err := t.http.Do(req)
 		if err != nil {
 			cancel()
@@ -673,8 +670,9 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 				}
 			}
 			// A lost connection or a timeout may have run the call: sent
-			// again only when the verb is safe to (it reads, or dedupes).
-			if call.Idempotent && ctx.Err() == nil && attempt < t.maxRetries && sleep(ctx, backoff) == nil {
+			// again only when the verb is safe to (it reads, or dedupes), or
+			// when none of it was sent.
+			if (call.Idempotent || notSent(err, gotConn)) && ctx.Err() == nil && attempt < t.maxRetries && sleep(ctx, backoff) == nil {
 				continue
 			}
 			return err

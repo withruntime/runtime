@@ -21,10 +21,30 @@ import com.withruntime.generated.Sandboxes.V1Limit;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.Terminal;
 import com.withruntime.generated.Sandboxes.ExecRequest;
+import com.withruntime.generated.Sandboxes.RunCode;
+import com.withruntime.generated.Sandboxes.RunRead;
+import com.withruntime.generated.Sandboxes.RunWrite;
+import com.withruntime.generated.Sandboxes.RunScreenshot;
+import com.withruntime.generated.Sandboxes.Action;
+import com.withruntime.generated.Sandboxes.ActRequest;
+import com.withruntime.generated.Sandboxes.RunStep;
+import com.withruntime.generated.Sandboxes.RunRequest;
+import com.withruntime.generated.Sandboxes.RunMachine;
 import com.withruntime.generated.Sandboxes.Process;
+import com.withruntime.generated.Sandboxes.CodeResult;
+import com.withruntime.generated.Sandboxes.CodeError;
+import com.withruntime.generated.Sandboxes.CodeRun;
+import com.withruntime.generated.Sandboxes.RunBytes;
+import com.withruntime.generated.Sandboxes.FileWritten;
+import com.withruntime.generated.Sandboxes.Point;
+import com.withruntime.generated.Sandboxes.ScreenSize;
+import com.withruntime.generated.Sandboxes.Acted;
+import com.withruntime.generated.Sandboxes.RunAnswer;
+import com.withruntime.generated.Sandboxes.RunError;
+import com.withruntime.generated.Sandboxes.Run;
+import com.withruntime.generated.Sandboxes.RunEvent;
 import com.withruntime.generated.Sandboxes.ExecEventError;
 import com.withruntime.generated.Sandboxes.ExecEvent;
-import com.withruntime.generated.Sandboxes.FileWritten;
 import com.withruntime.generated.Sandboxes.OutputChunk;
 import com.withruntime.generated.Sandboxes.ProcessOutput;
 import com.withruntime.generated.Sandboxes.ProcessInput;
@@ -58,15 +78,6 @@ import com.withruntime.generated.Sandboxes.SnapshotRequest;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
-import com.withruntime.generated.Sandboxes.Action;
-import com.withruntime.generated.Sandboxes.ActRequest;
-import com.withruntime.generated.Sandboxes.Point;
-import com.withruntime.generated.Sandboxes.ScreenSize;
-import com.withruntime.generated.Sandboxes.Acted;
-import com.withruntime.generated.Sandboxes.RunCode;
-import com.withruntime.generated.Sandboxes.CodeResult;
-import com.withruntime.generated.Sandboxes.CodeError;
-import com.withruntime.generated.Sandboxes.CodeRun;
 
 /** A machine running PostgreSQL 18 (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on the machine's disk. A machine sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 public final class Postgres {
@@ -74,6 +85,23 @@ public final class Postgres {
 
   public Postgres(Transport t) {
     this.t = t;
+  }
+
+  /** What getRun takes in its query. */
+  public static final class PostgresGetRunQuery {
+    /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    public Double wait;
+
+    public PostgresGetRunQuery wait(Double v) {
+      this.wait = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (wait != null) q.put("wait", String.valueOf(wait));
+      return q;
+    }
   }
 
   /** What get takes in its query. */
@@ -472,6 +500,16 @@ public final class Postgres {
   /** Creates a Postgres database. Asked again with the same Idempotency-Key, it returns the same postgres. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/postgres", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** Makes a Postgres database with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
+  public Run run(RunRequest input, Transport.RequestOptions opts) {
+    return Run.of(t.request("POST", "/v2/postgres:run", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Returns a Postgres database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */
+  public Run getRun(String id, PostgresGetRunQuery query, Transport.RequestOptions opts) {
+    return Run.of(t.request("GET", "/v2/postgres/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Returns a Postgres database. */

@@ -55,10 +55,11 @@ export const PKGS = Object.keys(SDKS) as Pkg[];
  * sat at 0.34.x beside 1.x). Go keeps its own line: its version is its import path (withruntime.com/go/v2). */
 export const LINE: readonly Pkg[] = ["js", "python", "ruby", "java"];
 
-/** `versions` with every package on [`LINE`] at the highest of their versions, Go's kept. Pure. */
+/** `versions` with every package on [`LINE`] at the highest of their versions, one not counted (its registry withheld)
+ * too, Go's kept. Pure. */
 export function oneLine(versions: ReadonlyMap<Pkg, string>): Map<Pkg, string> {
   const top = newest(LINE.map((p) => versions.get(p)).filter((v): v is string => v !== undefined));
-  return new Map([...versions].map(([p, v]) => [p, top && LINE.includes(p) ? top : v]));
+  return new Map([...versions, ...(top ? LINE.map((p): [Pkg, string] => [p, top]) : [])]);
 }
 
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;

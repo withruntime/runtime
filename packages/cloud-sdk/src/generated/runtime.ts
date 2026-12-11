@@ -2,16 +2,14 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import { kept } from "./kept.js";
-import { authorize, signingKeyFor } from "./signing.js";
 
 /** The API version this client is written for, sent as Runtime-Version. */
 export const API_VERSION = "2026-10-27";
 
 export interface ClientOptions {
-  /** Defaults to the RUNTIME_API_KEY environment variable: a bearer key, or a
-   * key pair's rtsk_ secret, which signs each request and is never sent. */
+  /** Defaults to the RUNTIME_API_KEY environment variable: sent as a bearer key. */
   apiKey?: string;
-  /** The project every call acts in (Runtime-Project), and a key pair signs for. Defaults to the
+  /** The project every call acts in (Runtime-Project). Defaults to the
    * RUNTIME_PROJECT environment variable. */
   project?: string;
   /** Defaults to RUNTIME_API_URL, then https://api.withruntime.com. */
@@ -270,28 +268,45 @@ type Query = Record<string, string | number | boolean | readonly string[] | unde
 const env = (name: string): string | undefined =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
 
-/** The key `npx withruntime login` saved for the API at `baseUrl`
- * (`$XDG_CONFIG_HOME/runtime/key-<origin>`, `~/.config` when unset), read only where a file system is (Node.js,
- * Bun) and only for an API it may go to: over https, or over http to this computer. */
-function savedKey(baseUrl: string): string | undefined {
-  type Fs = { readFileSync(p: string, e: "utf8"): string };
-  type Os = { homedir(): string };
-  const p = (globalThis as { process?: { getBuiltinModule?: (m: string) => unknown } }).process;
+/** Whether a key may go to the API at `baseUrl`: over https, or over http to this computer itself (a local front). */
+export function keySafe(baseUrl: string): boolean {
   try {
     const url = new URL(baseUrl);
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) return undefined;
+    return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
+/** Where `runtime login` keeps the key it saved for the API at `baseUrl`, by its origin (scheme, host and port):
+ * `$XDG_CONFIG_HOME/runtime/key-<origin>`, `~/.config` when unset; none where no file system is. The one home every
+ * client, the CLI, its login and its MCP bridge read and write it by. */
+export function keyFile(baseUrl: string, environment?: Readonly<Record<string, string | undefined>>): string | undefined {
+  type Os = { homedir(): string };
+  const p = (globalThis as { process?: { getBuiltinModule?: (m: string) => unknown } }).process;
+  const os = p?.getBuiltinModule?.("node:os") as Os | undefined;
+  if (!os) return undefined;
+  const root = (environment ? environment["XDG_CONFIG_HOME"] : env("XDG_CONFIG_HOME")) || `${os.homedir()}/.config`;
+  return `${root}/runtime/key-${encodeURIComponent(new URL(baseUrl).origin)}`;
+}
+
+/** The key `runtime login` saved for the API at `baseUrl`, read only where a file system is (Node.js, Bun) and only
+ * for an API it may go to ([`keySafe`]). */
+export function savedKey(baseUrl: string, environment?: Readonly<Record<string, string | undefined>>): string | undefined {
+  type Fs = { readFileSync(p: string, e: "utf8"): string };
+  const p = (globalThis as { process?: { getBuiltinModule?: (m: string) => unknown } }).process;
+  try {
     const fs = p?.getBuiltinModule?.("node:fs") as Fs | undefined;
-    const os = p?.getBuiltinModule?.("node:os") as Os | undefined;
-    if (!fs || !os) return undefined;
-    const root = env("XDG_CONFIG_HOME") || `${os.homedir()}/.config`;
-    return fs.readFileSync(`${root}/runtime/key-${encodeURIComponent(url.origin)}`, "utf8").trim() || undefined;
+    const file = keySafe(baseUrl) ? keyFile(baseUrl, environment) : undefined;
+    return (file && fs?.readFileSync(file, "utf8").trim()) || undefined;
   } catch {
     return undefined;
   }
 }
 
-/** The API a client calls: `baseUrl`, else RUNTIME_API_URL, else https://api.withruntime.com. */
-const apiUrl = (baseUrl?: string): string => (baseUrl ?? env("RUNTIME_API_URL") ?? "https://api.withruntime.com").replace(/\/$/, "");
+/** The API a client calls: `baseUrl`, else RUNTIME_API_URL, else https://api.withruntime.com. The one home of the
+ * address every client, the CLI and its MCP bridge call. */
+export const apiUrl = (baseUrl?: string): string => (baseUrl ?? env("RUNTIME_API_URL") ?? "https://api.withruntime.com").replace(/\/$/, "");
 
 /** The machine a call's path names (`/v2/<kind>/<id or name>`), whose server its answer names (reach#0). */
 const machineOf = (path: string): string | undefined => /^\/v2\/[^/]+\/[^/:?]+/.exec(path)?.[0];
@@ -488,8 +503,17 @@ export class Transport {
   /** Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0). */
   readonly #servers = new Map<string, string>();
 
-  constructor(options: ClientOptions = {}) {
+  /** The name each call is sent under (the client header): this SDK's, or a caller's of its own that rides it. */
+  readonly #client: string;
+  /** How long an answer may send nothing before its connection is taken for dead ([`Silence`]). */
+  readonly #silentMs: number;
+
+  /** `client` and `silentMs` are for what rides this transport under a name of its own, the CLI's MCP bridge: no
+   * product's client sets them. */
+  constructor(options: ClientOptions & { client?: string; silentMs?: number } = {}) {
     this.baseUrl = apiUrl(options.baseUrl);
+    this.#client = options.client ?? "ts";
+    this.#silentMs = options.silentMs ?? SILENT_MS;
     const given = options.apiKey ?? env("RUNTIME_API_KEY");
     this.#keyId = given === undefined || given === "" ? jobKeyId() : undefined;
     this.#apiKey = given || (this.#keyId ? undefined : savedKey(this.baseUrl));
@@ -541,11 +565,13 @@ export class Transport {
     const headers: Record<string, string> = {
       accept: init.raw ? "application/octet-stream" : "application/json",
       "runtime-version": API_VERSION,
-      "x-runtime-client": "ts",
+      "x-runtime-client": this.#client,
     };
     if (this.#keyId) this.#apiKey = await assumeJobKey(this.#keyId, { baseUrl: this.baseUrl, fetch: this.#fetch });
-    // A malformed key pair's secret, or one with no project, is refused here.
-    if (this.#apiKey) signingKeyFor(this.#apiKey, this.#project);
+    if (this.#apiKey) headers.authorization = `Bearer ${this.#apiKey}`;
+    // The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
+    // every project.
+    if (this.#project) headers["runtime-project"] = this.#project;
     if (method !== "GET") headers["idempotency-key"] = init.options?.idempotencyKey ?? crypto.randomUUID();
     let body: string | Uint8Array | undefined;
     if (init.data !== undefined) {
@@ -561,28 +587,17 @@ export class Transport {
       let res: Response;
       let text: string;
       let bytes: Uint8Array | undefined;
-      const quiet = new Silence();
+      const quiet = new Silence(this.#silentMs);
       const named = machine && this.#servers.get(machine);
       const at = named && this.#up(`https://${named}`) ? named : undefined;
       const url = urlAt(at ? `https://${at}` : this.baseUrl);
       try {
-        // Each attempt authorized anew: a key pair signs it, as the server
-        // takes a nonce once.
-        const auth = this.#apiKey
-          ? await authorize(this.#apiKey, {
-              project: this.#project,
-              method,
-              target: url.pathname + url.search,
-              body,
-              idempotencyKey: headers["idempotency-key"],
-            })
-          : {};
         const timeout = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
         const signals = [signal, timeout, quiet.signal].filter((s): s is AbortSignal => s !== undefined);
         res = await quiet.within(
           this.#fetch(url, {
             method,
-            headers: { ...headers, ...auth },
+            headers,
             body: body as RequestInit["body"],
             signal: AbortSignal.any(signals),
           }),

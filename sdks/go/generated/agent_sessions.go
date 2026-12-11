@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// AgentSessionGetRunQuery is what GetRun takes in its query.
+type AgentSessionGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q AgentSessionGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // AgentSessionGetQuery is what Get takes in its query.
 type AgentSessionGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -282,6 +296,24 @@ type AgentSessions struct {
 func (c *AgentSessions) Create(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Run Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+func (c *AgentSessions) Run(ctx context.Context, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions:run", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Deprecated: agents are not offered. Returns an ended conversation with no messages.
+func (c *AgentSessions) GetRun(ctx context.Context, id string, q AgentSessionGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/agent-sessions/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

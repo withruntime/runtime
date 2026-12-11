@@ -10,42 +10,21 @@
    computer itself). */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { keyFile as keyFileOf, keySafe, savedKey } from "../generated/runtime.js";
 
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 /** RFC 8628 3.5: a `slow_down` adds 5 seconds to every later poll. */
 const SLOW_DOWN_MS = 5000;
 
-/** Whether a key may go to the API at `baseUrl`: over https, or over
- * http to this computer itself (a local front). */
-export function keySafe(baseUrl: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(baseUrl);
-  } catch {
-    return false;
-  }
-  return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname));
-}
+// Where a login keeps its key, and which API it may go to, are the client's one home: every client reads it there.
+export { keySafe, savedKey };
 
-/** Where the key a login saved for the API at `baseUrl` is kept, by its
- * origin (scheme, host and port): `$XDG_CONFIG_HOME/runtime/key-<origin>`,
- * `~/.config` when unset. */
+/** Where the key a login saved for the API at `baseUrl` is kept ([`keyFileOf`]); this CLI runs where a file system
+ * is. */
 export function keyFile(baseUrl: string, env: NodeJS.ProcessEnv = process.env): string {
-  const root = env["XDG_CONFIG_HOME"] || join(homedir(), ".config");
-  return join(root, "runtime", `key-${encodeURIComponent(new URL(baseUrl).origin)}`);
-}
-
-/** The key a login saved for `baseUrl`, if any and if it may go there ([`keySafe`]). */
-export function savedKey(baseUrl: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
-  if (!keySafe(baseUrl)) return undefined;
-  try {
-    return readFileSync(keyFile(baseUrl, env), "utf8").trim() || undefined;
-  } catch {
-    return undefined;
-  }
+  return keyFileOf(baseUrl, env)!;
 }
 
 function save(file: string, key: string): void {

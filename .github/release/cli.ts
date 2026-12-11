@@ -71,7 +71,8 @@ function files(dir: string, skip: readonly string[] = [], at = ""): string[] {
 const [command, arg, arg2] = process.argv.slice(2);
 
 /** Each package's registry listing (its first target's), with `withTaken` every number it has used, and the mirror's tag of the release that published its newest
- * version, if any (versions.ts): the registry says what is out, the mirror's tags only where its files are. */
+ * version, if any (versions.ts): the registry says what is out, the mirror's tags only where its files are. A package whose
+ * every registry is withheld is left out: it counts toward no version and is never due, its code copied as written. */
 async function baselines(mirror: string, withTaken = false) {
   const lists = process.env.SDK_REGISTRY_LISTS ? (JSON.parse(process.env.SDK_REGISTRY_LISTS) as Record<string, string[]>) : undefined;
   const tags = (git(mirror, "for-each-ref", "refs/tags/publish", "--sort=-creatordate", "--format=%(refname:short)%00%(contents)%00") ?? "")
@@ -81,6 +82,7 @@ async function baselines(mirror: string, withTaken = false) {
     .map(([tag = "", body = ""]) => ({ tag, due: body.split("\n").find((l) => l.startsWith("due=")) ?? "" }));
   const out = new Map<(typeof PKGS)[number], { listed: string[]; taken: string[]; release: string | undefined }>();
   for (const pkg of PKGS) {
+    if (SDKS[pkg].targets.every((t) => REGISTRIES[t as Target].withheld)) continue;
     const t = SDKS[pkg].targets[0] as Target;
     const listed = lists ? (lists[t] ?? []) : await REGISTRIES[t].read(fetch);
     if (!Array.isArray(listed)) refuse(listed.unread);
@@ -127,6 +129,11 @@ if (command === "record") {
 } else if (command === "decide") {
   const t = target(arg);
   const version = dueVersion(t);
+  if (REGISTRIES[t].withheld) {
+    console.error(`${REGISTRIES[t].label}: ${REGISTRIES[t].withheld}: skipped.`);
+    console.log("do=skip");
+    process.exit(0);
+  }
   if (!version) {
     console.error(`${REGISTRIES[t].label}: not in this release: skipped.`);
     console.log("do=skip");

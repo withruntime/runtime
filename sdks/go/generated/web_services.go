@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// WebServiceGetRunQuery is what GetRun takes in its query.
+type WebServiceGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q WebServiceGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // WebServiceGetQuery is what Get takes in its query.
 type WebServiceGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -285,6 +299,24 @@ func (c *WebServices) Create(ctx context.Context, in SandboxCreate, opts *Reques
 		return nil, err
 	}
 	return newWebService(c, out), nil
+}
+
+// Run Makes a web service with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+func (c *WebServices) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/web-services:run", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Returns a web service's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (c *WebServices) GetRun(ctx context.Context, id string, q WebServiceGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/web-services/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get Returns a web service.
@@ -619,6 +651,21 @@ func (c *WebServices) RunCode(ctx context.Context, id string, in RunCode, opts *
 	return out, nil
 }
 
+// WebServiceRun is a webservice's run.
+type WebServiceRun struct {
+	c  *WebServices
+	id string
+}
+
+// Get Returns a web service's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (g *WebServiceRun) Get(ctx context.Context, q *WebServiceGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb WebServiceGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
+}
+
 // WebServiceFiles is a webservice's files.
 type WebServiceFiles struct {
 	c  *WebServices
@@ -829,13 +876,14 @@ type WebService struct {
 	c *WebServices
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *WebServiceRun
 	Files     *WebServiceFiles
 	Processes *WebServiceProcesses
 	Network   *WebServiceNetwork
 }
 
 func newWebService(c *WebServices, info *SandboxInfo) *WebService {
-	return &WebService{c: c, Info: info, Files: &WebServiceFiles{c: c, id: info.ID}, Processes: &WebServiceProcesses{c: c, id: info.ID}, Network: &WebServiceNetwork{c: c, id: info.ID}}
+	return &WebService{c: c, Info: info, Run: &WebServiceRun{c: c, id: info.ID}, Files: &WebServiceFiles{c: c, id: info.ID}, Processes: &WebServiceProcesses{c: c, id: info.ID}, Network: &WebServiceNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.

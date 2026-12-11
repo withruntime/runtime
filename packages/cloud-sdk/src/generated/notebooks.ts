@@ -2,68 +2,61 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, toBytes } from "./runtime.js";
-import type { MachineStart } from "./sandboxes.js";
+import { Paginated, Transport } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
-import type { VolumeMount } from "./sandboxes.js";
-import type { SandboxRun } from "./sandboxes.js";
-import type { NetworkRules } from "./sandboxes.js";
-import type { SandboxSettings } from "./sandboxes.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { MachineStart } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
 import type { V1Limit } from "./sandboxes.js";
+import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { Terminal } from "./sandboxes.js";
-import type { ExecRequest } from "./sandboxes.js";
+import type { RunMachine } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
+import type { CodeResult } from "./sandboxes.js";
+import type { CodeError } from "./sandboxes.js";
+import type { CodeRun } from "./sandboxes.js";
+import type { RunBytes } from "./sandboxes.js";
+import type { FileWritten } from "./sandboxes.js";
+import type { Point } from "./sandboxes.js";
+import type { ScreenSize } from "./sandboxes.js";
+import type { Acted } from "./sandboxes.js";
+import type { RunAnswer } from "./sandboxes.js";
+import type { RunError } from "./sandboxes.js";
+import type { Run } from "./sandboxes.js";
+import type { RunEvent } from "./sandboxes.js";
 import type { ExecEventError } from "./sandboxes.js";
 import type { ExecEvent } from "./sandboxes.js";
-import type { FileWritten } from "./sandboxes.js";
 import type { OutputChunk } from "./sandboxes.js";
 import type { ProcessOutput } from "./sandboxes.js";
-import type { ProcessInput } from "./sandboxes.js";
 import type { ProcessWritten } from "./sandboxes.js";
-import type { ProcessSignal } from "./sandboxes.js";
 import type { ProcessList } from "./sandboxes.js";
-import type { FileRemove } from "./sandboxes.js";
 import type { FileRemoved } from "./sandboxes.js";
 import type { FileInfo } from "./sandboxes.js";
 import type { FileList } from "./sandboxes.js";
 import type { FolderUnpacked } from "./sandboxes.js";
-import type { FolderUploadBegin } from "./sandboxes.js";
 import type { FolderUpload } from "./sandboxes.js";
 import type { FolderUploadReceived } from "./sandboxes.js";
 import type { FolderUploadAborted } from "./sandboxes.js";
-import type { FileMkdir } from "./sandboxes.js";
 import type { FileMade } from "./sandboxes.js";
-import type { FileRename } from "./sandboxes.js";
 import type { FileRenamed } from "./sandboxes.js";
-import type { FileLinkCreate } from "./sandboxes.js";
 import type { FileLink } from "./sandboxes.js";
 import type { FileLinksRevoked } from "./sandboxes.js";
+import type { NetworkRules } from "./sandboxes.js";
 import type { SandboxNetwork } from "./sandboxes.js";
 import type { MetricPoint } from "./sandboxes.js";
 import type { MetricsBase } from "./sandboxes.js";
 import type { SandboxMetrics } from "./sandboxes.js";
-import type { ForkRequest } from "./sandboxes.js";
 import type { Forked } from "./sandboxes.js";
-import type { RestoreRequest } from "./sandboxes.js";
-import type { SnapshotRequest } from "./sandboxes.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
-import type { MachineUpdate } from "./sandboxes.js";
-import type { Action } from "./sandboxes.js";
-import type { ActRequest } from "./sandboxes.js";
-import type { Point } from "./sandboxes.js";
-import type { ScreenSize } from "./sandboxes.js";
-import type { Acted } from "./sandboxes.js";
-import type { RunCode } from "./sandboxes.js";
-import type { CodeResult } from "./sandboxes.js";
-import type { CodeError } from "./sandboxes.js";
-import type { CodeRun } from "./sandboxes.js";
+
+/** What getRun takes in its query. */
+export type NotebookGetRunQuery = {
+  /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+  wait?: number;
+};
 
 /** What get takes in its query. */
 export type NotebookGetQuery = {
@@ -177,6 +170,21 @@ export type NotebookScreenshotQuery = {
   quality?: number;
 };
 
+/** A notebook's run. */
+export class NotebookRun {
+  readonly #c: Notebooks;
+  readonly #id: string;
+  constructor(client: Notebooks, id: string) {
+    this.#c = client;
+    this.#id = id;
+  }
+
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  get(query: NotebookGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
+    return this.#c.getRun(this.#id, query, options);
+  }
+}
+
 /** A notebook's files. */
 export class NotebookFiles {
   readonly #c: Notebooks;
@@ -186,77 +194,77 @@ export class NotebookFiles {
     this.#id = id;
   }
 
-  /** Returns a file's bytes. */
-  read(path: string, query: Omit<NotebookReadQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  read(path: string, query: Omit<NotebookReadQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     return this.#c.read(this.#id, { ...query, path: path } as NotebookReadQuery, options);
   }
 
-  /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
-  write(path: string, data: Uint8Array | string, query: Omit<NotebookWriteQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileWritten> {
-    return this.#c.write(this.#id, data, { ...query, path: path } as NotebookWriteQuery, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  write(path: string, query: Omit<NotebookWriteQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileWritten> {
+    return this.#c.write(this.#id, { ...query, path: path } as NotebookWriteQuery, options);
   }
 
-  /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
-  remove(path: string, input: Omit<FileRemove, "path"> = {}, options?: RequestOptions): Promise<FileRemoved> {
-    return this.#c.remove(this.#id, { ...input, path: path } as FileRemove, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  remove(options?: RequestOptions): Promise<FileRemoved> {
+    return this.#c.remove(this.#id, options);
   }
 
-  /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   stat(path: string, query: Omit<NotebookStatQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileInfo> {
     return this.#c.stat(this.#id, { ...query, path: path } as NotebookStatQuery, options);
   }
 
-  /** Lists a directory's entries in path order, to a depth. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   list(query: NotebookListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.#c.listFiles(this.#id, query, options);
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the notebook as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a notebook. A paused notebook is woken first. */
-  downloadFolder(path: string, query: Omit<NotebookDownloadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  downloadFolder(path: string, query: Omit<NotebookDownloadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     return this.#c.downloadFolder(this.#id, { ...query, path: path } as NotebookDownloadFolderQuery, options);
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the notebook as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused notebook is woken first. */
-  uploadFolder(path: string, data: Uint8Array | string, query: Omit<NotebookUploadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FolderUnpacked> {
-    return this.#c.uploadFolder(this.#id, data, { ...query, path: path } as NotebookUploadFolderQuery, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  uploadFolder(path: string, query: Omit<NotebookUploadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FolderUnpacked> {
+    return this.#c.uploadFolder(this.#id, { ...query, path: path } as NotebookUploadFolderQuery, options);
   }
 
-  /** Begins a folder's upload in parts: tar starts in the notebook, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused notebook is woken first. */
-  beginFolderUpload(path: string, input: Omit<FolderUploadBegin, "path"> = {}, options?: RequestOptions): Promise<FolderUpload> {
-    return this.#c.beginFolderUpload(this.#id, { ...input, path: path } as FolderUploadBegin, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  beginFolderUpload(options?: RequestOptions): Promise<FolderUpload> {
+    return this.#c.beginFolderUpload(this.#id, options);
   }
 
-  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
-  writeFolderUpload(upload: string, data: Uint8Array | string, query: NotebookWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
-    return this.#c.writeFolderUpload(this.#id, upload, data, query, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  writeFolderUpload(upload: string, query: NotebookWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
+    return this.#c.writeFolderUpload(this.#id, upload, query, options);
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   commitFolderUpload(upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.#c.commitFolderUpload(this.#id, upload, options);
   }
 
-  /** Stops a folder upload's tar; what it unpacked so far stays. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   abortFolderUpload(upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
     return this.#c.abortFolderUpload(this.#id, upload, options);
   }
 
-  /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
-  mkdir(path: string, input: Omit<FileMkdir, "path"> = {}, options?: RequestOptions): Promise<FileMade> {
-    return this.#c.mkdir(this.#id, { ...input, path: path } as FileMkdir, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  mkdir(options?: RequestOptions): Promise<FileMade> {
+    return this.#c.mkdir(this.#id, options);
   }
 
-  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes. */
-  rename(input: FileRename, options?: RequestOptions): Promise<FileRenamed> {
-    return this.#c.rename(this.#id, input, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  rename(options?: RequestOptions): Promise<FileRenamed> {
+    return this.#c.rename(this.#id, options);
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its notebook. A paused notebook is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
-  link(path: string, input: Omit<FileLinkCreate, "path"> = {}, options?: RequestOptions): Promise<FileLink> {
-    return this.#c.link(this.#id, { ...input, path: path } as FileLinkCreate, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  link(options?: RequestOptions): Promise<FileLink> {
+    return this.#c.link(this.#id, options);
   }
 
-  /** Ends every file link made for a notebook so far; links made after work. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   revokeLinks(options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.#c.revokeLinks(this.#id, options);
   }
@@ -271,27 +279,27 @@ export class NotebookProcesses {
     this.#id = id;
   }
 
-  /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   output(process: string, query: NotebookProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.#c.processOutput(this.#id, process, query, options);
   }
 
-  /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
-  write(process: string, input: ProcessInput = {}, options?: RequestOptions): Promise<ProcessWritten> {
-    return this.#c.writeProcess(this.#id, process, input, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  write(process: string, options?: RequestOptions): Promise<ProcessWritten> {
+    return this.#c.writeProcess(this.#id, process, options);
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
-  signal(process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
-    return this.#c.signalProcess(this.#id, process, input, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  signal(process: string, options?: RequestOptions): Promise<Process> {
+    return this.#c.signalProcess(this.#id, process, options);
   }
 
-  /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
-  resize(process: string, input: Terminal, options?: RequestOptions): Promise<Process> {
-    return this.#c.resizeProcess(this.#id, process, input, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  resize(process: string, options?: RequestOptions): Promise<Process> {
+    return this.#c.resizeProcess(this.#id, process, options);
   }
 
-  /** Lists a notebook's processes, newest first: those running and those that ended lately. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   list(options?: RequestOptions): Promise<ProcessList> {
     return this.#c.listProcesses(this.#id, options);
   }
@@ -306,22 +314,23 @@ export class NotebookNetwork {
     this.#id = id;
   }
 
-  /** Returns where a notebook may connect out. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   get(options?: RequestOptions): Promise<SandboxNetwork> {
     return this.#c.getNetwork(this.#id, options);
   }
 
-  /** Replaces where a notebook may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
-  set(input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
-    return this.#c.setNetwork(this.#id, input, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  set(options?: RequestOptions): Promise<SandboxNetwork> {
+    return this.#c.setNetwork(this.#id, options);
   }
 }
 
-/** One of notebooks: Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. A machine running JupyterLab on port 8888 over /workspace, with NumPy, pandas and matplotlib, reached at its private preview. It pauses after 300 seconds with nothing happening, its memory saved with it, and a visit resumes it where it was, its kernels as they were. */
+/** One of notebooks: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead. */
 export class Notebook {
   readonly #c: Notebooks;
   /** What it was when last read. */
   info: SandboxInfo;
+  readonly run: NotebookRun;
   readonly files: NotebookFiles;
   readonly processes: NotebookProcesses;
   readonly network: NotebookNetwork;
@@ -329,6 +338,7 @@ export class Notebook {
   constructor(client: Notebooks, info: SandboxInfo) {
     this.#c = client;
     this.info = info;
+    this.run = new NotebookRun(client, info.id);
     this.files = new NotebookFiles(client, info.id);
     this.processes = new NotebookProcesses(client, info.id);
     this.network = new NotebookNetwork(client, info.id);
@@ -369,7 +379,7 @@ export class Notebook {
     return this.info.user;
   }
 
-  /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
+  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
@@ -389,8 +399,13 @@ export class Notebook {
     return this.info.source;
   }
 
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  get makePassword(): boolean | undefined {
+    return this.info.makePassword;
+  }
+
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "workflows" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "workflows" | (string & {}) {
     return this.info.object;
   }
 
@@ -454,6 +469,11 @@ export class Notebook {
     return this.info.endedAt;
   }
 
+  /** The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it. */
+  get lastLines(): string | undefined {
+    return this.info.lastLines;
+  }
+
   /** When its pause began (or its run ended), while it is paused. */
   get pausedAt(): string | undefined {
     return this.info.pausedAt;
@@ -474,7 +494,12 @@ export class Notebook {
     return this.info.refused;
   }
 
-  /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
+  /** A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here. */
+  get password(): string | undefined {
+    return this.info.password;
+  }
+
+  /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
   get url(): string | undefined {
     return this.info.url;
   }
@@ -495,83 +520,83 @@ export class Notebook {
   }
 
   /** Makes one and returns it, as `new Runtime().notebooks.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Notebook> {
-    return new Notebooks(new Transport(options)).create(input, options);
+  static async create(options: ClientOptions & RequestOptions = {}): Promise<Notebook> {
+    return new Notebooks(new Transport(options)).create(options);
   }
 
-  /** Returns a notebook. */
+  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().notebooks.run()` does, with a client of its own. */
+  static async run(input: never, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+    return new Notebooks(new Transport(options)).run(input, options);
+  }
+
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   async refresh(query: NotebookGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Deletes a notebook, its memory and its disk. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Pauses a notebook with its memory and disk kept. A call to it resumes it. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   async pause(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.pause(this.id, options);
     return this;
   }
 
-  /** Resumes a paused notebook where it was, its memory and processes as they were. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   async resume(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.resume(this.id, options);
     return this;
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused notebook is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
-  exec(cmd: string | string[], input: Omit<ExecRequest, "cmd"> = {}, options?: RequestOptions): Promise<Process> {
-    return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  exec(options?: RequestOptions): Promise<Process> {
+    return this.#c.exec(this.id, options);
   }
 
-  /** Returns a notebook's CPU, memory, disks and pressure, as its host reads them from the notebook's own cgroup over a fifth of a second: never a call into the notebook, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   metrics(query: NotebookMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.#c.metrics(this.id, query, options);
   }
 
-  /** Copies a notebook as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
-  fork(input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
-    return this.#c.fork(this.id, input, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  fork(options?: RequestOptions): Promise<Forked> {
+    return this.#c.fork(this.id, options);
   }
 
-  /** Restores a notebook's disk to a past second and boots it fresh from it, as after a power cut at that second: the same notebook, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
-  async restore(at: string, input: Omit<RestoreRequest, "at"> = {}, options?: RequestOptions): Promise<this> {
-    this.info = await this.#c.restore(this.id, { ...input, at: at } as RestoreRequest, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  async restore(options?: RequestOptions): Promise<this> {
+    this.info = await this.#c.restore(this.id, options);
     return this;
   }
 
-  /** Keeps a notebook's memory and disk as they are now, a snapshot to start notebooks from; with `image`, its disk alone as that image's next version. The notebook runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  snapshot(input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
-    return this.#c.snapshot(this.id, input, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  snapshot(options?: RequestOptions): Promise<Stored> {
+    return this.#c.snapshot(this.id, options);
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
-  async update(input: MachineUpdate = {}, options?: RequestOptions): Promise<this> {
-    this.info = await this.#c.update(this.id, input, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  async update(options?: RequestOptions): Promise<this> {
+    this.info = await this.#c.update(this.id, options);
     return this;
   }
 
-  /** Returns what a notebook's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused notebook is resumed first. */
-  screenshot(query: NotebookScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  screenshot(query: NotebookScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     return this.#c.screenshot(this.id, query, options);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a notebook's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused notebook is resumed first. */
-  act(actions: Action[], input: Omit<ActRequest, "actions"> = {}, options?: RequestOptions): Promise<Acted> {
-    return this.#c.act(this.id, { ...input, actions: actions } as ActRequest, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  act(options?: RequestOptions): Promise<Acted> {
+    return this.#c.act(this.id, options);
   }
 
-  /** Runs a cell of Python in a notebook as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused notebook is resumed first. */
-  runCode(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): Promise<CodeRun> {
-    return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
-  }
-
-  /** Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`. */
-  spawn(cmd: string | string[], input: Omit<ExecRequest, "cmd" | "wait"> = {}, options?: RequestOptions): Promise<Process> {
-    return this.exec(cmd, { ...input, wait: false }, options);
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  runCode(options?: RequestOptions): Promise<CodeRun> {
+    return this.#c.runCode(this.id, options);
   }
 
   /** Deletes it when the `await using` block that holds it ends. */
@@ -580,195 +605,205 @@ export class Notebook {
   }
 }
 
-/** Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. A machine running JupyterLab on port 8888 over /workspace, with NumPy, pandas and matplotlib, reached at its private preview. It pauses after 300 seconds with nothing happening, its memory saved with it, and a visit resumes it where it was, its kernels as they were. */
+/** Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead. */
 export class Notebooks {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Creates a notebook. Asked again with the same Idempotency-Key, it returns the same notebook. */
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<Notebook> {
-    return new Notebook(this, await this.transport.request<SandboxInfo>("POST", `/v2/notebooks`, { body: input, options, idempotent: true }));
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  async create(options?: RequestOptions): Promise<Notebook> {
+    return new Notebook(this, await this.transport.request<SandboxInfo>("POST", `/v2/notebooks`, { options, idempotent: true }));
   }
 
-  /** Returns a notebook. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  run(options?: RequestOptions): Promise<Run> {
+    return this.transport.request<Run>("POST", `/v2/notebooks:run`, { options, idempotent: true });
+  }
+
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  getRun(id: string, query: NotebookGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
+    return this.transport.request<Run>("GET", `/v2/notebooks/${encodeURIComponent(id)}/run`, { query: { ...query }, options, idempotent: true });
+  }
+
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   async get(id: string, query: NotebookGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Notebook> {
     return new Notebook(this, await this.transport.request<SandboxInfo>("GET", `/v2/notebooks/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Lists the project's notebooks, newest first. */
+  /** Deprecated: notebooks were removed. Returns an empty page. */
   list(query: NotebookListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<SandboxInfo> {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/notebooks`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a notebook, its memory and its disk. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/notebooks/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Pauses a notebook with its memory and disk kept. A call to it resumes it. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
-  /** Resumes a paused notebook where it was, its memory and processes as they were. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused notebook is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
-  exec(id: string, input: ExecRequest, options?: RequestOptions): Promise<Process> {
-    return this.transport.request<Process>("POST", `/v2/notebooks/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  exec(id: string, options?: RequestOptions): Promise<Process> {
+    return this.transport.request<Process>("POST", `/v2/notebooks/${encodeURIComponent(id)}:exec`, { options, idempotent: true });
   }
 
-  /** Returns a file's bytes. */
-  read(id: string, query: NotebookReadQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
-    return this.transport.request<Uint8Array>("GET", `/v2/notebooks/${encodeURIComponent(id)}/files`, { query: { ...query }, raw: true, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  read(id: string, query: NotebookReadQuery & RequestOptions, options?: RequestOptions): Promise<void> {
+    return this.transport.request<void>("GET", `/v2/notebooks/${encodeURIComponent(id)}/files`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
-  write(id: string, data: Uint8Array | string, query: NotebookWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
-    return this.transport.request<FileWritten>("PUT", `/v2/notebooks/${encodeURIComponent(id)}/files`, { data: toBytes(data), query: { ...query }, options });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  write(id: string, query: NotebookWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
+    return this.transport.request<FileWritten>("PUT", `/v2/notebooks/${encodeURIComponent(id)}/files`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   processOutput(id: string, process: string, query: NotebookProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.transport.request<ProcessOutput>("GET", `/v2/notebooks/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
-  writeProcess(id: string, process: string, input: ProcessInput = {}, options?: RequestOptions): Promise<ProcessWritten> {
-    return this.transport.request<ProcessWritten>("POST", `/v2/notebooks/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { body: input, options });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  writeProcess(id: string, process: string, options?: RequestOptions): Promise<ProcessWritten> {
+    return this.transport.request<ProcessWritten>("POST", `/v2/notebooks/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { options, idempotent: true });
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
-  signalProcess(id: string, process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
-    return this.transport.request<Process>("POST", `/v2/notebooks/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  signalProcess(id: string, process: string, options?: RequestOptions): Promise<Process> {
+    return this.transport.request<Process>("POST", `/v2/notebooks/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { options, idempotent: true });
   }
 
-  /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
-  resizeProcess(id: string, process: string, input: Terminal, options?: RequestOptions): Promise<Process> {
-    return this.transport.request<Process>("POST", `/v2/notebooks/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:resize`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  resizeProcess(id: string, process: string, options?: RequestOptions): Promise<Process> {
+    return this.transport.request<Process>("POST", `/v2/notebooks/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:resize`, { options, idempotent: true });
   }
 
-  /** Lists a notebook's processes, newest first: those running and those that ended lately. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   listProcesses(id: string, options?: RequestOptions): Promise<ProcessList> {
     return this.transport.request<ProcessList>("GET", `/v2/notebooks/${encodeURIComponent(id)}/processes`, { options, idempotent: true });
   }
 
-  /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
-  remove(id: string, input: FileRemove, options?: RequestOptions): Promise<FileRemoved> {
-    return this.transport.request<FileRemoved>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:remove`, { body: input, options });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  remove(id: string, options?: RequestOptions): Promise<FileRemoved> {
+    return this.transport.request<FileRemoved>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:remove`, { options, idempotent: true });
   }
 
-  /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   stat(id: string, query: NotebookStatQuery & RequestOptions, options?: RequestOptions): Promise<FileInfo> {
     return this.transport.request<FileInfo>("GET", `/v2/notebooks/${encodeURIComponent(id)}/files/stat`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Lists a directory's entries in path order, to a depth. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   listFiles(id: string, query: NotebookListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.transport.request<FileList>("GET", `/v2/notebooks/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the notebook as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a notebook. A paused notebook is woken first. */
-  downloadFolder(id: string, query: NotebookDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
-    return this.transport.request<Uint8Array>("GET", `/v2/notebooks/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, raw: true, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  downloadFolder(id: string, query: NotebookDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<void> {
+    return this.transport.request<void>("GET", `/v2/notebooks/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the notebook as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused notebook is woken first. */
-  uploadFolder(id: string, data: Uint8Array | string, query: NotebookUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
-    return this.transport.request<FolderUnpacked>("PUT", `/v2/notebooks/${encodeURIComponent(id)}/files/archive`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  uploadFolder(id: string, query: NotebookUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
+    return this.transport.request<FolderUnpacked>("PUT", `/v2/notebooks/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Begins a folder's upload in parts: tar starts in the notebook, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused notebook is woken first. */
-  beginFolderUpload(id: string, input: FolderUploadBegin, options?: RequestOptions): Promise<FolderUpload> {
-    return this.transport.request<FolderUpload>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files/archive/uploads`, { body: input, options });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  beginFolderUpload(id: string, options?: RequestOptions): Promise<FolderUpload> {
+    return this.transport.request<FolderUpload>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files/archive/uploads`, { options, idempotent: true });
   }
 
-  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
-  writeFolderUpload(id: string, upload: string, data: Uint8Array | string, query: NotebookWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
-    return this.transport.request<FolderUploadReceived>("PUT", `/v2/notebooks/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  writeFolderUpload(id: string, upload: string, query: NotebookWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
+    return this.transport.request<FolderUploadReceived>("PUT", `/v2/notebooks/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
 
-  /** Stops a folder upload's tar; what it unpacked so far stays. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   abortFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
     return this.transport.request<FolderUploadAborted>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:abort`, { options, idempotent: true });
   }
 
-  /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
-  mkdir(id: string, input: FileMkdir, options?: RequestOptions): Promise<FileMade> {
-    return this.transport.request<FileMade>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:mkdir`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  mkdir(id: string, options?: RequestOptions): Promise<FileMade> {
+    return this.transport.request<FileMade>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:mkdir`, { options, idempotent: true });
   }
 
-  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes. */
-  rename(id: string, input: FileRename, options?: RequestOptions): Promise<FileRenamed> {
-    return this.transport.request<FileRenamed>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:rename`, { body: input, options });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  rename(id: string, options?: RequestOptions): Promise<FileRenamed> {
+    return this.transport.request<FileRenamed>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:rename`, { options, idempotent: true });
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its notebook. A paused notebook is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
-  link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
-    return this.transport.request<FileLink>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:link`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  link(id: string, options?: RequestOptions): Promise<FileLink> {
+    return this.transport.request<FileLink>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:link`, { options, idempotent: true });
   }
 
-  /** Ends every file link made for a notebook so far; links made after work. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.transport.request<FileLinksRevoked>("POST", `/v2/notebooks/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
   }
 
-  /** Returns where a notebook may connect out. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   getNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.transport.request<SandboxNetwork>("GET", `/v2/notebooks/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Returns a notebook's CPU, memory, disks and pressure, as its host reads them from the notebook's own cgroup over a fifth of a second: never a call into the notebook, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   metrics(id: string, query: NotebookMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.transport.request<SandboxMetrics>("GET", `/v2/notebooks/${encodeURIComponent(id)}/metrics`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Replaces where a notebook may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
-  setNetwork(id: string, input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
-    return this.transport.request<SandboxNetwork>("PUT", `/v2/notebooks/${encodeURIComponent(id)}/network`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  setNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
+    return this.transport.request<SandboxNetwork>("PUT", `/v2/notebooks/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Copies a notebook as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
-  fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
-    return this.transport.request<Forked>("POST", `/v2/notebooks/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  fork(id: string, options?: RequestOptions): Promise<Forked> {
+    return this.transport.request<Forked>("POST", `/v2/notebooks/${encodeURIComponent(id)}:fork`, { options, idempotent: true });
   }
 
-  /** Restores a notebook's disk to a past second and boots it fresh from it, as after a power cut at that second: the same notebook, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
-  restore(id: string, input: RestoreRequest, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  restore(id: string, options?: RequestOptions): Promise<SandboxInfo> {
+    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:restore`, { options, idempotent: true });
   }
 
-  /** Keeps a notebook's memory and disk as they are now, a snapshot to start notebooks from; with `image`, its disk alone as that image's next version. The notebook runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  snapshot(id: string, input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("POST", `/v2/notebooks/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  snapshot(id: string, options?: RequestOptions): Promise<Stored> {
+    return this.transport.request<Stored>("POST", `/v2/notebooks/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
-  update(id: string, input: MachineUpdate = {}, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  update(id: string, options?: RequestOptions): Promise<SandboxInfo> {
+    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:update`, { options, idempotent: true });
   }
 
-  /** Returns what a notebook's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused notebook is resumed first. */
-  screenshot(id: string, query: NotebookScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
-    return this.transport.request<Uint8Array>("GET", `/v2/notebooks/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  screenshot(id: string, query: NotebookScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
+    return this.transport.request<void>("GET", `/v2/notebooks/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a notebook's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused notebook is resumed first. */
-  act(id: string, input: ActRequest, options?: RequestOptions): Promise<Acted> {
-    return this.transport.request<Acted>("POST", `/v2/notebooks/${encodeURIComponent(id)}:act`, { body: input, options });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  act(id: string, options?: RequestOptions): Promise<Acted> {
+    return this.transport.request<Acted>("POST", `/v2/notebooks/${encodeURIComponent(id)}:act`, { options, idempotent: true });
   }
 
-  /** Runs a cell of Python in a notebook as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused notebook is resumed first. */
-  runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
-    return this.transport.request<CodeRun>("POST", `/v2/notebooks/${encodeURIComponent(id)}:runCode`, { body: input, options });
+  /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
+  runCode(id: string, options?: RequestOptions): Promise<CodeRun> {
+    return this.transport.request<CodeRun>("POST", `/v2/notebooks/${encodeURIComponent(id)}:runCode`, { options, idempotent: true });
   }
 }

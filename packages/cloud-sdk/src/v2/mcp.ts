@@ -13,7 +13,7 @@
    the server as failed and nothing said what to do. */
 
 import { createInterface } from "node:readline";
-import { SILENT_MS, Silence } from "../generated/runtime.js";
+import { type Fetch, RuntimeApiError, SILENT_MS, Transport } from "../generated/runtime.js";
 import { type LoginOptions, login, savedKey } from "./login.js";
 
 const CONNECT = "runtime_connect";
@@ -39,13 +39,16 @@ type Message = { id?: unknown; method?: unknown; params?: { name?: unknown; prot
 
 type Args = { name?: unknown; arguments?: unknown; idempotencyKey?: unknown } | undefined;
 
-/** The bridge: `handle` takes one line a client sent, and each answer goes to `write`. Each line's request to the API
- * waits at most `silentMs` for each byte of its answer ([`Silence`]): a connection silent longer is dropped, and the
- * request sent once more on a new one when sending it again is safe ([`resendable`]); else its error names the wait. */
+/** The bridge: `handle` takes one line a client sent, and each answer goes to `write`. Each line is sent by the SDK's
+ * own transport, as every client's call is: its key and the project (RUNTIME_PROJECT) go with it, and a
+ * retryable answer is retried. Each waits at most `silentMs` for each byte of its answer: a connection silent longer
+ * is dropped, and the request sent again on a new one when sending it again is safe ([`resendable`]); else its error
+ * names the wait. Before (10 Dec), the bridge had its own HTTP, and
+ * the project was never sent, so an agent kept to one project acted in every project of its org. */
 export function bridge(
   baseUrl: string,
   write: (m: unknown) => void,
-  fetcher: typeof fetch = fetch,
+  fetcher?: Fetch,
   connect: LoginOptions = {},
   silentMs: number = SILENT_MS,
 ): (line: string) => Promise<void> {
@@ -53,6 +56,15 @@ export function bridge(
   /** The tools the server says only read (`readOnlyHint`), from the lists and searches it answered. */
   const reads = new Set<string>();
   let key = env["RUNTIME_API_KEY"] || undefined;
+  /** The client's transport for the key held, made again when a sign-in brings one. */
+  let held: { key: string; transport: Transport } | undefined;
+  const transport = (k: string): Transport => {
+    if (held?.key !== k) {
+      const project = env["RUNTIME_PROJECT"] || undefined;
+      held = { key: k, transport: new Transport({ apiKey: k, baseUrl, project, ...(fetcher ? { fetch: fetcher } : {}), client: "mcp-bridge", silentMs }) };
+    }
+    return held.transport;
+  };
   let pending: { link: string; code: string; done: Promise<string> } | undefined;
 
   /** Starts a sign-in, resolved with its link and code once the API gave them; its `done` is the error, or "". */
@@ -60,7 +72,7 @@ export function bridge(
     new Promise<{ link: string; code: string; done: Promise<string> }>((started, failed) => {
       const said: string[] = [];
       const done = login(baseUrl, {
-        fetch: fetcher,
+        fetch: (fetcher ?? fetch) as typeof fetch,
         // The wait for an approval never holds the process: a client that closes the server's input ends it.
         sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms).unref()),
         ...connect,
@@ -144,65 +156,25 @@ export function bridge(
       return;
     }
     try {
-      const { res, body } = await post(line, m);
-      if (res.status === 202) return;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(body);
-      } catch {
-        write({ jsonrpc: "2.0", id, error: { code: -32603, message: `The API answered ${res.status}: ${body.slice(0, 200)}` } });
-        return;
-      }
-      if (res.ok) {
-        learn(m, parsed);
-        write(parsed);
-        return;
-      }
-      // A refusal of the call itself (a bad key, a limit) is the API's error body, not a JSON-RPC answer: the client
-      // is told it as this request's error, or it waits for an answer that never comes.
-      const api = (parsed as { error?: { code?: string; message?: string; hint?: string } }).error;
-      const message = `${api?.code ?? res.status}: ${api?.message ?? body.slice(0, 200)}${api?.hint ? ` ${api.hint}` : ""}`;
-      write({ jsonrpc: "2.0", id, error: { code: -32001, message, data: { status: res.status, ...api } } });
+      // An answer, or none for a notification (202); a call that may run twice is never sent again.
+      const answer = await transport(key).request<unknown>("POST", "/mcp", { body: m, idempotent: resendable(m) });
+      if (answer === undefined) return;
+      learn(m, answer);
+      write(answer);
     } catch (e) {
-      write({ jsonrpc: "2.0", id, error: { code: -32603, message: `The API did not answer: ${(e as Error).message}` } });
+      // A refusal of the call itself (a bad key, a limit) is the API's error, not a JSON-RPC answer: the client is
+      // told it as this request's error, or it waits for an answer that never comes.
+      if (e instanceof RuntimeApiError) {
+        const { status, code, message, hint, requestId, docUrl, details, retryable } = e;
+        write({ jsonrpc: "2.0", id, error: { code: -32001, message: `${code}: ${message}${hint ? ` ${hint}` : ""}`, data: { status, code, message, hint, requestId, docUrl, details, retryable } } });
+        return;
+      }
+      const why = (e as Error).message;
+      const again = resendable(m) ? "" : " The call was not sent again, as it may have run: check its effect before calling it again, or call it with an idempotencyKey, which runs it at most once however often it is sent.";
+      process.stderr.write(`runtime mcp: ${typeof m.method === "string" ? m.method : "a message"} failed: ${why}\n`);
+      write({ jsonrpc: "2.0", id, error: { code: -32603, message: `The API did not answer: ${why}${again}` } });
     }
   };
-
-  /** `line` sent to the API's MCP endpoint, and its answer read whole, each attempt under its own [`Silence`]. A
-   * connection that failed or went silent is dropped, and the request sent once more, on a new connection, only when
-   * a second copy cannot run it twice. */
-  async function post(line: string, m: Message): Promise<{ res: Response; body: string }> {
-    for (let attempt = 0; ; attempt++) {
-      const quiet = new Silence(silentMs);
-      try {
-        const res = await quiet.within(
-          fetcher(`${baseUrl}/mcp`, {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              accept: "application/json, text/event-stream",
-              authorization: `Bearer ${key}`,
-              // The bridge names itself, so the API counts its callers; it is deleted after 30 days with none.
-              "x-runtime-client": "mcp-bridge",
-            },
-            body: line,
-            signal: quiet.signal,
-          }),
-        );
-        return { res, body: new TextDecoder().decode(await quiet.read(res)) };
-      } catch (e) {
-        const again = attempt === 0 && resendable(m);
-        process.stderr.write(`runtime mcp: ${typeof m.method === "string" ? m.method : "a message"} failed${again ? ", sent once more on a new connection" : ""}: ${(e as Error).message}\n`);
-        if (again) continue;
-        if (!quiet.silent) throw e;
-        throw new Error(
-          `${(e as Error).message} The call was not sent again, as it may have run: check its effect before calling it again, or call it with an idempotencyKey, which runs it at most once however often it is sent.`,
-        );
-      } finally {
-        quiet.done();
-      }
-    }
-  }
 
   /** Whether `m` may be sent twice: a message that only reads (any but a tool's call), a call of a tool the server
    * said only reads, or one under an idempotencyKey, which the server runs at most once. */
@@ -227,7 +199,7 @@ export function bridge(
   }
 }
 
-export async function serveMcp(baseUrl: string, fetcher: typeof fetch = fetch): Promise<number> {
+export async function serveMcp(baseUrl: string, fetcher?: Fetch): Promise<number> {
   const handle = bridge(baseUrl, (m) => process.stdout.write(`${JSON.stringify(m)}\n`), fetcher);
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
   // Each line at once: a runtime_connect that waits for an approval holds up no other call.

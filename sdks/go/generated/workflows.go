@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// WorkflowsGetRunQuery is what GetRun takes in its query.
+type WorkflowsGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q WorkflowsGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // WorkflowsGetQuery is what Get takes in its query.
 type WorkflowsGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -273,7 +287,7 @@ func (q WorkflowsScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Workflows A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client (workflows.py and workflows.sql) installs the engine, six SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// Workflows A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type Workflows struct {
 	t *Transport
 }
@@ -285,6 +299,24 @@ func (c *Workflows) Create(ctx context.Context, in SandboxCreate, opts *RequestO
 		return nil, err
 	}
 	return newWorkflowsMachine(c, out), nil
+}
+
+// Run Makes a workflow engine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+func (c *Workflows) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/workflows:run", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Returns a workflow engine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (c *Workflows) GetRun(ctx context.Context, id string, q WorkflowsGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/workflows/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get Returns a workflow engine.
@@ -619,6 +651,21 @@ func (c *Workflows) RunCode(ctx context.Context, id string, in RunCode, opts *Re
 	return out, nil
 }
 
+// WorkflowsMachineRun is a workflowsmachine's run.
+type WorkflowsMachineRun struct {
+	c  *Workflows
+	id string
+}
+
+// Get Returns a workflow engine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (g *WorkflowsMachineRun) Get(ctx context.Context, q *WorkflowsGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb WorkflowsGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
+}
+
 // WorkflowsMachineFiles is a workflowsmachine's files.
 type WorkflowsMachineFiles struct {
 	c  *Workflows
@@ -824,18 +871,19 @@ func (g *WorkflowsMachineNetwork) Set(ctx context.Context, in *NetworkRules, opt
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// WorkflowsMachine is one of workflows: A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client (workflows.py and workflows.sql) installs the engine, six SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// WorkflowsMachine is one of workflows: A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type WorkflowsMachine struct {
 	c *Workflows
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *WorkflowsMachineRun
 	Files     *WorkflowsMachineFiles
 	Processes *WorkflowsMachineProcesses
 	Network   *WorkflowsMachineNetwork
 }
 
 func newWorkflowsMachine(c *Workflows, info *SandboxInfo) *WorkflowsMachine {
-	return &WorkflowsMachine{c: c, Info: info, Files: &WorkflowsMachineFiles{c: c, id: info.ID}, Processes: &WorkflowsMachineProcesses{c: c, id: info.ID}, Network: &WorkflowsMachineNetwork{c: c, id: info.ID}}
+	return &WorkflowsMachine{c: c, Info: info, Run: &WorkflowsMachineRun{c: c, id: info.ID}, Files: &WorkflowsMachineFiles{c: c, id: info.ID}, Processes: &WorkflowsMachineProcesses{c: c, id: info.ID}, Network: &WorkflowsMachineNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.

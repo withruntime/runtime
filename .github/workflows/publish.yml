@@ -201,6 +201,7 @@ jobs:
         working-directory: sdks/ruby
         run: gem push "withruntime-${{ steps.decide.outputs.version }}.gem"
 
+  # Withheld (registries.ts, facts/fn-api `nomaven`): decide says why and skips; the job stays for the day it is not.
   maven:
     name: Maven Central com.withruntime:withruntime
     if: startsWith(github.ref, 'refs/tags/publish/')

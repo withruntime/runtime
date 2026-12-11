@@ -26,6 +26,10 @@ require_relative "stacks"
 require_relative "postgres"
 require_relative "mysql"
 require_relative "caches"
+require_relative "document_databases"
+require_relative "search"
+require_relative "queues"
+require_relative "streams"
 require_relative "workflows"
 require_relative "snapshots"
 require_relative "images"
@@ -53,7 +57,7 @@ module Withruntime
   # Runtime: every product's client over one transport. +Runtime.new+ reads
   # RUNTIME_API_KEY; +runtime.sandboxes.create+ is a sandbox to work in.
   class Runtime
-    attr_reader :transport, :sandboxes, :functions, :secrets, :web_services, :workers, :sites, :ci_runners, :browsers, :desktops, :notebooks, :dev_environments, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :stacks, :postgres, :mysql, :caches, :workflows, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
+    attr_reader :transport, :sandboxes, :functions, :secrets, :web_services, :workers, :sites, :ci_runners, :browsers, :desktops, :notebooks, :dev_environments, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :stacks, :postgres, :mysql, :caches, :document_databases, :search, :queues, :streams, :workflows, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
 
     def initialize(**options)
       @transport = Transport.new(**options)
@@ -80,6 +84,10 @@ module Withruntime
       @postgres = Postgres.new(@transport)
       @mysql = Mysql.new(@transport)
       @caches = Caches.new(@transport)
+      @document_databases = DocumentDatabases.new(@transport)
+      @search = Search.new(@transport)
+      @queues = Queues.new(@transport)
+      @streams = Streams.new(@transport)
       @workflows = Workflows.new(@transport)
       @snapshots = Snapshots.new(@transport)
       @images = Images.new(@transport)

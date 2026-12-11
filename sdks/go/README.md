@@ -78,8 +78,6 @@ rt := runtime.New(runtime.Options{
 | `CiRunner` | `rt.CiRunners.Create(ctx, …, nil)` | A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. |
 | `Browser` | `rt.Browsers.Create(ctx, …, nil)` | A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
 | `Desktop` | `rt.Desktops.Create(ctx, …, nil)` | A machine running a Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
-| `Notebook` | `rt.Notebooks.Create(ctx, …, nil)` | Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. |
-| `DevEnvironment` | `rt.DevEnvironments.Create(ctx, …, nil)` | Deprecated: a sandbox from the `runtime/workspaces` image with 4 vCPU, 8 GB of memory, 16 GB of disk and `idlePauseSeconds` 1800, its port 8080 opened with a preview, runs the same VS Code. |
 | `Container` | `rt.Containers.Create(ctx, …, nil)` | A machine that boots one OCI image from any public registry as itself, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, pauses and fresh boots: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. |
 | `Build` | `rt.Builds.Create(ctx, …, nil)` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
 | `Job` | `rt.Jobs.Create(ctx, …, nil)` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
@@ -88,7 +86,7 @@ rt := runtime.New(runtime.Options{
 | `Project` | `rt.Projects.Create(ctx, …, nil)` | A project: where machines, storage, addresses and keys sit, each in one. |
 | `Domain` | `rt.Domains.Create(ctx, …, nil)` | Your own hostname serving a machine's port, with HTTPS. |
 
-Every machine (each class above with `files`) has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec`, `Metrics`, `Fork`, `Restore`, `Snapshot`, `Update`, `Screenshot`, `Act`, `RunCode`, `Files.Read`, `Files.Write`, `Files.Remove`, `Files.Stat`, `Files.List`, `Files.DownloadFolder`, `Files.UploadFolder`, `Files.BeginFolderUpload`, `Files.WriteFolderUpload`, `Files.CommitFolderUpload`, `Files.AbortFolderUpload`, `Files.Mkdir`, `Files.Rename`, `Files.Link`, `Files.RevokeLinks`, `Processes.Output`, `Processes.Write`, `Processes.Signal`, `Processes.Resize`, `Processes.List`, `Network.Get`, `Network.Set`.
+Every machine (each class above with `files`) has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec`, `Metrics`, `Fork`, `Restore`, `Snapshot`, `Update`, `Screenshot`, `Act`, `RunCode`, `Run.Get`, `Files.Read`, `Files.Write`, `Files.Remove`, `Files.Stat`, `Files.List`, `Files.DownloadFolder`, `Files.UploadFolder`, `Files.BeginFolderUpload`, `Files.WriteFolderUpload`, `Files.CommitFolderUpload`, `Files.AbortFolderUpload`, `Files.Mkdir`, `Files.Rename`, `Files.Link`, `Files.RevokeLinks`, `Processes.Output`, `Processes.Write`, `Processes.Signal`, `Processes.Resize`, `Processes.List`, `Network.Get`, `Network.Set`.
 
 - `Sandbox` also has `ExecStream`, `Previews.Create`.
 - `Job` also has `Run`.

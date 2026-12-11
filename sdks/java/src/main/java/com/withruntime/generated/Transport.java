@@ -3,7 +3,6 @@
 
 package com.withruntime.generated;
 
-import com.withruntime.Signing;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -100,8 +99,7 @@ public final class Transport {
     this(apiKey, baseUrl, maxRetries, null);
   }
 
-  /** {@code apiKey}: a bearer key, or a key pair's rtsk_ secret, which signs each request for
-   * {@code project} (default RUNTIME_PROJECT) and is never sent. */
+  /** {@code apiKey}: a bearer key, acting in {@code project} (default RUNTIME_PROJECT). */
   public Transport(String apiKey, String baseUrl, int maxRetries, String project) {
     String given = apiKey != null ? apiKey : System.getenv("RUNTIME_API_KEY");
     this.apiKey = given == null || given.isEmpty() ? null : given;
@@ -288,8 +286,6 @@ public final class Transport {
     String key = null;
     if (!method.equals("GET")) key = opts != null && opts.idempotencyKey != null ? opts.idempotencyKey : UUID.randomUUID().toString();
     String apiKey = keyId != null ? (this.apiKey = jobKey()) : this.apiKey;
-    // A malformed key pair's secret, or one with no project, is refused here.
-    if (apiKey != null) Signing.keyFor(apiKey, project);
     Matcher named = MACHINE.matcher(path);
     final String machine = baseUrl.startsWith("https://") && named.find() ? named.group() : null;
     boolean carded = false;
@@ -303,8 +299,10 @@ public final class Transport {
           .header("runtime-version", API_VERSION)
           .header("x-runtime-client", "java");
       if (call.timeout() != null) b.timeout(call.timeout());
-      // Each attempt authorized anew: a key pair signs it, as the server takes a nonce once.
-      if (apiKey != null) Signing.authorize(apiKey, project, method, uri, key, payload).forEach(b::header);
+      if (apiKey != null) b.header("authorization", "Bearer " + apiKey);
+      // The project goes with every call: a key that reaches the whole org would otherwise list, change and delete
+      // in every project.
+      if (project != null && !project.isEmpty()) b.header("runtime-project", project);
       if (key != null) b.header("idempotency-key", key);
       if (payload != null) {
         b.header("content-type", contentType);

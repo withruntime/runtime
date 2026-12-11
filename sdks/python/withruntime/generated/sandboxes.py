@@ -66,9 +66,9 @@ class Door:
 
     #: The port in the machine. At least 1. At most 65535.
     port: int
-    #: What it carries. `postgres`: a Postgres server, at `<name>.<domain>:5432`, for a client that sends the door's name in its TLS hello (SNI): libpq 14 or later with `sslmode=require` or stricter, or Postgres 17's `sslnegotiation=direct`. Runtime ends TLS with its own certificate, and the server in the machine sees plain TCP. `tls`: a server reached over TLS by name, such as Redis or Valkey, at `<name>.<domain>:6379`, its TLS ended the same way; its client sends the name (redis-cli with `--tls --sni <name>.<domain>`). `ssh`: an SSH server, at a port of its own; a connection reaches it once it sends SSH's opening (`SSH-2.0-`). `raw`: any TCP, at a port of its own, carried as it is: any connection its `allow` admits reaches it, and resumes it when paused. `raw` when omitted.
-    protocol: Optional[Literal["postgres", "tls", "ssh", "raw", "unknown"]] = None
-    #: A `postgres` or `tls` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters.
+    #: What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14 or later with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni <name>.<domain>`); `kafka` and `mongodb`, a Kafka broker and a MongoDB server, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka` or `mongodb` door is at `<name>.<domain>` on its engine's port (5432, 6379, 9092, 27017), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
+    protocol: Optional[Literal["postgres", "tls", "kafka", "mongodb", "mysql", "ssh", "raw", "unknown"]] = None
+    #: A `postgres`, `tls`, `kafka` or `mongodb` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters.
     name: Optional[str] = None
     #: The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches the machine or resumes it. Anyone when omitted or []. At most 64 items.
     allow: Optional[List[str]] = None
@@ -79,7 +79,7 @@ class Door:
     def from_dict(cls, d: Dict[str, Any]) -> "Door":
         return cls(
             port=d["port"],
-            protocol=open_enum(d["protocol"], ("postgres", "tls", "ssh", "raw",)) if d.get("protocol") is not None else None,
+            protocol=open_enum(d["protocol"], ("postgres", "tls", "kafka", "mongodb", "mysql", "ssh", "raw",)) if d.get("protocol") is not None else None,
             name=d.get("name"),
             allow=d["allow"] if d.get("allow") is not None else None,
             address=d.get("address"),
@@ -244,7 +244,7 @@ class SandboxSettings:
     start: Optional["MachineStart"] = None
     #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
-    #: Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items.
+    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
     schedule: Optional["Schedule"] = None
@@ -252,6 +252,8 @@ class SandboxSettings:
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
+    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    make_password: Optional[bool] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxSettings":
@@ -267,6 +269,7 @@ class SandboxSettings:
             schedule=Schedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
             copies=d.get("copies"),
             source=RepoSource.from_dict(d["source"]) if d.get("source") is not None else None,
+            make_password=d.get("makePassword"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -282,6 +285,7 @@ class SandboxSettings:
             "schedule": self.schedule,
             "copies": self.copies,
             "source": self.source,
+            "makePassword": self.make_password,
         })
 
 
@@ -303,7 +307,7 @@ class SandboxCreate:
     start: Optional["MachineStart"] = None
     #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
-    #: Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items.
+    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
     schedule: Optional["Schedule"] = None
@@ -311,6 +315,8 @@ class SandboxCreate:
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
+    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    make_password: Optional[bool] = None
     #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
     #: A command it runs once it starts. When the command ends, the machine is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. Needs the `exec` permission too.
@@ -358,6 +364,7 @@ class SandboxCreate:
             schedule=Schedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
             copies=d.get("copies"),
             source=RepoSource.from_dict(d["source"]) if d.get("source") is not None else None,
+            make_password=d.get("makePassword"),
             volumes=[VolumeMount.from_dict(i) for i in d["volumes"]] if d.get("volumes") is not None else None,
             run=SandboxRun.from_dict(d["run"]) if d.get("run") is not None else None,
             name=d.get("name"),
@@ -389,6 +396,7 @@ class SandboxCreate:
             "schedule": self.schedule,
             "copies": self.copies,
             "source": self.source,
+            "makePassword": self.make_password,
             "volumes": self.volumes,
             "run": self.run,
             "name": self.name,
@@ -512,7 +520,7 @@ class SandboxInfo:
     #: Its ID.
     id: str
     #: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
-    object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "mysql", "cache", "workflows", "unknown"]
+    object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "workflows", "unknown"]
     #: Where it is.
     state: Literal["starting", "running", "paused", "deleted", "error", "unknown"]
     #: Its labels.
@@ -529,7 +537,7 @@ class SandboxInfo:
     secrets: Optional[List[str]] = None
     #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
-    #: Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items.
+    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
     schedule: Optional["Schedule"] = None
@@ -537,6 +545,8 @@ class SandboxInfo:
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
+    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    make_password: Optional[bool] = None
     #: Its name, unique in its project.
     name: Optional[str] = None
     #: When it was created.
@@ -557,6 +567,8 @@ class SandboxInfo:
     exit_code: Optional[int] = None
     #: When its run ended.
     ended_at: Optional[str] = None
+    #: The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
+    last_lines: Optional[str] = None
     #: When its pause began (or its run ended), while it is paused.
     paused_at: Optional[str] = None
     #: The command it starts, where it came from, and how it went in this life, when it has one.
@@ -565,7 +577,9 @@ class SandboxInfo:
     ready: Optional["MachineReady"] = None
     #: What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it.
     refused: Optional[Dict[str, str]] = None
-    #: For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
+    #: A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here.
+    password: Optional[str] = None
+    #: For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
     url: Optional[str] = None
     #: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
     delete_at: Optional[str] = None
@@ -578,7 +592,7 @@ class SandboxInfo:
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxInfo":
         return cls(
             id=d["id"],
-            object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "mysql", "cache", "workflows",)),
+            object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "workflows",)),
             state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)),
             labels=d["labels"],
             vcpu=d.get("vcpu"),
@@ -591,6 +605,7 @@ class SandboxInfo:
             schedule=Schedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
             copies=d.get("copies"),
             source=RepoSource.from_dict(d["source"]) if d.get("source") is not None else None,
+            make_password=d.get("makePassword"),
             name=d.get("name"),
             created_at=d.get("createdAt"),
             deleted_at=d.get("deletedAt"),
@@ -601,10 +616,12 @@ class SandboxInfo:
             auto_wake=d.get("autoWake"),
             exit_code=d.get("exitCode"),
             ended_at=d.get("endedAt"),
+            last_lines=d.get("lastLines"),
             paused_at=d.get("pausedAt"),
             start=MachineStartState.from_dict(d["start"]) if d.get("start") is not None else None,
             ready=MachineReady.from_dict(d["ready"]) if d.get("ready") is not None else None,
             refused=d.get("refused"),
+            password=d.get("password"),
             url=d.get("url"),
             delete_at=d.get("deleteAt"),
             delete_protection=d.get("deleteProtection"),
@@ -627,6 +644,7 @@ class SandboxInfo:
             "schedule": self.schedule,
             "copies": self.copies,
             "source": self.source,
+            "makePassword": self.make_password,
             "name": self.name,
             "createdAt": self.created_at,
             "deletedAt": self.deleted_at,
@@ -637,10 +655,12 @@ class SandboxInfo:
             "autoWake": self.auto_wake,
             "exitCode": self.exit_code,
             "endedAt": self.ended_at,
+            "lastLines": self.last_lines,
             "pausedAt": self.paused_at,
             "start": self.start,
             "ready": self.ready,
             "refused": self.refused,
+            "password": self.password,
             "url": self.url,
             "deleteAt": self.delete_at,
             "deleteProtection": self.delete_protection,
@@ -727,6 +747,393 @@ class ExecRequest:
             "outputEncoding": self.output_encoding,
             "pty": self.pty,
             "user": self.user,
+        })
+
+
+@dataclass
+class RunCode:
+    """A cell to run."""
+
+    #: The code. At most 1048576 characters.
+    code: str
+    #: Its language: `python`. Default: "python".
+    language: Optional[Literal["python", "unknown"]] = None
+    #: The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
+    context: Optional[str] = None
+    #: Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
+    timeout_seconds: Optional[int] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunCode":
+        return cls(
+            code=d["code"],
+            language=open_enum(d["language"], ("python",)) if d.get("language") is not None else None,
+            context=d.get("context"),
+            timeout_seconds=d.get("timeoutSeconds"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "code": self.code,
+            "language": self.language,
+            "context": self.context,
+            "timeoutSeconds": self.timeout_seconds,
+        })
+
+
+@dataclass
+class RunRead:
+    """A file a step reads."""
+
+    #: Its path in the machine.
+    path: str
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunRead":
+        return cls(
+            path=d["path"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "path": self.path,
+        })
+
+
+@dataclass
+class RunWrite:
+    """A file a step writes, whole."""
+
+    #: Its path in the machine; its folders are made.
+    path: str
+    #: Its bytes as UTF-8 text; not with `data`.
+    text: Optional[str] = None
+    #: Its bytes, in base64; not with `text`.
+    data: Optional[str] = None
+    #: Its mode, in octal (`644`).
+    mode: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunWrite":
+        return cls(
+            path=d["path"],
+            text=d.get("text"),
+            data=d.get("data"),
+            mode=d.get("mode"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "path": self.path,
+            "text": self.text,
+            "data": self.data,
+            "mode": self.mode,
+        })
+
+
+@dataclass
+class RunScreenshot:
+    """The screen a step reads."""
+
+    #: `png`, or `jpeg`.
+    format: Optional[str] = None
+    #: A jpeg's quality, 1 to 100.
+    quality: Optional[int] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunScreenshot":
+        return cls(
+            format=d.get("format"),
+            quality=d.get("quality"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "format": self.format,
+            "quality": self.quality,
+        })
+
+
+@dataclass
+class Action:
+    """One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait."""
+
+    #: What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
+    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "unknown"]
+    #: Pixels from the screen's left edge. At least 0. At most 16384.
+    x: Optional[int] = None
+    #: Pixels from the screen's top edge. At least 0. At most 16384.
+    y: Optional[int] = None
+    #: A drag's end, from the left edge. At least 0. At most 16384.
+    to_x: Optional[int] = None
+    #: A drag's end, from the top edge. At least 0. At most 16384.
+    to_y: Optional[int] = None
+    #: The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
+    button: Optional[Literal["left", "middle", "right", "unknown"]] = None
+    #: A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
+    count: Optional[int] = None
+    #: A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
+    dx: Optional[int] = None
+    #: A scroll's wheel clicks down (negative up). At least -100. At most 100.
+    dy: Optional[int] = None
+    #: The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
+    text: Optional[str] = None
+    #: For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
+    keys: Optional[str] = None
+    #: A wait's milliseconds. At least 0. At most 10000.
+    ms: Optional[int] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Action":
+        return cls(
+            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait",)),
+            x=d.get("x"),
+            y=d.get("y"),
+            to_x=d.get("toX"),
+            to_y=d.get("toY"),
+            button=open_enum(d["button"], ("left", "middle", "right",)) if d.get("button") is not None else None,
+            count=d.get("count"),
+            dx=d.get("dx"),
+            dy=d.get("dy"),
+            text=d.get("text"),
+            keys=d.get("keys"),
+            ms=d.get("ms"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "type": self.type,
+            "x": self.x,
+            "y": self.y,
+            "toX": self.to_x,
+            "toY": self.to_y,
+            "button": self.button,
+            "count": self.count,
+            "dx": self.dx,
+            "dy": self.dy,
+            "text": self.text,
+            "keys": self.keys,
+            "ms": self.ms,
+        })
+
+
+@dataclass
+class ActRequest:
+    """Steps of the mouse and keyboard, run in order as one command."""
+
+    #: The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
+    actions: List["Action"]
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "ActRequest":
+        return cls(
+            actions=[Action.from_dict(i) for i in d["actions"]],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "actions": self.actions,
+        })
+
+
+@dataclass
+class RunStep:
+    """One step: the call's name and its own input, exactly one of these."""
+
+    #: A command, as exec takes it; its text alone is its `cmd`.
+    exec: Optional[Union["ExecRequest", str]] = None
+    #: Python code, as runCode takes it; its text alone is its `code`.
+    run_code: Optional[Union["RunCode", str]] = None
+    #: A file's bytes, as read takes it; its text alone is its `path`.
+    read: Optional[Union["RunRead", str]] = None
+    #: A file written, as write takes it.
+    write: Optional["RunWrite"] = None
+    #: The screen, as screenshot takes it.
+    screenshot: Optional["RunScreenshot"] = None
+    #: Mouse and keyboard steps, as act takes them.
+    act: Optional["ActRequest"] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunStep":
+        return cls(
+            exec=ExecRequest.from_dict(d["exec"]) if d.get("exec") is not None else None,
+            run_code=RunCode.from_dict(d["runCode"]) if d.get("runCode") is not None else None,
+            read=RunRead.from_dict(d["read"]) if d.get("read") is not None else None,
+            write=RunWrite.from_dict(d["write"]) if d.get("write") is not None else None,
+            screenshot=RunScreenshot.from_dict(d["screenshot"]) if d.get("screenshot") is not None else None,
+            act=ActRequest.from_dict(d["act"]) if d.get("act") is not None else None,
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "exec": self.exec,
+            "runCode": self.run_code,
+            "read": self.read,
+            "write": self.write,
+            "screenshot": self.screenshot,
+            "act": self.act,
+        })
+
+
+@dataclass
+class RunRequest:
+    """A run: a create's settings, then its steps."""
+
+    #: The calls to make on the machine, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
+    steps: List["RunStep"]
+    #: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
+    vcpu: Optional[int] = None
+    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0.
+    memory_gb: Optional[float] = None
+    #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1.
+    disk_gb: Optional[float] = None
+    #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+    image: Optional[str] = None
+    #: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
+    secrets: Optional[List[str]] = None
+    #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+    start: Optional["MachineStart"] = None
+    #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    user: Optional[str] = None
+    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+    doors: Optional[List["Door"]] = None
+    #: When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
+    schedule: Optional["Schedule"] = None
+    #: How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
+    copies: Optional[int] = None
+    #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
+    source: Optional["RepoSource"] = None
+    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    make_password: Optional[bool] = None
+    #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
+    volumes: Optional[List["VolumeMount"]] = None
+    #: Its name, unique in its project.
+    name: Optional[str] = None
+    #: Labels to find it by.
+    labels: Optional[Dict[str, str]] = None
+    #: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
+    max_cost: Optional[str] = None
+    #: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (300 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
+    idle_pause_seconds: Optional[int] = None
+    #: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+    from_: Optional[str] = None
+    #: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
+    snapshot: Optional[str] = None
+    #: Where it may connect out from its first start, as setNetwork takes it; the open internet behind every machine's walls when omitted.
+    network: Optional["NetworkRules"] = None
+    #: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them.
+    env: Optional[Dict[str, str]] = None
+    #: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
+    auto_wake: Optional[bool] = None
+    #: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+    delete_after_seconds: Optional[int] = None
+    #: Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256.
+    files: Optional[Dict[str, str]] = None
+    #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
+    delete_protection: Optional[bool] = None
+    #: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
+    restore_history_days: Optional[int] = None
+    #: Keep the machine once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
+    keep: Optional[bool] = None
+    #: Answer the plan: the machine it would make and each step as it would send it, and make, run and delete nothing. Default: false.
+    preview: Optional[bool] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunRequest":
+        return cls(
+            steps=[RunStep.from_dict(i) for i in d["steps"]],
+            vcpu=d.get("vcpu"),
+            memory_gb=d.get("memoryGB"),
+            disk_gb=d.get("diskGB"),
+            image=d.get("image"),
+            secrets=d["secrets"] if d.get("secrets") is not None else None,
+            start=MachineStart.from_dict(d["start"]) if d.get("start") is not None else None,
+            user=d.get("user"),
+            doors=[Door.from_dict(i) for i in d["doors"]] if d.get("doors") is not None else None,
+            schedule=Schedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
+            copies=d.get("copies"),
+            source=RepoSource.from_dict(d["source"]) if d.get("source") is not None else None,
+            make_password=d.get("makePassword"),
+            volumes=[VolumeMount.from_dict(i) for i in d["volumes"]] if d.get("volumes") is not None else None,
+            name=d.get("name"),
+            labels=d.get("labels"),
+            max_cost=d.get("maxCost"),
+            idle_pause_seconds=d.get("idlePauseSeconds"),
+            from_=d.get("from"),
+            snapshot=d.get("snapshot"),
+            network=NetworkRules.from_dict(d["network"]) if d.get("network") is not None else None,
+            env=d.get("env"),
+            auto_wake=d.get("autoWake"),
+            delete_after_seconds=d.get("deleteAfterSeconds"),
+            files=d.get("files"),
+            delete_protection=d.get("deleteProtection"),
+            restore_history_days=d.get("restoreHistoryDays"),
+            keep=d.get("keep"),
+            preview=d.get("preview"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "steps": self.steps,
+            "vcpu": self.vcpu,
+            "memoryGB": self.memory_gb,
+            "diskGB": self.disk_gb,
+            "image": self.image,
+            "secrets": self.secrets,
+            "start": self.start,
+            "user": self.user,
+            "doors": self.doors,
+            "schedule": self.schedule,
+            "copies": self.copies,
+            "source": self.source,
+            "makePassword": self.make_password,
+            "volumes": self.volumes,
+            "name": self.name,
+            "labels": self.labels,
+            "maxCost": self.max_cost,
+            "idlePauseSeconds": self.idle_pause_seconds,
+            "from": self.from_,
+            "snapshot": self.snapshot,
+            "network": self.network,
+            "env": self.env,
+            "autoWake": self.auto_wake,
+            "deleteAfterSeconds": self.delete_after_seconds,
+            "files": self.files,
+            "deleteProtection": self.delete_protection,
+            "restoreHistoryDays": self.restore_history_days,
+            "keep": self.keep,
+            "preview": self.preview,
+        })
+
+
+@dataclass
+class RunMachine:
+    """The machine a run made, as it was when the run ended."""
+
+    #: Its ID; none in a preview.
+    id: Optional[str] = None
+    #: Its product's kind.
+    object: Optional[str] = None
+    #: `running`, or `deleted` once the run deleted it.
+    state: Optional[str] = None
+    #: The link that opens its port, for a machine that serves one, while it is kept.
+    url: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunMachine":
+        return cls(
+            id=d.get("id"),
+            object=d.get("object"),
+            state=d.get("state"),
+            url=d.get("url"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "id": self.id,
+            "object": self.object,
+            "state": self.state,
+            "url": self.url,
         })
 
 
@@ -822,6 +1229,410 @@ class Process:
             "stdoutTruncated": self.stdout_truncated,
             "stderrTruncated": self.stderr_truncated,
             "durationSeconds": self.duration_seconds,
+        })
+
+
+@dataclass
+class CodeResult:
+    """One value a cell returned or displayed, in each form it gave."""
+
+    #: The cell's own value (its last expression), rather than a display.
+    main: bool
+    #: As plain text (`text/plain`).
+    text: Optional[str] = None
+    #: As HTML (`text/html`): a table, for a `DataFrame`.
+    html: Optional[str] = None
+    #: As Markdown (`text/markdown`).
+    markdown: Optional[str] = None
+    #: As JSON text (`application/json`).
+    json: Optional[str] = None
+    #: As a PNG image (`image/png`): a chart.
+    png: Optional[str] = None
+    #: As a JPEG image (`image/jpeg`).
+    jpeg: Optional[str] = None
+    #: As an SVG image (`image/svg+xml`).
+    svg: Optional[str] = None
+    #: As LaTeX (`text/latex`).
+    latex: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "CodeResult":
+        return cls(
+            main=d["main"],
+            text=d.get("text"),
+            html=d.get("html"),
+            markdown=d.get("markdown"),
+            json=d.get("json"),
+            png=d.get("png"),
+            jpeg=d.get("jpeg"),
+            svg=d.get("svg"),
+            latex=d.get("latex"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "main": self.main,
+            "text": self.text,
+            "html": self.html,
+            "markdown": self.markdown,
+            "json": self.json,
+            "png": self.png,
+            "jpeg": self.jpeg,
+            "svg": self.svg,
+            "latex": self.latex,
+        })
+
+
+@dataclass
+class CodeError:
+    """The exception a cell raised."""
+
+    #: Its name (`ZeroDivisionError`).
+    name: str
+    #: Its message.
+    value: str
+    #: Its traceback, as text.
+    traceback: str
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "CodeError":
+        return cls(
+            name=d["name"],
+            value=d["value"],
+            traceback=d["traceback"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "name": self.name,
+            "value": self.value,
+            "traceback": self.traceback,
+        })
+
+
+@dataclass
+class CodeRun:
+    """A cell that ran."""
+
+    #: The context it ran in.
+    context: str
+    #: Its language.
+    language: Literal["python", "unknown"]
+    #: `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept.
+    status: Literal["ok", "error", "timeout", "unknown"]
+    #: What it printed.
+    stdout: str
+    #: What it wrote to standard error.
+    stderr: str
+    #: The values it returned and displayed, in order.
+    results: List["CodeResult"]
+    #: Whether its context's kernel was started for it: its first cell, or one after the kernel ended.
+    started: bool
+    #: How long it ran, in seconds.
+    duration_seconds: float
+    #: Its number in its context, as a notebook counts cells.
+    execution_count: Optional[int] = None
+    #: The exception it raised.
+    error: Optional["CodeError"] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "CodeRun":
+        return cls(
+            context=d["context"],
+            language=open_enum(d["language"], ("python",)),
+            status=open_enum(d["status"], ("ok", "error", "timeout",)),
+            stdout=d["stdout"],
+            stderr=d["stderr"],
+            results=[CodeResult.from_dict(i) for i in d["results"]],
+            started=d["started"],
+            duration_seconds=d["durationSeconds"],
+            execution_count=d.get("executionCount"),
+            error=CodeError.from_dict(d["error"]) if d.get("error") is not None else None,
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "context": self.context,
+            "language": self.language,
+            "status": self.status,
+            "stdout": self.stdout,
+            "stderr": self.stderr,
+            "results": self.results,
+            "started": self.started,
+            "durationSeconds": self.duration_seconds,
+            "executionCount": self.execution_count,
+            "error": self.error,
+        })
+
+
+@dataclass
+class RunBytes:
+    """A file's bytes as a step answers them."""
+
+    #: As UTF-8 text, when they are.
+    text: Optional[str] = None
+    #: In base64, when they are not UTF-8 text.
+    data: Optional[str] = None
+    #: Their media type (`image/png`).
+    content_type: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunBytes":
+        return cls(
+            text=d.get("text"),
+            data=d.get("data"),
+            content_type=d.get("contentType"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "text": self.text,
+            "data": self.data,
+            "contentType": self.content_type,
+        })
+
+
+@dataclass
+class FileWritten:
+    """A file written."""
+
+    #: Its path.
+    path: str
+    #: Its size in bytes, after the write.
+    size: int
+    #: Its SHA-256 in hex: given for a file written whole.
+    sha256: Optional[str] = None
+    #: Where the bytes were written: given for a write at an offset.
+    offset: Optional[int] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "FileWritten":
+        return cls(
+            path=d["path"],
+            size=d["size"],
+            sha256=d.get("sha256"),
+            offset=d.get("offset"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "path": self.path,
+            "size": self.size,
+            "sha256": self.sha256,
+            "offset": self.offset,
+        })
+
+
+@dataclass
+class Point:
+    """A point on the screen, in pixels from its top left corner."""
+
+    #: 
+    x: int
+    #: 
+    y: int
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Point":
+        return cls(
+            x=d["x"],
+            y=d["y"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "x": self.x,
+            "y": self.y,
+        })
+
+
+@dataclass
+class ScreenSize:
+    """The screen's size, in pixels."""
+
+    #: 
+    width: int
+    #: 
+    height: int
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "ScreenSize":
+        return cls(
+            width=d["width"],
+            height=d["height"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "width": self.width,
+            "height": self.height,
+        })
+
+
+@dataclass
+class Acted:
+    """The screen once an act's steps ran."""
+
+    #: Where the mouse is.
+    cursor: "Point"
+    #: The screen's size.
+    screen: "ScreenSize"
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Acted":
+        return cls(
+            cursor=Point.from_dict(d["cursor"]),
+            screen=ScreenSize.from_dict(d["screen"]),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "cursor": self.cursor,
+            "screen": self.screen,
+        })
+
+
+@dataclass
+class RunAnswer:
+    """One step's answer: the call's name and exactly that call's answer."""
+
+    #: exec's answer: the process, its exit code and its output.
+    exec: Optional["Process"] = None
+    #: runCode's answer.
+    run_code: Optional["CodeRun"] = None
+    #: read's answer: the file's bytes.
+    read: Optional["RunBytes"] = None
+    #: write's answer.
+    write: Optional["FileWritten"] = None
+    #: screenshot's answer: the image's bytes.
+    screenshot: Optional["RunBytes"] = None
+    #: act's answer.
+    act: Optional["Acted"] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunAnswer":
+        return cls(
+            exec=Process.from_dict(d["exec"]) if d.get("exec") is not None else None,
+            run_code=CodeRun.from_dict(d["runCode"]) if d.get("runCode") is not None else None,
+            read=RunBytes.from_dict(d["read"]) if d.get("read") is not None else None,
+            write=FileWritten.from_dict(d["write"]) if d.get("write") is not None else None,
+            screenshot=RunBytes.from_dict(d["screenshot"]) if d.get("screenshot") is not None else None,
+            act=Acted.from_dict(d["act"]) if d.get("act") is not None else None,
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "exec": self.exec,
+            "runCode": self.run_code,
+            "read": self.read,
+            "write": self.write,
+            "screenshot": self.screenshot,
+            "act": self.act,
+        })
+
+
+@dataclass
+class RunError:
+    """A step's error: the call's own, as that call answers it."""
+
+    #: The error's code, as the call answered it.
+    code: str
+    #: Why.
+    message: str
+    #: The step, from 0; none for the run's own (its create's).
+    step: Optional[int] = None
+    #: The call's request id.
+    request_id: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunError":
+        return cls(
+            code=d["code"],
+            message=d["message"],
+            step=d.get("step"),
+            request_id=d.get("requestId"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "code": self.code,
+            "message": self.message,
+            "step": self.step,
+            "requestId": self.request_id,
+        })
+
+
+@dataclass
+class Run:
+    """A run's answer: its machine and each step's answer, in order."""
+
+    #: Always `run`.
+    object: str
+    #: The machine.
+    machine: "RunMachine"
+    #: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
+    steps: List["RunAnswer"]
+    #: The call's error that stopped the run, naming its step; none when every step answered.
+    error: Optional["RunError"] = None
+    #: True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent.
+    preview: Optional[bool] = None
+    #: When its last step answered; none while it runs (read it again with `wait` for its end).
+    ended_at: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Run":
+        return cls(
+            object=d["object"],
+            machine=RunMachine.from_dict(d["machine"]),
+            steps=[RunAnswer.from_dict(i) for i in d["steps"]],
+            error=RunError.from_dict(d["error"]) if d.get("error") is not None else None,
+            preview=d.get("preview"),
+            ended_at=d.get("endedAt"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "object": self.object,
+            "machine": self.machine,
+            "steps": self.steps,
+            "error": self.error,
+            "preview": self.preview,
+            "endedAt": self.ended_at,
+        })
+
+
+@dataclass
+class RunEvent:
+    """One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`."""
+
+    #: `machine`, `stdout`, `stderr`, `step`, `end` or `error`.
+    type: Literal["machine", "stdout", "stderr", "step", "end", "error", "unknown"]
+    #: `stdout`, `stderr`, `step` and `error`: the step, from 0.
+    step: Optional[int] = None
+    #: `stdout` and `stderr`: the output, as text.
+    data: Optional[str] = None
+    #: `machine` and `end`: the machine.
+    machine: Optional["RunMachine"] = None
+    #: `error`: the call's error.
+    error: Optional["RunError"] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "RunEvent":
+        return cls(
+            type=open_enum(d["type"], ("machine", "stdout", "stderr", "step", "end", "error",)),
+            step=d.get("step"),
+            data=d.get("data"),
+            machine=RunMachine.from_dict(d["machine"]) if d.get("machine") is not None else None,
+            error=RunError.from_dict(d["error"]) if d.get("error") is not None else None,
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "type": self.type,
+            "step": self.step,
+            "data": self.data,
+            "machine": self.machine,
+            "error": self.error,
         })
 
 
@@ -928,37 +1739,6 @@ class ExecEvent:
             "durationSeconds": self.duration_seconds,
             "cursor": self.cursor,
             "error": self.error,
-        })
-
-
-@dataclass
-class FileWritten:
-    """A file written."""
-
-    #: Its path.
-    path: str
-    #: Its size in bytes, after the write.
-    size: int
-    #: Its SHA-256 in hex: given for a file written whole.
-    sha256: Optional[str] = None
-    #: Where the bytes were written: given for a write at an offset.
-    offset: Optional[int] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "FileWritten":
-        return cls(
-            path=d["path"],
-            size=d["size"],
-            sha256=d.get("sha256"),
-            offset=d.get("offset"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "path": self.path,
-            "size": self.size,
-            "sha256": self.sha256,
-            "offset": self.offset,
         })
 
 
@@ -2129,319 +2909,16 @@ class MachineUpdate:
         })
 
 
-@dataclass
-class Action:
-    """One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait."""
+class SandboxRunCalls:
+    """A sandbox's run."""
 
-    #: What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
-    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "unknown"]
-    #: Pixels from the screen's left edge. At least 0. At most 16384.
-    x: Optional[int] = None
-    #: Pixels from the screen's top edge. At least 0. At most 16384.
-    y: Optional[int] = None
-    #: A drag's end, from the left edge. At least 0. At most 16384.
-    to_x: Optional[int] = None
-    #: A drag's end, from the top edge. At least 0. At most 16384.
-    to_y: Optional[int] = None
-    #: The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
-    button: Optional[Literal["left", "middle", "right", "unknown"]] = None
-    #: A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
-    count: Optional[int] = None
-    #: A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
-    dx: Optional[int] = None
-    #: A scroll's wheel clicks down (negative up). At least -100. At most 100.
-    dy: Optional[int] = None
-    #: The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
-    text: Optional[str] = None
-    #: For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
-    keys: Optional[str] = None
-    #: A wait's milliseconds. At least 0. At most 10000.
-    ms: Optional[int] = None
+    def __init__(self, client: "Sandboxes", id: str) -> None:
+        self._c = client
+        self._id = id
 
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "Action":
-        return cls(
-            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait",)),
-            x=d.get("x"),
-            y=d.get("y"),
-            to_x=d.get("toX"),
-            to_y=d.get("toY"),
-            button=open_enum(d["button"], ("left", "middle", "right",)) if d.get("button") is not None else None,
-            count=d.get("count"),
-            dx=d.get("dx"),
-            dy=d.get("dy"),
-            text=d.get("text"),
-            keys=d.get("keys"),
-            ms=d.get("ms"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "type": self.type,
-            "x": self.x,
-            "y": self.y,
-            "toX": self.to_x,
-            "toY": self.to_y,
-            "button": self.button,
-            "count": self.count,
-            "dx": self.dx,
-            "dy": self.dy,
-            "text": self.text,
-            "keys": self.keys,
-            "ms": self.ms,
-        })
-
-
-@dataclass
-class ActRequest:
-    """Steps of the mouse and keyboard, run in order as one command."""
-
-    #: The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
-    actions: List["Action"]
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ActRequest":
-        return cls(
-            actions=[Action.from_dict(i) for i in d["actions"]],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "actions": self.actions,
-        })
-
-
-@dataclass
-class Point:
-    """A point on the screen, in pixels from its top left corner."""
-
-    #: 
-    x: int
-    #: 
-    y: int
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "Point":
-        return cls(
-            x=d["x"],
-            y=d["y"],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "x": self.x,
-            "y": self.y,
-        })
-
-
-@dataclass
-class ScreenSize:
-    """The screen's size, in pixels."""
-
-    #: 
-    width: int
-    #: 
-    height: int
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ScreenSize":
-        return cls(
-            width=d["width"],
-            height=d["height"],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "width": self.width,
-            "height": self.height,
-        })
-
-
-@dataclass
-class Acted:
-    """The screen once an act's steps ran."""
-
-    #: Where the mouse is.
-    cursor: "Point"
-    #: The screen's size.
-    screen: "ScreenSize"
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "Acted":
-        return cls(
-            cursor=Point.from_dict(d["cursor"]),
-            screen=ScreenSize.from_dict(d["screen"]),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "cursor": self.cursor,
-            "screen": self.screen,
-        })
-
-
-@dataclass
-class RunCode:
-    """A cell to run."""
-
-    #: The code. At most 1048576 characters.
-    code: str
-    #: Its language: `python`. Default: "python".
-    language: Optional[Literal["python", "unknown"]] = None
-    #: The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
-    context: Optional[str] = None
-    #: Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
-    timeout_seconds: Optional[int] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "RunCode":
-        return cls(
-            code=d["code"],
-            language=open_enum(d["language"], ("python",)) if d.get("language") is not None else None,
-            context=d.get("context"),
-            timeout_seconds=d.get("timeoutSeconds"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "code": self.code,
-            "language": self.language,
-            "context": self.context,
-            "timeoutSeconds": self.timeout_seconds,
-        })
-
-
-@dataclass
-class CodeResult:
-    """One value a cell returned or displayed, in each form it gave."""
-
-    #: The cell's own value (its last expression), rather than a display.
-    main: bool
-    #: As plain text (`text/plain`).
-    text: Optional[str] = None
-    #: As HTML (`text/html`): a table, for a `DataFrame`.
-    html: Optional[str] = None
-    #: As Markdown (`text/markdown`).
-    markdown: Optional[str] = None
-    #: As JSON text (`application/json`).
-    json: Optional[str] = None
-    #: As a PNG image (`image/png`): a chart.
-    png: Optional[str] = None
-    #: As a JPEG image (`image/jpeg`).
-    jpeg: Optional[str] = None
-    #: As an SVG image (`image/svg+xml`).
-    svg: Optional[str] = None
-    #: As LaTeX (`text/latex`).
-    latex: Optional[str] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "CodeResult":
-        return cls(
-            main=d["main"],
-            text=d.get("text"),
-            html=d.get("html"),
-            markdown=d.get("markdown"),
-            json=d.get("json"),
-            png=d.get("png"),
-            jpeg=d.get("jpeg"),
-            svg=d.get("svg"),
-            latex=d.get("latex"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "main": self.main,
-            "text": self.text,
-            "html": self.html,
-            "markdown": self.markdown,
-            "json": self.json,
-            "png": self.png,
-            "jpeg": self.jpeg,
-            "svg": self.svg,
-            "latex": self.latex,
-        })
-
-
-@dataclass
-class CodeError:
-    """The exception a cell raised."""
-
-    #: Its name (`ZeroDivisionError`).
-    name: str
-    #: Its message.
-    value: str
-    #: Its traceback, as text.
-    traceback: str
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "CodeError":
-        return cls(
-            name=d["name"],
-            value=d["value"],
-            traceback=d["traceback"],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "name": self.name,
-            "value": self.value,
-            "traceback": self.traceback,
-        })
-
-
-@dataclass
-class CodeRun:
-    """A cell that ran."""
-
-    #: The context it ran in.
-    context: str
-    #: Its language.
-    language: Literal["python", "unknown"]
-    #: `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept.
-    status: Literal["ok", "error", "timeout", "unknown"]
-    #: What it printed.
-    stdout: str
-    #: What it wrote to standard error.
-    stderr: str
-    #: The values it returned and displayed, in order.
-    results: List["CodeResult"]
-    #: Whether its context's kernel was started for it: its first cell, or one after the kernel ended.
-    started: bool
-    #: How long it ran, in seconds.
-    duration_seconds: float
-    #: Its number in its context, as a notebook counts cells.
-    execution_count: Optional[int] = None
-    #: The exception it raised.
-    error: Optional["CodeError"] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "CodeRun":
-        return cls(
-            context=d["context"],
-            language=open_enum(d["language"], ("python",)),
-            status=open_enum(d["status"], ("ok", "error", "timeout",)),
-            stdout=d["stdout"],
-            stderr=d["stderr"],
-            results=[CodeResult.from_dict(i) for i in d["results"]],
-            started=d["started"],
-            duration_seconds=d["durationSeconds"],
-            execution_count=d.get("executionCount"),
-            error=CodeError.from_dict(d["error"]) if d.get("error") is not None else None,
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "context": self.context,
-            "language": self.language,
-            "status": self.status,
-            "stdout": self.stdout,
-            "stderr": self.stderr,
-            "results": self.results,
-            "started": self.started,
-            "durationSeconds": self.duration_seconds,
-            "executionCount": self.execution_count,
-            "error": self.error,
-        })
+    def get(self, *, wait: Optional[float] = None) -> Run:
+        """Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut."""
+        return self._c.get_run(self._id, wait=wait)
 
 
 class SandboxFiles:
@@ -2575,6 +3052,7 @@ class Sandbox:
         self._c = client
         #: What it was when last read.
         self.info = info
+        self.run = SandboxRunCalls(client, info.id)
         self.files = SandboxFiles(client, info.id)
         self.processes = SandboxProcesses(client, info.id)
         self.network = SandboxNetworkCalls(client, info.id)
@@ -2618,7 +3096,7 @@ class Sandbox:
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted."""
+        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
         return self.info.doors
 
     @property
@@ -2637,7 +3115,12 @@ class Sandbox:
         return self.info.source
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "mysql", "cache", "workflows", "unknown"]:
+    def make_password(self) -> Optional[bool]:
+        """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."""
+        return self.info.make_password
+
+    @property
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "workflows", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -2702,6 +3185,11 @@ class Sandbox:
         return self.info.ended_at
 
     @property
+    def last_lines(self) -> Optional[str]:
+        """The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it."""
+        return self.info.last_lines
+
+    @property
     def paused_at(self) -> Optional[str]:
         """When its pause began (or its run ended), while it is paused."""
         return self.info.paused_at
@@ -2722,8 +3210,13 @@ class Sandbox:
         return self.info.refused
 
     @property
+    def password(self) -> Optional[str]:
+        """A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here."""
+        return self.info.password
+
+    @property
     def url(self) -> Optional[str]:
-        """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
+        """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
 
     @property
@@ -2745,10 +3238,16 @@ class Sandbox:
         return f"Sandbox({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> "Sandbox":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> "Sandbox":
         """Makes one and returns it, as ``Runtime().sandboxes.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return Sandboxes(Transport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, volumes=volumes, run=run, name=name, labels=labels, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key)
+        return Sandboxes(Transport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, make_password=make_password, volumes=volumes, run=run, name=name, labels=labels, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key)
+
+    @classmethod
+    def run(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Run":
+        """Makes one, runs its steps on it and deletes it unless kept, in one call, as ``Runtime().sandboxes.run()`` does,
+        with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's."""
+        return Sandboxes(Transport(api_key=api_key, base_url=base_url, project=project)).run(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, make_password=make_password, volumes=volumes, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key)
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Sandbox":
         """Returns a sandbox."""
@@ -2838,9 +3337,17 @@ class Sandboxes:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> Sandbox:
+    def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> Sandbox:
         """Creates a sandbox. Asked again with the same Idempotency-Key, it returns the same sandbox."""
-        return Sandbox(self, SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True)))
+        return Sandbox(self, SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True)))
+
+    def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Run:
+        """Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`."""
+        return Run.from_dict(self._transport.request("POST", f"/v2/sandboxes:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=idempotency_key))
+
+    def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
+        """Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut."""
+        return Run.from_dict(self._transport.request("GET", f"/v2/sandboxes/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Sandbox:
         """Returns a sandbox."""
@@ -2987,6 +3494,18 @@ class Sandboxes:
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 
+class AsyncSandboxRunCalls:
+    """A sandbox's run."""
+
+    def __init__(self, client: "AsyncSandboxes", id: str) -> None:
+        self._c = client
+        self._id = id
+
+    async def get(self, *, wait: Optional[float] = None) -> Run:
+        """Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut."""
+        return await self._c.get_run(self._id, wait=wait)
+
+
 class AsyncSandboxFiles:
     """A sandbox's files."""
 
@@ -3118,6 +3637,7 @@ class AsyncSandbox:
         self._c = client
         #: What it was when last read.
         self.info = info
+        self.run = AsyncSandboxRunCalls(client, info.id)
         self.files = AsyncSandboxFiles(client, info.id)
         self.processes = AsyncSandboxProcesses(client, info.id)
         self.network = AsyncSandboxNetworkCalls(client, info.id)
@@ -3161,7 +3681,7 @@ class AsyncSandbox:
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted."""
+        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
         return self.info.doors
 
     @property
@@ -3180,7 +3700,12 @@ class AsyncSandbox:
         return self.info.source
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "notebook", "workspace", "container", "build", "job", "postgres", "mysql", "cache", "workflows", "unknown"]:
+    def make_password(self) -> Optional[bool]:
+        """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."""
+        return self.info.make_password
+
+    @property
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "workflows", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -3245,6 +3770,11 @@ class AsyncSandbox:
         return self.info.ended_at
 
     @property
+    def last_lines(self) -> Optional[str]:
+        """The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it."""
+        return self.info.last_lines
+
+    @property
     def paused_at(self) -> Optional[str]:
         """When its pause began (or its run ended), while it is paused."""
         return self.info.paused_at
@@ -3265,8 +3795,13 @@ class AsyncSandbox:
         return self.info.refused
 
     @property
+    def password(self) -> Optional[str]:
+        """A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here."""
+        return self.info.password
+
+    @property
     def url(self) -> Optional[str]:
-        """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
+        """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
 
     @property
@@ -3288,10 +3823,16 @@ class AsyncSandbox:
         return f"AsyncSandbox({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> "AsyncSandbox":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> "AsyncSandbox":
         """Makes one and returns it, as ``Runtime().sandboxes.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return await AsyncSandboxes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, volumes=volumes, run=run, name=name, labels=labels, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key)
+        return await AsyncSandboxes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, make_password=make_password, volumes=volumes, run=run, name=name, labels=labels, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key)
+
+    @classmethod
+    async def run(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Run":
+        """Makes one, runs its steps on it and deletes it unless kept, in one call, as ``Runtime().sandboxes.run()`` does,
+        with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's."""
+        return await AsyncSandboxes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, make_password=make_password, volumes=volumes, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key)
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncSandbox":
         """Returns a sandbox."""
@@ -3381,9 +3922,17 @@ class AsyncSandboxes:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncSandbox:
+    async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncSandbox:
         """Creates a sandbox. Asked again with the same Idempotency-Key, it returns the same sandbox."""
-        return AsyncSandbox(self, SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncSandbox(self, SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True)))
+
+    async def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Run:
+        """Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`."""
+        return Run.from_dict(await self._transport.request("POST", f"/v2/sandboxes:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=idempotency_key))
+
+    async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
+        """Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut."""
+        return Run.from_dict(await self._transport.request("GET", f"/v2/sandboxes/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncSandbox:
         """Returns a sandbox."""
@@ -3530,4 +4079,4 @@ class AsyncSandboxes:
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 
-__all__ = ["MachineStart", "Door", "Schedule", "RepoSource", "VolumeMount", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "Process", "ExecEventError", "ExecEvent", "FileWritten", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "Action", "ActRequest", "Point", "ScreenSize", "Acted", "RunCode", "CodeResult", "CodeError", "CodeRun", "Sandboxes", "Sandbox", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]
+__all__ = ["MachineStart", "Door", "Schedule", "RepoSource", "VolumeMount", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]

@@ -26,10 +26,30 @@ from .sandboxes import V1Limit
 from .sandboxes import SandboxInfo
 from .sandboxes import Terminal
 from .sandboxes import ExecRequest
+from .sandboxes import RunCode
+from .sandboxes import RunRead
+from .sandboxes import RunWrite
+from .sandboxes import RunScreenshot
+from .sandboxes import Action
+from .sandboxes import ActRequest
+from .sandboxes import RunStep
+from .sandboxes import RunRequest
+from .sandboxes import RunMachine
 from .sandboxes import Process
+from .sandboxes import CodeResult
+from .sandboxes import CodeError
+from .sandboxes import CodeRun
+from .sandboxes import RunBytes
+from .sandboxes import FileWritten
+from .sandboxes import Point
+from .sandboxes import ScreenSize
+from .sandboxes import Acted
+from .sandboxes import RunAnswer
+from .sandboxes import RunError
+from .sandboxes import Run
+from .sandboxes import RunEvent
 from .sandboxes import ExecEventError
 from .sandboxes import ExecEvent
-from .sandboxes import FileWritten
 from .sandboxes import OutputChunk
 from .sandboxes import ProcessOutput
 from .sandboxes import ProcessInput
@@ -63,15 +83,6 @@ from .sandboxes import SnapshotRequest
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import MachineUpdate
-from .sandboxes import Action
-from .sandboxes import ActRequest
-from .sandboxes import Point
-from .sandboxes import ScreenSize
-from .sandboxes import Acted
-from .sandboxes import RunCode
-from .sandboxes import CodeResult
-from .sandboxes import CodeError
-from .sandboxes import CodeRun
 
 
 class CronJobs:
@@ -80,9 +91,17 @@ class CronJobs:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
         """Creates a cron job. Asked again with the same Idempotency-Key, it returns the same job."""
-        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/cron-jobs", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True))
+        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/cron-jobs", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True))
+
+    def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Run:
+        """Makes a cron job with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`."""
+        return Run.from_dict(self._transport.request("POST", f"/v2/cron-jobs:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=idempotency_key))
+
+    def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
+        """Returns a cron job's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut."""
+        return Run.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> SandboxInfo:
         """Returns a cron job."""
@@ -235,9 +254,17 @@ class AsyncCronJobs:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
         """Creates a cron job. Asked again with the same Idempotency-Key, it returns the same job."""
-        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/cron-jobs", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True))
+        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/cron-jobs", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True))
+
+    async def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Run:
+        """Makes a cron job with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`."""
+        return Run.from_dict(await self._transport.request("POST", f"/v2/cron-jobs:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=idempotency_key))
+
+    async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
+        """Returns a cron job's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut."""
+        return Run.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> SandboxInfo:
         """Returns a cron job."""

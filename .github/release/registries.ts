@@ -26,6 +26,8 @@ export type Registry = {
   /** Every version number it has used, withdrawn ones and npm's unpublished ones too, where it says them: none is
    * used again. Its live ones ([`read`]) where it does not. */
   taken?(fetcher: Fetch): Promise<string[] | { unread: string }>;
+  /** Why nothing goes to it, when nothing does: its package is never due (cli.ts due) and its job skips, saying this. */
+  withheld?: string;
 };
 
 /** Tries a read takes: a cut connection or a registry's passing 5xx or 429
@@ -149,6 +151,7 @@ export const REGISTRIES: Record<Target, Registry> = {
   maven: {
     pkg: "java",
     label: "Maven Central com.withruntime:withruntime",
+    withheld: "withheld since Marc's no to Sonatype's paid plan, 10 Dec 2026 (facts/fn-api `nomaven`); Maven Central keeps 1.6.2",
     read: reader(
       "https://repo1.maven.org/maven2/com/withruntime/withruntime/maven-metadata.xml",
       "text",

@@ -6,6 +6,19 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
+  # A notebook's run.
+  class NotebookRun
+    def initialize(client, id)
+      @c = client
+      @id = id
+    end
+
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def get(wait: nil)
+      @c.get_run(@id, wait: wait)
+    end
+  end
+
   # A notebook's files.
   class NotebookFiles
     def initialize(client, id)
@@ -13,77 +26,77 @@ module Withruntime
       @id = id
     end
 
-    # Returns a file's bytes.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def read(path)
       @c.read(@id, path: path)
     end
 
-    # Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
-    def write(path, data, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
-      @c.write(@id, data, path: path, mode: mode, offset: offset, sha256: sha256, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def write(path, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
+      @c.write(@id, path: path, mode: mode, offset: offset, sha256: sha256, idempotency_key: idempotency_key)
     end
 
-    # Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
-    def remove(path, recursive: nil, idempotency_key: nil)
-      @c.remove(@id, path: path, recursive: recursive, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def remove(idempotency_key: nil)
+      @c.remove(@id, idempotency_key: idempotency_key)
     end
 
-    # Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def stat(path, sha256: nil)
       @c.stat(@id, path: path, sha256: sha256)
     end
 
-    # Lists a directory's entries in path order, to a depth.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def list(path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
       @c.list_files(@id, path: path, depth: depth, limit: limit, hidden: hidden, glob: glob)
     end
 
-    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the notebook as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a notebook. A paused notebook is woken first.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def download_folder(path, gzip: nil, user: nil, exclude: nil)
       @c.download_folder(@id, path: path, gzip: gzip, user: user, exclude: exclude)
     end
 
-    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the notebook as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused notebook is woken first.
-    def upload_folder(path, data, user: nil, idempotency_key: nil)
-      @c.upload_folder(@id, data, path: path, user: user, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def upload_folder(path, user: nil, idempotency_key: nil)
+      @c.upload_folder(@id, path: path, user: user, idempotency_key: idempotency_key)
     end
 
-    # Begins a folder's upload in parts: tar starts in the notebook, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused notebook is woken first.
-    def begin_folder_upload(path, gzip: nil, user: nil, idempotency_key: nil)
-      @c.begin_folder_upload(@id, path: path, gzip: gzip, user: user, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def begin_folder_upload(idempotency_key: nil)
+      @c.begin_folder_upload(@id, idempotency_key: idempotency_key)
     end
 
-    # Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
-    def write_folder_upload(upload, data, offset: nil, idempotency_key: nil)
-      @c.write_folder_upload(@id, upload, data, offset: offset, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def write_folder_upload(upload, offset: nil, idempotency_key: nil)
+      @c.write_folder_upload(@id, upload, offset: offset, idempotency_key: idempotency_key)
     end
 
-    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def commit_folder_upload(upload, idempotency_key: nil)
       @c.commit_folder_upload(@id, upload, idempotency_key: idempotency_key)
     end
 
-    # Stops a folder upload's tar; what it unpacked so far stays.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def abort_folder_upload(upload, idempotency_key: nil)
       @c.abort_folder_upload(@id, upload, idempotency_key: idempotency_key)
     end
 
-    # Makes a directory, and its parents unless parents is false. One there already is success, created false.
-    def mkdir(path, parents: nil, idempotency_key: nil)
-      @c.mkdir(@id, path: path, parents: parents, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def mkdir(idempotency_key: nil)
+      @c.mkdir(@id, idempotency_key: idempotency_key)
     end
 
-    # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
-    def rename(from:, to:, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil)
-      @c.rename(@id, from: from, to: to, overwrite: overwrite, sha256: sha256, size: size, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def rename(idempotency_key: nil)
+      @c.rename(@id, idempotency_key: idempotency_key)
     end
 
-    # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its notebook. A paused notebook is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
-    def link(path, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil)
-      @c.link(@id, path: path, method: method, expires_in_seconds: expires_in_seconds, filename: filename, max_bytes: max_bytes, wake: wake, archive: archive, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def link(idempotency_key: nil)
+      @c.link(@id, idempotency_key: idempotency_key)
     end
 
-    # Ends every file link made for a notebook so far; links made after work.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def revoke_links(idempotency_key: nil)
       @c.revoke_links(@id, idempotency_key: idempotency_key)
     end
@@ -96,27 +109,27 @@ module Withruntime
       @id = id
     end
 
-    # Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def output(process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
       @c.process_output(@id, process, cursor: cursor, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow)
     end
 
-    # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
-    def write(process, data: nil, offset: nil, eof: nil, idempotency_key: nil)
-      @c.write_process(@id, process, data: data, offset: offset, eof: eof, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def write(process, idempotency_key: nil)
+      @c.write_process(@id, process, idempotency_key: idempotency_key)
     end
 
-    # Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
-    def signal(process, signal: nil, idempotency_key: nil)
-      @c.signal_process(@id, process, signal: signal, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def signal(process, idempotency_key: nil)
+      @c.signal_process(@id, process, idempotency_key: idempotency_key)
     end
 
-    # Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
-    def resize(process, cols:, rows:, idempotency_key: nil)
-      @c.resize_process(@id, process, cols: cols, rows: rows, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def resize(process, idempotency_key: nil)
+      @c.resize_process(@id, process, idempotency_key: idempotency_key)
     end
 
-    # Lists a notebook's processes, newest first: those running and those that ended lately.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def list()
       @c.list_processes(@id)
     end
@@ -129,25 +142,26 @@ module Withruntime
       @id = id
     end
 
-    # Returns where a notebook may connect out.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def get()
       @c.get_network(@id)
     end
 
-    # Replaces where a notebook may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-    def set(allow_outbound: nil, deny_outbound: nil, idempotency_key: nil)
-      @c.set_network(@id, allow_outbound: allow_outbound, deny_outbound: deny_outbound, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def set(idempotency_key: nil)
+      @c.set_network(@id, idempotency_key: idempotency_key)
     end
   end
 
-  # One of notebooks: Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. A machine running JupyterLab on port 8888 over /workspace, with NumPy, pandas and matplotlib, reached at its private preview. It pauses after 300 seconds with nothing happening, its memory saved with it, and a visit resumes it where it was, its kernels as they were.
+  # One of notebooks: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead.
   class Notebook
     # What it was when last read, and what is under it.
-    attr_reader :info, :files, :processes, :network
+    attr_reader :info, :run, :files, :processes, :network
 
     def initialize(client, info)
       @c = client
       @info = info
+      @run = NotebookRun.new(client, info.id)
       @files = NotebookFiles.new(client, info.id)
       @processes = NotebookProcesses.new(client, info.id)
       @network = NotebookNetwork.new(client, info.id)
@@ -188,7 +202,7 @@ module Withruntime
       @info.user
     end
 
-    # Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted.
+    # Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`.
     def doors
       @info.doors
     end
@@ -206,6 +220,11 @@ module Withruntime
     # The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     def source
       @info.source
+    end
+
+    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    def make_password
+      @info.make_password
     end
 
     # Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
@@ -273,6 +292,11 @@ module Withruntime
       @info.ended_at
     end
 
+    # The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
+    def last_lines
+      @info.last_lines
+    end
+
     # When its pause began (or its run ended), while it is paused.
     def paused_at
       @info.paused_at
@@ -293,7 +317,12 @@ module Withruntime
       @info.refused
     end
 
-    # For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
+    # A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here.
+    def password
+      @info.password
+    end
+
+    # For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
     def url
       @info.url
     end
@@ -317,78 +346,78 @@ module Withruntime
       "#<Notebook #{@info.inspect}>"
     end
 
-    # Returns a notebook.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def refresh(wait: nil, if_state: nil)
       @info = @c.get(@info.id, wait: wait, if_state: if_state).info
       self
     end
 
-    # Deletes a notebook, its memory and its disk.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Pauses a notebook with its memory and disk kept. A call to it resumes it.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def pause(idempotency_key: nil)
       @info = @c.pause(@info.id, idempotency_key: idempotency_key)
       self
     end
 
-    # Resumes a paused notebook where it was, its memory and processes as they were.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def resume(idempotency_key: nil)
       @info = @c.resume(@info.id, idempotency_key: idempotency_key)
       self
     end
 
-    # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused notebook is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
-    def exec(cmd, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil)
-      @c.exec(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, wait: wait, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def exec(idempotency_key: nil)
+      @c.exec(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Returns a notebook's CPU, memory, disks and pressure, as its host reads them from the notebook's own cgroup over a fifth of a second: never a call into the notebook, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def metrics(range: nil)
       @c.metrics(@info.id, range: range)
     end
 
-    # Copies a notebook as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
-    def fork(count: nil, name: nil, labels: nil, secrets: nil, max_cost: nil, idle_pause_seconds: nil, vcpu: nil, delete_after_seconds: nil, delete_protection: nil, at: nil, idempotency_key: nil)
-      @c.fork(@info.id, count: count, name: name, labels: labels, secrets: secrets, max_cost: max_cost, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, at: at, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def fork(idempotency_key: nil)
+      @c.fork(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Restores a notebook's disk to a past second and boots it fresh from it, as after a power cut at that second: the same notebook, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
-    def restore(at, idempotency_key: nil)
-      @info = @c.restore(@info.id, at: at, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def restore(idempotency_key: nil)
+      @info = @c.restore(@info.id, idempotency_key: idempotency_key)
       self
     end
 
-    # Keeps a notebook's memory and disk as they are now, a snapshot to start notebooks from; with `image`, its disk alone as that image's next version. The notebook runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
-    def snapshot(name: nil, labels: nil, image: nil, start: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      @c.snapshot(@info.id, name: name, labels: labels, image: image, start: start, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def snapshot(idempotency_key: nil)
+      @c.snapshot(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, idempotency_key: nil)
-      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, files: files, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, source: source, restore_history_days: restore_history_days, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def update(idempotency_key: nil)
+      @info = @c.update(@info.id, idempotency_key: idempotency_key)
       self
     end
 
-    # Returns what a notebook's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused notebook is resumed first.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def screenshot(format: nil, quality: nil)
       @c.screenshot(@info.id, format: format, quality: quality)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a notebook's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused notebook is resumed first.
-    def act(actions, idempotency_key: nil)
-      @c.act(@info.id, actions: actions, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def act(idempotency_key: nil)
+      @c.act(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Runs a cell of Python in a notebook as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused notebook is resumed first.
-    def run_code(code, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
-      @c.run_code(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key)
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def run_code(idempotency_key: nil)
+      @c.run_code(@info.id, idempotency_key: idempotency_key)
     end
   end
 
-  # Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. A machine running JupyterLab on port 8888 over /workspace, with NumPy, pandas and matplotlib, reached at its private preview. It pauses after 300 seconds with nothing happening, its memory saved with it, and a visit resumes it where it was, its kernels as they were.
+  # Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead.
   class Notebooks
     attr_reader :transport
 
@@ -396,189 +425,199 @@ module Withruntime
       @transport = transport
     end
 
-    # Creates a notebook. Asked again with the same Idempotency-Key, it returns the same notebook.
-    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil)
-      Notebook.new(self, SandboxInfo.from(@transport.request("POST", "/v2/notebooks", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def create(idempotency_key: nil)
+      Notebook.new(self, SandboxInfo.from(@transport.request("POST", "/v2/notebooks", idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Returns a notebook.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def run(idempotency_key: nil)
+      Run.from(@transport.request("POST", "/v2/notebooks:run", idempotency_key: idempotency_key, idempotent: true))
+    end
+
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def get_run(id, wait: nil)
+      Run.from(@transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))
+    end
+
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def get(id, wait: nil, if_state: nil)
       Notebook.new(self, SandboxInfo.from(@transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
-    # Lists the project's notebooks, newest first.
+    # Deprecated: notebooks were removed. Returns an empty page.
     def list(state: nil, name: nil, label: nil, cursor: nil, limit: nil)
       Withruntime.page(@transport.request("GET", "/v2/notebooks", query: { "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SandboxInfo.from(i) }
     end
 
-    # Deletes a notebook, its memory and its disk.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def delete(id, idempotency_key: nil)
       SandboxInfo.from(@transport.request("DELETE", "/v2/notebooks/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Pauses a notebook with its memory and disk kept. A call to it resumes it.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def pause(id, idempotency_key: nil)
       SandboxInfo.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Resumes a paused notebook where it was, its memory and processes as they were.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def resume(id, idempotency_key: nil)
       SandboxInfo.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused notebook is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
-    def exec(id, cmd:, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil)
-      Process.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:exec", body: { "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "timeoutSeconds" => timeout_seconds, "stream" => stream, "wait" => wait, "stdinOpen" => stdin_open, "outputEncoding" => output_encoding, "pty" => pty, "user" => user }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true, runs_seconds: timeout_seconds))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def exec(id, idempotency_key: nil)
+      Process.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:exec", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns a file's bytes.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def read(id, path:)
-      @transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files", query: { "path" => path }, raw: true, idempotent: true)
+      @transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files", query: { "path" => path }, idempotent: true)
     end
 
-    # Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
-    def write(id, data, path:, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
-      FileWritten.from(@transport.request("PUT", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, data: data, idempotency_key: idempotency_key))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def write(id, path:, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
+      FileWritten.from(@transport.request("PUT", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
       ProcessOutput.from(@transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
     end
 
-    # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
-    def write_process(id, process, data: nil, offset: nil, eof: nil, idempotency_key: nil)
-      ProcessWritten.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", body: { "data" => data, "offset" => offset, "eof" => eof }.compact, idempotency_key: idempotency_key))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def write_process(id, process, idempotency_key: nil)
+      ProcessWritten.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
-    def signal_process(id, process, signal: nil, idempotency_key: nil)
-      Process.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", body: { "signal" => signal }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def signal_process(id, process, idempotency_key: nil)
+      Process.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
-    def resize_process(id, process, cols:, rows:, idempotency_key: nil)
-      Process.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:resize", body: { "cols" => cols, "rows" => rows }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def resize_process(id, process, idempotency_key: nil)
+      Process.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:resize", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists a notebook's processes, newest first: those running and those that ended lately.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def list_processes(id)
       ProcessList.from(@transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/processes", idempotent: true))
     end
 
-    # Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
-    def remove(id, path:, recursive: nil, idempotency_key: nil)
-      FileRemoved.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:remove", body: { "path" => path, "recursive" => recursive }.compact, idempotency_key: idempotency_key))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def remove(id, idempotency_key: nil)
+      FileRemoved.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:remove", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def stat(id, path:, sha256: nil)
       FileInfo.from(@transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/stat", query: { "path" => path, "sha256" => sha256 }, idempotent: true))
     end
 
-    # Lists a directory's entries in path order, to a depth.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def list_files(id, path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
       FileList.from(@transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/list", query: { "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, idempotent: true))
     end
 
-    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the notebook as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a notebook. A paused notebook is woken first.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def download_folder(id, path:, gzip: nil, user: nil, exclude: nil)
-      @transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, raw: true, idempotent: true)
+      @transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, idempotent: true)
     end
 
-    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the notebook as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused notebook is woken first.
-    def upload_folder(id, data, path:, user: nil, idempotency_key: nil)
-      FolderUnpacked.from(@transport.request("PUT", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "user" => user }, data: data, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def upload_folder(id, path:, user: nil, idempotency_key: nil)
+      FolderUnpacked.from(@transport.request("PUT", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "user" => user }, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Begins a folder's upload in parts: tar starts in the notebook, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused notebook is woken first.
-    def begin_folder_upload(id, path:, gzip: nil, user: nil, idempotency_key: nil)
-      FolderUpload.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive/uploads", body: { "path" => path, "gzip" => gzip, "user" => user }.compact, idempotency_key: idempotency_key))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def begin_folder_upload(id, idempotency_key: nil)
+      FolderUpload.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive/uploads", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
-    def write_folder_upload(id, upload, data, offset: nil, idempotency_key: nil)
-      FolderUploadReceived.from(@transport.request("PUT", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}", query: { "offset" => offset }, data: data, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def write_folder_upload(id, upload, offset: nil, idempotency_key: nil)
+      FolderUploadReceived.from(@transport.request("PUT", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}", query: { "offset" => offset }, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def commit_folder_upload(id, upload, idempotency_key: nil)
       FolderUnpacked.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:commit", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Stops a folder upload's tar; what it unpacked so far stays.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def abort_folder_upload(id, upload, idempotency_key: nil)
       FolderUploadAborted.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:abort", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Makes a directory, and its parents unless parents is false. One there already is success, created false.
-    def mkdir(id, path:, parents: nil, idempotency_key: nil)
-      FileMade.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:mkdir", body: { "path" => path, "parents" => parents }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def mkdir(id, idempotency_key: nil)
+      FileMade.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:mkdir", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
-    def rename(id, from:, to:, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil)
-      FileRenamed.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:rename", body: { "from" => from, "to" => to, "overwrite" => overwrite, "sha256" => sha256, "size" => size }.compact, idempotency_key: idempotency_key))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def rename(id, idempotency_key: nil)
+      FileRenamed.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:rename", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its notebook. A paused notebook is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
-    def link(id, path:, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil)
-      FileLink.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:link", body: { "path" => path, "method" => method, "expiresInSeconds" => expires_in_seconds, "filename" => filename, "maxBytes" => max_bytes, "wake" => wake, "archive" => archive }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def link(id, idempotency_key: nil)
+      FileLink.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:link", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Ends every file link made for a notebook so far; links made after work.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def revoke_links(id, idempotency_key: nil)
       FileLinksRevoked.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}/files:revokeLinks", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns where a notebook may connect out.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def get_network(id)
       SandboxNetwork.from(@transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/network", idempotent: true))
     end
 
-    # Returns a notebook's CPU, memory, disks and pressure, as its host reads them from the notebook's own cgroup over a fifth of a second: never a call into the notebook, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def metrics(id, range: nil)
       SandboxMetrics.from(@transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/metrics", query: { "range" => range }, idempotent: true))
     end
 
-    # Replaces where a notebook may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-    def set_network(id, allow_outbound: nil, deny_outbound: nil, idempotency_key: nil)
-      SandboxNetwork.from(@transport.request("PUT", "/v2/notebooks/#{URI.encode_www_form_component(id)}/network", body: { "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def set_network(id, idempotency_key: nil)
+      SandboxNetwork.from(@transport.request("PUT", "/v2/notebooks/#{URI.encode_www_form_component(id)}/network", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Copies a notebook as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
-    def fork(id, count: nil, name: nil, labels: nil, secrets: nil, max_cost: nil, idle_pause_seconds: nil, vcpu: nil, delete_after_seconds: nil, delete_protection: nil, at: nil, idempotency_key: nil)
-      Forked.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:fork", body: { "count" => count, "name" => name, "labels" => labels, "secrets" => secrets, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "at" => at }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def fork(id, idempotency_key: nil)
+      Forked.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:fork", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Restores a notebook's disk to a past second and boots it fresh from it, as after a power cut at that second: the same notebook, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
-    def restore(id, at:, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:restore", body: { "at" => at }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def restore(id, idempotency_key: nil)
+      SandboxInfo.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:restore", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Keeps a notebook's memory and disk as they are now, a snapshot to start notebooks from; with `image`, its disk alone as that image's next version. The notebook runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
-    def snapshot(id, name: nil, labels: nil, image: nil, start: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Stored.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:snapshot", body: { "name" => name, "labels" => labels, "image" => image, "start" => start, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def snapshot(id, idempotency_key: nil)
+      Stored.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:snapshot", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "source" => source, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def update(id, idempotency_key: nil)
+      SandboxInfo.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:update", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns what a notebook's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused notebook is resumed first.
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     def screenshot(id, format: nil, quality: nil)
-      @transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/screenshot", query: { "format" => format, "quality" => quality }, raw: true, idempotent: true)
+      @transport.request("GET", "/v2/notebooks/#{URI.encode_www_form_component(id)}/screenshot", query: { "format" => format, "quality" => quality }, idempotent: true)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a notebook's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused notebook is resumed first.
-    def act(id, actions:, idempotency_key: nil)
-      Acted.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:act", body: { "actions" => actions }.compact, idempotency_key: idempotency_key))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def act(id, idempotency_key: nil)
+      Acted.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:act", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Runs a cell of Python in a notebook as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused notebook is resumed first.
-    def run_code(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
-      CodeRun.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
+    # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+    def run_code(id, idempotency_key: nil)
+      CodeRun.from(@transport.request("POST", "/v2/notebooks/#{URI.encode_www_form_component(id)}:runCode", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

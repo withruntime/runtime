@@ -44,8 +44,8 @@ module Withruntime
 
   # A door: a port in the machine reached from the internet.
   # - +port+: The port in the machine. At least 1. At most 65535.
-  # - +protocol+: What it carries. `postgres`: a Postgres server, at `<name>.<domain>:5432`, for a client that sends the door's name in its TLS hello (SNI): libpq 14 or later with `sslmode=require` or stricter, or Postgres 17's `sslnegotiation=direct`. Runtime ends TLS with its own certificate, and the server in the machine sees plain TCP. `tls`: a server reached over TLS by name, such as Redis or Valkey, at `<name>.<domain>:6379`, its TLS ended the same way; its client sends the name (redis-cli with `--tls --sni <name>.<domain>`). `ssh`: an SSH server, at a port of its own; a connection reaches it once it sends SSH's opening (`SSH-2.0-`). `raw`: any TCP, at a port of its own, carried as it is: any connection its `allow` admits reaches it, and resumes it when paused. `raw` when omitted.
-  # - +name+: A `postgres` or `tls` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters.
+  # - +protocol+: What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14 or later with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni <name>.<domain>`); `kafka` and `mongodb`, a Kafka broker and a MongoDB server, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka` or `mongodb` door is at `<name>.<domain>` on its engine's port (5432, 6379, 9092, 27017), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
+  # - +name+: A `postgres`, `tls`, `kafka` or `mongodb` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters.
   # - +allow+: The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches the machine or resumes it. Anyone when omitted or []. At most 64 items.
   # - +address+: Where the internet reaches it, `host:port`, answered once it is open.
   Door = Struct.new(:port, :protocol, :name, :allow, :address, keyword_init: true) do
@@ -197,11 +197,12 @@ module Withruntime
   # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
   # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
-  # - +doors+: Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items.
+  # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +schedule+: When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  SandboxSettings = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, keyword_init: true) do
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+  SandboxSettings = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -217,6 +218,7 @@ module Withruntime
         schedule: Schedule.from(h["schedule"]),
         copies: h["copies"],
         source: RepoSource.from(h["source"]),
+        make_password: h["makePassword"],
       )
     end
 
@@ -233,6 +235,7 @@ module Withruntime
         "schedule" => self.schedule&.to_wire,
         "copies" => self.copies,
         "source" => self.source&.to_wire,
+        "makePassword" => self.make_password,
       }.compact
     end
   end
@@ -245,10 +248,11 @@ module Withruntime
   # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
   # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
-  # - +doors+: Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items.
+  # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +schedule+: When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +run+: A command it runs once it starts. When the command ends, the machine is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. Needs the `exec` permission too.
   # - +name+: Its name, unique in its project.
@@ -265,7 +269,7 @@ module Withruntime
   # - +files+: Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
-  SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :volumes, :run, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, keyword_init: true) do
+  SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :volumes, :run, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -281,6 +285,7 @@ module Withruntime
         schedule: Schedule.from(h["schedule"]),
         copies: h["copies"],
         source: RepoSource.from(h["source"]),
+        make_password: h["makePassword"],
         volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
         run: SandboxRun.from(h["run"]),
         name: h["name"],
@@ -313,6 +318,7 @@ module Withruntime
         "schedule" => self.schedule&.to_wire,
         "copies" => self.copies,
         "source" => self.source&.to_wire,
+        "makePassword" => self.make_password,
         "volumes" => self.volumes&.map { |i| i&.to_wire },
         "run" => self.run&.to_wire,
         "name" => self.name,
@@ -424,10 +430,11 @@ module Withruntime
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
   # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
-  # - +doors+: Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items.
+  # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +schedule+: When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
   # - +id+: Its ID.
   # - +object+: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
   # - +name+: Its name, unique in its project.
@@ -442,15 +449,17 @@ module Withruntime
   # - +auto_wake+: Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
   # - +exit_code+: Its run's exit code, once its run ended; none for one a signal or its timeout ended.
   # - +ended_at+: When its run ended.
+  # - +last_lines+: The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
   # - +paused_at+: When its pause began (or its run ended), while it is paused.
   # - +start+: The command it starts, where it came from, and how it went in this life, when it has one.
   # - +ready+: A create's answer alone, for a start with a ready check: how its wait went.
   # - +refused+: What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it.
-  # - +url+: For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
+  # - +password+: A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here.
+  # - +url+: For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +v1_limit+: The time limit a v1 call set, read-only; none on a machine no v1 call gave one.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :user, :doors, :schedule, :copies, :source, :id, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :max_cost, :auto_wake, :exit_code, :ended_at, :paused_at, :start, :ready, :refused, :url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :user, :doors, :schedule, :copies, :source, :make_password, :id, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :max_cost, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -465,6 +474,7 @@ module Withruntime
         schedule: Schedule.from(h["schedule"]),
         copies: h["copies"],
         source: RepoSource.from(h["source"]),
+        make_password: h["makePassword"],
         id: h["id"],
         object: h["object"],
         name: h["name"],
@@ -479,10 +489,12 @@ module Withruntime
         auto_wake: h["autoWake"],
         exit_code: h["exitCode"],
         ended_at: h["endedAt"],
+        last_lines: h["lastLines"],
         paused_at: h["pausedAt"],
         start: MachineStartState.from(h["start"]),
         ready: MachineReady.from(h["ready"]),
         refused: h["refused"],
+        password: h["password"],
         url: h["url"],
         delete_at: h["deleteAt"],
         delete_protection: h["deleteProtection"],
@@ -502,6 +514,7 @@ module Withruntime
         "schedule" => self.schedule&.to_wire,
         "copies" => self.copies,
         "source" => self.source&.to_wire,
+        "makePassword" => self.make_password,
         "id" => self.id,
         "object" => self.object,
         "name" => self.name,
@@ -516,10 +529,12 @@ module Withruntime
         "autoWake" => self.auto_wake,
         "exitCode" => self.exit_code,
         "endedAt" => self.ended_at,
+        "lastLines" => self.last_lines,
         "pausedAt" => self.paused_at,
         "start" => self.start&.to_wire,
         "ready" => self.ready&.to_wire,
         "refused" => self.refused,
+        "password" => self.password,
         "url" => self.url,
         "deleteAt" => self.delete_at,
         "deleteProtection" => self.delete_protection,
@@ -597,6 +612,330 @@ module Withruntime
     end
   end
 
+  # A cell to run.
+  # - +code+: The code. At most 1048576 characters.
+  # - +language+: Its language: `python`. Default: "python".
+  # - +context+: The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
+  # - +timeout_seconds+: Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
+  RunCode = Struct.new(:code, :language, :context, :timeout_seconds, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        code: h["code"],
+        language: h["language"],
+        context: h["context"],
+        timeout_seconds: h["timeoutSeconds"],
+      )
+    end
+
+    def to_wire
+      {
+        "code" => self.code,
+        "language" => self.language,
+        "context" => self.context,
+        "timeoutSeconds" => self.timeout_seconds,
+      }.compact
+    end
+  end
+
+  # A file a step reads.
+  # - +path+: Its path in the machine.
+  RunRead = Struct.new(:path, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        path: h["path"],
+      )
+    end
+
+    def to_wire
+      {
+        "path" => self.path,
+      }.compact
+    end
+  end
+
+  # A file a step writes, whole.
+  # - +path+: Its path in the machine; its folders are made.
+  # - +text+: Its bytes as UTF-8 text; not with `data`.
+  # - +data+: Its bytes, in base64; not with `text`.
+  # - +mode+: Its mode, in octal (`644`).
+  RunWrite = Struct.new(:path, :text, :data, :mode, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        path: h["path"],
+        text: h["text"],
+        data: h["data"],
+        mode: h["mode"],
+      )
+    end
+
+    def to_wire
+      {
+        "path" => self.path,
+        "text" => self.text,
+        "data" => self.data,
+        "mode" => self.mode,
+      }.compact
+    end
+  end
+
+  # The screen a step reads.
+  # - +format+: `png`, or `jpeg`.
+  # - +quality+: A jpeg's quality, 1 to 100.
+  RunScreenshot = Struct.new(:format, :quality, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        format: h["format"],
+        quality: h["quality"],
+      )
+    end
+
+    def to_wire
+      {
+        "format" => self.format,
+        "quality" => self.quality,
+      }.compact
+    end
+  end
+
+  # One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.
+  # - +type+: What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
+  # - +x+: Pixels from the screen's left edge. At least 0. At most 16384.
+  # - +y+: Pixels from the screen's top edge. At least 0. At most 16384.
+  # - +to_x+: A drag's end, from the left edge. At least 0. At most 16384.
+  # - +to_y+: A drag's end, from the top edge. At least 0. At most 16384.
+  # - +button+: The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
+  # - +count+: A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
+  # - +dx+: A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
+  # - +dy+: A scroll's wheel clicks down (negative up). At least -100. At most 100.
+  # - +text+: The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
+  # - +keys+: For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
+  # - +ms+: A wait's milliseconds. At least 0. At most 10000.
+  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :text, :keys, :ms, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        type: h["type"],
+        x: h["x"],
+        y: h["y"],
+        to_x: h["toX"],
+        to_y: h["toY"],
+        button: h["button"],
+        count: h["count"],
+        dx: h["dx"],
+        dy: h["dy"],
+        text: h["text"],
+        keys: h["keys"],
+        ms: h["ms"],
+      )
+    end
+
+    def to_wire
+      {
+        "type" => self.type,
+        "x" => self.x,
+        "y" => self.y,
+        "toX" => self.to_x,
+        "toY" => self.to_y,
+        "button" => self.button,
+        "count" => self.count,
+        "dx" => self.dx,
+        "dy" => self.dy,
+        "text" => self.text,
+        "keys" => self.keys,
+        "ms" => self.ms,
+      }.compact
+    end
+  end
+
+  # Steps of the mouse and keyboard, run in order as one command.
+  # - +actions+: The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
+  ActRequest = Struct.new(:actions, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        actions: h["actions"]&.map { |i| Action.from(i) },
+      )
+    end
+
+    def to_wire
+      {
+        "actions" => self.actions&.map { |i| i&.to_wire },
+      }.compact
+    end
+  end
+
+  # One step: the call's name and its own input, exactly one of these.
+  # - +exec+: A command, as exec takes it; its text alone is its `cmd`.
+  # - +run_code+: Python code, as runCode takes it; its text alone is its `code`.
+  # - +read+: A file's bytes, as read takes it; its text alone is its `path`.
+  # - +write+: A file written, as write takes it.
+  # - +screenshot+: The screen, as screenshot takes it.
+  # - +act+: Mouse and keyboard steps, as act takes them.
+  RunStep = Struct.new(:exec, :run_code, :read, :write, :screenshot, :act, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        exec: ExecRequest.from(h["exec"]),
+        run_code: RunCode.from(h["runCode"]),
+        read: RunRead.from(h["read"]),
+        write: RunWrite.from(h["write"]),
+        screenshot: RunScreenshot.from(h["screenshot"]),
+        act: ActRequest.from(h["act"]),
+      )
+    end
+
+    def to_wire
+      {
+        "exec" => self.exec&.to_wire,
+        "runCode" => self.run_code&.to_wire,
+        "read" => self.read&.to_wire,
+        "write" => self.write&.to_wire,
+        "screenshot" => self.screenshot&.to_wire,
+        "act" => self.act&.to_wire,
+      }.compact
+    end
+  end
+
+  # A run: a create's settings, then its steps.
+  # - +vcpu+: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
+  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0.
+  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1.
+  # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+  # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
+  # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `<kind>.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+  # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+  # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+  # - +schedule+: When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
+  # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
+  # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+  # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
+  # - +name+: Its name, unique in its project.
+  # - +labels+: Labels to find it by.
+  # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
+  # - +idle_pause_seconds+: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (300 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
+  # - +from+: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+  # - +snapshot+: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
+  # - +network+: Where it may connect out from its first start, as setNetwork takes it; the open internet behind every machine's walls when omitted.
+  # - +env+: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them.
+  # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
+  # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+  # - +files+: Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256.
+  # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
+  # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
+  # - +steps+: The calls to make on the machine, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
+  # - +keep+: Keep the machine once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
+  # - +preview+: Answer the plan: the machine it would make and each step as it would send it, and make, run and delete nothing. Default: false.
+  RunRequest = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :volumes, :name, :labels, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, :steps, :keep, :preview, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        vcpu: h["vcpu"],
+        memory_gb: h["memoryGB"],
+        disk_gb: h["diskGB"],
+        image: h["image"],
+        secrets: h["secrets"],
+        start: MachineStart.from(h["start"]),
+        user: h["user"],
+        doors: h["doors"]&.map { |i| Door.from(i) },
+        schedule: Schedule.from(h["schedule"]),
+        copies: h["copies"],
+        source: RepoSource.from(h["source"]),
+        make_password: h["makePassword"],
+        volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
+        name: h["name"],
+        labels: h["labels"],
+        max_cost: h["maxCost"],
+        idle_pause_seconds: h["idlePauseSeconds"],
+        from: h["from"],
+        snapshot: h["snapshot"],
+        network: NetworkRules.from(h["network"]),
+        env: h["env"],
+        auto_wake: h["autoWake"],
+        delete_after_seconds: h["deleteAfterSeconds"],
+        files: h["files"],
+        delete_protection: h["deleteProtection"],
+        restore_history_days: h["restoreHistoryDays"],
+        steps: h["steps"]&.map { |i| RunStep.from(i) },
+        keep: h["keep"],
+        preview: h["preview"],
+      )
+    end
+
+    def to_wire
+      {
+        "vcpu" => self.vcpu,
+        "memoryGB" => self.memory_gb,
+        "diskGB" => self.disk_gb,
+        "image" => self.image,
+        "secrets" => self.secrets,
+        "start" => self.start&.to_wire,
+        "user" => self.user,
+        "doors" => self.doors&.map { |i| i&.to_wire },
+        "schedule" => self.schedule&.to_wire,
+        "copies" => self.copies,
+        "source" => self.source&.to_wire,
+        "makePassword" => self.make_password,
+        "volumes" => self.volumes&.map { |i| i&.to_wire },
+        "name" => self.name,
+        "labels" => self.labels,
+        "maxCost" => self.max_cost,
+        "idlePauseSeconds" => self.idle_pause_seconds,
+        "from" => self.from,
+        "snapshot" => self.snapshot,
+        "network" => self.network&.to_wire,
+        "env" => self.env,
+        "autoWake" => self.auto_wake,
+        "deleteAfterSeconds" => self.delete_after_seconds,
+        "files" => self.files,
+        "deleteProtection" => self.delete_protection,
+        "restoreHistoryDays" => self.restore_history_days,
+        "steps" => self.steps&.map { |i| i&.to_wire },
+        "keep" => self.keep,
+        "preview" => self.preview,
+      }.compact
+    end
+  end
+
+  # The machine a run made, as it was when the run ended.
+  # - +id+: Its ID; none in a preview.
+  # - +object+: Its product's kind.
+  # - +state+: `running`, or `deleted` once the run deleted it.
+  # - +url+: The link that opens its port, for a machine that serves one, while it is kept.
+  RunMachine = Struct.new(:id, :object, :state, :url, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        id: h["id"],
+        object: h["object"],
+        state: h["state"],
+        url: h["url"],
+      )
+    end
+
+    def to_wire
+      {
+        "id" => self.id,
+        "object" => self.object,
+        "state" => self.state,
+        "url" => self.url,
+      }.compact
+    end
+  end
+
   # A process.
   # - +id+: Its ID.
   # - +object+: Always `process`.
@@ -668,6 +1007,354 @@ module Withruntime
         "stdoutTruncated" => self.stdout_truncated,
         "stderrTruncated" => self.stderr_truncated,
         "durationSeconds" => self.duration_seconds,
+      }.compact
+    end
+  end
+
+  # One value a cell returned or displayed, in each form it gave.
+  # - +main+: The cell's own value (its last expression), rather than a display.
+  # - +text+: As plain text (`text/plain`).
+  # - +html+: As HTML (`text/html`): a table, for a `DataFrame`.
+  # - +markdown+: As Markdown (`text/markdown`).
+  # - +json+: As JSON text (`application/json`).
+  # - +png+: As a PNG image (`image/png`): a chart.
+  # - +jpeg+: As a JPEG image (`image/jpeg`).
+  # - +svg+: As an SVG image (`image/svg+xml`).
+  # - +latex+: As LaTeX (`text/latex`).
+  CodeResult = Struct.new(:main, :text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        main: h["main"],
+        text: h["text"],
+        html: h["html"],
+        markdown: h["markdown"],
+        json: h["json"],
+        png: h["png"],
+        jpeg: h["jpeg"],
+        svg: h["svg"],
+        latex: h["latex"],
+      )
+    end
+
+    def to_wire
+      {
+        "main" => self.main,
+        "text" => self.text,
+        "html" => self.html,
+        "markdown" => self.markdown,
+        "json" => self.json,
+        "png" => self.png,
+        "jpeg" => self.jpeg,
+        "svg" => self.svg,
+        "latex" => self.latex,
+      }.compact
+    end
+  end
+
+  # The exception a cell raised.
+  # - +name+: Its name (`ZeroDivisionError`).
+  # - +value+: Its message.
+  # - +traceback+: Its traceback, as text.
+  CodeError = Struct.new(:name, :value, :traceback, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        name: h["name"],
+        value: h["value"],
+        traceback: h["traceback"],
+      )
+    end
+
+    def to_wire
+      {
+        "name" => self.name,
+        "value" => self.value,
+        "traceback" => self.traceback,
+      }.compact
+    end
+  end
+
+  # A cell that ran.
+  # - +context+: The context it ran in.
+  # - +language+: Its language.
+  # - +status+: `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept.
+  # - +execution_count+: Its number in its context, as a notebook counts cells.
+  # - +stdout+: What it printed.
+  # - +stderr+: What it wrote to standard error.
+  # - +results+: The values it returned and displayed, in order.
+  # - +error+: The exception it raised.
+  # - +started+: Whether its context's kernel was started for it: its first cell, or one after the kernel ended.
+  # - +duration_seconds+: How long it ran, in seconds.
+  CodeRun = Struct.new(:context, :language, :status, :execution_count, :stdout, :stderr, :results, :error, :started, :duration_seconds, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        context: h["context"],
+        language: h["language"],
+        status: h["status"],
+        execution_count: h["executionCount"],
+        stdout: h["stdout"],
+        stderr: h["stderr"],
+        results: h["results"]&.map { |i| CodeResult.from(i) },
+        error: CodeError.from(h["error"]),
+        started: h["started"],
+        duration_seconds: h["durationSeconds"],
+      )
+    end
+
+    def to_wire
+      {
+        "context" => self.context,
+        "language" => self.language,
+        "status" => self.status,
+        "executionCount" => self.execution_count,
+        "stdout" => self.stdout,
+        "stderr" => self.stderr,
+        "results" => self.results&.map { |i| i&.to_wire },
+        "error" => self.error&.to_wire,
+        "started" => self.started,
+        "durationSeconds" => self.duration_seconds,
+      }.compact
+    end
+  end
+
+  # A file's bytes as a step answers them.
+  # - +text+: As UTF-8 text, when they are.
+  # - +data+: In base64, when they are not UTF-8 text.
+  # - +content_type+: Their media type (`image/png`).
+  RunBytes = Struct.new(:text, :data, :content_type, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        text: h["text"],
+        data: h["data"],
+        content_type: h["contentType"],
+      )
+    end
+
+    def to_wire
+      {
+        "text" => self.text,
+        "data" => self.data,
+        "contentType" => self.content_type,
+      }.compact
+    end
+  end
+
+  # A file written.
+  # - +path+: Its path.
+  # - +size+: Its size in bytes, after the write.
+  # - +sha256+: Its SHA-256 in hex: given for a file written whole.
+  # - +offset+: Where the bytes were written: given for a write at an offset.
+  FileWritten = Struct.new(:path, :size, :sha256, :offset, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        path: h["path"],
+        size: h["size"],
+        sha256: h["sha256"],
+        offset: h["offset"],
+      )
+    end
+
+    def to_wire
+      {
+        "path" => self.path,
+        "size" => self.size,
+        "sha256" => self.sha256,
+        "offset" => self.offset,
+      }.compact
+    end
+  end
+
+  # A point on the screen, in pixels from its top left corner.
+  # - +x+: 
+  # - +y+: 
+  Point = Struct.new(:x, :y, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        x: h["x"],
+        y: h["y"],
+      )
+    end
+
+    def to_wire
+      {
+        "x" => self.x,
+        "y" => self.y,
+      }.compact
+    end
+  end
+
+  # The screen's size, in pixels.
+  # - +width+: 
+  # - +height+: 
+  ScreenSize = Struct.new(:width, :height, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        width: h["width"],
+        height: h["height"],
+      )
+    end
+
+    def to_wire
+      {
+        "width" => self.width,
+        "height" => self.height,
+      }.compact
+    end
+  end
+
+  # The screen once an act's steps ran.
+  # - +cursor+: Where the mouse is.
+  # - +screen+: The screen's size.
+  Acted = Struct.new(:cursor, :screen, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        cursor: Point.from(h["cursor"]),
+        screen: ScreenSize.from(h["screen"]),
+      )
+    end
+
+    def to_wire
+      {
+        "cursor" => self.cursor&.to_wire,
+        "screen" => self.screen&.to_wire,
+      }.compact
+    end
+  end
+
+  # One step's answer: the call's name and exactly that call's answer.
+  # - +exec+: exec's answer: the process, its exit code and its output.
+  # - +run_code+: runCode's answer.
+  # - +read+: read's answer: the file's bytes.
+  # - +write+: write's answer.
+  # - +screenshot+: screenshot's answer: the image's bytes.
+  # - +act+: act's answer.
+  RunAnswer = Struct.new(:exec, :run_code, :read, :write, :screenshot, :act, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        exec: Process.from(h["exec"]),
+        run_code: CodeRun.from(h["runCode"]),
+        read: RunBytes.from(h["read"]),
+        write: FileWritten.from(h["write"]),
+        screenshot: RunBytes.from(h["screenshot"]),
+        act: Acted.from(h["act"]),
+      )
+    end
+
+    def to_wire
+      {
+        "exec" => self.exec&.to_wire,
+        "runCode" => self.run_code&.to_wire,
+        "read" => self.read&.to_wire,
+        "write" => self.write&.to_wire,
+        "screenshot" => self.screenshot&.to_wire,
+        "act" => self.act&.to_wire,
+      }.compact
+    end
+  end
+
+  # A step's error: the call's own, as that call answers it.
+  # - +step+: The step, from 0; none for the run's own (its create's).
+  # - +code+: The error's code, as the call answered it.
+  # - +message+: Why.
+  # - +request_id+: The call's request id.
+  RunError = Struct.new(:step, :code, :message, :request_id, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        step: h["step"],
+        code: h["code"],
+        message: h["message"],
+        request_id: h["requestId"],
+      )
+    end
+
+    def to_wire
+      {
+        "step" => self.step,
+        "code" => self.code,
+        "message" => self.message,
+        "requestId" => self.request_id,
+      }.compact
+    end
+  end
+
+  # A run's answer: its machine and each step's answer, in order.
+  # - +object+: Always `run`.
+  # - +machine+: The machine.
+  # - +steps+: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
+  # - +error+: The call's error that stopped the run, naming its step; none when every step answered.
+  # - +preview+: True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent.
+  # - +ended_at+: When its last step answered; none while it runs (read it again with `wait` for its end).
+  Run = Struct.new(:object, :machine, :steps, :error, :preview, :ended_at, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        object: h["object"],
+        machine: RunMachine.from(h["machine"]),
+        steps: h["steps"]&.map { |i| RunAnswer.from(i) },
+        error: RunError.from(h["error"]),
+        preview: h["preview"],
+        ended_at: h["endedAt"],
+      )
+    end
+
+    def to_wire
+      {
+        "object" => self.object,
+        "machine" => self.machine&.to_wire,
+        "steps" => self.steps&.map { |i| i&.to_wire },
+        "error" => self.error&.to_wire,
+        "preview" => self.preview,
+        "endedAt" => self.ended_at,
+      }.compact
+    end
+  end
+
+  # One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`.
+  # - +type+: `machine`, `stdout`, `stderr`, `step`, `end` or `error`.
+  # - +step+: `stdout`, `stderr`, `step` and `error`: the step, from 0.
+  # - +data+: `stdout` and `stderr`: the output, as text.
+  # - +machine+: `machine` and `end`: the machine.
+  # - +error+: `error`: the call's error.
+  RunEvent = Struct.new(:type, :step, :data, :machine, :error, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        type: h["type"],
+        step: h["step"],
+        data: h["data"],
+        machine: RunMachine.from(h["machine"]),
+        error: RunError.from(h["error"]),
+      )
+    end
+
+    def to_wire
+      {
+        "type" => self.type,
+        "step" => self.step,
+        "data" => self.data,
+        "machine" => self.machine&.to_wire,
+        "error" => self.error&.to_wire,
       }.compact
     end
   end
@@ -755,33 +1442,6 @@ module Withruntime
         "durationSeconds" => self.duration_seconds,
         "cursor" => self.cursor,
         "error" => self.error&.to_wire,
-      }.compact
-    end
-  end
-
-  # A file written.
-  # - +path+: Its path.
-  # - +size+: Its size in bytes, after the write.
-  # - +sha256+: Its SHA-256 in hex: given for a file written whole.
-  # - +offset+: Where the bytes were written: given for a write at an offset.
-  FileWritten = Struct.new(:path, :size, :sha256, :offset, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        path: h["path"],
-        size: h["size"],
-        sha256: h["sha256"],
-        offset: h["offset"],
-      )
-    end
-
-    def to_wire
-      {
-        "path" => self.path,
-        "size" => self.size,
-        "sha256" => self.sha256,
-        "offset" => self.offset,
       }.compact
     end
   end
@@ -1785,273 +2445,16 @@ module Withruntime
     end
   end
 
-  # One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.
-  # - +type+: What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
-  # - +x+: Pixels from the screen's left edge. At least 0. At most 16384.
-  # - +y+: Pixels from the screen's top edge. At least 0. At most 16384.
-  # - +to_x+: A drag's end, from the left edge. At least 0. At most 16384.
-  # - +to_y+: A drag's end, from the top edge. At least 0. At most 16384.
-  # - +button+: The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
-  # - +count+: A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
-  # - +dx+: A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
-  # - +dy+: A scroll's wheel clicks down (negative up). At least -100. At most 100.
-  # - +text+: The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
-  # - +keys+: For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
-  # - +ms+: A wait's milliseconds. At least 0. At most 10000.
-  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :text, :keys, :ms, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        type: h["type"],
-        x: h["x"],
-        y: h["y"],
-        to_x: h["toX"],
-        to_y: h["toY"],
-        button: h["button"],
-        count: h["count"],
-        dx: h["dx"],
-        dy: h["dy"],
-        text: h["text"],
-        keys: h["keys"],
-        ms: h["ms"],
-      )
+  # A sandbox's run.
+  class SandboxRunCalls
+    def initialize(client, id)
+      @c = client
+      @id = id
     end
 
-    def to_wire
-      {
-        "type" => self.type,
-        "x" => self.x,
-        "y" => self.y,
-        "toX" => self.to_x,
-        "toY" => self.to_y,
-        "button" => self.button,
-        "count" => self.count,
-        "dx" => self.dx,
-        "dy" => self.dy,
-        "text" => self.text,
-        "keys" => self.keys,
-        "ms" => self.ms,
-      }.compact
-    end
-  end
-
-  # Steps of the mouse and keyboard, run in order as one command.
-  # - +actions+: The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
-  ActRequest = Struct.new(:actions, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        actions: h["actions"]&.map { |i| Action.from(i) },
-      )
-    end
-
-    def to_wire
-      {
-        "actions" => self.actions&.map { |i| i&.to_wire },
-      }.compact
-    end
-  end
-
-  # A point on the screen, in pixels from its top left corner.
-  # - +x+: 
-  # - +y+: 
-  Point = Struct.new(:x, :y, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        x: h["x"],
-        y: h["y"],
-      )
-    end
-
-    def to_wire
-      {
-        "x" => self.x,
-        "y" => self.y,
-      }.compact
-    end
-  end
-
-  # The screen's size, in pixels.
-  # - +width+: 
-  # - +height+: 
-  ScreenSize = Struct.new(:width, :height, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        width: h["width"],
-        height: h["height"],
-      )
-    end
-
-    def to_wire
-      {
-        "width" => self.width,
-        "height" => self.height,
-      }.compact
-    end
-  end
-
-  # The screen once an act's steps ran.
-  # - +cursor+: Where the mouse is.
-  # - +screen+: The screen's size.
-  Acted = Struct.new(:cursor, :screen, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        cursor: Point.from(h["cursor"]),
-        screen: ScreenSize.from(h["screen"]),
-      )
-    end
-
-    def to_wire
-      {
-        "cursor" => self.cursor&.to_wire,
-        "screen" => self.screen&.to_wire,
-      }.compact
-    end
-  end
-
-  # A cell to run.
-  # - +code+: The code. At most 1048576 characters.
-  # - +language+: Its language: `python`. Default: "python".
-  # - +context+: The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
-  # - +timeout_seconds+: Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
-  RunCode = Struct.new(:code, :language, :context, :timeout_seconds, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        code: h["code"],
-        language: h["language"],
-        context: h["context"],
-        timeout_seconds: h["timeoutSeconds"],
-      )
-    end
-
-    def to_wire
-      {
-        "code" => self.code,
-        "language" => self.language,
-        "context" => self.context,
-        "timeoutSeconds" => self.timeout_seconds,
-      }.compact
-    end
-  end
-
-  # One value a cell returned or displayed, in each form it gave.
-  # - +main+: The cell's own value (its last expression), rather than a display.
-  # - +text+: As plain text (`text/plain`).
-  # - +html+: As HTML (`text/html`): a table, for a `DataFrame`.
-  # - +markdown+: As Markdown (`text/markdown`).
-  # - +json+: As JSON text (`application/json`).
-  # - +png+: As a PNG image (`image/png`): a chart.
-  # - +jpeg+: As a JPEG image (`image/jpeg`).
-  # - +svg+: As an SVG image (`image/svg+xml`).
-  # - +latex+: As LaTeX (`text/latex`).
-  CodeResult = Struct.new(:main, :text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        main: h["main"],
-        text: h["text"],
-        html: h["html"],
-        markdown: h["markdown"],
-        json: h["json"],
-        png: h["png"],
-        jpeg: h["jpeg"],
-        svg: h["svg"],
-        latex: h["latex"],
-      )
-    end
-
-    def to_wire
-      {
-        "main" => self.main,
-        "text" => self.text,
-        "html" => self.html,
-        "markdown" => self.markdown,
-        "json" => self.json,
-        "png" => self.png,
-        "jpeg" => self.jpeg,
-        "svg" => self.svg,
-        "latex" => self.latex,
-      }.compact
-    end
-  end
-
-  # The exception a cell raised.
-  # - +name+: Its name (`ZeroDivisionError`).
-  # - +value+: Its message.
-  # - +traceback+: Its traceback, as text.
-  CodeError = Struct.new(:name, :value, :traceback, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        name: h["name"],
-        value: h["value"],
-        traceback: h["traceback"],
-      )
-    end
-
-    def to_wire
-      {
-        "name" => self.name,
-        "value" => self.value,
-        "traceback" => self.traceback,
-      }.compact
-    end
-  end
-
-  # A cell that ran.
-  # - +context+: The context it ran in.
-  # - +language+: Its language.
-  # - +status+: `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept.
-  # - +execution_count+: Its number in its context, as a notebook counts cells.
-  # - +stdout+: What it printed.
-  # - +stderr+: What it wrote to standard error.
-  # - +results+: The values it returned and displayed, in order.
-  # - +error+: The exception it raised.
-  # - +started+: Whether its context's kernel was started for it: its first cell, or one after the kernel ended.
-  # - +duration_seconds+: How long it ran, in seconds.
-  CodeRun = Struct.new(:context, :language, :status, :execution_count, :stdout, :stderr, :results, :error, :started, :duration_seconds, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        context: h["context"],
-        language: h["language"],
-        status: h["status"],
-        execution_count: h["executionCount"],
-        stdout: h["stdout"],
-        stderr: h["stderr"],
-        results: h["results"]&.map { |i| CodeResult.from(i) },
-        error: CodeError.from(h["error"]),
-        started: h["started"],
-        duration_seconds: h["durationSeconds"],
-      )
-    end
-
-    def to_wire
-      {
-        "context" => self.context,
-        "language" => self.language,
-        "status" => self.status,
-        "executionCount" => self.execution_count,
-        "stdout" => self.stdout,
-        "stderr" => self.stderr,
-        "results" => self.results&.map { |i| i&.to_wire },
-        "error" => self.error&.to_wire,
-        "started" => self.started,
-        "durationSeconds" => self.duration_seconds,
-      }.compact
+    # Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+    def get(wait: nil)
+      @c.get_run(@id, wait: wait)
     end
   end
 
@@ -2205,11 +2608,12 @@ module Withruntime
   # One of sandboxes: A Linux machine with its own kernel, paused with its memory kept when idle and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
   class Sandbox
     # What it was when last read, and what is under it.
-    attr_reader :info, :files, :processes, :network, :previews
+    attr_reader :info, :run, :files, :processes, :network, :previews
 
     def initialize(client, info)
       @c = client
       @info = info
+      @run = SandboxRunCalls.new(client, info.id)
       @files = SandboxFiles.new(client, info.id)
       @processes = SandboxProcesses.new(client, info.id)
       @network = SandboxNetworkCalls.new(client, info.id)
@@ -2251,7 +2655,7 @@ module Withruntime
       @info.user
     end
 
-    # Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted.
+    # Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`.
     def doors
       @info.doors
     end
@@ -2269,6 +2673,11 @@ module Withruntime
     # The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     def source
       @info.source
+    end
+
+    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    def make_password
+      @info.make_password
     end
 
     # Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
@@ -2336,6 +2745,11 @@ module Withruntime
       @info.ended_at
     end
 
+    # The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
+    def last_lines
+      @info.last_lines
+    end
+
     # When its pause began (or its run ended), while it is paused.
     def paused_at
       @info.paused_at
@@ -2356,7 +2770,12 @@ module Withruntime
       @info.refused
     end
 
-    # For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
+    # A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here.
+    def password
+      @info.password
+    end
+
+    # For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
     def url
       @info.url
     end
@@ -2472,8 +2891,18 @@ module Withruntime
     end
 
     # Creates a sandbox. Asked again with the same Idempotency-Key, it returns the same sandbox.
-    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil)
-      Sandbox.new(self, SandboxInfo.from(@transport.request("POST", "/v2/sandboxes", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil)
+      Sandbox.new(self, SandboxInfo.from(@transport.request("POST", "/v2/sandboxes", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    end
+
+    # Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
+      Run.from(@transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: idempotency_key))
+    end
+
+    # Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+    def get_run(id, wait: nil)
+      Run.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))
     end
 
     # Returns a sandbox.

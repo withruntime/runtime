@@ -20,10 +20,22 @@ from .sandboxes import MachineReady
 from .sandboxes import V1Limit
 from .sandboxes import SandboxSettings
 from .sandboxes import SandboxInfo
+from .sandboxes import RunMachine
 from .sandboxes import Process
+from .sandboxes import CodeResult
+from .sandboxes import CodeError
+from .sandboxes import CodeRun
+from .sandboxes import RunBytes
+from .sandboxes import FileWritten
+from .sandboxes import Point
+from .sandboxes import ScreenSize
+from .sandboxes import Acted
+from .sandboxes import RunAnswer
+from .sandboxes import RunError
+from .sandboxes import Run
+from .sandboxes import RunEvent
 from .sandboxes import ExecEventError
 from .sandboxes import ExecEvent
-from .sandboxes import FileWritten
 from .sandboxes import OutputChunk
 from .sandboxes import ProcessOutput
 from .sandboxes import ProcessWritten
@@ -47,12 +59,6 @@ from .sandboxes import SandboxMetrics
 from .sandboxes import Forked
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
-from .sandboxes import Point
-from .sandboxes import ScreenSize
-from .sandboxes import Acted
-from .sandboxes import CodeResult
-from .sandboxes import CodeError
-from .sandboxes import CodeRun
 
 
 class AgentSessions:
@@ -64,6 +70,14 @@ class AgentSessions:
     def create(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions", idempotency_key=idempotency_key, idempotent=True))
+
+    def run(self, *, idempotency_key: Optional[str] = None) -> Run:
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        return Run.from_dict(self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=idempotency_key, idempotent=True))
+
+    def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        return Run.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> SandboxInfo:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
@@ -219,6 +233,14 @@ class AsyncAgentSessions:
     async def create(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions", idempotency_key=idempotency_key, idempotent=True))
+
+    async def run(self, *, idempotency_key: Optional[str] = None) -> Run:
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        return Run.from_dict(await self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=idempotency_key, idempotent=True))
+
+    async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        return Run.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> SandboxInfo:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""

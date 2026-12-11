@@ -17,7 +17,7 @@ In short, the guide has you:
    of its environment variables.
 2. Map each call to Runtime. Code written for some providers needs only its
    import changed, to Runtime's drop-in for it: in TypeScript
-   `withruntime/e2b`, `withruntime/daytona`, `withruntime/vercel`, `withruntime/blaxel`, `withruntime/morph`, `withruntime/modal`, `withruntime/cloudflare` and `withruntime/fly`; in Python `withruntime.blaxel`, `withruntime.daytona`, `withruntime.e2b`, `withruntime.fly`, `withruntime.modal` and `withruntime.morph`.
+   `withruntime/blaxel`, `withruntime/cloudflare`, `withruntime/daytona`, `withruntime/e2b`, `withruntime/fly`, `withruntime/modal`, `withruntime/morph` and `withruntime/vercel`; in Python `withruntime.blaxel`, `withruntime.daytona`, `withruntime.e2b`, `withruntime.fly`, `withruntime.modal` and `withruntime.morph`.
    Agent frameworks have their own guides: https://withruntime.com/integrations.
 3. Connect with one approval (`npx -y withruntime login`, which prints a link
    to approve in the browser) and run the project's own tests on Runtime.

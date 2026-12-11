@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// BrowserGetRunQuery is what GetRun takes in its query.
+type BrowserGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q BrowserGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // BrowserGetQuery is what Get takes in its query.
 type BrowserGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -285,6 +299,24 @@ func (c *Browsers) Create(ctx context.Context, in SandboxCreate, opts *RequestOp
 		return nil, err
 	}
 	return newBrowser(c, out), nil
+}
+
+// Run Makes a browser with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+func (c *Browsers) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/browsers:run", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Returns a browser's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (c *Browsers) GetRun(ctx context.Context, id string, q BrowserGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/browsers/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get Returns a browser.
@@ -619,6 +651,21 @@ func (c *Browsers) RunCode(ctx context.Context, id string, in RunCode, opts *Req
 	return out, nil
 }
 
+// BrowserRun is a browser's run.
+type BrowserRun struct {
+	c  *Browsers
+	id string
+}
+
+// Get Returns a browser's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (g *BrowserRun) Get(ctx context.Context, q *BrowserGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb BrowserGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
+}
+
 // BrowserFiles is a browser's files.
 type BrowserFiles struct {
 	c  *Browsers
@@ -829,13 +876,14 @@ type Browser struct {
 	c *Browsers
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *BrowserRun
 	Files     *BrowserFiles
 	Processes *BrowserProcesses
 	Network   *BrowserNetwork
 }
 
 func newBrowser(c *Browsers, info *SandboxInfo) *Browser {
-	return &Browser{c: c, Info: info, Files: &BrowserFiles{c: c, id: info.ID}, Processes: &BrowserProcesses{c: c, id: info.ID}, Network: &BrowserNetwork{c: c, id: info.ID}}
+	return &Browser{c: c, Info: info, Run: &BrowserRun{c: c, id: info.ID}, Files: &BrowserFiles{c: c, id: info.ID}, Processes: &BrowserProcesses{c: c, id: info.ID}, Network: &BrowserNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.

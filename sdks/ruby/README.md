@@ -59,8 +59,6 @@ sandbox = runtime.sandboxes.create(vcpu: 4, memory_gb: 8)
 | `CiRunner` | `runtime.ci_runners.create` | A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. |
 | `Browser` | `runtime.browsers.create` | A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
 | `Desktop` | `runtime.desktops.create` | A machine running a Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
-| `Notebook` | `runtime.notebooks.create` | Deprecated: a sandbox from the `runtime/notebooks` image, its port 8888 opened with a preview, runs the same JupyterLab. |
-| `DevEnvironment` | `runtime.dev_environments.create` | Deprecated: a sandbox from the `runtime/workspaces` image with 4 vCPU, 8 GB of memory, 16 GB of disk and `idlePauseSeconds` 1800, its port 8080 opened with a preview, runs the same VS Code. |
 | `Container` | `runtime.containers.create` | A machine that boots one OCI image from any public registry as itself, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, pauses and fresh boots: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. |
 | `Build` | `runtime.builds.create` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
 | `Job` | `runtime.jobs.create` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
@@ -69,7 +67,7 @@ sandbox = runtime.sandboxes.create(vcpu: 4, memory_gb: 8)
 | `Project` | `runtime.projects.create` | A project: where machines, storage, addresses and keys sit, each in one. |
 | `Domain` | `runtime.domains.create` | Your own hostname serving a machine's port, with HTTPS. |
 
-Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, `resume`, `exec`, `metrics`, `fork`, `restore`, `snapshot`, `update`, `screenshot`, `act`, `run_code`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.download_folder`, `files.upload_folder`, `files.begin_folder_upload`, `files.write_folder_upload`, `files.commit_folder_upload`, `files.abort_folder_upload`, `files.mkdir`, `files.rename`, `files.link`, `files.revoke_links`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `network.get`, `network.set`.
+Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, `resume`, `exec`, `metrics`, `fork`, `restore`, `snapshot`, `update`, `screenshot`, `act`, `run_code`, `run.get`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.download_folder`, `files.upload_folder`, `files.begin_folder_upload`, `files.write_folder_upload`, `files.commit_folder_upload`, `files.abort_folder_upload`, `files.mkdir`, `files.rename`, `files.link`, `files.revoke_links`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `network.get`, `network.set`.
 
 - `Sandbox` also has `exec_stream`, `previews.create`.
 - `Job` also has `run`.

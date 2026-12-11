@@ -114,6 +114,20 @@ type CiConnection struct {
 	Usage *CiUsage `json:"usage,omitempty"`
 }
 
+// CiRunnerGetRunQuery is what GetRun takes in its query.
+type CiRunnerGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q CiRunnerGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // CiRunnerGetQuery is what Get takes in its query.
 type CiRunnerGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -389,6 +403,24 @@ func (c *CiRunners) Create(ctx context.Context, in SandboxCreate, opts *RequestO
 		return nil, err
 	}
 	return newCiRunner(c, out), nil
+}
+
+// Run Makes a CI runner with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+func (c *CiRunners) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/ci-runners:run", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Returns a CI runner's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (c *CiRunners) GetRun(ctx context.Context, id string, q CiRunnerGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/ci-runners/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get Returns a CI runner.
@@ -732,6 +764,21 @@ func (c *CiRunners) Connect(ctx context.Context, in CiConnect, opts *RequestOpti
 	return out, nil
 }
 
+// CiRunnerRun is a cirunner's run.
+type CiRunnerRun struct {
+	c  *CiRunners
+	id string
+}
+
+// Get Returns a CI runner's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (g *CiRunnerRun) Get(ctx context.Context, q *CiRunnerGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb CiRunnerGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
+}
+
 // CiRunnerFiles is a cirunner's files.
 type CiRunnerFiles struct {
 	c  *CiRunners
@@ -942,13 +989,14 @@ type CiRunner struct {
 	c *CiRunners
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *CiRunnerRun
 	Files     *CiRunnerFiles
 	Processes *CiRunnerProcesses
 	Network   *CiRunnerNetwork
 }
 
 func newCiRunner(c *CiRunners, info *SandboxInfo) *CiRunner {
-	return &CiRunner{c: c, Info: info, Files: &CiRunnerFiles{c: c, id: info.ID}, Processes: &CiRunnerProcesses{c: c, id: info.ID}, Network: &CiRunnerNetwork{c: c, id: info.ID}}
+	return &CiRunner{c: c, Info: info, Run: &CiRunnerRun{c: c, id: info.ID}, Files: &CiRunnerFiles{c: c, id: info.ID}, Processes: &CiRunnerProcesses{c: c, id: info.ID}, Network: &CiRunnerNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.

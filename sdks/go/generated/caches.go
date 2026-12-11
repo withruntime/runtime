@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// CacheGetRunQuery is what GetRun takes in its query.
+type CacheGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q CacheGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // CacheGetQuery is what Get takes in its query.
 type CacheGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -285,6 +299,24 @@ func (c *Caches) Create(ctx context.Context, in SandboxCreate, opts *RequestOpti
 		return nil, err
 	}
 	return newCache(c, out), nil
+}
+
+// Run Makes a cache with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+func (c *Caches) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/caches:run", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Returns a cache's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (c *Caches) GetRun(ctx context.Context, id string, q CacheGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/caches/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get Returns a cache.
@@ -619,6 +651,21 @@ func (c *Caches) RunCode(ctx context.Context, id string, in RunCode, opts *Reque
 	return out, nil
 }
 
+// CacheRun is a cache's run.
+type CacheRun struct {
+	c  *Caches
+	id string
+}
+
+// Get Returns a cache's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (g *CacheRun) Get(ctx context.Context, q *CacheGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb CacheGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
+}
+
 // CacheFiles is a cache's files.
 type CacheFiles struct {
 	c  *Caches
@@ -829,13 +876,14 @@ type Cache struct {
 	c *Caches
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *CacheRun
 	Files     *CacheFiles
 	Processes *CacheProcesses
 	Network   *CacheNetwork
 }
 
 func newCache(c *Caches, info *SandboxInfo) *Cache {
-	return &Cache{c: c, Info: info, Files: &CacheFiles{c: c, id: info.ID}, Processes: &CacheProcesses{c: c, id: info.ID}, Network: &CacheNetwork{c: c, id: info.ID}}
+	return &Cache{c: c, Info: info, Run: &CacheRun{c: c, id: info.ID}, Files: &CacheFiles{c: c, id: info.ID}, Processes: &CacheProcesses{c: c, id: info.ID}, Network: &CacheNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.

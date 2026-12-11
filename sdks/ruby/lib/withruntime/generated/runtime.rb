@@ -3,10 +3,11 @@
 
 require "json"
 require "net/http"
+require "openssl"
 require "securerandom"
+require "socket"
 require "time"
 require "uri"
-require_relative "../signing"
 
 module Withruntime
   # The API version this client is written for, sent as Runtime-Version.
@@ -129,8 +130,7 @@ module Withruntime
     SERVERS_UP = {}
     FAILED_S = 30
 
-    # +api_key+: a bearer key, or a key pair's rtsk_ secret, which signs each
-    # request for +project+ (default RUNTIME_PROJECT) and is never sent.
+    # +api_key+: a bearer key, acting in +project+ (default RUNTIME_PROJECT).
     def initialize(api_key: nil, base_url: nil, max_retries: MAX_RETRIES, project: nil)
       @project = project || ENV["RUNTIME_PROJECT"]
       @base_url = (base_url || ENV["RUNTIME_API_URL"] || "https://api.withruntime.com").chomp("/")
@@ -194,12 +194,14 @@ module Withruntime
     end
 
     # A kept connection to +uri+'s origin (+KEPT+), opened when none is idle, given to the block and kept after it;
-    # one a call failed on is closed.
-    def self.kept(uri, timeout)
-      key = "#{uri.scheme}://#{uri.host}:#{uri.port}"
+    # one a call failed on is closed. With +ip+, the connection goes to that address of the host, which it still names
+    # in TLS (SNI) and in Host.
+    def self.kept(uri, timeout, ip = nil)
+      key = "#{uri.scheme}://#{uri.host}:#{uri.port}#{" at #{ip}" if ip}"
       http = KEEPING.synchronize { KEPT[key].pop }
       unless http
         http = Net::HTTP.new(uri.host, uri.port)
+        http.ipaddr = ip if ip
         http.use_ssl = uri.scheme == "https"
         http.keep_alive_timeout = KEPT_IDLE
       end
@@ -215,6 +217,20 @@ module Withruntime
         nil
       end
       raise
+    end
+
+    # A proxy's settings: with any, every request goes to the host as Net::HTTP sends it, never to an address of ours.
+    PROXIES = %w[https_proxy HTTPS_PROXY http_proxy HTTP_PROXY all_proxy ALL_PROXY].freeze
+
+    # The host's addresses each in turn, for a call's attempts after one none of which was sent, so an address that
+    # refuses (a server whose router has no certificate: 2 Dec 2026, one of api.withruntime.com's three for 3 min 25
+    # s, while a resolver's cache kept handing it out first) is passed over; Net::HTTP still names the host in TLS
+    # (SNI, which the certificate is checked against) and in Host. Empty over http, with a proxy, or for an address.
+    def self.elsewhere(uri)
+      return [] if uri.scheme != "https" || PROXIES.any? { |v| !ENV[v].to_s.empty? } || uri.host.match?(/\A[\d.]+\z|:/)
+      Addrinfo.getaddrinfo(uri.host, uri.port, nil, :STREAM).map(&:ip_address).uniq
+    rescue SocketError
+      []
     end
 
     # Whether +origin+'s (a machine's server's) kept connection is up; if not, it is opened beside the calls (its
@@ -259,8 +275,10 @@ module Withruntime
       machine = path[MACHINE] if @base_url.start_with?("https://")
       headers = { "accept" => raw ? "application/octet-stream" : "application/json", "runtime-version" => API_VERSION, "x-runtime-client" => "ruby" }
       @api_key = job_key if @key_id
-      # A malformed key pair's secret, or one with no project, is refused here.
-      ::WithRuntime::Signing.key_for(@api_key, @project) if @api_key
+      headers["authorization"] = "Bearer #{@api_key}" if @api_key
+      # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
+      # every project.
+      headers["runtime-project"] = @project if @project && !@project.empty?
       headers["idempotency-key"] = idempotency_key || SecureRandom.uuid unless method == "GET"
       if !data.nil?
         headers["content-type"] = "application/octet-stream"
@@ -270,26 +288,38 @@ module Withruntime
       end
       attempt = 0
       carded = false
+      # The API's addresses not yet tried, after an attempt to it none of which was sent, and the one this one goes to.
+      left = nil
+      ip = nil
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
         server = machine && @servers[machine]
         server = nil unless server && Transport.up?("https://#{server}")
         uri = URI((server ? "https://#{server}" : @base_url) + target.to_s)
+        sent = false
         begin
-          # Each attempt authorized anew: a key pair signs it, as the server
-          # takes a nonce once.
-          auth = @api_key ? ::WithRuntime::Signing.authorize(@api_key, @project, method, uri.request_uri, data, idempotency_key: headers["idempotency-key"]) : {}
-          res = Transport.kept(uri, timeout) { |http| http.send_request(method, uri.request_uri, data, headers.merge(auth)) }
-        rescue SocketError
-          # Its machine's server's name not found: forgotten, and the call, which never left, sent by the API's name.
-          raise unless server
-          @servers.delete(machine)
-          next
-        rescue SystemCallError, IOError, Timeout::Error => e
-          if server
-            @servers.delete(machine)
-            next if e.is_a?(Errno::ECONNREFUSED) || e.is_a?(Net::OpenTimeout)
+          res = Transport.kept(uri, timeout, server ? nil : ip) do |http|
+            sent = true
+            http.send_request(method, uri.request_uri, data, headers)
           end
+        rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError => e
+          if server
+            # Its machine's server did not answer: forgotten, and a call that never left (its name not found, or its
+            # connection refused) sent at once by the API's name.
+            @servers.delete(machine)
+            next if !sent || e.is_a?(Errno::ECONNREFUSED) || e.is_a?(Net::OpenTimeout)
+          elsif !sent
+            # None of it was sent (its name, its connection or its TLS handshake failed): sent again whatever it does,
+            # to an address not yet tried, at once and spending no retry, while there is one (each tried once a call).
+            raise if attempt >= @max_retries
+            left ||= Transport.elsewhere(uri)
+            ip = left.shift
+            next if ip
+            sleep(backoff)
+            attempt += 1
+            next
+          end
+          # Sent, then lost: sent again only when the verb is safe to.
           raise if !idempotent || attempt >= @max_retries
           sleep(backoff)
           attempt += 1

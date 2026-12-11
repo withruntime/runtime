@@ -16,7 +16,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Runtime } from "../generated/index.js";
-import { Transport, callRoute, routesOf, type Route } from "../generated/runtime.js";
+import { Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
@@ -511,7 +511,7 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
 }
 
 export async function main(argv: string[]): Promise<number> {
-  const baseUrl = (process.env["RUNTIME_API_URL"] ?? "https://api.withruntime.com").replace(/\/$/, "");
+  const baseUrl = apiUrl();
   // The key every command sends, the MCP bridge's and the shims' too: the environment's, else the one login saved.
   if (argv[0] !== "login" && argv[0] !== "logout" && !process.env["RUNTIME_API_KEY"]) {
     const key = savedKey(baseUrl);

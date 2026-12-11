@@ -104,10 +104,10 @@ public final class Sandboxes {
     /** The port in the machine. At least 1. At most 65535. */
     public Long port;
 
-    /** What it carries. `postgres`: a Postgres server, at `&lt;name&gt;.&lt;domain&gt;:5432`, for a client that sends the door's name in its TLS hello (SNI): libpq 14 or later with `sslmode=require` or stricter, or Postgres 17's `sslnegotiation=direct`. Runtime ends TLS with its own certificate, and the server in the machine sees plain TCP. `tls`: a server reached over TLS by name, such as Redis or Valkey, at `&lt;name&gt;.&lt;domain&gt;:6379`, its TLS ended the same way; its client sends the name (redis-cli with `--tls --sni &lt;name&gt;.&lt;domain&gt;`). `ssh`: an SSH server, at a port of its own; a connection reaches it once it sends SSH's opening (`SSH-2.0-`). `raw`: any TCP, at a port of its own, carried as it is: any connection its `allow` admits reaches it, and resumes it when paused. `raw` when omitted. */
+    /** What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14 or later with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni &lt;name&gt;.&lt;domain&gt;`); `kafka` and `mongodb`, a Kafka broker and a MongoDB server, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka` or `mongodb` door is at `&lt;name&gt;.&lt;domain&gt;` on its engine's port (5432, 6379, 9092, 27017), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL). */
     public String protocol;
 
-    /** A `postgres` or `tls` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `&lt;name&gt;.&lt;domain&gt;`. The machine's ID when omitted. At least 1 character. At most 63 characters. */
+    /** A `postgres`, `tls`, `kafka` or `mongodb` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `&lt;name&gt;.&lt;domain&gt;`. The machine's ID when omitted. At least 1 character. At most 63 characters. */
     public String name;
 
     /** The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches the machine or resumes it. Anyone when omitted or []. At most 64 items. */
@@ -396,7 +396,7 @@ public final class Sandboxes {
     /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
+    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
@@ -407,6 +407,9 @@ public final class Sandboxes {
 
     /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
+
+    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+    public Boolean makePassword;
 
     public SandboxSettings vcpu(Long v) {
       this.vcpu = v;
@@ -463,6 +466,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxSettings makePassword(Boolean v) {
+      this.makePassword = v;
+      return this;
+    }
+
     static SandboxSettings of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       SandboxSettings o = new SandboxSettings();
@@ -477,6 +485,7 @@ public final class Sandboxes {
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
+      o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       return o;
     }
 
@@ -493,6 +502,7 @@ public final class Sandboxes {
       if (schedule != null) m.put("schedule", schedule.toMap());
       if (copies != null) m.put("copies", copies);
       if (source != null) m.put("source", source.toMap());
+      if (makePassword != null) m.put("makePassword", makePassword);
       return m;
     }
   }
@@ -520,7 +530,7 @@ public final class Sandboxes {
     /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
+    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
@@ -531,6 +541,9 @@ public final class Sandboxes {
 
     /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
+
+    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+    public Boolean makePassword;
 
     /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
     public List<VolumeMount> volumes;
@@ -635,6 +648,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate makePassword(Boolean v) {
+      this.makePassword = v;
+      return this;
+    }
+
     public SandboxCreate volumes(List<VolumeMount> v) {
       this.volumes = v;
       return this;
@@ -729,6 +747,7 @@ public final class Sandboxes {
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
+      o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.name = KitJson.asString(m.get("name"));
@@ -761,6 +780,7 @@ public final class Sandboxes {
       if (schedule != null) m.put("schedule", schedule.toMap());
       if (copies != null) m.put("copies", copies);
       if (source != null) m.put("source", source.toMap());
+      if (makePassword != null) m.put("makePassword", makePassword);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       if (run != null) m.put("run", run.toMap());
       if (name != null) m.put("name", name);
@@ -973,7 +993,7 @@ public final class Sandboxes {
     /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
+    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
@@ -984,6 +1004,9 @@ public final class Sandboxes {
 
     /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
+
+    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+    public Boolean makePassword;
 
     /** Its ID. */
     public String id;
@@ -1027,6 +1050,9 @@ public final class Sandboxes {
     /** When its run ended. */
     public String endedAt;
 
+    /** The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it. */
+    public String lastLines;
+
     /** When its pause began (or its run ended), while it is paused. */
     public String pausedAt;
 
@@ -1039,7 +1065,10 @@ public final class Sandboxes {
     /** What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it. */
     public Map<String, String> refused;
 
-    /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
+    /** A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here. */
+    public String password;
+
+    /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
     public String url;
 
     /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
@@ -1098,6 +1127,11 @@ public final class Sandboxes {
 
     public Sandbox source(RepoSource v) {
       this.source = v;
+      return this;
+    }
+
+    public Sandbox makePassword(Boolean v) {
+      this.makePassword = v;
       return this;
     }
 
@@ -1171,6 +1205,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox lastLines(String v) {
+      this.lastLines = v;
+      return this;
+    }
+
     public Sandbox pausedAt(String v) {
       this.pausedAt = v;
       return this;
@@ -1188,6 +1227,11 @@ public final class Sandboxes {
 
     public Sandbox refused(Map<String, String> v) {
       this.refused = v;
+      return this;
+    }
+
+    public Sandbox password(String v) {
+      this.password = v;
       return this;
     }
 
@@ -1224,6 +1268,7 @@ public final class Sandboxes {
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
+      o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.id = KitJson.asString(m.get("id"));
       o.object = KitJson.asString(m.get("object"));
       o.name = KitJson.asString(m.get("name"));
@@ -1238,10 +1283,12 @@ public final class Sandboxes {
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.exitCode = KitJson.asLong(m.get("exitCode"));
       o.endedAt = KitJson.asString(m.get("endedAt"));
+      o.lastLines = KitJson.asString(m.get("lastLines"));
       o.pausedAt = KitJson.asString(m.get("pausedAt"));
       o.start = (m.get("start") == null ? null : MachineStartState.of(m.get("start")));
       o.ready = (m.get("ready") == null ? null : MachineReady.of(m.get("ready")));
       o.refused = KitJson.asStringMap(m.get("refused"));
+      o.password = KitJson.asString(m.get("password"));
       o.url = KitJson.asString(m.get("url"));
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
@@ -1261,6 +1308,7 @@ public final class Sandboxes {
       if (schedule != null) m.put("schedule", schedule.toMap());
       if (copies != null) m.put("copies", copies);
       if (source != null) m.put("source", source.toMap());
+      if (makePassword != null) m.put("makePassword", makePassword);
       if (id != null) m.put("id", id);
       if (object != null) m.put("object", object);
       if (name != null) m.put("name", name);
@@ -1275,10 +1323,12 @@ public final class Sandboxes {
       if (autoWake != null) m.put("autoWake", autoWake);
       if (exitCode != null) m.put("exitCode", exitCode);
       if (endedAt != null) m.put("endedAt", endedAt);
+      if (lastLines != null) m.put("lastLines", lastLines);
       if (pausedAt != null) m.put("pausedAt", pausedAt);
       if (start != null) m.put("start", start.toMap());
       if (ready != null) m.put("ready", ready.toMap());
       if (refused != null) m.put("refused", refused);
+      if (password != null) m.put("password", password);
       if (url != null) m.put("url", url);
       if (deleteAt != null) m.put("deleteAt", deleteAt);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
@@ -1441,6 +1491,762 @@ public final class Sandboxes {
       if (outputEncoding != null) m.put("outputEncoding", outputEncoding);
       if (pty != null) m.put("pty", pty.toMap());
       if (user != null) m.put("user", user);
+      return m;
+    }
+  }
+
+  /** A cell to run. */
+  public static final class RunCode {
+    /** The code. At most 1048576 characters. */
+    public String code;
+
+    /** Its language: `python`. Default: "python". */
+    public String language;
+
+    /** The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters. */
+    public String context;
+
+    /** Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50. */
+    public Long timeoutSeconds;
+
+    public RunCode code(String v) {
+      this.code = v;
+      return this;
+    }
+
+    public RunCode language(String v) {
+      this.language = v;
+      return this;
+    }
+
+    public RunCode context(String v) {
+      this.context = v;
+      return this;
+    }
+
+    public RunCode timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
+    static RunCode of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunCode o = new RunCode();
+      o.code = KitJson.asString(m.get("code"));
+      o.language = KitJson.asString(m.get("language"));
+      o.context = KitJson.asString(m.get("context"));
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (code != null) m.put("code", code);
+      if (language != null) m.put("language", language);
+      if (context != null) m.put("context", context);
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      return m;
+    }
+  }
+
+  /** A file a step reads. */
+  public static final class RunRead {
+    /** Its path in the machine. */
+    public String path;
+
+    public RunRead path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    static RunRead of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunRead o = new RunRead();
+      o.path = KitJson.asString(m.get("path"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (path != null) m.put("path", path);
+      return m;
+    }
+  }
+
+  /** A file a step writes, whole. */
+  public static final class RunWrite {
+    /** Its path in the machine; its folders are made. */
+    public String path;
+
+    /** Its bytes as UTF-8 text; not with `data`. */
+    public String text;
+
+    /** Its bytes, in base64; not with `text`. */
+    public String data;
+
+    /** Its mode, in octal (`644`). */
+    public String mode;
+
+    public RunWrite path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    public RunWrite text(String v) {
+      this.text = v;
+      return this;
+    }
+
+    public RunWrite data(String v) {
+      this.data = v;
+      return this;
+    }
+
+    public RunWrite mode(String v) {
+      this.mode = v;
+      return this;
+    }
+
+    static RunWrite of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunWrite o = new RunWrite();
+      o.path = KitJson.asString(m.get("path"));
+      o.text = KitJson.asString(m.get("text"));
+      o.data = KitJson.asString(m.get("data"));
+      o.mode = KitJson.asString(m.get("mode"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (path != null) m.put("path", path);
+      if (text != null) m.put("text", text);
+      if (data != null) m.put("data", data);
+      if (mode != null) m.put("mode", mode);
+      return m;
+    }
+  }
+
+  /** The screen a step reads. */
+  public static final class RunScreenshot {
+    /** `png`, or `jpeg`. */
+    public String format;
+
+    /** A jpeg's quality, 1 to 100. */
+    public Long quality;
+
+    public RunScreenshot format(String v) {
+      this.format = v;
+      return this;
+    }
+
+    public RunScreenshot quality(Long v) {
+      this.quality = v;
+      return this;
+    }
+
+    static RunScreenshot of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunScreenshot o = new RunScreenshot();
+      o.format = KitJson.asString(m.get("format"));
+      o.quality = KitJson.asLong(m.get("quality"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (format != null) m.put("format", format);
+      if (quality != null) m.put("quality", quality);
+      return m;
+    }
+  }
+
+  /** One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait. */
+  public static final class Action {
+    /** What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`. */
+    public String type;
+
+    /** Pixels from the screen's left edge. At least 0. At most 16384. */
+    public Long x;
+
+    /** Pixels from the screen's top edge. At least 0. At most 16384. */
+    public Long y;
+
+    /** A drag's end, from the left edge. At least 0. At most 16384. */
+    public Long toX;
+
+    /** A drag's end, from the top edge. At least 0. At most 16384. */
+    public Long toY;
+
+    /** The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left". */
+    public String button;
+
+    /** A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1. */
+    public Long count;
+
+    /** A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100. */
+    public Long dx;
+
+    /** A scroll's wheel clicks down (negative up). At least -100. At most 100. */
+    public Long dy;
+
+    /** The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters. */
+    public String text;
+
+    /** For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters. */
+    public String keys;
+
+    /** A wait's milliseconds. At least 0. At most 10000. */
+    public Long ms;
+
+    public Action type(String v) {
+      this.type = v;
+      return this;
+    }
+
+    public Action x(Long v) {
+      this.x = v;
+      return this;
+    }
+
+    public Action y(Long v) {
+      this.y = v;
+      return this;
+    }
+
+    public Action toX(Long v) {
+      this.toX = v;
+      return this;
+    }
+
+    public Action toY(Long v) {
+      this.toY = v;
+      return this;
+    }
+
+    public Action button(String v) {
+      this.button = v;
+      return this;
+    }
+
+    public Action count(Long v) {
+      this.count = v;
+      return this;
+    }
+
+    public Action dx(Long v) {
+      this.dx = v;
+      return this;
+    }
+
+    public Action dy(Long v) {
+      this.dy = v;
+      return this;
+    }
+
+    public Action text(String v) {
+      this.text = v;
+      return this;
+    }
+
+    public Action keys(String v) {
+      this.keys = v;
+      return this;
+    }
+
+    public Action ms(Long v) {
+      this.ms = v;
+      return this;
+    }
+
+    static Action of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Action o = new Action();
+      o.type = KitJson.asString(m.get("type"));
+      o.x = KitJson.asLong(m.get("x"));
+      o.y = KitJson.asLong(m.get("y"));
+      o.toX = KitJson.asLong(m.get("toX"));
+      o.toY = KitJson.asLong(m.get("toY"));
+      o.button = KitJson.asString(m.get("button"));
+      o.count = KitJson.asLong(m.get("count"));
+      o.dx = KitJson.asLong(m.get("dx"));
+      o.dy = KitJson.asLong(m.get("dy"));
+      o.text = KitJson.asString(m.get("text"));
+      o.keys = KitJson.asString(m.get("keys"));
+      o.ms = KitJson.asLong(m.get("ms"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (type != null) m.put("type", type);
+      if (x != null) m.put("x", x);
+      if (y != null) m.put("y", y);
+      if (toX != null) m.put("toX", toX);
+      if (toY != null) m.put("toY", toY);
+      if (button != null) m.put("button", button);
+      if (count != null) m.put("count", count);
+      if (dx != null) m.put("dx", dx);
+      if (dy != null) m.put("dy", dy);
+      if (text != null) m.put("text", text);
+      if (keys != null) m.put("keys", keys);
+      if (ms != null) m.put("ms", ms);
+      return m;
+    }
+  }
+
+  /** Steps of the mouse and keyboard, run in order as one command. */
+  public static final class ActRequest {
+    /** The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items. */
+    public List<Action> actions;
+
+    public ActRequest actions(List<Action> v) {
+      this.actions = v;
+      return this;
+    }
+
+    static ActRequest of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      ActRequest o = new ActRequest();
+      o.actions = (m.get("actions") == null ? null : KitJson.array(m.get("actions")).stream().map(Action::of).toList());
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (actions != null) m.put("actions", actions.stream().map(i -> i.toMap()).toList());
+      return m;
+    }
+  }
+
+  /** One step: the call's name and its own input, exactly one of these. */
+  public static final class RunStep {
+    /** A command, as exec takes it; its text alone is its `cmd`. */
+    public ExecRequest exec;
+
+    /** Python code, as runCode takes it; its text alone is its `code`. */
+    public RunCode runCode;
+
+    /** A file's bytes, as read takes it; its text alone is its `path`. */
+    public RunRead read;
+
+    /** A file written, as write takes it. */
+    public RunWrite write;
+
+    /** The screen, as screenshot takes it. */
+    public RunScreenshot screenshot;
+
+    /** Mouse and keyboard steps, as act takes them. */
+    public ActRequest act;
+
+    public RunStep exec(ExecRequest v) {
+      this.exec = v;
+      return this;
+    }
+
+    public RunStep runCode(RunCode v) {
+      this.runCode = v;
+      return this;
+    }
+
+    public RunStep read(RunRead v) {
+      this.read = v;
+      return this;
+    }
+
+    public RunStep write(RunWrite v) {
+      this.write = v;
+      return this;
+    }
+
+    public RunStep screenshot(RunScreenshot v) {
+      this.screenshot = v;
+      return this;
+    }
+
+    public RunStep act(ActRequest v) {
+      this.act = v;
+      return this;
+    }
+
+    static RunStep of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunStep o = new RunStep();
+      o.exec = (m.get("exec") == null ? null : ExecRequest.of(m.get("exec")));
+      o.runCode = (m.get("runCode") == null ? null : RunCode.of(m.get("runCode")));
+      o.read = (m.get("read") == null ? null : RunRead.of(m.get("read")));
+      o.write = (m.get("write") == null ? null : RunWrite.of(m.get("write")));
+      o.screenshot = (m.get("screenshot") == null ? null : RunScreenshot.of(m.get("screenshot")));
+      o.act = (m.get("act") == null ? null : ActRequest.of(m.get("act")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (exec != null) m.put("exec", exec.toMap());
+      if (runCode != null) m.put("runCode", runCode.toMap());
+      if (read != null) m.put("read", read.toMap());
+      if (write != null) m.put("write", write.toMap());
+      if (screenshot != null) m.put("screenshot", screenshot.toMap());
+      if (act != null) m.put("act", act.toMap());
+      return m;
+    }
+  }
+
+  /** A run: a create's settings, then its steps. */
+  public static final class RunRequest {
+    /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
+    public Long vcpu;
+
+    /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
+    public Double memoryGB;
+
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+    public Double diskGB;
+
+    /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+    public String image;
+
+    /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items. */
+    public List<String> secrets;
+
+    /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `&lt;kind&gt;.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until the machine wakes or boots fresh, said by a `&lt;kind&gt;.start_given_up` event, the machine running on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
+    public MachineStart start;
+
+    /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    public String user;
+
+    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+    public List<Door> doors;
+
+    /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
+    public Schedule schedule;
+
+    /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
+    public Long copies;
+
+    /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
+    public RepoSource source;
+
+    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+    public Boolean makePassword;
+
+    /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
+    public List<VolumeMount> volumes;
+
+    /** Its name, unique in its project. */
+    public String name;
+
+    /** Labels to find it by. */
+    public Map<String, String> labels;
+
+    /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
+    public String maxCost;
+
+    /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (300 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
+    public Long idlePauseSeconds;
+
+    /** What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
+    public String from;
+
+    /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
+    public String snapshot;
+
+    /** Where it may connect out from its first start, as setNetwork takes it; the open internet behind every machine's walls when omitted. */
+    public NetworkRules network;
+
+    /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them. */
+    public Map<String, String> env;
+
+    /** Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
+    public Boolean autoWake;
+
+    /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
+    public Long deleteAfterSeconds;
+
+    /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+    public Map<String, String> files;
+
+    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
+    public Boolean deleteProtection;
+
+    /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
+    public Long restoreHistoryDays;
+
+    /** The calls to make on the machine, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items. */
+    public List<RunStep> steps;
+
+    /** Keep the machine once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false. */
+    public Boolean keep;
+
+    /** Answer the plan: the machine it would make and each step as it would send it, and make, run and delete nothing. Default: false. */
+    public Boolean preview;
+
+    public RunRequest vcpu(Long v) {
+      this.vcpu = v;
+      return this;
+    }
+
+    public RunRequest memoryGB(Double v) {
+      this.memoryGB = v;
+      return this;
+    }
+
+    public RunRequest diskGB(Double v) {
+      this.diskGB = v;
+      return this;
+    }
+
+    public RunRequest image(String v) {
+      this.image = v;
+      return this;
+    }
+
+    public RunRequest secrets(List<String> v) {
+      this.secrets = v;
+      return this;
+    }
+
+    public RunRequest start(MachineStart v) {
+      this.start = v;
+      return this;
+    }
+
+    public RunRequest user(String v) {
+      this.user = v;
+      return this;
+    }
+
+    public RunRequest doors(List<Door> v) {
+      this.doors = v;
+      return this;
+    }
+
+    public RunRequest schedule(Schedule v) {
+      this.schedule = v;
+      return this;
+    }
+
+    public RunRequest copies(Long v) {
+      this.copies = v;
+      return this;
+    }
+
+    public RunRequest source(RepoSource v) {
+      this.source = v;
+      return this;
+    }
+
+    public RunRequest makePassword(Boolean v) {
+      this.makePassword = v;
+      return this;
+    }
+
+    public RunRequest volumes(List<VolumeMount> v) {
+      this.volumes = v;
+      return this;
+    }
+
+    public RunRequest name(String v) {
+      this.name = v;
+      return this;
+    }
+
+    public RunRequest labels(Map<String, String> v) {
+      this.labels = v;
+      return this;
+    }
+
+    public RunRequest maxCost(String v) {
+      this.maxCost = v;
+      return this;
+    }
+
+    public RunRequest idlePauseSeconds(Long v) {
+      this.idlePauseSeconds = v;
+      return this;
+    }
+
+    public RunRequest from(String v) {
+      this.from = v;
+      return this;
+    }
+
+    public RunRequest snapshot(String v) {
+      this.snapshot = v;
+      return this;
+    }
+
+    public RunRequest network(NetworkRules v) {
+      this.network = v;
+      return this;
+    }
+
+    public RunRequest env(Map<String, String> v) {
+      this.env = v;
+      return this;
+    }
+
+    public RunRequest autoWake(Boolean v) {
+      this.autoWake = v;
+      return this;
+    }
+
+    public RunRequest deleteAfterSeconds(Long v) {
+      this.deleteAfterSeconds = v;
+      return this;
+    }
+
+    public RunRequest files(Map<String, String> v) {
+      this.files = v;
+      return this;
+    }
+
+    public RunRequest deleteProtection(Boolean v) {
+      this.deleteProtection = v;
+      return this;
+    }
+
+    public RunRequest restoreHistoryDays(Long v) {
+      this.restoreHistoryDays = v;
+      return this;
+    }
+
+    public RunRequest steps(List<RunStep> v) {
+      this.steps = v;
+      return this;
+    }
+
+    public RunRequest keep(Boolean v) {
+      this.keep = v;
+      return this;
+    }
+
+    public RunRequest preview(Boolean v) {
+      this.preview = v;
+      return this;
+    }
+
+    static RunRequest of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunRequest o = new RunRequest();
+      o.vcpu = KitJson.asLong(m.get("vcpu"));
+      o.memoryGB = KitJson.asDouble(m.get("memoryGB"));
+      o.diskGB = KitJson.asDouble(m.get("diskGB"));
+      o.image = KitJson.asString(m.get("image"));
+      o.secrets = KitJson.asStringList(m.get("secrets"));
+      o.start = (m.get("start") == null ? null : MachineStart.of(m.get("start")));
+      o.user = KitJson.asString(m.get("user"));
+      o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
+      o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
+      o.copies = KitJson.asLong(m.get("copies"));
+      o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
+      o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
+      o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
+      o.name = KitJson.asString(m.get("name"));
+      o.labels = KitJson.asStringMap(m.get("labels"));
+      o.maxCost = KitJson.asString(m.get("maxCost"));
+      o.idlePauseSeconds = KitJson.asLong(m.get("idlePauseSeconds"));
+      o.from = KitJson.asString(m.get("from"));
+      o.snapshot = KitJson.asString(m.get("snapshot"));
+      o.network = (m.get("network") == null ? null : NetworkRules.of(m.get("network")));
+      o.env = KitJson.asStringMap(m.get("env"));
+      o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
+      o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
+      o.files = KitJson.asStringMap(m.get("files"));
+      o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
+      o.steps = (m.get("steps") == null ? null : KitJson.array(m.get("steps")).stream().map(RunStep::of).toList());
+      o.keep = (m.get("keep") instanceof Boolean b ? b : null);
+      o.preview = (m.get("preview") instanceof Boolean b ? b : null);
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (vcpu != null) m.put("vcpu", vcpu);
+      if (memoryGB != null) m.put("memoryGB", memoryGB);
+      if (diskGB != null) m.put("diskGB", diskGB);
+      if (image != null) m.put("image", image);
+      if (secrets != null) m.put("secrets", secrets);
+      if (start != null) m.put("start", start.toMap());
+      if (user != null) m.put("user", user);
+      if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
+      if (schedule != null) m.put("schedule", schedule.toMap());
+      if (copies != null) m.put("copies", copies);
+      if (source != null) m.put("source", source.toMap());
+      if (makePassword != null) m.put("makePassword", makePassword);
+      if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
+      if (name != null) m.put("name", name);
+      if (labels != null) m.put("labels", labels);
+      if (maxCost != null) m.put("maxCost", maxCost);
+      if (idlePauseSeconds != null) m.put("idlePauseSeconds", idlePauseSeconds);
+      if (from != null) m.put("from", from);
+      if (snapshot != null) m.put("snapshot", snapshot);
+      if (network != null) m.put("network", network.toMap());
+      if (env != null) m.put("env", env);
+      if (autoWake != null) m.put("autoWake", autoWake);
+      if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
+      if (files != null) m.put("files", files);
+      if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
+      if (steps != null) m.put("steps", steps.stream().map(i -> i.toMap()).toList());
+      if (keep != null) m.put("keep", keep);
+      if (preview != null) m.put("preview", preview);
+      return m;
+    }
+  }
+
+  /** The machine a run made, as it was when the run ended. */
+  public static final class RunMachine {
+    /** Its ID; none in a preview. */
+    public String id;
+
+    /** Its product's kind. */
+    public String object;
+
+    /** `running`, or `deleted` once the run deleted it. */
+    public String state;
+
+    /** The link that opens its port, for a machine that serves one, while it is kept. */
+    public String url;
+
+    public RunMachine id(String v) {
+      this.id = v;
+      return this;
+    }
+
+    public RunMachine object(String v) {
+      this.object = v;
+      return this;
+    }
+
+    public RunMachine state(String v) {
+      this.state = v;
+      return this;
+    }
+
+    public RunMachine url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    static RunMachine of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunMachine o = new RunMachine();
+      o.id = KitJson.asString(m.get("id"));
+      o.object = KitJson.asString(m.get("object"));
+      o.state = KitJson.asString(m.get("state"));
+      o.url = KitJson.asString(m.get("url"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (id != null) m.put("id", id);
+      if (object != null) m.put("object", object);
+      if (state != null) m.put("state", state);
+      if (url != null) m.put("url", url);
       return m;
     }
   }
@@ -1659,6 +2465,734 @@ public final class Sandboxes {
     }
   }
 
+  /** One value a cell returned or displayed, in each form it gave. */
+  public static final class CodeResult {
+    /** The cell's own value (its last expression), rather than a display. */
+    public Boolean main;
+
+    /** As plain text (`text/plain`). */
+    public String text;
+
+    /** As HTML (`text/html`): a table, for a `DataFrame`. */
+    public String html;
+
+    /** As Markdown (`text/markdown`). */
+    public String markdown;
+
+    /** As JSON text (`application/json`). */
+    public String json;
+
+    /** As a PNG image (`image/png`): a chart. */
+    public String png;
+
+    /** As a JPEG image (`image/jpeg`). */
+    public String jpeg;
+
+    /** As an SVG image (`image/svg+xml`). */
+    public String svg;
+
+    /** As LaTeX (`text/latex`). */
+    public String latex;
+
+    public CodeResult main(Boolean v) {
+      this.main = v;
+      return this;
+    }
+
+    public CodeResult text(String v) {
+      this.text = v;
+      return this;
+    }
+
+    public CodeResult html(String v) {
+      this.html = v;
+      return this;
+    }
+
+    public CodeResult markdown(String v) {
+      this.markdown = v;
+      return this;
+    }
+
+    public CodeResult json(String v) {
+      this.json = v;
+      return this;
+    }
+
+    public CodeResult png(String v) {
+      this.png = v;
+      return this;
+    }
+
+    public CodeResult jpeg(String v) {
+      this.jpeg = v;
+      return this;
+    }
+
+    public CodeResult svg(String v) {
+      this.svg = v;
+      return this;
+    }
+
+    public CodeResult latex(String v) {
+      this.latex = v;
+      return this;
+    }
+
+    static CodeResult of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CodeResult o = new CodeResult();
+      o.main = (m.get("main") instanceof Boolean b ? b : null);
+      o.text = KitJson.asString(m.get("text"));
+      o.html = KitJson.asString(m.get("html"));
+      o.markdown = KitJson.asString(m.get("markdown"));
+      o.json = KitJson.asString(m.get("json"));
+      o.png = KitJson.asString(m.get("png"));
+      o.jpeg = KitJson.asString(m.get("jpeg"));
+      o.svg = KitJson.asString(m.get("svg"));
+      o.latex = KitJson.asString(m.get("latex"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (main != null) m.put("main", main);
+      if (text != null) m.put("text", text);
+      if (html != null) m.put("html", html);
+      if (markdown != null) m.put("markdown", markdown);
+      if (json != null) m.put("json", json);
+      if (png != null) m.put("png", png);
+      if (jpeg != null) m.put("jpeg", jpeg);
+      if (svg != null) m.put("svg", svg);
+      if (latex != null) m.put("latex", latex);
+      return m;
+    }
+  }
+
+  /** The exception a cell raised. */
+  public static final class CodeError {
+    /** Its name (`ZeroDivisionError`). */
+    public String name;
+
+    /** Its message. */
+    public String value;
+
+    /** Its traceback, as text. */
+    public String traceback;
+
+    public CodeError name(String v) {
+      this.name = v;
+      return this;
+    }
+
+    public CodeError value(String v) {
+      this.value = v;
+      return this;
+    }
+
+    public CodeError traceback(String v) {
+      this.traceback = v;
+      return this;
+    }
+
+    static CodeError of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CodeError o = new CodeError();
+      o.name = KitJson.asString(m.get("name"));
+      o.value = KitJson.asString(m.get("value"));
+      o.traceback = KitJson.asString(m.get("traceback"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (name != null) m.put("name", name);
+      if (value != null) m.put("value", value);
+      if (traceback != null) m.put("traceback", traceback);
+      return m;
+    }
+  }
+
+  /** A cell that ran. */
+  public static final class CodeRun {
+    /** The context it ran in. */
+    public String context;
+
+    /** Its language. */
+    public String language;
+
+    /** `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept. */
+    public String status;
+
+    /** Its number in its context, as a notebook counts cells. */
+    public Long executionCount;
+
+    /** What it printed. */
+    public String stdout;
+
+    /** What it wrote to standard error. */
+    public String stderr;
+
+    /** The values it returned and displayed, in order. */
+    public List<CodeResult> results;
+
+    /** The exception it raised. */
+    public CodeError error;
+
+    /** Whether its context's kernel was started for it: its first cell, or one after the kernel ended. */
+    public Boolean started;
+
+    /** How long it ran, in seconds. */
+    public Double durationSeconds;
+
+    public CodeRun context(String v) {
+      this.context = v;
+      return this;
+    }
+
+    public CodeRun language(String v) {
+      this.language = v;
+      return this;
+    }
+
+    public CodeRun status(String v) {
+      this.status = v;
+      return this;
+    }
+
+    public CodeRun executionCount(Long v) {
+      this.executionCount = v;
+      return this;
+    }
+
+    public CodeRun stdout(String v) {
+      this.stdout = v;
+      return this;
+    }
+
+    public CodeRun stderr(String v) {
+      this.stderr = v;
+      return this;
+    }
+
+    public CodeRun results(List<CodeResult> v) {
+      this.results = v;
+      return this;
+    }
+
+    public CodeRun error(CodeError v) {
+      this.error = v;
+      return this;
+    }
+
+    public CodeRun started(Boolean v) {
+      this.started = v;
+      return this;
+    }
+
+    public CodeRun durationSeconds(Double v) {
+      this.durationSeconds = v;
+      return this;
+    }
+
+    static CodeRun of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CodeRun o = new CodeRun();
+      o.context = KitJson.asString(m.get("context"));
+      o.language = KitJson.asString(m.get("language"));
+      o.status = KitJson.asString(m.get("status"));
+      o.executionCount = KitJson.asLong(m.get("executionCount"));
+      o.stdout = KitJson.asString(m.get("stdout"));
+      o.stderr = KitJson.asString(m.get("stderr"));
+      o.results = (m.get("results") == null ? null : KitJson.array(m.get("results")).stream().map(CodeResult::of).toList());
+      o.error = (m.get("error") == null ? null : CodeError.of(m.get("error")));
+      o.started = (m.get("started") instanceof Boolean b ? b : null);
+      o.durationSeconds = KitJson.asDouble(m.get("durationSeconds"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (context != null) m.put("context", context);
+      if (language != null) m.put("language", language);
+      if (status != null) m.put("status", status);
+      if (executionCount != null) m.put("executionCount", executionCount);
+      if (stdout != null) m.put("stdout", stdout);
+      if (stderr != null) m.put("stderr", stderr);
+      if (results != null) m.put("results", results.stream().map(i -> i.toMap()).toList());
+      if (error != null) m.put("error", error.toMap());
+      if (started != null) m.put("started", started);
+      if (durationSeconds != null) m.put("durationSeconds", durationSeconds);
+      return m;
+    }
+  }
+
+  /** A file's bytes as a step answers them. */
+  public static final class RunBytes {
+    /** As UTF-8 text, when they are. */
+    public String text;
+
+    /** In base64, when they are not UTF-8 text. */
+    public String data;
+
+    /** Their media type (`image/png`). */
+    public String contentType;
+
+    public RunBytes text(String v) {
+      this.text = v;
+      return this;
+    }
+
+    public RunBytes data(String v) {
+      this.data = v;
+      return this;
+    }
+
+    public RunBytes contentType(String v) {
+      this.contentType = v;
+      return this;
+    }
+
+    static RunBytes of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunBytes o = new RunBytes();
+      o.text = KitJson.asString(m.get("text"));
+      o.data = KitJson.asString(m.get("data"));
+      o.contentType = KitJson.asString(m.get("contentType"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (text != null) m.put("text", text);
+      if (data != null) m.put("data", data);
+      if (contentType != null) m.put("contentType", contentType);
+      return m;
+    }
+  }
+
+  /** A file written. */
+  public static final class FileWritten {
+    /** Its path. */
+    public String path;
+
+    /** Its size in bytes, after the write. */
+    public Long size;
+
+    /** Its SHA-256 in hex: given for a file written whole. */
+    public String sha256;
+
+    /** Where the bytes were written: given for a write at an offset. */
+    public Long offset;
+
+    public FileWritten path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    public FileWritten size(Long v) {
+      this.size = v;
+      return this;
+    }
+
+    public FileWritten sha256(String v) {
+      this.sha256 = v;
+      return this;
+    }
+
+    public FileWritten offset(Long v) {
+      this.offset = v;
+      return this;
+    }
+
+    static FileWritten of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      FileWritten o = new FileWritten();
+      o.path = KitJson.asString(m.get("path"));
+      o.size = KitJson.asLong(m.get("size"));
+      o.sha256 = KitJson.asString(m.get("sha256"));
+      o.offset = KitJson.asLong(m.get("offset"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (path != null) m.put("path", path);
+      if (size != null) m.put("size", size);
+      if (sha256 != null) m.put("sha256", sha256);
+      if (offset != null) m.put("offset", offset);
+      return m;
+    }
+  }
+
+  /** A point on the screen, in pixels from its top left corner. */
+  public static final class Point {
+    /**  */
+    public Long x;
+
+    /**  */
+    public Long y;
+
+    public Point x(Long v) {
+      this.x = v;
+      return this;
+    }
+
+    public Point y(Long v) {
+      this.y = v;
+      return this;
+    }
+
+    static Point of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Point o = new Point();
+      o.x = KitJson.asLong(m.get("x"));
+      o.y = KitJson.asLong(m.get("y"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (x != null) m.put("x", x);
+      if (y != null) m.put("y", y);
+      return m;
+    }
+  }
+
+  /** The screen's size, in pixels. */
+  public static final class ScreenSize {
+    /**  */
+    public Long width;
+
+    /**  */
+    public Long height;
+
+    public ScreenSize width(Long v) {
+      this.width = v;
+      return this;
+    }
+
+    public ScreenSize height(Long v) {
+      this.height = v;
+      return this;
+    }
+
+    static ScreenSize of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      ScreenSize o = new ScreenSize();
+      o.width = KitJson.asLong(m.get("width"));
+      o.height = KitJson.asLong(m.get("height"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (width != null) m.put("width", width);
+      if (height != null) m.put("height", height);
+      return m;
+    }
+  }
+
+  /** The screen once an act's steps ran. */
+  public static final class Acted {
+    /** Where the mouse is. */
+    public Point cursor;
+
+    /** The screen's size. */
+    public ScreenSize screen;
+
+    public Acted cursor(Point v) {
+      this.cursor = v;
+      return this;
+    }
+
+    public Acted screen(ScreenSize v) {
+      this.screen = v;
+      return this;
+    }
+
+    static Acted of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Acted o = new Acted();
+      o.cursor = (m.get("cursor") == null ? null : Point.of(m.get("cursor")));
+      o.screen = (m.get("screen") == null ? null : ScreenSize.of(m.get("screen")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (cursor != null) m.put("cursor", cursor.toMap());
+      if (screen != null) m.put("screen", screen.toMap());
+      return m;
+    }
+  }
+
+  /** One step's answer: the call's name and exactly that call's answer. */
+  public static final class RunAnswer {
+    /** exec's answer: the process, its exit code and its output. */
+    public Process exec;
+
+    /** runCode's answer. */
+    public CodeRun runCode;
+
+    /** read's answer: the file's bytes. */
+    public RunBytes read;
+
+    /** write's answer. */
+    public FileWritten write;
+
+    /** screenshot's answer: the image's bytes. */
+    public RunBytes screenshot;
+
+    /** act's answer. */
+    public Acted act;
+
+    public RunAnswer exec(Process v) {
+      this.exec = v;
+      return this;
+    }
+
+    public RunAnswer runCode(CodeRun v) {
+      this.runCode = v;
+      return this;
+    }
+
+    public RunAnswer read(RunBytes v) {
+      this.read = v;
+      return this;
+    }
+
+    public RunAnswer write(FileWritten v) {
+      this.write = v;
+      return this;
+    }
+
+    public RunAnswer screenshot(RunBytes v) {
+      this.screenshot = v;
+      return this;
+    }
+
+    public RunAnswer act(Acted v) {
+      this.act = v;
+      return this;
+    }
+
+    static RunAnswer of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunAnswer o = new RunAnswer();
+      o.exec = (m.get("exec") == null ? null : Process.of(m.get("exec")));
+      o.runCode = (m.get("runCode") == null ? null : CodeRun.of(m.get("runCode")));
+      o.read = (m.get("read") == null ? null : RunBytes.of(m.get("read")));
+      o.write = (m.get("write") == null ? null : FileWritten.of(m.get("write")));
+      o.screenshot = (m.get("screenshot") == null ? null : RunBytes.of(m.get("screenshot")));
+      o.act = (m.get("act") == null ? null : Acted.of(m.get("act")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (exec != null) m.put("exec", exec.toMap());
+      if (runCode != null) m.put("runCode", runCode.toMap());
+      if (read != null) m.put("read", read.toMap());
+      if (write != null) m.put("write", write.toMap());
+      if (screenshot != null) m.put("screenshot", screenshot.toMap());
+      if (act != null) m.put("act", act.toMap());
+      return m;
+    }
+  }
+
+  /** A step's error: the call's own, as that call answers it. */
+  public static final class RunError {
+    /** The step, from 0; none for the run's own (its create's). */
+    public Long step;
+
+    /** The error's code, as the call answered it. */
+    public String code;
+
+    /** Why. */
+    public String message;
+
+    /** The call's request id. */
+    public String requestId;
+
+    public RunError step(Long v) {
+      this.step = v;
+      return this;
+    }
+
+    public RunError code(String v) {
+      this.code = v;
+      return this;
+    }
+
+    public RunError message(String v) {
+      this.message = v;
+      return this;
+    }
+
+    public RunError requestId(String v) {
+      this.requestId = v;
+      return this;
+    }
+
+    static RunError of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunError o = new RunError();
+      o.step = KitJson.asLong(m.get("step"));
+      o.code = KitJson.asString(m.get("code"));
+      o.message = KitJson.asString(m.get("message"));
+      o.requestId = KitJson.asString(m.get("requestId"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (step != null) m.put("step", step);
+      if (code != null) m.put("code", code);
+      if (message != null) m.put("message", message);
+      if (requestId != null) m.put("requestId", requestId);
+      return m;
+    }
+  }
+
+  /** A run's answer: its machine and each step's answer, in order. */
+  public static final class Run {
+    /** Always `run`. */
+    public String object;
+
+    /** The machine. */
+    public RunMachine machine;
+
+    /** Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. */
+    public List<RunAnswer> steps;
+
+    /** The call's error that stopped the run, naming its step; none when every step answered. */
+    public RunError error;
+
+    /** True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent. */
+    public Boolean preview;
+
+    /** When its last step answered; none while it runs (read it again with `wait` for its end). */
+    public String endedAt;
+
+    public Run object(String v) {
+      this.object = v;
+      return this;
+    }
+
+    public Run machine(RunMachine v) {
+      this.machine = v;
+      return this;
+    }
+
+    public Run steps(List<RunAnswer> v) {
+      this.steps = v;
+      return this;
+    }
+
+    public Run error(RunError v) {
+      this.error = v;
+      return this;
+    }
+
+    public Run preview(Boolean v) {
+      this.preview = v;
+      return this;
+    }
+
+    public Run endedAt(String v) {
+      this.endedAt = v;
+      return this;
+    }
+
+    static Run of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Run o = new Run();
+      o.object = KitJson.asString(m.get("object"));
+      o.machine = (m.get("machine") == null ? null : RunMachine.of(m.get("machine")));
+      o.steps = (m.get("steps") == null ? null : KitJson.array(m.get("steps")).stream().map(RunAnswer::of).toList());
+      o.error = (m.get("error") == null ? null : RunError.of(m.get("error")));
+      o.preview = (m.get("preview") instanceof Boolean b ? b : null);
+      o.endedAt = KitJson.asString(m.get("endedAt"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (object != null) m.put("object", object);
+      if (machine != null) m.put("machine", machine.toMap());
+      if (steps != null) m.put("steps", steps.stream().map(i -> i.toMap()).toList());
+      if (error != null) m.put("error", error.toMap());
+      if (preview != null) m.put("preview", preview);
+      if (endedAt != null) m.put("endedAt", endedAt);
+      return m;
+    }
+  }
+
+  /** One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`. */
+  public static final class RunEvent {
+    /** `machine`, `stdout`, `stderr`, `step`, `end` or `error`. */
+    public String type;
+
+    /** `stdout`, `stderr`, `step` and `error`: the step, from 0. */
+    public Long step;
+
+    /** `stdout` and `stderr`: the output, as text. */
+    public String data;
+
+    /** `machine` and `end`: the machine. */
+    public RunMachine machine;
+
+    /** `error`: the call's error. */
+    public RunError error;
+
+    public RunEvent type(String v) {
+      this.type = v;
+      return this;
+    }
+
+    public RunEvent step(Long v) {
+      this.step = v;
+      return this;
+    }
+
+    public RunEvent data(String v) {
+      this.data = v;
+      return this;
+    }
+
+    public RunEvent machine(RunMachine v) {
+      this.machine = v;
+      return this;
+    }
+
+    public RunEvent error(RunError v) {
+      this.error = v;
+      return this;
+    }
+
+    static RunEvent of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RunEvent o = new RunEvent();
+      o.type = KitJson.asString(m.get("type"));
+      o.step = KitJson.asLong(m.get("step"));
+      o.data = KitJson.asString(m.get("data"));
+      o.machine = (m.get("machine") == null ? null : RunMachine.of(m.get("machine")));
+      o.error = (m.get("error") == null ? null : RunError.of(m.get("error")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (type != null) m.put("type", type);
+      if (step != null) m.put("step", step);
+      if (data != null) m.put("data", data);
+      if (machine != null) m.put("machine", machine.toMap());
+      if (error != null) m.put("error", error.toMap());
+      return m;
+    }
+  }
+
   /** A failed read of an exec's events: the error the API would have answered, and where to follow on from. */
   public static final class ExecEventError {
     /** The error's code. */
@@ -1873,60 +3407,6 @@ public final class Sandboxes {
       if (durationSeconds != null) m.put("durationSeconds", durationSeconds);
       if (cursor != null) m.put("cursor", cursor);
       if (error != null) m.put("error", error.toMap());
-      return m;
-    }
-  }
-
-  /** A file written. */
-  public static final class FileWritten {
-    /** Its path. */
-    public String path;
-
-    /** Its size in bytes, after the write. */
-    public Long size;
-
-    /** Its SHA-256 in hex: given for a file written whole. */
-    public String sha256;
-
-    /** Where the bytes were written: given for a write at an offset. */
-    public Long offset;
-
-    public FileWritten path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public FileWritten size(Long v) {
-      this.size = v;
-      return this;
-    }
-
-    public FileWritten sha256(String v) {
-      this.sha256 = v;
-      return this;
-    }
-
-    public FileWritten offset(Long v) {
-      this.offset = v;
-      return this;
-    }
-
-    static FileWritten of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      FileWritten o = new FileWritten();
-      o.path = KitJson.asString(m.get("path"));
-      o.size = KitJson.asLong(m.get("size"));
-      o.sha256 = KitJson.asString(m.get("sha256"));
-      o.offset = KitJson.asLong(m.get("offset"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (path != null) m.put("path", path);
-      if (size != null) m.put("size", size);
-      if (sha256 != null) m.put("sha256", sha256);
-      if (offset != null) m.put("offset", offset);
       return m;
     }
   }
@@ -4073,579 +5553,20 @@ public final class Sandboxes {
     }
   }
 
-  /** One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait. */
-  public static final class Action {
-    /** What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`. */
-    public String type;
+  /** What getRun takes in its query. */
+  public static final class SandboxGetRunQuery {
+    /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    public Double wait;
 
-    /** Pixels from the screen's left edge. At least 0. At most 16384. */
-    public Long x;
-
-    /** Pixels from the screen's top edge. At least 0. At most 16384. */
-    public Long y;
-
-    /** A drag's end, from the left edge. At least 0. At most 16384. */
-    public Long toX;
-
-    /** A drag's end, from the top edge. At least 0. At most 16384. */
-    public Long toY;
-
-    /** The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left". */
-    public String button;
-
-    /** A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1. */
-    public Long count;
-
-    /** A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100. */
-    public Long dx;
-
-    /** A scroll's wheel clicks down (negative up). At least -100. At most 100. */
-    public Long dy;
-
-    /** The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters. */
-    public String text;
-
-    /** For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters. */
-    public String keys;
-
-    /** A wait's milliseconds. At least 0. At most 10000. */
-    public Long ms;
-
-    public Action type(String v) {
-      this.type = v;
+    public SandboxGetRunQuery wait(Double v) {
+      this.wait = v;
       return this;
     }
 
-    public Action x(Long v) {
-      this.x = v;
-      return this;
-    }
-
-    public Action y(Long v) {
-      this.y = v;
-      return this;
-    }
-
-    public Action toX(Long v) {
-      this.toX = v;
-      return this;
-    }
-
-    public Action toY(Long v) {
-      this.toY = v;
-      return this;
-    }
-
-    public Action button(String v) {
-      this.button = v;
-      return this;
-    }
-
-    public Action count(Long v) {
-      this.count = v;
-      return this;
-    }
-
-    public Action dx(Long v) {
-      this.dx = v;
-      return this;
-    }
-
-    public Action dy(Long v) {
-      this.dy = v;
-      return this;
-    }
-
-    public Action text(String v) {
-      this.text = v;
-      return this;
-    }
-
-    public Action keys(String v) {
-      this.keys = v;
-      return this;
-    }
-
-    public Action ms(Long v) {
-      this.ms = v;
-      return this;
-    }
-
-    static Action of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      Action o = new Action();
-      o.type = KitJson.asString(m.get("type"));
-      o.x = KitJson.asLong(m.get("x"));
-      o.y = KitJson.asLong(m.get("y"));
-      o.toX = KitJson.asLong(m.get("toX"));
-      o.toY = KitJson.asLong(m.get("toY"));
-      o.button = KitJson.asString(m.get("button"));
-      o.count = KitJson.asLong(m.get("count"));
-      o.dx = KitJson.asLong(m.get("dx"));
-      o.dy = KitJson.asLong(m.get("dy"));
-      o.text = KitJson.asString(m.get("text"));
-      o.keys = KitJson.asString(m.get("keys"));
-      o.ms = KitJson.asLong(m.get("ms"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (type != null) m.put("type", type);
-      if (x != null) m.put("x", x);
-      if (y != null) m.put("y", y);
-      if (toX != null) m.put("toX", toX);
-      if (toY != null) m.put("toY", toY);
-      if (button != null) m.put("button", button);
-      if (count != null) m.put("count", count);
-      if (dx != null) m.put("dx", dx);
-      if (dy != null) m.put("dy", dy);
-      if (text != null) m.put("text", text);
-      if (keys != null) m.put("keys", keys);
-      if (ms != null) m.put("ms", ms);
-      return m;
-    }
-  }
-
-  /** Steps of the mouse and keyboard, run in order as one command. */
-  public static final class ActRequest {
-    /** The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items. */
-    public List<Action> actions;
-
-    public ActRequest actions(List<Action> v) {
-      this.actions = v;
-      return this;
-    }
-
-    static ActRequest of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      ActRequest o = new ActRequest();
-      o.actions = (m.get("actions") == null ? null : KitJson.array(m.get("actions")).stream().map(Action::of).toList());
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (actions != null) m.put("actions", actions.stream().map(i -> i.toMap()).toList());
-      return m;
-    }
-  }
-
-  /** A point on the screen, in pixels from its top left corner. */
-  public static final class Point {
-    /**  */
-    public Long x;
-
-    /**  */
-    public Long y;
-
-    public Point x(Long v) {
-      this.x = v;
-      return this;
-    }
-
-    public Point y(Long v) {
-      this.y = v;
-      return this;
-    }
-
-    static Point of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      Point o = new Point();
-      o.x = KitJson.asLong(m.get("x"));
-      o.y = KitJson.asLong(m.get("y"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (x != null) m.put("x", x);
-      if (y != null) m.put("y", y);
-      return m;
-    }
-  }
-
-  /** The screen's size, in pixels. */
-  public static final class ScreenSize {
-    /**  */
-    public Long width;
-
-    /**  */
-    public Long height;
-
-    public ScreenSize width(Long v) {
-      this.width = v;
-      return this;
-    }
-
-    public ScreenSize height(Long v) {
-      this.height = v;
-      return this;
-    }
-
-    static ScreenSize of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      ScreenSize o = new ScreenSize();
-      o.width = KitJson.asLong(m.get("width"));
-      o.height = KitJson.asLong(m.get("height"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (width != null) m.put("width", width);
-      if (height != null) m.put("height", height);
-      return m;
-    }
-  }
-
-  /** The screen once an act's steps ran. */
-  public static final class Acted {
-    /** Where the mouse is. */
-    public Point cursor;
-
-    /** The screen's size. */
-    public ScreenSize screen;
-
-    public Acted cursor(Point v) {
-      this.cursor = v;
-      return this;
-    }
-
-    public Acted screen(ScreenSize v) {
-      this.screen = v;
-      return this;
-    }
-
-    static Acted of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      Acted o = new Acted();
-      o.cursor = (m.get("cursor") == null ? null : Point.of(m.get("cursor")));
-      o.screen = (m.get("screen") == null ? null : ScreenSize.of(m.get("screen")));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (cursor != null) m.put("cursor", cursor.toMap());
-      if (screen != null) m.put("screen", screen.toMap());
-      return m;
-    }
-  }
-
-  /** A cell to run. */
-  public static final class RunCode {
-    /** The code. At most 1048576 characters. */
-    public String code;
-
-    /** Its language: `python`. Default: "python". */
-    public String language;
-
-    /** The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters. */
-    public String context;
-
-    /** Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50. */
-    public Long timeoutSeconds;
-
-    public RunCode code(String v) {
-      this.code = v;
-      return this;
-    }
-
-    public RunCode language(String v) {
-      this.language = v;
-      return this;
-    }
-
-    public RunCode context(String v) {
-      this.context = v;
-      return this;
-    }
-
-    public RunCode timeoutSeconds(Long v) {
-      this.timeoutSeconds = v;
-      return this;
-    }
-
-    static RunCode of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      RunCode o = new RunCode();
-      o.code = KitJson.asString(m.get("code"));
-      o.language = KitJson.asString(m.get("language"));
-      o.context = KitJson.asString(m.get("context"));
-      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (code != null) m.put("code", code);
-      if (language != null) m.put("language", language);
-      if (context != null) m.put("context", context);
-      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
-      return m;
-    }
-  }
-
-  /** One value a cell returned or displayed, in each form it gave. */
-  public static final class CodeResult {
-    /** The cell's own value (its last expression), rather than a display. */
-    public Boolean main;
-
-    /** As plain text (`text/plain`). */
-    public String text;
-
-    /** As HTML (`text/html`): a table, for a `DataFrame`. */
-    public String html;
-
-    /** As Markdown (`text/markdown`). */
-    public String markdown;
-
-    /** As JSON text (`application/json`). */
-    public String json;
-
-    /** As a PNG image (`image/png`): a chart. */
-    public String png;
-
-    /** As a JPEG image (`image/jpeg`). */
-    public String jpeg;
-
-    /** As an SVG image (`image/svg+xml`). */
-    public String svg;
-
-    /** As LaTeX (`text/latex`). */
-    public String latex;
-
-    public CodeResult main(Boolean v) {
-      this.main = v;
-      return this;
-    }
-
-    public CodeResult text(String v) {
-      this.text = v;
-      return this;
-    }
-
-    public CodeResult html(String v) {
-      this.html = v;
-      return this;
-    }
-
-    public CodeResult markdown(String v) {
-      this.markdown = v;
-      return this;
-    }
-
-    public CodeResult json(String v) {
-      this.json = v;
-      return this;
-    }
-
-    public CodeResult png(String v) {
-      this.png = v;
-      return this;
-    }
-
-    public CodeResult jpeg(String v) {
-      this.jpeg = v;
-      return this;
-    }
-
-    public CodeResult svg(String v) {
-      this.svg = v;
-      return this;
-    }
-
-    public CodeResult latex(String v) {
-      this.latex = v;
-      return this;
-    }
-
-    static CodeResult of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      CodeResult o = new CodeResult();
-      o.main = (m.get("main") instanceof Boolean b ? b : null);
-      o.text = KitJson.asString(m.get("text"));
-      o.html = KitJson.asString(m.get("html"));
-      o.markdown = KitJson.asString(m.get("markdown"));
-      o.json = KitJson.asString(m.get("json"));
-      o.png = KitJson.asString(m.get("png"));
-      o.jpeg = KitJson.asString(m.get("jpeg"));
-      o.svg = KitJson.asString(m.get("svg"));
-      o.latex = KitJson.asString(m.get("latex"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (main != null) m.put("main", main);
-      if (text != null) m.put("text", text);
-      if (html != null) m.put("html", html);
-      if (markdown != null) m.put("markdown", markdown);
-      if (json != null) m.put("json", json);
-      if (png != null) m.put("png", png);
-      if (jpeg != null) m.put("jpeg", jpeg);
-      if (svg != null) m.put("svg", svg);
-      if (latex != null) m.put("latex", latex);
-      return m;
-    }
-  }
-
-  /** The exception a cell raised. */
-  public static final class CodeError {
-    /** Its name (`ZeroDivisionError`). */
-    public String name;
-
-    /** Its message. */
-    public String value;
-
-    /** Its traceback, as text. */
-    public String traceback;
-
-    public CodeError name(String v) {
-      this.name = v;
-      return this;
-    }
-
-    public CodeError value(String v) {
-      this.value = v;
-      return this;
-    }
-
-    public CodeError traceback(String v) {
-      this.traceback = v;
-      return this;
-    }
-
-    static CodeError of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      CodeError o = new CodeError();
-      o.name = KitJson.asString(m.get("name"));
-      o.value = KitJson.asString(m.get("value"));
-      o.traceback = KitJson.asString(m.get("traceback"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (name != null) m.put("name", name);
-      if (value != null) m.put("value", value);
-      if (traceback != null) m.put("traceback", traceback);
-      return m;
-    }
-  }
-
-  /** A cell that ran. */
-  public static final class CodeRun {
-    /** The context it ran in. */
-    public String context;
-
-    /** Its language. */
-    public String language;
-
-    /** `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept. */
-    public String status;
-
-    /** Its number in its context, as a notebook counts cells. */
-    public Long executionCount;
-
-    /** What it printed. */
-    public String stdout;
-
-    /** What it wrote to standard error. */
-    public String stderr;
-
-    /** The values it returned and displayed, in order. */
-    public List<CodeResult> results;
-
-    /** The exception it raised. */
-    public CodeError error;
-
-    /** Whether its context's kernel was started for it: its first cell, or one after the kernel ended. */
-    public Boolean started;
-
-    /** How long it ran, in seconds. */
-    public Double durationSeconds;
-
-    public CodeRun context(String v) {
-      this.context = v;
-      return this;
-    }
-
-    public CodeRun language(String v) {
-      this.language = v;
-      return this;
-    }
-
-    public CodeRun status(String v) {
-      this.status = v;
-      return this;
-    }
-
-    public CodeRun executionCount(Long v) {
-      this.executionCount = v;
-      return this;
-    }
-
-    public CodeRun stdout(String v) {
-      this.stdout = v;
-      return this;
-    }
-
-    public CodeRun stderr(String v) {
-      this.stderr = v;
-      return this;
-    }
-
-    public CodeRun results(List<CodeResult> v) {
-      this.results = v;
-      return this;
-    }
-
-    public CodeRun error(CodeError v) {
-      this.error = v;
-      return this;
-    }
-
-    public CodeRun started(Boolean v) {
-      this.started = v;
-      return this;
-    }
-
-    public CodeRun durationSeconds(Double v) {
-      this.durationSeconds = v;
-      return this;
-    }
-
-    static CodeRun of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      CodeRun o = new CodeRun();
-      o.context = KitJson.asString(m.get("context"));
-      o.language = KitJson.asString(m.get("language"));
-      o.status = KitJson.asString(m.get("status"));
-      o.executionCount = KitJson.asLong(m.get("executionCount"));
-      o.stdout = KitJson.asString(m.get("stdout"));
-      o.stderr = KitJson.asString(m.get("stderr"));
-      o.results = (m.get("results") == null ? null : KitJson.array(m.get("results")).stream().map(CodeResult::of).toList());
-      o.error = (m.get("error") == null ? null : CodeError.of(m.get("error")));
-      o.started = (m.get("started") instanceof Boolean b ? b : null);
-      o.durationSeconds = KitJson.asDouble(m.get("durationSeconds"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (context != null) m.put("context", context);
-      if (language != null) m.put("language", language);
-      if (status != null) m.put("status", status);
-      if (executionCount != null) m.put("executionCount", executionCount);
-      if (stdout != null) m.put("stdout", stdout);
-      if (stderr != null) m.put("stderr", stderr);
-      if (results != null) m.put("results", results.stream().map(i -> i.toMap()).toList());
-      if (error != null) m.put("error", error.toMap());
-      if (started != null) m.put("started", started);
-      if (durationSeconds != null) m.put("durationSeconds", durationSeconds);
-      return m;
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (wait != null) q.put("wait", String.valueOf(wait));
+      return q;
     }
   }
 
@@ -5045,6 +5966,16 @@ public final class Sandboxes {
   /** Creates a sandbox. Asked again with the same Idempotency-Key, it returns the same sandbox. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/sandboxes", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
+  public Run run(RunRequest input, Transport.RequestOptions opts) {
+    return Run.of(t.request("POST", "/v2/sandboxes:run", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */
+  public Run getRun(String id, SandboxGetRunQuery query, Transport.RequestOptions opts) {
+    return Run.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Returns a sandbox. */

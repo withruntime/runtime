@@ -88,7 +88,7 @@ export async function portUrl(k: Runtime, sandbox: string, port: number): Promis
 /** The functions a process's output is given to as it is written, by stream. */
 type Feed = { stdout?: ((text: string) => unknown) | undefined; stderr?: ((text: string) => unknown) | undefined };
 
-/** The verbs a process is read, written and signalled through: its machine's product's (a sandbox's, a notebook's). */
+/** The verbs a process is read, written and signalled through: its sandbox's. */
 type Machines = Pick<Runtime["sandboxes"], "processOutput" | "writeProcess" | "signalProcess">;
 
 /** A process in a sandbox, as a rival's process object reads it: its output in full once it ends, its input, and its
@@ -100,8 +100,8 @@ export class Process {
   readonly #id: string | null;
   /** Its exit code once a wait or a poll has seen it end; null before. */
   exitCode: number | null = null;
-  constructor(k: Runtime, sandbox: string, id: string | null, machines: Machines = k.sandboxes) {
-    this.#m = machines;
+  constructor(k: Runtime, sandbox: string, id: string | null) {
+    this.#m = k.sandboxes;
     this.#sandbox = sandbox;
     this.#id = id;
   }

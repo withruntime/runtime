@@ -158,15 +158,15 @@ class Process:
     ends, its input, and its exit. A sandbox's own command is the process its label `dropin-command` names; None when
     it has none."""
 
-    def __init__(self, sandbox: str, id: Optional[str], feed: Optional[Dict[str, Any]] = None, machines: str = "sandboxes") -> None:
-        self.sandbox, self.id, self.feed, self._end, self.machines = sandbox, id, feed or {}, None, machines
+    def __init__(self, sandbox: str, id: Optional[str], feed: Optional[Dict[str, Any]] = None) -> None:
+        self.sandbox, self.id, self.feed, self._end = sandbox, id, feed or {}, None
 
     def _m(self) -> Any:
-        """The verbs it is read, written and signalled through: its machine's product's (a sandbox's, a notebook's)."""
-        return getattr(rt(), self.machines)
+        """The verbs it is read, written and signalled through: its sandbox's."""
+        return rt().sandboxes
 
     def _am(self) -> Any:
-        return getattr(art(), self.machines)
+        return art().sandboxes
 
     @staticmethod
     def start(sandbox: Any, cmd: Any) -> str:

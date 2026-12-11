@@ -6,103 +6,111 @@ package generated
 // Runtime is every product's client over one transport: New(Options{}) reads
 // RUNTIME_API_KEY, and Sandboxes.Create is a sandbox to work in.
 type Runtime struct {
-	Transport       *Transport
-	Sandboxes       *Sandboxes
-	Functions       *Functions
-	Secrets         *Secrets
-	WebServices     *WebServices
-	Workers         *Workers
-	Sites           *Sites
-	CiRunners       *CiRunners
-	Browsers        *Browsers
-	Desktops        *Desktops
-	Notebooks       *Notebooks
-	DevEnvironments *DevEnvironments
-	Containers      *Containers
-	Builds          *Builds
-	Jobs            *Jobs
-	JobRuns         *JobRuns
-	Agents          *Agents
-	AgentSessions   *AgentSessions
-	Messages        *Messages
-	CronJobs        *CronJobs
-	Stacks          *Stacks
-	Postgres        *Postgres
-	Mysql           *Mysql
-	Caches          *Caches
-	Workflows       *Workflows
-	Snapshots       *Snapshots
-	Images          *Images
-	Volumes         *Volumes
-	Sessions        *Sessions
-	Keys            *Keys
-	Projects        *Projects
-	Identities      *Identities
-	Roles           *Roles
-	Audit           *Audit
-	Me              *MeClient
-	Usage           *UsageClient
-	Previews        *Previews
-	Domains         *Domains
-	Ports           *Ports
-	EgressIps       *EgressIps
-	Tunnels         *Tunnels
-	Networks        *Networks
-	Webhooks        *Webhooks
-	Events          *Events
-	Otel            *Otel
-	Feedback        *FeedbackClient
+	Transport         *Transport
+	Sandboxes         *Sandboxes
+	Functions         *Functions
+	Secrets           *Secrets
+	WebServices       *WebServices
+	Workers           *Workers
+	Sites             *Sites
+	CiRunners         *CiRunners
+	Browsers          *Browsers
+	Desktops          *Desktops
+	Notebooks         *Notebooks
+	DevEnvironments   *DevEnvironments
+	Containers        *Containers
+	Builds            *Builds
+	Jobs              *Jobs
+	JobRuns           *JobRuns
+	Agents            *Agents
+	AgentSessions     *AgentSessions
+	Messages          *Messages
+	CronJobs          *CronJobs
+	Stacks            *Stacks
+	Postgres          *Postgres
+	Mysql             *Mysql
+	Caches            *Caches
+	DocumentDatabases *DocumentDatabases
+	Search            *Search
+	Queues            *Queues
+	Streams           *Streams
+	Workflows         *Workflows
+	Snapshots         *Snapshots
+	Images            *Images
+	Volumes           *Volumes
+	Sessions          *Sessions
+	Keys              *Keys
+	Projects          *Projects
+	Identities        *Identities
+	Roles             *Roles
+	Audit             *Audit
+	Me                *MeClient
+	Usage             *UsageClient
+	Previews          *Previews
+	Domains           *Domains
+	Ports             *Ports
+	EgressIps         *EgressIps
+	Tunnels           *Tunnels
+	Networks          *Networks
+	Webhooks          *Webhooks
+	Events            *Events
+	Otel              *Otel
+	Feedback          *FeedbackClient
 }
 
 // New is a Runtime for o.
 func New(o Options) *Runtime {
 	t := NewTransport(o)
 	return &Runtime{
-		Transport:       t,
-		Sandboxes:       &Sandboxes{t: t},
-		Functions:       &Functions{t: t},
-		Secrets:         &Secrets{t: t},
-		WebServices:     &WebServices{t: t},
-		Workers:         &Workers{t: t},
-		Sites:           &Sites{t: t},
-		CiRunners:       &CiRunners{t: t},
-		Browsers:        &Browsers{t: t},
-		Desktops:        &Desktops{t: t},
-		Notebooks:       &Notebooks{t: t},
-		DevEnvironments: &DevEnvironments{t: t},
-		Containers:      &Containers{t: t},
-		Builds:          &Builds{t: t},
-		Jobs:            &Jobs{t: t},
-		JobRuns:         &JobRuns{t: t},
-		Agents:          &Agents{t: t},
-		AgentSessions:   &AgentSessions{t: t},
-		Messages:        &Messages{t: t},
-		CronJobs:        &CronJobs{t: t},
-		Stacks:          &Stacks{t: t},
-		Postgres:        &Postgres{t: t},
-		Mysql:           &Mysql{t: t},
-		Caches:          &Caches{t: t},
-		Workflows:       &Workflows{t: t},
-		Snapshots:       &Snapshots{t: t},
-		Images:          &Images{t: t},
-		Volumes:         &Volumes{t: t},
-		Sessions:        &Sessions{t: t},
-		Keys:            &Keys{t: t},
-		Projects:        &Projects{t: t},
-		Identities:      &Identities{t: t},
-		Roles:           &Roles{t: t},
-		Audit:           &Audit{t: t},
-		Me:              &MeClient{t: t},
-		Usage:           &UsageClient{t: t},
-		Previews:        &Previews{t: t},
-		Domains:         &Domains{t: t},
-		Ports:           &Ports{t: t},
-		EgressIps:       &EgressIps{t: t},
-		Tunnels:         &Tunnels{t: t},
-		Networks:        &Networks{t: t},
-		Webhooks:        &Webhooks{t: t},
-		Events:          &Events{t: t},
-		Otel:            &Otel{t: t},
-		Feedback:        &FeedbackClient{t: t},
+		Transport:         t,
+		Sandboxes:         &Sandboxes{t: t},
+		Functions:         &Functions{t: t},
+		Secrets:           &Secrets{t: t},
+		WebServices:       &WebServices{t: t},
+		Workers:           &Workers{t: t},
+		Sites:             &Sites{t: t},
+		CiRunners:         &CiRunners{t: t},
+		Browsers:          &Browsers{t: t},
+		Desktops:          &Desktops{t: t},
+		Notebooks:         &Notebooks{t: t},
+		DevEnvironments:   &DevEnvironments{t: t},
+		Containers:        &Containers{t: t},
+		Builds:            &Builds{t: t},
+		Jobs:              &Jobs{t: t},
+		JobRuns:           &JobRuns{t: t},
+		Agents:            &Agents{t: t},
+		AgentSessions:     &AgentSessions{t: t},
+		Messages:          &Messages{t: t},
+		CronJobs:          &CronJobs{t: t},
+		Stacks:            &Stacks{t: t},
+		Postgres:          &Postgres{t: t},
+		Mysql:             &Mysql{t: t},
+		Caches:            &Caches{t: t},
+		DocumentDatabases: &DocumentDatabases{t: t},
+		Search:            &Search{t: t},
+		Queues:            &Queues{t: t},
+		Streams:           &Streams{t: t},
+		Workflows:         &Workflows{t: t},
+		Snapshots:         &Snapshots{t: t},
+		Images:            &Images{t: t},
+		Volumes:           &Volumes{t: t},
+		Sessions:          &Sessions{t: t},
+		Keys:              &Keys{t: t},
+		Projects:          &Projects{t: t},
+		Identities:        &Identities{t: t},
+		Roles:             &Roles{t: t},
+		Audit:             &Audit{t: t},
+		Me:                &MeClient{t: t},
+		Usage:             &UsageClient{t: t},
+		Previews:          &Previews{t: t},
+		Domains:           &Domains{t: t},
+		Ports:             &Ports{t: t},
+		EgressIps:         &EgressIps{t: t},
+		Tunnels:           &Tunnels{t: t},
+		Networks:          &Networks{t: t},
+		Webhooks:          &Webhooks{t: t},
+		Events:            &Events{t: t},
+		Otel:              &Otel{t: t},
+		Feedback:          &FeedbackClient{t: t},
 	}
 }

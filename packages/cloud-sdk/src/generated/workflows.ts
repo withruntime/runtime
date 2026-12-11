@@ -18,10 +18,30 @@ import type { V1Limit } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 import type { Terminal } from "./sandboxes.js";
 import type { ExecRequest } from "./sandboxes.js";
+import type { RunCode } from "./sandboxes.js";
+import type { RunRead } from "./sandboxes.js";
+import type { RunWrite } from "./sandboxes.js";
+import type { RunScreenshot } from "./sandboxes.js";
+import type { Action } from "./sandboxes.js";
+import type { ActRequest } from "./sandboxes.js";
+import type { RunStep } from "./sandboxes.js";
+import type { RunRequest } from "./sandboxes.js";
+import type { RunMachine } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
+import type { CodeResult } from "./sandboxes.js";
+import type { CodeError } from "./sandboxes.js";
+import type { CodeRun } from "./sandboxes.js";
+import type { RunBytes } from "./sandboxes.js";
+import type { FileWritten } from "./sandboxes.js";
+import type { Point } from "./sandboxes.js";
+import type { ScreenSize } from "./sandboxes.js";
+import type { Acted } from "./sandboxes.js";
+import type { RunAnswer } from "./sandboxes.js";
+import type { RunError } from "./sandboxes.js";
+import type { Run } from "./sandboxes.js";
+import type { RunEvent } from "./sandboxes.js";
 import type { ExecEventError } from "./sandboxes.js";
 import type { ExecEvent } from "./sandboxes.js";
-import type { FileWritten } from "./sandboxes.js";
 import type { OutputChunk } from "./sandboxes.js";
 import type { ProcessOutput } from "./sandboxes.js";
 import type { ProcessInput } from "./sandboxes.js";
@@ -55,15 +75,12 @@ import type { SnapshotRequest } from "./sandboxes.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { MachineUpdate } from "./sandboxes.js";
-import type { Action } from "./sandboxes.js";
-import type { ActRequest } from "./sandboxes.js";
-import type { Point } from "./sandboxes.js";
-import type { ScreenSize } from "./sandboxes.js";
-import type { Acted } from "./sandboxes.js";
-import type { RunCode } from "./sandboxes.js";
-import type { CodeResult } from "./sandboxes.js";
-import type { CodeError } from "./sandboxes.js";
-import type { CodeRun } from "./sandboxes.js";
+
+/** What getRun takes in its query. */
+export type WorkflowsGetRunQuery = {
+  /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+  wait?: number;
+};
 
 /** What get takes in its query. */
 export type WorkflowsGetQuery = {
@@ -176,6 +193,21 @@ export type WorkflowsScreenshotQuery = {
   /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
   quality?: number;
 };
+
+/** A workflowsmachine's run. */
+export class WorkflowsMachineRun {
+  readonly #c: Workflows;
+  readonly #id: string;
+  constructor(client: Workflows, id: string) {
+    this.#c = client;
+    this.#id = id;
+  }
+
+  /** Returns a workflow engine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */
+  get(query: WorkflowsGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
+    return this.#c.getRun(this.#id, query, options);
+  }
+}
 
 /** A workflowsmachine's files. */
 export class WorkflowsMachineFiles {
@@ -317,11 +349,12 @@ export class WorkflowsMachineNetwork {
   }
 }
 
-/** One of workflows: A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client (workflows.py and workflows.sql) installs the engine, six SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** One of workflows: A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class WorkflowsMachine {
   readonly #c: Workflows;
   /** What it was when last read. */
   info: SandboxInfo;
+  readonly run: WorkflowsMachineRun;
   readonly files: WorkflowsMachineFiles;
   readonly processes: WorkflowsMachineProcesses;
   readonly network: WorkflowsMachineNetwork;
@@ -329,6 +362,7 @@ export class WorkflowsMachine {
   constructor(client: Workflows, info: SandboxInfo) {
     this.#c = client;
     this.info = info;
+    this.run = new WorkflowsMachineRun(client, info.id);
     this.files = new WorkflowsMachineFiles(client, info.id);
     this.processes = new WorkflowsMachineProcesses(client, info.id);
     this.network = new WorkflowsMachineNetwork(client, info.id);
@@ -369,7 +403,7 @@ export class WorkflowsMachine {
     return this.info.user;
   }
 
-  /** Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items. */
+  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
@@ -389,8 +423,13 @@ export class WorkflowsMachine {
     return this.info.source;
   }
 
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  get makePassword(): boolean | undefined {
+    return this.info.makePassword;
+  }
+
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "notebook" | "workspace" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "workflows" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "workflows" | (string & {}) {
     return this.info.object;
   }
 
@@ -454,6 +493,11 @@ export class WorkflowsMachine {
     return this.info.endedAt;
   }
 
+  /** The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it. */
+  get lastLines(): string | undefined {
+    return this.info.lastLines;
+  }
+
   /** When its pause began (or its run ended), while it is paused. */
   get pausedAt(): string | undefined {
     return this.info.pausedAt;
@@ -474,7 +518,12 @@ export class WorkflowsMachine {
     return this.info.refused;
   }
 
-  /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
+  /** A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here. */
+  get password(): string | undefined {
+    return this.info.password;
+  }
+
+  /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
   get url(): string | undefined {
     return this.info.url;
   }
@@ -497,6 +546,11 @@ export class WorkflowsMachine {
   /** Makes one and returns it, as `new Runtime().workflows.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
   static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<WorkflowsMachine> {
     return new Workflows(new Transport(options)).create(input, options);
+  }
+
+  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().workflows.run()` does, with a client of its own. */
+  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+    return new Workflows(new Transport(options)).run(input, options);
   }
 
   /** Returns a workflow engine. */
@@ -580,7 +634,7 @@ export class WorkflowsMachine {
   }
 }
 
-/** A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client (workflows.py and workflows.sql) installs the engine, six SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Workflows {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -590,6 +644,16 @@ export class Workflows {
   /** Creates a workflow engine. Asked again with the same Idempotency-Key, it returns the same workflows. */
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<WorkflowsMachine> {
     return new WorkflowsMachine(this, await this.transport.request<SandboxInfo>("POST", `/v2/workflows`, { body: input, options, idempotent: true }));
+  }
+
+  /** Makes a workflow engine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
+  run(input: RunRequest, options?: RequestOptions): Promise<Run> {
+    return this.transport.request<Run>("POST", `/v2/workflows:run`, { body: input, options });
+  }
+
+  /** Returns a workflow engine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */
+  getRun(id: string, query: WorkflowsGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
+    return this.transport.request<Run>("GET", `/v2/workflows/${encodeURIComponent(id)}/run`, { query: { ...query }, options, idempotent: true });
   }
 
   /** Returns a workflow engine. */

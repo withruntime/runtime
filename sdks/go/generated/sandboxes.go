@@ -32,9 +32,9 @@ type MachineStart struct {
 type Door struct {
 	// Port The port in the machine. At least 1. At most 65535.
 	Port int64 `json:"port"`
-	// Protocol What it carries. `postgres`: a Postgres server, at `<name>.<domain>:5432`, for a client that sends the door's name in its TLS hello (SNI): libpq 14 or later with `sslmode=require` or stricter, or Postgres 17's `sslnegotiation=direct`. Runtime ends TLS with its own certificate, and the server in the machine sees plain TCP. `tls`: a server reached over TLS by name, such as Redis or Valkey, at `<name>.<domain>:6379`, its TLS ended the same way; its client sends the name (redis-cli with `--tls --sni <name>.<domain>`). `ssh`: an SSH server, at a port of its own; a connection reaches it once it sends SSH's opening (`SSH-2.0-`). `raw`: any TCP, at a port of its own, carried as it is: any connection its `allow` admits reaches it, and resumes it when paused. `raw` when omitted.
+	// Protocol What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14 or later with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni <name>.<domain>`); `kafka` and `mongodb`, a Kafka broker and a MongoDB server, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka` or `mongodb` door is at `<name>.<domain>` on its engine's port (5432, 6379, 9092, 27017), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
 	Protocol *string `json:"protocol,omitempty"`
-	// Name A `postgres` or `tls` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters.
+	// Name A `postgres`, `tls`, `kafka` or `mongodb` door's name, one label of lowercase letters, digits and `-`, unique among every machine's doors: its address is `<name>.<domain>`. The machine's ID when omitted. At least 1 character. At most 63 characters.
 	Name *string `json:"name,omitempty"`
 	// Allow The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches the machine or resumes it. Anyone when omitted or []. At most 64 items.
 	Allow []string `json:"allow,omitempty"`
@@ -106,7 +106,7 @@ type SandboxSettings struct {
 	Start *MachineStart `json:"start,omitempty"`
 	// User Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
 	User *string `json:"user,omitempty"`
-	// Doors Its doors, at most 8: each a port in it reached from the internet at the door's own address (a database, SSH, a game server). A connection to a door of a paused one resumes it once its client is let in: one its `allow` admits that, at a `postgres` or `tls` door, names the door in its TLS hello and, at an `ssh` door, sends SSH's opening; any other connection is closed and leaves it paused. None when omitted. At most 8 items.
+	// Doors Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
 	Doors []Door `json:"doors,omitempty"`
 	// Schedule When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
 	Schedule *Schedule `json:"schedule,omitempty"`
@@ -114,6 +114,8 @@ type SandboxSettings struct {
 	Copies *int64 `json:"copies,omitempty"`
 	// Source The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
 	Source *RepoSource `json:"source,omitempty"`
+	// MakePassword Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+	MakePassword *bool `json:"makePassword,omitempty"`
 }
 
 // SandboxCreate A machine to create.
@@ -215,6 +217,8 @@ type SandboxInfo struct {
 	ExitCode *int64 `json:"exitCode,omitempty"`
 	// EndedAt When its run ended.
 	EndedAt *string `json:"endedAt,omitempty"`
+	// LastLines The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
+	LastLines *string `json:"lastLines,omitempty"`
 	// PausedAt When its pause began (or its run ended), while it is paused.
 	PausedAt *string `json:"pausedAt,omitempty"`
 	// Start The command it starts, where it came from, and how it went in this life, when it has one.
@@ -223,7 +227,9 @@ type SandboxInfo struct {
 	Ready *MachineReady `json:"ready,omitempty"`
 	// Refused What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it.
 	Refused map[string]string `json:"refused,omitempty"`
-	// Url For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a notebook on 8888, a workspace on 8080, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
+	// Password A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here.
+	Password *string `json:"password,omitempty"`
+	// Url For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
 	Url *string `json:"url,omitempty"`
 	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
 	DeleteAt *string `json:"deleteAt,omitempty"`
@@ -265,6 +271,117 @@ type ExecRequest struct {
 	Pty *Terminal `json:"pty,omitempty"`
 	// User Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); the machine's `user` when omitted.
 	User *string `json:"user,omitempty"`
+}
+
+// RunCode A cell to run.
+type RunCode struct {
+	// Code The code. At most 1048576 characters.
+	Code string `json:"code"`
+	// Language Its language: `python`. Default: "python".
+	Language *string `json:"language,omitempty"`
+	// Context The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
+	Context *string `json:"context,omitempty"`
+	// TimeoutSeconds Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
+}
+
+// RunRead A file a step reads.
+type RunRead struct {
+	// Path Its path in the machine.
+	Path string `json:"path"`
+}
+
+// RunWrite A file a step writes, whole.
+type RunWrite struct {
+	// Path Its path in the machine; its folders are made.
+	Path string `json:"path"`
+	// Text Its bytes as UTF-8 text; not with `data`.
+	Text *string `json:"text,omitempty"`
+	// Data Its bytes, in base64; not with `text`.
+	Data *string `json:"data,omitempty"`
+	// Mode Its mode, in octal (`644`).
+	Mode *string `json:"mode,omitempty"`
+}
+
+// RunScreenshot The screen a step reads.
+type RunScreenshot struct {
+	// Format `png`, or `jpeg`.
+	Format *string `json:"format,omitempty"`
+	// Quality A jpeg's quality, 1 to 100.
+	Quality *int64 `json:"quality,omitempty"`
+}
+
+// Action One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.
+type Action struct {
+	// Type What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
+	Type string `json:"type"`
+	// X Pixels from the screen's left edge. At least 0. At most 16384.
+	X *int64 `json:"x,omitempty"`
+	// Y Pixels from the screen's top edge. At least 0. At most 16384.
+	Y *int64 `json:"y,omitempty"`
+	// ToX A drag's end, from the left edge. At least 0. At most 16384.
+	ToX *int64 `json:"toX,omitempty"`
+	// ToY A drag's end, from the top edge. At least 0. At most 16384.
+	ToY *int64 `json:"toY,omitempty"`
+	// Button The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
+	Button *string `json:"button,omitempty"`
+	// Count A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
+	Count *int64 `json:"count,omitempty"`
+	// Dx A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
+	Dx *int64 `json:"dx,omitempty"`
+	// Dy A scroll's wheel clicks down (negative up). At least -100. At most 100.
+	Dy *int64 `json:"dy,omitempty"`
+	// Text The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
+	Text *string `json:"text,omitempty"`
+	// Keys For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
+	Keys *string `json:"keys,omitempty"`
+	// Ms A wait's milliseconds. At least 0. At most 10000.
+	Ms *int64 `json:"ms,omitempty"`
+}
+
+// ActRequest Steps of the mouse and keyboard, run in order as one command.
+type ActRequest struct {
+	// Actions The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
+	Actions []Action `json:"actions"`
+}
+
+// RunStep One step: the call's name and its own input, exactly one of these.
+type RunStep struct {
+	// Exec A command, as exec takes it; its text alone is its `cmd`.
+	Exec *ExecRequest `json:"exec,omitempty"`
+	// RunCode Python code, as runCode takes it; its text alone is its `code`.
+	RunCode *RunCode `json:"runCode,omitempty"`
+	// Read A file's bytes, as read takes it; its text alone is its `path`.
+	Read *RunRead `json:"read,omitempty"`
+	// Write A file written, as write takes it.
+	Write *RunWrite `json:"write,omitempty"`
+	// Screenshot The screen, as screenshot takes it.
+	Screenshot *RunScreenshot `json:"screenshot,omitempty"`
+	// Act Mouse and keyboard steps, as act takes them.
+	Act *ActRequest `json:"act,omitempty"`
+}
+
+// RunRequest A run: a create's settings, then its steps.
+type RunRequest struct {
+	SandboxCreate
+	// Steps The calls to make on the machine, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
+	Steps []RunStep `json:"steps"`
+	// Keep Keep the machine once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
+	Keep *bool `json:"keep,omitempty"`
+	// Preview Answer the plan: the machine it would make and each step as it would send it, and make, run and delete nothing. Default: false.
+	Preview *bool `json:"preview,omitempty"`
+}
+
+// RunMachine The machine a run made, as it was when the run ended.
+type RunMachine struct {
+	// ID Its ID; none in a preview.
+	ID *string `json:"id,omitempty"`
+	// Object Its product's kind.
+	Object *string `json:"object,omitempty"`
+	// State `running`, or `deleted` once the run deleted it.
+	State *string `json:"state,omitempty"`
+	// Url The link that opens its port, for a machine that serves one, while it is kept.
+	Url *string `json:"url,omitempty"`
 }
 
 // Process A process.
@@ -311,6 +428,166 @@ type Process struct {
 	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
 }
 
+// CodeResult One value a cell returned or displayed, in each form it gave.
+type CodeResult struct {
+	// Main The cell's own value (its last expression), rather than a display.
+	Main bool `json:"main"`
+	// Text As plain text (`text/plain`).
+	Text *string `json:"text,omitempty"`
+	// Html As HTML (`text/html`): a table, for a `DataFrame`.
+	Html *string `json:"html,omitempty"`
+	// Markdown As Markdown (`text/markdown`).
+	Markdown *string `json:"markdown,omitempty"`
+	// Json As JSON text (`application/json`).
+	Json *string `json:"json,omitempty"`
+	// Png As a PNG image (`image/png`): a chart.
+	Png *string `json:"png,omitempty"`
+	// Jpeg As a JPEG image (`image/jpeg`).
+	Jpeg *string `json:"jpeg,omitempty"`
+	// Svg As an SVG image (`image/svg+xml`).
+	Svg *string `json:"svg,omitempty"`
+	// Latex As LaTeX (`text/latex`).
+	Latex *string `json:"latex,omitempty"`
+}
+
+// CodeError The exception a cell raised.
+type CodeError struct {
+	// Name Its name (`ZeroDivisionError`).
+	Name string `json:"name"`
+	// Value Its message.
+	Value string `json:"value"`
+	// Traceback Its traceback, as text.
+	Traceback string `json:"traceback"`
+}
+
+// CodeRun A cell that ran.
+type CodeRun struct {
+	// Context The context it ran in.
+	Context string `json:"context"`
+	// Language Its language.
+	Language string `json:"language"`
+	// Status `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept.
+	Status string `json:"status"`
+	// ExecutionCount Its number in its context, as a notebook counts cells.
+	ExecutionCount *int64 `json:"executionCount,omitempty"`
+	// Stdout What it printed.
+	Stdout string `json:"stdout"`
+	// Stderr What it wrote to standard error.
+	Stderr string `json:"stderr"`
+	// Results The values it returned and displayed, in order.
+	Results []CodeResult `json:"results"`
+	// Error The exception it raised.
+	Error *CodeError `json:"error,omitempty"`
+	// Started Whether its context's kernel was started for it: its first cell, or one after the kernel ended.
+	Started bool `json:"started"`
+	// DurationSeconds How long it ran, in seconds.
+	DurationSeconds float64 `json:"durationSeconds"`
+}
+
+// RunBytes A file's bytes as a step answers them.
+type RunBytes struct {
+	// Text As UTF-8 text, when they are.
+	Text *string `json:"text,omitempty"`
+	// Data In base64, when they are not UTF-8 text.
+	Data *string `json:"data,omitempty"`
+	// ContentType Their media type (`image/png`).
+	ContentType *string `json:"contentType,omitempty"`
+}
+
+// FileWritten A file written.
+type FileWritten struct {
+	// Path Its path.
+	Path string `json:"path"`
+	// Size Its size in bytes, after the write.
+	Size int64 `json:"size"`
+	// Sha256 Its SHA-256 in hex: given for a file written whole.
+	Sha256 *string `json:"sha256,omitempty"`
+	// Offset Where the bytes were written: given for a write at an offset.
+	Offset *int64 `json:"offset,omitempty"`
+}
+
+// Point A point on the screen, in pixels from its top left corner.
+type Point struct {
+	// X
+	X int64 `json:"x"`
+	// Y
+	Y int64 `json:"y"`
+}
+
+// ScreenSize The screen's size, in pixels.
+type ScreenSize struct {
+	// Width
+	Width int64 `json:"width"`
+	// Height
+	Height int64 `json:"height"`
+}
+
+// Acted The screen once an act's steps ran.
+type Acted struct {
+	// Cursor Where the mouse is.
+	Cursor Point `json:"cursor"`
+	// Screen The screen's size.
+	Screen ScreenSize `json:"screen"`
+}
+
+// RunAnswer One step's answer: the call's name and exactly that call's answer.
+type RunAnswer struct {
+	// Exec exec's answer: the process, its exit code and its output.
+	Exec *Process `json:"exec,omitempty"`
+	// RunCode runCode's answer.
+	RunCode *CodeRun `json:"runCode,omitempty"`
+	// Read read's answer: the file's bytes.
+	Read *RunBytes `json:"read,omitempty"`
+	// Write write's answer.
+	Write *FileWritten `json:"write,omitempty"`
+	// Screenshot screenshot's answer: the image's bytes.
+	Screenshot *RunBytes `json:"screenshot,omitempty"`
+	// Act act's answer.
+	Act *Acted `json:"act,omitempty"`
+}
+
+// RunError A step's error: the call's own, as that call answers it.
+type RunError struct {
+	// Step The step, from 0; none for the run's own (its create's).
+	Step *int64 `json:"step,omitempty"`
+	// Code The error's code, as the call answered it.
+	Code string `json:"code"`
+	// Message Why.
+	Message string `json:"message"`
+	// RequestID The call's request id.
+	RequestID *string `json:"requestId,omitempty"`
+}
+
+// Run A run's answer: its machine and each step's answer, in order.
+type Run struct {
+	// Object Always `run`.
+	Object string `json:"object"`
+	// Machine The machine.
+	Machine RunMachine `json:"machine"`
+	// Steps Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
+	Steps []RunAnswer `json:"steps"`
+	// Error The call's error that stopped the run, naming its step; none when every step answered.
+	Error *RunError `json:"error,omitempty"`
+	// Preview True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent.
+	Preview *bool `json:"preview,omitempty"`
+	// EndedAt When its last step answered; none while it runs (read it again with `wait` for its end).
+	EndedAt *string `json:"endedAt,omitempty"`
+}
+
+// RunEvent One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`.
+type RunEvent struct {
+	// Type `machine`, `stdout`, `stderr`, `step`, `end` or `error`.
+	Type string `json:"type"`
+	// Step `stdout`, `stderr`, `step` and `error`: the step, from 0.
+	Step *int64 `json:"step,omitempty"`
+	// Data `stdout` and `stderr`: the output, as text.
+	Data *string `json:"data,omitempty"`
+	// Machine `machine` and `end`: the machine.
+	Machine *RunMachine `json:"machine,omitempty"`
+	// Error `error`: the call's error.
+	Error *RunError `json:"error,omitempty"`
+}
+
 // ExecEventError A failed read of an exec's events: the error the API would have answered, and where to follow on from.
 type ExecEventError struct {
 	// Code The error's code.
@@ -355,18 +632,6 @@ type ExecEvent struct {
 	Cursor *int64 `json:"cursor,omitempty"`
 	// Error `error`: what failed.
 	Error *ExecEventError `json:"error,omitempty"`
-}
-
-// FileWritten A file written.
-type FileWritten struct {
-	// Path Its path.
-	Path string `json:"path"`
-	// Size Its size in bytes, after the write.
-	Size int64 `json:"size"`
-	// Sha256 Its SHA-256 in hex: given for a file written whole.
-	Sha256 *string `json:"sha256,omitempty"`
-	// Offset Where the bytes were written: given for a write at an offset.
-	Offset *int64 `json:"offset,omitempty"`
 }
 
 // OutputChunk Some of a process's output.
@@ -815,130 +1080,18 @@ type MachineUpdate struct {
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
 }
 
-// Action One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.
-type Action struct {
-	// Type What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
-	Type string `json:"type"`
-	// X Pixels from the screen's left edge. At least 0. At most 16384.
-	X *int64 `json:"x,omitempty"`
-	// Y Pixels from the screen's top edge. At least 0. At most 16384.
-	Y *int64 `json:"y,omitempty"`
-	// ToX A drag's end, from the left edge. At least 0. At most 16384.
-	ToX *int64 `json:"toX,omitempty"`
-	// ToY A drag's end, from the top edge. At least 0. At most 16384.
-	ToY *int64 `json:"toY,omitempty"`
-	// Button The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
-	Button *string `json:"button,omitempty"`
-	// Count A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
-	Count *int64 `json:"count,omitempty"`
-	// Dx A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
-	Dx *int64 `json:"dx,omitempty"`
-	// Dy A scroll's wheel clicks down (negative up). At least -100. At most 100.
-	Dy *int64 `json:"dy,omitempty"`
-	// Text The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
-	Text *string `json:"text,omitempty"`
-	// Keys For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
-	Keys *string `json:"keys,omitempty"`
-	// Ms A wait's milliseconds. At least 0. At most 10000.
-	Ms *int64 `json:"ms,omitempty"`
+// SandboxGetRunQuery is what GetRun takes in its query.
+type SandboxGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
 }
 
-// ActRequest Steps of the mouse and keyboard, run in order as one command.
-type ActRequest struct {
-	// Actions The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
-	Actions []Action `json:"actions"`
-}
-
-// Point A point on the screen, in pixels from its top left corner.
-type Point struct {
-	// X
-	X int64 `json:"x"`
-	// Y
-	Y int64 `json:"y"`
-}
-
-// ScreenSize The screen's size, in pixels.
-type ScreenSize struct {
-	// Width
-	Width int64 `json:"width"`
-	// Height
-	Height int64 `json:"height"`
-}
-
-// Acted The screen once an act's steps ran.
-type Acted struct {
-	// Cursor Where the mouse is.
-	Cursor Point `json:"cursor"`
-	// Screen The screen's size.
-	Screen ScreenSize `json:"screen"`
-}
-
-// RunCode A cell to run.
-type RunCode struct {
-	// Code The code. At most 1048576 characters.
-	Code string `json:"code"`
-	// Language Its language: `python`. Default: "python".
-	Language *string `json:"language,omitempty"`
-	// Context The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
-	Context *string `json:"context,omitempty"`
-	// TimeoutSeconds Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
-	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
-}
-
-// CodeResult One value a cell returned or displayed, in each form it gave.
-type CodeResult struct {
-	// Main The cell's own value (its last expression), rather than a display.
-	Main bool `json:"main"`
-	// Text As plain text (`text/plain`).
-	Text *string `json:"text,omitempty"`
-	// Html As HTML (`text/html`): a table, for a `DataFrame`.
-	Html *string `json:"html,omitempty"`
-	// Markdown As Markdown (`text/markdown`).
-	Markdown *string `json:"markdown,omitempty"`
-	// Json As JSON text (`application/json`).
-	Json *string `json:"json,omitempty"`
-	// Png As a PNG image (`image/png`): a chart.
-	Png *string `json:"png,omitempty"`
-	// Jpeg As a JPEG image (`image/jpeg`).
-	Jpeg *string `json:"jpeg,omitempty"`
-	// Svg As an SVG image (`image/svg+xml`).
-	Svg *string `json:"svg,omitempty"`
-	// Latex As LaTeX (`text/latex`).
-	Latex *string `json:"latex,omitempty"`
-}
-
-// CodeError The exception a cell raised.
-type CodeError struct {
-	// Name Its name (`ZeroDivisionError`).
-	Name string `json:"name"`
-	// Value Its message.
-	Value string `json:"value"`
-	// Traceback Its traceback, as text.
-	Traceback string `json:"traceback"`
-}
-
-// CodeRun A cell that ran.
-type CodeRun struct {
-	// Context The context it ran in.
-	Context string `json:"context"`
-	// Language Its language.
-	Language string `json:"language"`
-	// Status `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept.
-	Status string `json:"status"`
-	// ExecutionCount Its number in its context, as a notebook counts cells.
-	ExecutionCount *int64 `json:"executionCount,omitempty"`
-	// Stdout What it printed.
-	Stdout string `json:"stdout"`
-	// Stderr What it wrote to standard error.
-	Stderr string `json:"stderr"`
-	// Results The values it returned and displayed, in order.
-	Results []CodeResult `json:"results"`
-	// Error The exception it raised.
-	Error *CodeError `json:"error,omitempty"`
-	// Started Whether its context's kernel was started for it: its first cell, or one after the kernel ended.
-	Started bool `json:"started"`
-	// DurationSeconds How long it ran, in seconds.
-	DurationSeconds float64 `json:"durationSeconds"`
+func (q SandboxGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
 }
 
 // SandboxGetQuery is what Get takes in its query.
@@ -1216,6 +1369,24 @@ func (c *Sandboxes) Create(ctx context.Context, in SandboxCreate, opts *RequestO
 		return nil, err
 	}
 	return newSandbox(c, out), nil
+}
+
+// Run Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+func (c *Sandboxes) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes:run", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (c *Sandboxes) GetRun(ctx context.Context, id string, q SandboxGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/sandboxes/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get Returns a sandbox.
@@ -1550,6 +1721,21 @@ func (c *Sandboxes) RunCode(ctx context.Context, id string, in RunCode, opts *Re
 	return out, nil
 }
 
+// SandboxRunCalls is a sandbox's run.
+type SandboxRunCalls struct {
+	c  *Sandboxes
+	id string
+}
+
+// Get Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (g *SandboxRunCalls) Get(ctx context.Context, q *SandboxGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb SandboxGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
+}
+
 // SandboxFiles is a sandbox's files.
 type SandboxFiles struct {
 	c  *Sandboxes
@@ -1776,6 +1962,7 @@ type Sandbox struct {
 	c *Sandboxes
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *SandboxRunCalls
 	Files     *SandboxFiles
 	Processes *SandboxProcesses
 	Network   *SandboxNetworkCalls
@@ -1783,7 +1970,7 @@ type Sandbox struct {
 }
 
 func newSandbox(c *Sandboxes, info *SandboxInfo) *Sandbox {
-	return &Sandbox{c: c, Info: info, Files: &SandboxFiles{c: c, id: info.ID}, Processes: &SandboxProcesses{c: c, id: info.ID}, Network: &SandboxNetworkCalls{c: c, id: info.ID}, Previews: &SandboxPreviews{c: &Previews{t: c.t}, id: info.ID}}
+	return &Sandbox{c: c, Info: info, Run: &SandboxRunCalls{c: c, id: info.ID}, Files: &SandboxFiles{c: c, id: info.ID}, Processes: &SandboxProcesses{c: c, id: info.ID}, Network: &SandboxNetworkCalls{c: c, id: info.ID}, Previews: &SandboxPreviews{c: &Previews{t: c.t}, id: info.ID}}
 }
 
 // ID is its id.

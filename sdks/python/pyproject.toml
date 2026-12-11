@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "withruntime"
-version = "1.9.2"
+version = "1.10.0"
 description = "Runtime Cloud: Linux sandboxes for agents. The typed client for every verb of the API."
 readme = "README.md"
 keywords = ["sandbox", "cloud", "agents", "microvm", "firecracker", "code-execution", "mcp", "browser", "desktop", "jupyter"]
@@ -13,7 +13,11 @@ requires-python = ">=3.9"
 dependencies = ["httpx>=0.27,<1"]
 
 [project.optional-dependencies]
-keypair = ["cryptography>=42"]
+# Kept empty for one release, so a pinned `withruntime[keypair]` still installs: nothing ever read a key pair's
+# signature (10 Dec 2026).
+keypair = []
+# Runtime's workflows client (`withruntime.workflows`) talks to its machine's Postgres.
+workflows = ["psycopg[binary]>=3.1"]
 
 [project.urls]
 Homepage = "https://withruntime.com"
@@ -24,3 +28,7 @@ Changelog = "https://github.com/withruntime/runtime/blob/main/sdks/python/CHANGE
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["withruntime*"]
+
+# The workflows engine its client installs, beside it.
+[tool.setuptools.package-data]
+"withruntime.generated.client" = ["*.sql"]

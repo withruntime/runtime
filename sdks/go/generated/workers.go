@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// WorkerGetRunQuery is what GetRun takes in its query.
+type WorkerGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q WorkerGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // WorkerGetQuery is what Get takes in its query.
 type WorkerGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -285,6 +299,24 @@ func (c *Workers) Create(ctx context.Context, in SandboxCreate, opts *RequestOpt
 		return nil, err
 	}
 	return newWorker(c, out), nil
+}
+
+// Run Makes a worker with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+func (c *Workers) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/workers:run", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Returns a worker's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (c *Workers) GetRun(ctx context.Context, id string, q WorkerGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/workers/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get Returns a worker.
@@ -619,6 +651,21 @@ func (c *Workers) RunCode(ctx context.Context, id string, in RunCode, opts *Requ
 	return out, nil
 }
 
+// WorkerRun is a worker's run.
+type WorkerRun struct {
+	c  *Workers
+	id string
+}
+
+// Get Returns a worker's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (g *WorkerRun) Get(ctx context.Context, q *WorkerGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb WorkerGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
+}
+
 // WorkerFiles is a worker's files.
 type WorkerFiles struct {
 	c  *Workers
@@ -829,13 +876,14 @@ type Worker struct {
 	c *Workers
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *WorkerRun
 	Files     *WorkerFiles
 	Processes *WorkerProcesses
 	Network   *WorkerNetwork
 }
 
 func newWorker(c *Workers, info *SandboxInfo) *Worker {
-	return &Worker{c: c, Info: info, Files: &WorkerFiles{c: c, id: info.ID}, Processes: &WorkerProcesses{c: c, id: info.ID}, Network: &WorkerNetwork{c: c, id: info.ID}}
+	return &Worker{c: c, Info: info, Run: &WorkerRun{c: c, id: info.ID}, Files: &WorkerFiles{c: c, id: info.ID}, Processes: &WorkerProcesses{c: c, id: info.ID}, Network: &WorkerNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.

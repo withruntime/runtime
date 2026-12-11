@@ -6,74 +6,78 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.Door;
 import com.withruntime.generated.Sandboxes.Schedule;
 import com.withruntime.generated.Sandboxes.RepoSource;
-import com.withruntime.generated.Sandboxes.VolumeMount;
-import com.withruntime.generated.Sandboxes.SandboxRun;
-import com.withruntime.generated.Sandboxes.NetworkRules;
-import com.withruntime.generated.Sandboxes.SandboxSettings;
-import com.withruntime.generated.Sandboxes.SandboxCreate;
+import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.MachineStartState;
 import com.withruntime.generated.Sandboxes.MachineReady;
 import com.withruntime.generated.Sandboxes.V1Limit;
+import com.withruntime.generated.Sandboxes.SandboxSettings;
 import com.withruntime.generated.Sandboxes.Sandbox;
-import com.withruntime.generated.Sandboxes.Terminal;
-import com.withruntime.generated.Sandboxes.ExecRequest;
+import com.withruntime.generated.Sandboxes.RunMachine;
 import com.withruntime.generated.Sandboxes.Process;
+import com.withruntime.generated.Sandboxes.CodeResult;
+import com.withruntime.generated.Sandboxes.CodeError;
+import com.withruntime.generated.Sandboxes.CodeRun;
+import com.withruntime.generated.Sandboxes.RunBytes;
+import com.withruntime.generated.Sandboxes.FileWritten;
+import com.withruntime.generated.Sandboxes.Point;
+import com.withruntime.generated.Sandboxes.ScreenSize;
+import com.withruntime.generated.Sandboxes.Acted;
+import com.withruntime.generated.Sandboxes.RunAnswer;
+import com.withruntime.generated.Sandboxes.RunError;
+import com.withruntime.generated.Sandboxes.Run;
+import com.withruntime.generated.Sandboxes.RunEvent;
 import com.withruntime.generated.Sandboxes.ExecEventError;
 import com.withruntime.generated.Sandboxes.ExecEvent;
-import com.withruntime.generated.Sandboxes.FileWritten;
 import com.withruntime.generated.Sandboxes.OutputChunk;
 import com.withruntime.generated.Sandboxes.ProcessOutput;
-import com.withruntime.generated.Sandboxes.ProcessInput;
 import com.withruntime.generated.Sandboxes.ProcessWritten;
-import com.withruntime.generated.Sandboxes.ProcessSignal;
 import com.withruntime.generated.Sandboxes.ProcessList;
-import com.withruntime.generated.Sandboxes.FileRemove;
 import com.withruntime.generated.Sandboxes.FileRemoved;
 import com.withruntime.generated.Sandboxes.FileInfo;
 import com.withruntime.generated.Sandboxes.FileList;
 import com.withruntime.generated.Sandboxes.FolderUnpacked;
-import com.withruntime.generated.Sandboxes.FolderUploadBegin;
 import com.withruntime.generated.Sandboxes.FolderUpload;
 import com.withruntime.generated.Sandboxes.FolderUploadReceived;
 import com.withruntime.generated.Sandboxes.FolderUploadAborted;
-import com.withruntime.generated.Sandboxes.FileMkdir;
 import com.withruntime.generated.Sandboxes.FileMade;
-import com.withruntime.generated.Sandboxes.FileRename;
 import com.withruntime.generated.Sandboxes.FileRenamed;
-import com.withruntime.generated.Sandboxes.FileLinkCreate;
 import com.withruntime.generated.Sandboxes.FileLink;
 import com.withruntime.generated.Sandboxes.FileLinksRevoked;
+import com.withruntime.generated.Sandboxes.NetworkRules;
 import com.withruntime.generated.Sandboxes.SandboxNetwork;
 import com.withruntime.generated.Sandboxes.MetricPoint;
 import com.withruntime.generated.Sandboxes.MetricsBase;
 import com.withruntime.generated.Sandboxes.SandboxMetrics;
-import com.withruntime.generated.Sandboxes.ForkRequest;
 import com.withruntime.generated.Sandboxes.Forked;
-import com.withruntime.generated.Sandboxes.RestoreRequest;
-import com.withruntime.generated.Sandboxes.SnapshotRequest;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
-import com.withruntime.generated.Sandboxes.MachineUpdate;
-import com.withruntime.generated.Sandboxes.Action;
-import com.withruntime.generated.Sandboxes.ActRequest;
-import com.withruntime.generated.Sandboxes.Point;
-import com.withruntime.generated.Sandboxes.ScreenSize;
-import com.withruntime.generated.Sandboxes.Acted;
-import com.withruntime.generated.Sandboxes.RunCode;
-import com.withruntime.generated.Sandboxes.CodeResult;
-import com.withruntime.generated.Sandboxes.CodeError;
-import com.withruntime.generated.Sandboxes.CodeRun;
 
-/** Deprecated: a sandbox from the `runtime/workspaces` image with 4 vCPU, 8 GB of memory, 16 GB of disk and `idlePauseSeconds` 1800, its port 8080 opened with a preview, runs the same VS Code. A development environment: a machine running VS Code in the browser (code-server) on port 8080 over /workspace, reached at its private preview, as Codespaces and Gitpod give one. It pauses after 30 minutes with nothing happening, its memory kept. */
+/** Deprecated: dev environments were removed. Run VS Code on a sandbox instead. */
 public final class DevEnvironments {
   private final Transport t;
 
   public DevEnvironments(Transport t) {
     this.t = t;
+  }
+
+  /** What getRun takes in its query. */
+  public static final class DevEnvironmentGetRunQuery {
+    /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    public Double wait;
+
+    public DevEnvironmentGetRunQuery wait(Double v) {
+      this.wait = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (wait != null) q.put("wait", String.valueOf(wait));
+      return q;
+    }
   }
 
   /** What get takes in its query. */
@@ -469,189 +473,199 @@ public final class DevEnvironments {
     }
   }
 
-  /** Creates a dev environment. Asked again with the same Idempotency-Key, it returns the same workspace. */
-  public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/dev-environments", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Sandbox create(Transport.RequestOptions opts) {
+    return Sandbox.of(t.request("POST", "/v2/dev-environments", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a dev environment. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Run run(Transport.RequestOptions opts) {
+    return Run.of(t.request("POST", "/v2/dev-environments:run", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Run getRun(String id, DevEnvironmentGetRunQuery query, Transport.RequestOptions opts) {
+    return Run.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public Sandbox get(String id, DevEnvironmentGetQuery query, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Lists the project's dev-environments, newest first. */
+  /** Deprecated: dev environments were removed. Returns an empty page. */
   public Page<Sandbox> list(DevEnvironmentListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/dev-environments", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a dev environment, its memory and its disk. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/dev-environments/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Pauses a dev environment with its memory and disk kept. A call to it resumes it. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public Sandbox pause(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Resumes a paused workspace where it was, its memory and processes as they were. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused workspace is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
-  public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Process exec(String id, Transport.RequestOptions opts) {
+    return Process.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":exec", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a file's bytes. */
-  public byte[] read(String id, DevEnvironmentReadQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/dev-environments/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public void read(String id, DevEnvironmentReadQuery query, Transport.RequestOptions opts) {
+    t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
-  public FileWritten write(String id, byte[] data, DevEnvironmentWriteQuery query, Transport.RequestOptions opts) {
-    return FileWritten.of(t.requestData("PUT", "/v2/dev-environments/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(false, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public FileWritten write(String id, DevEnvironmentWriteQuery query, Transport.RequestOptions opts) {
+    return FileWritten.of(t.request("PUT", "/v2/dev-environments/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public ProcessOutput processOutput(String id, String process, DevEnvironmentProcessOutputQuery query, Transport.RequestOptions opts) {
     return ProcessOutput.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
-  public ProcessWritten writeProcess(String id, String process, ProcessInput input, Transport.RequestOptions opts) {
-    return ProcessWritten.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public ProcessWritten writeProcess(String id, String process, Transport.RequestOptions opts) {
+    return ProcessWritten.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
-  public Process signalProcess(String id, String process, ProcessSignal input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Process signalProcess(String id, String process, Transport.RequestOptions opts) {
+    return Process.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
-  public Process resizeProcess(String id, String process, Terminal input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":resize", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Process resizeProcess(String id, String process, Transport.RequestOptions opts) {
+    return Process.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":resize", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Lists a dev environment's processes, newest first: those running and those that ended lately. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public ProcessList listProcesses(String id, Transport.RequestOptions opts) {
     return ProcessList.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/processes", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
-  public FileRemoved remove(String id, FileRemove input, Transport.RequestOptions opts) {
-    return FileRemoved.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:remove", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public FileRemoved remove(String id, Transport.RequestOptions opts) {
+    return FileRemoved.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:remove", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public FileInfo stat(String id, DevEnvironmentStatQuery query, Transport.RequestOptions opts) {
     return FileInfo.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/files/stat", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Lists a directory's entries in path order, to a depth. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public FileList listFiles(String id, DevEnvironmentListFilesQuery query, Transport.RequestOptions opts) {
     return FileList.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the workspace as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a dev environment. A paused workspace is woken first. */
-  public byte[] downloadFolder(String id, DevEnvironmentDownloadFolderQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/dev-environments/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public void downloadFolder(String id, DevEnvironmentDownloadFolderQuery query, Transport.RequestOptions opts) {
+    t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the workspace as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused workspace is woken first. */
-  public FolderUnpacked uploadFolder(String id, byte[] data, DevEnvironmentUploadFolderQuery query, Transport.RequestOptions opts) {
-    return FolderUnpacked.of(t.requestData("PUT", "/v2/dev-environments/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public FolderUnpacked uploadFolder(String id, DevEnvironmentUploadFolderQuery query, Transport.RequestOptions opts) {
+    return FolderUnpacked.of(t.request("PUT", "/v2/dev-environments/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Begins a folder's upload in parts: tar starts in the workspace, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused workspace is woken first. */
-  public FolderUpload beginFolderUpload(String id, FolderUploadBegin input, Transport.RequestOptions opts) {
-    return FolderUpload.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public FolderUpload beginFolderUpload(String id, Transport.RequestOptions opts) {
+    return FolderUpload.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files/archive/uploads", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
-  public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, DevEnvironmentWriteFolderUploadQuery query, Transport.RequestOptions opts) {
-    return FolderUploadReceived.of(t.requestData("PUT", "/v2/dev-environments/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public FolderUploadReceived writeFolderUpload(String id, String upload, DevEnvironmentWriteFolderUploadQuery query, Transport.RequestOptions opts) {
+    return FolderUploadReceived.of(t.request("PUT", "/v2/dev-environments/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Stops a folder upload's tar; what it unpacked so far stays. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public FolderUploadAborted abortFolderUpload(String id, String upload, Transport.RequestOptions opts) {
     return FolderUploadAborted.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":abort", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
-  public FileMade mkdir(String id, FileMkdir input, Transport.RequestOptions opts) {
-    return FileMade.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:mkdir", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public FileMade mkdir(String id, Transport.RequestOptions opts) {
+    return FileMade.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:mkdir", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes. */
-  public FileRenamed rename(String id, FileRename input, Transport.RequestOptions opts) {
-    return FileRenamed.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public FileRenamed rename(String id, Transport.RequestOptions opts) {
+    return FileRenamed.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:rename", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its workspace. A paused workspace is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
-  public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
-    return FileLink.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public FileLink link(String id, Transport.RequestOptions opts) {
+    return FileLink.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:link", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Ends every file link made for a dev environment so far; links made after work. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
     return FileLinksRevoked.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns where a dev environment may connect out. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public SandboxNetwork getNetwork(String id, Transport.RequestOptions opts) {
     return SandboxNetwork.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a dev environment's CPU, memory, disks and pressure, as its host reads them from the workspace's own cgroup over a fifth of a second: never a call into the workspace, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public SandboxMetrics metrics(String id, DevEnvironmentMetricsQuery query, Transport.RequestOptions opts) {
     return SandboxMetrics.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Replaces where a dev environment may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
-  public SandboxNetwork setNetwork(String id, NetworkRules input, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("PUT", "/v2/dev-environments/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public SandboxNetwork setNetwork(String id, Transport.RequestOptions opts) {
+    return SandboxNetwork.of(t.request("PUT", "/v2/dev-environments/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Copies a dev environment as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
-  public Forked fork(String id, ForkRequest input, Transport.RequestOptions opts) {
-    return Forked.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Forked fork(String id, Transport.RequestOptions opts) {
+    return Forked.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":fork", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Restores a dev environment's disk to a past second and boots it fresh from it, as after a power cut at that second: the same workspace, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
-  public Sandbox restore(String id, RestoreRequest input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Sandbox restore(String id, Transport.RequestOptions opts) {
+    return Sandbox.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":restore", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Keeps a dev environment's memory and disk as they are now, a snapshot to start dev-environments from; with `image`, its disk alone as that image's next version. The workspace runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  public Stored snapshot(String id, SnapshotRequest input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Stored snapshot(String id, Transport.RequestOptions opts) {
+    return Stored.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":snapshot", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
-  public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Sandbox update(String id, Transport.RequestOptions opts) {
+    return Sandbox.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":update", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns what a dev environment's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
-  public byte[] screenshot(String id, DevEnvironmentScreenshotQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/dev-environments/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public void screenshot(String id, DevEnvironmentScreenshotQuery query, Transport.RequestOptions opts) {
+    t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a dev environment's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused workspace is resumed first. */
-  public Acted act(String id, ActRequest input, Transport.RequestOptions opts) {
-    return Acted.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public Acted act(String id, Transport.RequestOptions opts) {
+    return Acted.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":act", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs a cell of Python in a dev environment as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused workspace is resumed first. */
-  public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
-    return CodeRun.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  public CodeRun runCode(String id, Transport.RequestOptions opts) {
+    return CodeRun.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), opts));
   }
 
 }

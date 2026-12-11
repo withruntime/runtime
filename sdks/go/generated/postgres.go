@@ -10,6 +10,20 @@ import (
 	"strconv"
 )
 
+// PostgresGetRunQuery is what GetRun takes in its query.
+type PostgresGetRunQuery struct {
+	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	Wait *float64
+}
+
+func (q PostgresGetRunQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	return v
+}
+
 // PostgresGetQuery is what Get takes in its query.
 type PostgresGetQuery struct {
 	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -285,6 +299,24 @@ func (c *Postgres) Create(ctx context.Context, in SandboxCreate, opts *RequestOp
 		return nil, err
 	}
 	return newPostgresMachine(c, out), nil
+}
+
+// Run Makes a Postgres database with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+func (c *Postgres) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "POST", "/v2/postgres:run", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetRun Returns a Postgres database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (c *Postgres) GetRun(ctx context.Context, id string, q PostgresGetRunQuery, opts *RequestOptions) (*Run, error) {
+	out := new(Run)
+	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Get Returns a Postgres database.
@@ -619,6 +651,21 @@ func (c *Postgres) RunCode(ctx context.Context, id string, in RunCode, opts *Req
 	return out, nil
 }
 
+// PostgresMachineRun is a postgresmachine's run.
+type PostgresMachineRun struct {
+	c  *Postgres
+	id string
+}
+
+// Get Returns a Postgres database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+func (g *PostgresMachineRun) Get(ctx context.Context, q *PostgresGetRunQuery, opts *RequestOptions) (*Run, error) {
+	var qb PostgresGetRunQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetRun(ctx, g.id, qb, opts)
+}
+
 // PostgresMachineFiles is a postgresmachine's files.
 type PostgresMachineFiles struct {
 	c  *Postgres
@@ -829,13 +876,14 @@ type PostgresMachine struct {
 	c *Postgres
 	// Info is what it was when last read.
 	Info      *SandboxInfo
+	Run       *PostgresMachineRun
 	Files     *PostgresMachineFiles
 	Processes *PostgresMachineProcesses
 	Network   *PostgresMachineNetwork
 }
 
 func newPostgresMachine(c *Postgres, info *SandboxInfo) *PostgresMachine {
-	return &PostgresMachine{c: c, Info: info, Files: &PostgresMachineFiles{c: c, id: info.ID}, Processes: &PostgresMachineProcesses{c: c, id: info.ID}, Network: &PostgresMachineNetwork{c: c, id: info.ID}}
+	return &PostgresMachine{c: c, Info: info, Run: &PostgresMachineRun{c: c, id: info.ID}, Files: &PostgresMachineFiles{c: c, id: info.ID}, Processes: &PostgresMachineProcesses{c: c, id: info.ID}, Network: &PostgresMachineNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.

@@ -12,10 +12,22 @@ import type { MachineReady } from "./sandboxes.js";
 import type { V1Limit } from "./sandboxes.js";
 import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
+import type { RunMachine } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
+import type { CodeResult } from "./sandboxes.js";
+import type { CodeError } from "./sandboxes.js";
+import type { CodeRun } from "./sandboxes.js";
+import type { RunBytes } from "./sandboxes.js";
+import type { FileWritten } from "./sandboxes.js";
+import type { Point } from "./sandboxes.js";
+import type { ScreenSize } from "./sandboxes.js";
+import type { Acted } from "./sandboxes.js";
+import type { RunAnswer } from "./sandboxes.js";
+import type { RunError } from "./sandboxes.js";
+import type { Run } from "./sandboxes.js";
+import type { RunEvent } from "./sandboxes.js";
 import type { ExecEventError } from "./sandboxes.js";
 import type { ExecEvent } from "./sandboxes.js";
-import type { FileWritten } from "./sandboxes.js";
 import type { OutputChunk } from "./sandboxes.js";
 import type { ProcessOutput } from "./sandboxes.js";
 import type { ProcessWritten } from "./sandboxes.js";
@@ -39,12 +51,12 @@ import type { SandboxMetrics } from "./sandboxes.js";
 import type { Forked } from "./sandboxes.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
-import type { Point } from "./sandboxes.js";
-import type { ScreenSize } from "./sandboxes.js";
-import type { Acted } from "./sandboxes.js";
-import type { CodeResult } from "./sandboxes.js";
-import type { CodeError } from "./sandboxes.js";
-import type { CodeRun } from "./sandboxes.js";
+
+/** What getRun takes in its query. */
+export type AgentSessionGetRunQuery = {
+  /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+  wait?: number;
+};
 
 /** What get takes in its query. */
 export type AgentSessionGetQuery = {
@@ -168,6 +180,16 @@ export class AgentSessions {
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   create(options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions`, { options, idempotent: true });
+  }
+
+  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  run(options?: RequestOptions): Promise<Run> {
+    return this.transport.request<Run>("POST", `/v2/agent-sessions:run`, { options, idempotent: true });
+  }
+
+  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  getRun(id: string, query: AgentSessionGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
+    return this.transport.request<Run>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/run`, { query: { ...query }, options, idempotent: true });
   }
 
   /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */

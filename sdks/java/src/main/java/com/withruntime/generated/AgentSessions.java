@@ -15,10 +15,22 @@ import com.withruntime.generated.Sandboxes.MachineReady;
 import com.withruntime.generated.Sandboxes.V1Limit;
 import com.withruntime.generated.Sandboxes.SandboxSettings;
 import com.withruntime.generated.Sandboxes.Sandbox;
+import com.withruntime.generated.Sandboxes.RunMachine;
 import com.withruntime.generated.Sandboxes.Process;
+import com.withruntime.generated.Sandboxes.CodeResult;
+import com.withruntime.generated.Sandboxes.CodeError;
+import com.withruntime.generated.Sandboxes.CodeRun;
+import com.withruntime.generated.Sandboxes.RunBytes;
+import com.withruntime.generated.Sandboxes.FileWritten;
+import com.withruntime.generated.Sandboxes.Point;
+import com.withruntime.generated.Sandboxes.ScreenSize;
+import com.withruntime.generated.Sandboxes.Acted;
+import com.withruntime.generated.Sandboxes.RunAnswer;
+import com.withruntime.generated.Sandboxes.RunError;
+import com.withruntime.generated.Sandboxes.Run;
+import com.withruntime.generated.Sandboxes.RunEvent;
 import com.withruntime.generated.Sandboxes.ExecEventError;
 import com.withruntime.generated.Sandboxes.ExecEvent;
-import com.withruntime.generated.Sandboxes.FileWritten;
 import com.withruntime.generated.Sandboxes.OutputChunk;
 import com.withruntime.generated.Sandboxes.ProcessOutput;
 import com.withruntime.generated.Sandboxes.ProcessWritten;
@@ -42,12 +54,6 @@ import com.withruntime.generated.Sandboxes.SandboxMetrics;
 import com.withruntime.generated.Sandboxes.Forked;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
-import com.withruntime.generated.Sandboxes.Point;
-import com.withruntime.generated.Sandboxes.ScreenSize;
-import com.withruntime.generated.Sandboxes.Acted;
-import com.withruntime.generated.Sandboxes.CodeResult;
-import com.withruntime.generated.Sandboxes.CodeError;
-import com.withruntime.generated.Sandboxes.CodeRun;
 
 /** A machine that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
 public final class AgentSessions {
@@ -55,6 +61,23 @@ public final class AgentSessions {
 
   public AgentSessions(Transport t) {
     this.t = t;
+  }
+
+  /** What getRun takes in its query. */
+  public static final class AgentSessionGetRunQuery {
+    /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    public Double wait;
+
+    public AgentSessionGetRunQuery wait(Double v) {
+      this.wait = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (wait != null) q.put("wait", String.valueOf(wait));
+      return q;
+    }
   }
 
   /** What get takes in its query. */
@@ -453,6 +476,16 @@ public final class AgentSessions {
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public Sandbox create(Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/agent-sessions", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  public Run run(Transport.RequestOptions opts) {
+    return Run.of(t.request("POST", "/v2/agent-sessions:run", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  public Run getRun(String id, AgentSessionGetRunQuery query, Transport.RequestOptions opts) {
+    return Run.of(t.request("GET", "/v2/agent-sessions/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */

@@ -19,6 +19,16 @@ module Withruntime
       SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions", idempotency_key: idempotency_key, idempotent: true))
     end
 
+    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    def run(idempotency_key: nil)
+      Run.from(@transport.request("POST", "/v2/agent-sessions:run", idempotency_key: idempotency_key, idempotent: true))
+    end
+
+    # Deprecated: agents are not offered. Returns an ended conversation with no messages.
+    def get_run(id, wait: nil)
+      Run.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))
+    end
+
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
     def get(id, wait: nil, if_state: nil)
       SandboxInfo.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true))
