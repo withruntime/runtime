@@ -137,6 +137,8 @@ type Jobs struct {
 }
 
 // Create Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Create(ctx context.Context, in JobCreate, opts *RequestOptions) (*Job, error) {
 	out := new(JobInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/jobs", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -146,6 +148,8 @@ func (c *Jobs) Create(ctx context.Context, in JobCreate, opts *RequestOptions) (
 }
 
 // Get Returns a job.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Get(ctx context.Context, id string, q JobGetQuery, opts *RequestOptions) (*Job, error) {
 	out := new(JobInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/jobs/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -155,6 +159,8 @@ func (c *Jobs) Get(ctx context.Context, id string, q JobGetQuery, opts *RequestO
 }
 
 // List Lists the project's jobs, newest first.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) List(ctx context.Context, q JobListQuery, opts *RequestOptions) (*Page[JobInfo], error) {
 	out := new(Page[JobInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/jobs", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -172,6 +178,8 @@ func (c *Jobs) ListAll(ctx context.Context, q JobListQuery, opts *RequestOptions
 }
 
 // Delete Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Delete(ctx context.Context, id string, opts *RequestOptions) (*JobInfo, error) {
 	out := new(JobInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/jobs/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -181,6 +189,8 @@ func (c *Jobs) Delete(ctx context.Context, id string, opts *RequestOptions) (*Jo
 }
 
 // Pause Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Pause(ctx context.Context, id string, opts *RequestOptions) (*JobInfo, error) {
 	out := new(JobInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/jobs/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -190,6 +200,8 @@ func (c *Jobs) Pause(ctx context.Context, id string, opts *RequestOptions) (*Job
 }
 
 // Resume Resumes a paused job: its next run is made at its schedule's next time from now.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Resume(ctx context.Context, id string, opts *RequestOptions) (*JobInfo, error) {
 	out := new(JobInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/jobs/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -199,6 +211,8 @@ func (c *Jobs) Resume(ctx context.Context, id string, opts *RequestOptions) (*Jo
 }
 
 // Update Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Update(ctx context.Context, id string, in JobSettings, opts *RequestOptions) (*JobInfo, error) {
 	out := new(JobInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/jobs/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -208,6 +222,8 @@ func (c *Jobs) Update(ctx context.Context, id string, in JobSettings, opts *Requ
 }
 
 // Run Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Run(ctx context.Context, id string, opts *RequestOptions) (*JobInfo, error) {
 	out := new(JobInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/jobs/"+url.PathEscape(id)+":run", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -231,6 +247,8 @@ func newJob(c *Jobs, info *JobInfo) *Job {
 func (s *Job) ID() string { return s.Info.ID }
 
 // Refresh Returns a job.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Refresh(ctx context.Context, q *JobGetQuery, opts *RequestOptions) error {
 	var qb JobGetQuery
 	if q != nil {
@@ -245,11 +263,15 @@ func (s *Job) Refresh(ctx context.Context, q *JobGetQuery, opts *RequestOptions)
 }
 
 // Delete Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Delete(ctx context.Context, opts *RequestOptions) (*JobInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
 // Pause Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Pause(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Pause(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -260,6 +282,8 @@ func (s *Job) Pause(ctx context.Context, opts *RequestOptions) error {
 }
 
 // Resume Resumes a paused job: its next run is made at its schedule's next time from now.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Resume(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Resume(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -270,6 +294,8 @@ func (s *Job) Resume(ctx context.Context, opts *RequestOptions) error {
 }
 
 // Update Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Update(ctx context.Context, in *JobSettings, opts *RequestOptions) error {
 	var b JobSettings
 	if in != nil {
@@ -284,6 +310,8 @@ func (s *Job) Update(ctx context.Context, in *JobSettings, opts *RequestOptions)
 }
 
 // Run Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Run(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Run(ctx, s.Info.ID, opts)
 	if err != nil {

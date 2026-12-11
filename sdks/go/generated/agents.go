@@ -132,6 +132,8 @@ type Agents struct {
 }
 
 // Create Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+//
+// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *Agents) Create(ctx context.Context, opts *RequestOptions) (*Agent, error) {
 	out := new(AgentInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/agents", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -141,6 +143,8 @@ func (c *Agents) Create(ctx context.Context, opts *RequestOptions) (*Agent, erro
 }
 
 // Get Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+//
+// Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
 func (c *Agents) Get(ctx context.Context, id string, q AgentGetQuery, opts *RequestOptions) (*Agent, error) {
 	out := new(AgentInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/agents/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -150,6 +154,8 @@ func (c *Agents) Get(ctx context.Context, id string, q AgentGetQuery, opts *Requ
 }
 
 // List Deprecated: agents are not offered. Returns an empty page.
+//
+// Deprecated: Agents are not offered. Returns an empty page.
 func (c *Agents) List(ctx context.Context, q AgentListQuery, opts *RequestOptions) (*Page[AgentInfo], error) {
 	out := new(Page[AgentInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/agents", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -167,6 +173,8 @@ func (c *Agents) ListAll(ctx context.Context, q AgentListQuery, opts *RequestOpt
 }
 
 // Update Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+//
+// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *Agents) Update(ctx context.Context, id string, opts *RequestOptions) (*AgentInfo, error) {
 	out := new(AgentInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/agents/"+url.PathEscape(id)+":update", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -176,6 +184,8 @@ func (c *Agents) Update(ctx context.Context, id string, opts *RequestOptions) (*
 }
 
 // Delete Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+//
+// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *Agents) Delete(ctx context.Context, id string, opts *RequestOptions) (*AgentInfo, error) {
 	out := new(AgentInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/agents/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -185,6 +195,8 @@ func (c *Agents) Delete(ctx context.Context, id string, opts *RequestOptions) (*
 }
 
 // Start Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+//
+// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *Agents) Start(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/agents/"+url.PathEscape(id)+":start", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -208,6 +220,8 @@ func newAgent(c *Agents, info *AgentInfo) *Agent {
 func (s *Agent) ID() string { return s.Info.ID }
 
 // Refresh Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+//
+// Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
 func (s *Agent) Refresh(ctx context.Context, q *AgentGetQuery, opts *RequestOptions) error {
 	var qb AgentGetQuery
 	if q != nil {
@@ -222,6 +236,8 @@ func (s *Agent) Refresh(ctx context.Context, q *AgentGetQuery, opts *RequestOpti
 }
 
 // Update Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+//
+// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (s *Agent) Update(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Update(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -232,11 +248,15 @@ func (s *Agent) Update(ctx context.Context, opts *RequestOptions) error {
 }
 
 // Delete Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+//
+// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (s *Agent) Delete(ctx context.Context, opts *RequestOptions) (*AgentInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
 // Start Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+//
+// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (s *Agent) Start(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Start(ctx, s.Info.ID, opts)
 }

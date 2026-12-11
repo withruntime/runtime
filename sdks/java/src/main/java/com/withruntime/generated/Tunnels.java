@@ -377,7 +377,12 @@ public final class Tunnels {
     }
   }
 
-  /** Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered. */
+  /**
+   * Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+   *
+   * @deprecated Always answers an empty page, as WireGuard tunnels are no longer offered.
+   */
+  @Deprecated
   public Page<Tunnel> list(TunnelListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/tunnels", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Tunnel::of);
   }

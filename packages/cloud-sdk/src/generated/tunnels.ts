@@ -75,7 +75,10 @@ export class Tunnels {
     this.transport = transport;
   }
 
-  /** Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered. */
+  /**
+   * Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+   * @deprecated Always answers an empty page, as WireGuard tunnels are no longer offered.
+   */
   list(query: TunnelListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Tunnel> {
     return new Paginated<Tunnel>((cursor) => this.transport.request<Page<Tunnel>>("GET", `/v2/tunnels`, { query: { ...query, cursor }, options, idempotent: true }));
   }

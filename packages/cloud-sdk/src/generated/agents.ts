@@ -237,29 +237,44 @@ export class Agent {
     return this.info.deletedAt;
   }
 
-  /** Makes one and returns it, as `new Runtime().agents.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /**
+   * Makes one and returns it, as `new Runtime().agents.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   static async create(options: ClientOptions & RequestOptions = {}): Promise<Agent> {
     return new Agents(new Transport(options)).create(options);
   }
 
-  /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */
+  /**
+   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   */
   async refresh(query: AgentGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   async update(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, options);
     return this;
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   delete(options?: RequestOptions): Promise<AgentInfo> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   start(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.start(this.id, options);
   }
@@ -277,32 +292,50 @@ export class Agents {
     this.transport = transport;
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   async create(options?: RequestOptions): Promise<Agent> {
     return new Agent(this, await this.transport.request<AgentInfo>("POST", `/v2/agents`, { options, idempotent: true }));
   }
 
-  /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */
+  /**
+   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   */
   async get(id: string, query: AgentGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Agent> {
     return new Agent(this, await this.transport.request<AgentInfo>("GET", `/v2/agents/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Deprecated: agents are not offered. Returns an empty page. */
+  /**
+   * Deprecated: agents are not offered. Returns an empty page.
+   * @deprecated Agents are not offered. Returns an empty page.
+   */
   list(query: AgentListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<AgentInfo> {
     return new Paginated<AgentInfo>((cursor) => this.transport.request<Page<AgentInfo>>("GET", `/v2/agents`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   update(id: string, options?: RequestOptions): Promise<AgentInfo> {
     return this.transport.request<AgentInfo>("POST", `/v2/agents/${encodeURIComponent(id)}:update`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   delete(id: string, options?: RequestOptions): Promise<AgentInfo> {
     return this.transport.request<AgentInfo>("DELETE", `/v2/agents/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   start(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agents/${encodeURIComponent(id)}:start`, { options, idempotent: true });
   }

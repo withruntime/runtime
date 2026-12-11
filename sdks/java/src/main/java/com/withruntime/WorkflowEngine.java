@@ -337,6 +337,8 @@ end $$;
 
   /** A run its workflow's error ended; {@link #rerun} takes it on again once its code is fixed. */
   public static final class Failed extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     public final String run;
     public final String name;
 
@@ -349,6 +351,8 @@ end $$;
 
   /** A step's error never tried again. */
   public static class FatalError extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     public FatalError(String message) {
       super(message);
     }
@@ -356,6 +360,8 @@ end $$;
 
   /** A step's error as it was kept, thrown again by each replay without running the step again. */
   public static final class StepError extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     public final String name;
 
     StepError(String name, String message) {
@@ -366,6 +372,8 @@ end $$;
 
   /** This replay stopped: its run's lease went to another claim (that one goes on), or it was set down. */
   static final class Stopped extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     Stopped(String why) {
       super(why, null, false, false);
     }

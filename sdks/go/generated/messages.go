@@ -73,6 +73,8 @@ type Messages struct {
 }
 
 // Read Deprecated: agents are not offered. Returns an ended conversation with no messages.
+//
+// Deprecated: Agents are not offered. Returns an ended conversation with no messages.
 func (c *Messages) Read(ctx context.Context, id string, q MessageReadQuery, opts *RequestOptions) (*SessionMessages, error) {
 	out := new(SessionMessages)
 	if err := c.t.Do(ctx, "GET", "/v2/agent-sessions/"+url.PathEscape(id)+"/messages", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -82,6 +84,8 @@ func (c *Messages) Read(ctx context.Context, id string, q MessageReadQuery, opts
 }
 
 // Send Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+//
+// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *Messages) Send(ctx context.Context, id string, opts *RequestOptions) (*Message, error) {
 	out := new(Message)
 	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/messages", nil, nil, Call{Idempotent: true}, opts, out); err != nil {

@@ -57,6 +57,17 @@ module Withruntime
     end
   end
 
+  # This gem's folder: a deprecated call is warned at the first line outside it.
+  GEM_DIR = File.join(File.expand_path("..", __dir__), "")
+
+  # Warns that a deprecated method was called (category :deprecated, shown
+  # when Warning[:deprecated] is on), at the caller's own line: the first one
+  # outside this gem, so a call through a handle is warned where it was made.
+  def self.deprecated(message)
+    up = caller_locations(1).index { |l| !l.absolute_path.to_s.start_with?(GEM_DIR) } || 0
+    warn(message, uplevel: up + 1, category: :deprecated)
+  end
+
   # What every list returns: a page of its items, and where the next page
   # starts (the next call's cursor) when there is one.
   Page = Struct.new(:items, :next, keyword_init: true)

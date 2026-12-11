@@ -18,6 +18,7 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
+import warnings
 from dataclasses import dataclass, field
 from typing import (Any, AsyncIterator, Awaitable, Callable, Dict, Generic, Iterator, List, Optional, Sequence, Tuple,
                     TypeVar, Union)
@@ -73,6 +74,19 @@ def _billed(me: Any) -> bool:
 def to_bytes(data: Union[bytes, bytearray, str]) -> bytes:
     """Bytes, from text (UTF-8) or bytes."""
     return data.encode() if isinstance(data, str) else bytes(data)
+
+
+# This package's folder: a deprecated call is warned at the first line outside it.
+_PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
+
+
+def deprecated(message: str) -> None:
+    """Warns that a deprecated method was called (``DeprecationWarning``), at the caller's own line: the first one
+    outside this package, so a call through a handle is warned where it was made."""
+    frame, level = sys._getframe(1), 2
+    while frame.f_back is not None and frame.f_code.co_filename.startswith(_PACKAGE):
+        frame, level = frame.f_back, level + 1
+    warnings.warn(message, DeprecationWarning, stacklevel=level)
 
 
 def open_enum(value: Any, known: Tuple[str, ...]) -> Any:

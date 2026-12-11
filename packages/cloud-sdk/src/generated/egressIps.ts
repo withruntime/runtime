@@ -41,7 +41,10 @@ export class EgressIps {
     this.transport = transport;
   }
 
-  /** Deprecated: always answers an empty page, as static egress IPs are no longer offered. */
+  /**
+   * Deprecated: always answers an empty page, as static egress IPs are no longer offered.
+   * @deprecated Always answers an empty page, as static egress IPs are no longer offered.
+   */
   list(query: EgressIpListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<EgressIp> {
     return new Paginated<EgressIp>((cursor) => this.transport.request<Page<EgressIp>>("GET", `/v2/egress-ips`, { query: { ...query, cursor }, options, idempotent: true }));
   }

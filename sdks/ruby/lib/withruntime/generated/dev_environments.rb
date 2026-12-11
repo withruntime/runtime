@@ -14,6 +14,8 @@ module Withruntime
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def get(wait: nil)
       @c.get_run(@id, wait: wait)
     end
@@ -27,76 +29,106 @@ module Withruntime
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def read(path)
       @c.read(@id, path: path)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def write(path, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
       @c.write(@id, path: path, mode: mode, offset: offset, sha256: sha256, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def remove(idempotency_key: nil)
       @c.remove(@id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def stat(path, sha256: nil)
       @c.stat(@id, path: path, sha256: sha256)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def list(path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
       @c.list_files(@id, path: path, depth: depth, limit: limit, hidden: hidden, glob: glob)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def download_folder(path, gzip: nil, user: nil, exclude: nil)
       @c.download_folder(@id, path: path, gzip: gzip, user: user, exclude: exclude)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def upload_folder(path, user: nil, idempotency_key: nil)
       @c.upload_folder(@id, path: path, user: user, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def begin_folder_upload(idempotency_key: nil)
       @c.begin_folder_upload(@id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def write_folder_upload(upload, offset: nil, idempotency_key: nil)
       @c.write_folder_upload(@id, upload, offset: offset, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def commit_folder_upload(upload, idempotency_key: nil)
       @c.commit_folder_upload(@id, upload, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def abort_folder_upload(upload, idempotency_key: nil)
       @c.abort_folder_upload(@id, upload, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def mkdir(idempotency_key: nil)
       @c.mkdir(@id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def rename(idempotency_key: nil)
       @c.rename(@id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def link(idempotency_key: nil)
       @c.link(@id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def revoke_links(idempotency_key: nil)
       @c.revoke_links(@id, idempotency_key: idempotency_key)
     end
@@ -110,26 +142,36 @@ module Withruntime
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def output(process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
       @c.process_output(@id, process, cursor: cursor, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def write(process, idempotency_key: nil)
       @c.write_process(@id, process, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def signal(process, idempotency_key: nil)
       @c.signal_process(@id, process, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def resize(process, idempotency_key: nil)
       @c.resize_process(@id, process, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def list()
       @c.list_processes(@id)
     end
@@ -143,11 +185,15 @@ module Withruntime
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def get()
       @c.get_network(@id)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def set(idempotency_key: nil)
       @c.set_network(@id, idempotency_key: idempotency_key)
     end
@@ -347,71 +393,97 @@ module Withruntime
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def refresh(wait: nil, if_state: nil)
       @info = @c.get(@info.id, wait: wait, if_state: if_state).info
       self
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def pause(idempotency_key: nil)
       @info = @c.pause(@info.id, idempotency_key: idempotency_key)
       self
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def resume(idempotency_key: nil)
       @info = @c.resume(@info.id, idempotency_key: idempotency_key)
       self
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def exec(idempotency_key: nil)
       @c.exec(@info.id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def metrics(range: nil)
       @c.metrics(@info.id, range: range)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def fork(idempotency_key: nil)
       @c.fork(@info.id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def restore(idempotency_key: nil)
       @info = @c.restore(@info.id, idempotency_key: idempotency_key)
       self
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def snapshot(idempotency_key: nil)
       @c.snapshot(@info.id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def update(idempotency_key: nil)
       @info = @c.update(@info.id, idempotency_key: idempotency_key)
       self
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def screenshot(format: nil, quality: nil)
       @c.screenshot(@info.id, format: format, quality: quality)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def act(idempotency_key: nil)
       @c.act(@info.id, idempotency_key: idempotency_key)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def run_code(idempotency_key: nil)
       @c.run_code(@info.id, idempotency_key: idempotency_key)
     end
@@ -426,12 +498,18 @@ module Withruntime
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def create(idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       DevEnvironment.new(self, SandboxInfo.from(@transport.request("POST", "/v2/dev-environments", idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def run(idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       Run.from(@transport.request("POST", "/v2/dev-environments:run", idempotency_key: idempotency_key, idempotent: true))
     end
 
@@ -442,187 +520,298 @@ module Withruntime
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def get_run(id, wait: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       Run.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def get(id, wait: nil, if_state: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       DevEnvironment.new(self, SandboxInfo.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
     # Deprecated: dev environments were removed. Returns an empty page.
+    #
+    # @deprecated Dev environments were removed. Returns an empty page.
     def list(state: nil, name: nil, label: nil, cursor: nil, limit: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns an empty page.")
       Withruntime.page(@transport.request("GET", "/v2/dev-environments", query: { "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SandboxInfo.from(i) }
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def delete(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       SandboxInfo.from(@transport.request("DELETE", "/v2/dev-environments/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def pause(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       SandboxInfo.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def resume(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       SandboxInfo.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def exec(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       Process.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:exec", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def read(id, path:)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       @transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files", query: { "path" => path }, idempotent: true)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def write(id, path:, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileWritten.from(@transport.request("PUT", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       ProcessOutput.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def write_process(id, process, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       ProcessWritten.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def signal_process(id, process, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       Process.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def resize_process(id, process, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       Process.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:resize", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def list_processes(id)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       ProcessList.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/processes", idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def remove(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileRemoved.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files:remove", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def stat(id, path:, sha256: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileInfo.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/stat", query: { "path" => path, "sha256" => sha256 }, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def list_files(id, path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileList.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/list", query: { "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def download_folder(id, path:, gzip: nil, user: nil, exclude: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       @transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, idempotent: true)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def upload_folder(id, path:, user: nil, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FolderUnpacked.from(@transport.request("PUT", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "user" => user }, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def begin_folder_upload(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FolderUpload.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/archive/uploads", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def write_folder_upload(id, upload, offset: nil, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FolderUploadReceived.from(@transport.request("PUT", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}", query: { "offset" => offset }, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def commit_folder_upload(id, upload, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FolderUnpacked.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:commit", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def abort_folder_upload(id, upload, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FolderUploadAborted.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:abort", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def mkdir(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileMade.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files:mkdir", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def rename(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileRenamed.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files:rename", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def link(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileLink.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files:link", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def revoke_links(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileLinksRevoked.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files:revokeLinks", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def get_network(id)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       SandboxNetwork.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/network", idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def metrics(id, range: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       SandboxMetrics.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/metrics", query: { "range" => range }, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def set_network(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       SandboxNetwork.from(@transport.request("PUT", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/network", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def fork(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       Forked.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:fork", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def restore(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       SandboxInfo.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:restore", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def snapshot(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       Stored.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:snapshot", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def update(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       SandboxInfo.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:update", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def screenshot(id, format: nil, quality: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       @transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/screenshot", query: { "format" => format, "quality" => quality }, idempotent: true)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def act(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       Acted.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:act", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def run_code(id, idempotency_key: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       CodeRun.from(@transport.request("POST", "/v2/dev-environments/#{URI.encode_www_form_component(id)}:runCode", idempotency_key: idempotency_key, idempotent: true))
     end
   end

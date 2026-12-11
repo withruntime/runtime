@@ -181,12 +181,18 @@ export class AgentSessions {
     this.transport = transport;
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   create(options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   run(options?: RequestOptions): Promise<Run> {
     return this.transport.request<Run>("POST", `/v2/agent-sessions:run`, { options, idempotent: true });
   }
@@ -200,187 +206,298 @@ export class AgentSessions {
     );
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
   getRun(id: string, query: AgentSessionGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
     return this.transport.request<Run>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/run`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */
+  /**
+   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   */
   get(id: string, query: AgentSessionGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns an empty page. */
+  /**
+   * Deprecated: agents are not offered. Returns an empty page.
+   * @deprecated Agents are not offered. Returns an empty page.
+   */
   list(query: AgentSessionListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<SandboxInfo> {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/agent-sessions`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/agent-sessions/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   exec(id: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:exec`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */
+  /**
+   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   */
   read(id: string, query: AgentSessionReadQuery & RequestOptions, options?: RequestOptions): Promise<void> {
     return this.transport.request<void>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/files`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   write(id: string, query: AgentSessionWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
     return this.transport.request<FileWritten>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/files`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
   processOutput(id: string, process: string, query: AgentSessionProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.transport.request<ProcessOutput>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   writeProcess(id: string, process: string, options?: RequestOptions): Promise<ProcessWritten> {
     return this.transport.request<ProcessWritten>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   signalProcess(id: string, process: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   resizeProcess(id: string, process: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:resize`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
   listProcesses(id: string, options?: RequestOptions): Promise<ProcessList> {
     return this.transport.request<ProcessList>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/processes`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   remove(id: string, options?: RequestOptions): Promise<FileRemoved> {
     return this.transport.request<FileRemoved>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:remove`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
   stat(id: string, query: AgentSessionStatQuery & RequestOptions, options?: RequestOptions): Promise<FileInfo> {
     return this.transport.request<FileInfo>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/files/stat`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
   listFiles(id: string, query: AgentSessionListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.transport.request<FileList>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */
+  /**
+   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   */
   downloadFolder(id: string, query: AgentSessionDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<void> {
     return this.transport.request<void>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   uploadFolder(id: string, query: AgentSessionUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   beginFolderUpload(id: string, options?: RequestOptions): Promise<FolderUpload> {
     return this.transport.request<FolderUpload>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   writeFolderUpload(id: string, upload: string, query: AgentSessionWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
     return this.transport.request<FolderUploadReceived>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   abortFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
     return this.transport.request<FolderUploadAborted>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:abort`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   mkdir(id: string, options?: RequestOptions): Promise<FileMade> {
     return this.transport.request<FileMade>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:mkdir`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   rename(id: string, options?: RequestOptions): Promise<FileRenamed> {
     return this.transport.request<FileRenamed>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:rename`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   link(id: string, options?: RequestOptions): Promise<FileLink> {
     return this.transport.request<FileLink>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:link`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.transport.request<FileLinksRevoked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
   getNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.transport.request<SandboxNetwork>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
   metrics(id: string, query: AgentSessionMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.transport.request<SandboxMetrics>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/metrics`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   setNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.transport.request<SandboxNetwork>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   fork(id: string, options?: RequestOptions): Promise<Forked> {
     return this.transport.request<Forked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:fork`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   restore(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:restore`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   snapshot(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   update(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:update`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */
+  /**
+   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   */
   screenshot(id: string, query: AgentSessionScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     return this.transport.request<void>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   act(id: string, options?: RequestOptions): Promise<Acted> {
     return this.transport.request<Acted>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:act`, { options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   runCode(id: string, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:runCode`, { options, idempotent: true });
   }

@@ -159,12 +159,16 @@ module Withruntime
     end
 
     # Returns a run.
+    #
+    # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def refresh(wait: nil, if_state: nil)
       @info = @c.get(@info.id, wait: wait, if_state: if_state).info
       self
     end
 
     # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+    #
+    # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def output(cursor: nil, max_bytes: nil)
       @c.output(@info.id, cursor: cursor, max_bytes: max_bytes)
     end
@@ -179,17 +183,26 @@ module Withruntime
     end
 
     # Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
+    #
+    # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def list(job:, order: nil, cursor: nil, limit: nil)
+      Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
       Withruntime.page(@transport.request("GET", "/v2/job-runs", query: { "job" => job, "order" => order, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| JobRunInfo.from(i) }
     end
 
     # Returns a run.
+    #
+    # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def get(id, wait: nil, if_state: nil)
+      Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
       JobRun.new(self, JobRunInfo.from(@transport.request("GET", "/v2/job-runs/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
     # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+    #
+    # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def output(id, cursor: nil, max_bytes: nil)
+      Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
       JobRunOutput.from(@transport.request("GET", "/v2/job-runs/#{URI.encode_www_form_component(id)}/output", query: { "cursor" => cursor, "maxBytes" => max_bytes }, idempotent: true))
     end
   end

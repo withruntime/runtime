@@ -142,13 +142,19 @@ export class JobRun {
     return this.info.outputBytes;
   }
 
-  /** Returns a run. */
+  /**
+   * Returns a run.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async refresh(query: JobRunGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  /**
+   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   output(query: JobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
     return this.#c.output(this.id, query, options);
   }
@@ -161,17 +167,26 @@ export class JobRuns {
     this.transport = transport;
   }
 
-  /** Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept. */
+  /**
+   * Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   list(query: JobRunListQuery & RequestOptions, options?: RequestOptions): Paginated<JobRunInfo> {
     return new Paginated<JobRunInfo>((cursor) => this.transport.request<Page<JobRunInfo>>("GET", `/v2/job-runs`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Returns a run. */
+  /**
+   * Returns a run.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async get(id: string, query: JobRunGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRun> {
     return new JobRun(this, await this.transport.request<JobRunInfo>("GET", `/v2/job-runs/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  /**
+   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   output(id: string, query: JobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
     return this.transport.request<JobRunOutput>("GET", `/v2/job-runs/${encodeURIComponent(id)}/output`, { query: { ...query }, options, idempotent: true });
   }

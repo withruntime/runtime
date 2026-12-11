@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes)
 
 
 @dataclass
@@ -192,7 +192,11 @@ class Tunnels:
         self._transport = transport
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Tunnel]:
-        """Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered."""
+        """Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+
+        Deprecated: Always answers an empty page, as WireGuard tunnels are no longer offered.
+        """
+        deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
         return page(self._transport.request("GET", f"/v2/tunnels", query={"cursor": cursor, "limit": limit}, idempotent=True), Tunnel.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
 
@@ -203,7 +207,11 @@ class AsyncTunnels:
         self._transport = transport
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Tunnel]:
-        """Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered."""
+        """Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+
+        Deprecated: Always answers an empty page, as WireGuard tunnels are no longer offered.
+        """
+        deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
         return async_page(await self._transport.request("GET", f"/v2/tunnels", query={"cursor": cursor, "limit": limit}, idempotent=True), Tunnel.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
 

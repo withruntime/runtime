@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes)
 from .sandboxes import Door
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
@@ -72,11 +72,19 @@ class AgentSessions:
         self._transport = transport
 
     def create(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions", idempotency_key=idempotency_key, idempotent=True))
 
     def run(self, *, idempotency_key: Optional[str] = None) -> Run:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Run.from_dict(self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=idempotency_key, idempotent=True))
 
     def run_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[RunEvent, Run]:
@@ -85,151 +93,299 @@ class AgentSessions:
                 Run.from_dict, idempotency_key)
 
     def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return Run.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
+        """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+
+        Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+        """
+        deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return SandboxInfo.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True))
 
     def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SandboxInfo]:
-        """Deprecated: agents are not offered. Returns an empty page."""
+        """Deprecated: agents are not offered. Returns an empty page.
+
+        Deprecated: Agents are not offered. Returns an empty page.
+        """
+        deprecated("Agents are not offered. Returns an empty page.")
         return page(self._transport.request("GET", f"/v2/agent-sessions", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/agent-sessions/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True))
 
     def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True))
 
     def exec(self, id: str, *, idempotency_key: Optional[str] = None) -> Process:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:exec", idempotency_key=idempotency_key, idempotent=True))
 
     def read(self, id: str, *, path: str) -> None:
-        """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
+        """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+
+        Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+        """
+        deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files", query={"path": path}, idempotent=True)
 
     def write(self, id: str, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, idempotency_key=idempotency_key, idempotent=True))
 
     def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> ProcessWritten:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return ProcessWritten.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", idempotency_key=idempotency_key, idempotent=True))
 
     def signal_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> Process:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", idempotency_key=idempotency_key, idempotent=True))
 
     def resize_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> Process:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:resize", idempotency_key=idempotency_key, idempotent=True))
 
     def list_processes(self, id: str) -> ProcessList:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return ProcessList.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/processes", idempotent=True))
 
     def remove(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRemoved:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileRemoved.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:remove", idempotency_key=idempotency_key, idempotent=True))
 
     def stat(self, id: str, *, path: str, sha256: Optional[bool] = None) -> FileInfo:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return FileInfo.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/stat", query={"path": path, "sha256": sha256}, idempotent=True))
 
     def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return FileList.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
     def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
-        """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
+        """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+
+        Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+        """
+        deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, idempotent=True)
 
     def upload_folder(self, id: str, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, idempotency_key=idempotency_key, idempotent=True))
 
     def begin_folder_upload(self, id: str, *, idempotency_key: Optional[str] = None) -> FolderUpload:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUpload.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads", idempotency_key=idempotency_key, idempotent=True))
 
     def write_folder_upload(self, id: str, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUploadReceived.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, idempotency_key=idempotency_key, idempotent=True))
 
     def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUnpacked:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUnpacked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:commit", idempotency_key=idempotency_key, idempotent=True))
 
     def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUploadAborted:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUploadAborted.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:abort", idempotency_key=idempotency_key, idempotent=True))
 
     def mkdir(self, id: str, *, idempotency_key: Optional[str] = None) -> FileMade:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileMade.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:mkdir", idempotency_key=idempotency_key, idempotent=True))
 
     def rename(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRenamed:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileRenamed.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:rename", idempotency_key=idempotency_key, idempotent=True))
 
     def link(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLink:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileLink.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:link", idempotency_key=idempotency_key, idempotent=True))
 
     def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileLinksRevoked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:revokeLinks", idempotency_key=idempotency_key, idempotent=True))
 
     def get_network(self, id: str) -> SandboxNetwork:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/network", idempotent=True))
 
     def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
     def set_network(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxNetwork:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/network", idempotency_key=idempotency_key, idempotent=True))
 
     def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> Forked:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Forked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True))
 
     def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True))
 
     def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Stored.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True))
 
     def update(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True))
 
     def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> None:
-        """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
+        """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+
+        Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+        """
+        deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, idempotent=True)
 
     def act(self, id: str, *, idempotency_key: Optional[str] = None) -> Acted:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Acted.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:act", idempotency_key=idempotency_key, idempotent=True))
 
     def run_code(self, id: str, *, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:runCode", idempotency_key=idempotency_key, idempotent=True))
 
 
@@ -240,11 +396,19 @@ class AsyncAgentSessions:
         self._transport = transport
 
     async def create(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions", idempotency_key=idempotency_key, idempotent=True))
 
     async def run(self, *, idempotency_key: Optional[str] = None) -> Run:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Run.from_dict(await self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=idempotency_key, idempotent=True))
 
     def run_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[RunEvent, Run]:
@@ -253,151 +417,299 @@ class AsyncAgentSessions:
                 Run.from_dict, idempotency_key)
 
     async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return Run.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
+        """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+
+        Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+        """
+        deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True))
 
     async def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[SandboxInfo]:
-        """Deprecated: agents are not offered. Returns an empty page."""
+        """Deprecated: agents are not offered. Returns an empty page.
+
+        Deprecated: Agents are not offered. Returns an empty page.
+        """
+        deprecated("Agents are not offered. Returns an empty page.")
         return async_page(await self._transport.request("GET", f"/v2/agent-sessions", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/agent-sessions/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True))
 
     async def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True))
 
     async def exec(self, id: str, *, idempotency_key: Optional[str] = None) -> Process:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:exec", idempotency_key=idempotency_key, idempotent=True))
 
     async def read(self, id: str, *, path: str) -> None:
-        """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
+        """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+
+        Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+        """
+        deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files", query={"path": path}, idempotent=True)
 
     async def write(self, id: str, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, idempotency_key=idempotency_key, idempotent=True))
 
     async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     async def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> ProcessWritten:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", idempotency_key=idempotency_key, idempotent=True))
 
     async def signal_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> Process:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", idempotency_key=idempotency_key, idempotent=True))
 
     async def resize_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> Process:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:resize", idempotency_key=idempotency_key, idempotent=True))
 
     async def list_processes(self, id: str) -> ProcessList:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return ProcessList.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/processes", idempotent=True))
 
     async def remove(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRemoved:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileRemoved.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:remove", idempotency_key=idempotency_key, idempotent=True))
 
     async def stat(self, id: str, *, path: str, sha256: Optional[bool] = None) -> FileInfo:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return FileInfo.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/stat", query={"path": path, "sha256": sha256}, idempotent=True))
 
     async def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return FileList.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
     async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
-        """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
+        """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+
+        Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+        """
+        deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, idempotent=True)
 
     async def upload_folder(self, id: str, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, idempotency_key=idempotency_key, idempotent=True))
 
     async def begin_folder_upload(self, id: str, *, idempotency_key: Optional[str] = None) -> FolderUpload:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUpload.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads", idempotency_key=idempotency_key, idempotent=True))
 
     async def write_folder_upload(self, id: str, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUploadReceived.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, idempotency_key=idempotency_key, idempotent=True))
 
     async def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUnpacked:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUnpacked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:commit", idempotency_key=idempotency_key, idempotent=True))
 
     async def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUploadAborted:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FolderUploadAborted.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:abort", idempotency_key=idempotency_key, idempotent=True))
 
     async def mkdir(self, id: str, *, idempotency_key: Optional[str] = None) -> FileMade:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileMade.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:mkdir", idempotency_key=idempotency_key, idempotent=True))
 
     async def rename(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRenamed:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileRenamed.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:rename", idempotency_key=idempotency_key, idempotent=True))
 
     async def link(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLink:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileLink.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:link", idempotency_key=idempotency_key, idempotent=True))
 
     async def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return FileLinksRevoked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:revokeLinks", idempotency_key=idempotency_key, idempotent=True))
 
     async def get_network(self, id: str) -> SandboxNetwork:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/network", idempotent=True))
 
     async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
+        """Deprecated: agents are not offered. Returns an ended conversation with no messages.
+
+        Deprecated: Agents are not offered. Returns an ended conversation with no messages.
+        """
+        deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
     async def set_network(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxNetwork:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/network", idempotency_key=idempotency_key, idempotent=True))
 
     async def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> Forked:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Forked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True))
 
     async def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True))
 
     async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Stored.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True))
 
     async def update(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True))
 
     async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> None:
-        """Deprecated: agents are not offered. Returns 404: there is no such agent or session."""
+        """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+
+        Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+        """
+        deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, idempotent=True)
 
     async def act(self, id: str, *, idempotency_key: Optional[str] = None) -> Acted:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return Acted.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:act", idempotency_key=idempotency_key, idempotent=True))
 
     async def run_code(self, id: str, *, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+
+        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """
+        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:runCode", idempotency_key=idempotency_key, idempotent=True))
 
 

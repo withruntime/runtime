@@ -208,12 +208,22 @@ public final class Messages {
     }
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   *
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
+  @Deprecated
   public SessionMessages read(String id, MessageReadQuery query, Transport.RequestOptions opts) {
     return SessionMessages.of(t.request("GET", "/v2/agent-sessions/" + Transport.path(id) + "/messages", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   *
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
+  @Deprecated
   public Message send(String id, Transport.RequestOptions opts) {
     return Message.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + "/messages", null, null, new Transport.Call(true, null), opts));
   }

@@ -121,6 +121,8 @@ type JobRuns struct {
 }
 
 // List Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *JobRuns) List(ctx context.Context, q JobRunListQuery, opts *RequestOptions) (*Page[JobRunInfo], error) {
 	out := new(Page[JobRunInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/job-runs", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -138,6 +140,8 @@ func (c *JobRuns) ListAll(ctx context.Context, q JobRunListQuery, opts *RequestO
 }
 
 // Get Returns a run.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *JobRuns) Get(ctx context.Context, id string, q JobRunGetQuery, opts *RequestOptions) (*JobRun, error) {
 	out := new(JobRunInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/job-runs/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -147,6 +151,8 @@ func (c *JobRuns) Get(ctx context.Context, id string, q JobRunGetQuery, opts *Re
 }
 
 // Output Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *JobRuns) Output(ctx context.Context, id string, q JobRunOutputQuery, opts *RequestOptions) (*JobRunOutput, error) {
 	out := new(JobRunOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/job-runs/"+url.PathEscape(id)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -170,6 +176,8 @@ func newJobRun(c *JobRuns, info *JobRunInfo) *JobRun {
 func (s *JobRun) ID() string { return s.Info.ID }
 
 // Refresh Returns a run.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *JobRun) Refresh(ctx context.Context, q *JobRunGetQuery, opts *RequestOptions) error {
 	var qb JobRunGetQuery
 	if q != nil {
@@ -184,6 +192,8 @@ func (s *JobRun) Refresh(ctx context.Context, q *JobRunGetQuery, opts *RequestOp
 }
 
 // Output Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+//
+// Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *JobRun) Output(ctx context.Context, q *JobRunOutputQuery, opts *RequestOptions) (*JobRunOutput, error) {
 	var qb JobRunOutputQuery
 	if q != nil {

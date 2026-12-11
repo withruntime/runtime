@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 

@@ -83,12 +83,18 @@ module Withruntime
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
+    #
+    # @deprecated Agents are not offered. Returns an ended conversation with no messages.
     def read(id, cursor: nil, wait_seconds: nil, limit: nil)
+      Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
       SessionMessages.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/messages", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "limit" => limit }, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    #
+    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def send(id, idempotency_key: nil)
+      Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
       Message.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/messages", idempotency_key: idempotency_key, idempotent: true))
     end
   end

@@ -183,7 +183,10 @@ export class DevEnvironmentRun {
     this.#id = id;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   get(query: DevEnvironmentGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
     return this.#c.getRun(this.#id, query, options);
   }
@@ -198,77 +201,122 @@ export class DevEnvironmentFiles {
     this.#id = id;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   read(path: string, query: Omit<DevEnvironmentReadQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     return this.#c.read(this.#id, { ...query, path: path } as DevEnvironmentReadQuery, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   write(path: string, query: Omit<DevEnvironmentWriteQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileWritten> {
     return this.#c.write(this.#id, { ...query, path: path } as DevEnvironmentWriteQuery, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   remove(options?: RequestOptions): Promise<FileRemoved> {
     return this.#c.remove(this.#id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   stat(path: string, query: Omit<DevEnvironmentStatQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileInfo> {
     return this.#c.stat(this.#id, { ...query, path: path } as DevEnvironmentStatQuery, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   list(query: DevEnvironmentListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.#c.listFiles(this.#id, query, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   downloadFolder(path: string, query: Omit<DevEnvironmentDownloadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     return this.#c.downloadFolder(this.#id, { ...query, path: path } as DevEnvironmentDownloadFolderQuery, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   uploadFolder(path: string, query: Omit<DevEnvironmentUploadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.#c.uploadFolder(this.#id, { ...query, path: path } as DevEnvironmentUploadFolderQuery, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   beginFolderUpload(options?: RequestOptions): Promise<FolderUpload> {
     return this.#c.beginFolderUpload(this.#id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   writeFolderUpload(upload: string, query: DevEnvironmentWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
     return this.#c.writeFolderUpload(this.#id, upload, query, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   commitFolderUpload(upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.#c.commitFolderUpload(this.#id, upload, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   abortFolderUpload(upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
     return this.#c.abortFolderUpload(this.#id, upload, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   mkdir(options?: RequestOptions): Promise<FileMade> {
     return this.#c.mkdir(this.#id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   rename(options?: RequestOptions): Promise<FileRenamed> {
     return this.#c.rename(this.#id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   link(options?: RequestOptions): Promise<FileLink> {
     return this.#c.link(this.#id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   revokeLinks(options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.#c.revokeLinks(this.#id, options);
   }
@@ -283,27 +331,42 @@ export class DevEnvironmentProcesses {
     this.#id = id;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   output(process: string, query: DevEnvironmentProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.#c.processOutput(this.#id, process, query, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   write(process: string, options?: RequestOptions): Promise<ProcessWritten> {
     return this.#c.writeProcess(this.#id, process, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   signal(process: string, options?: RequestOptions): Promise<Process> {
     return this.#c.signalProcess(this.#id, process, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   resize(process: string, options?: RequestOptions): Promise<Process> {
     return this.#c.resizeProcess(this.#id, process, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   list(options?: RequestOptions): Promise<ProcessList> {
     return this.#c.listProcesses(this.#id, options);
   }
@@ -318,12 +381,18 @@ export class DevEnvironmentNetwork {
     this.#id = id;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   get(options?: RequestOptions): Promise<SandboxNetwork> {
     return this.#c.getNetwork(this.#id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   set(options?: RequestOptions): Promise<SandboxNetwork> {
     return this.#c.setNetwork(this.#id, options);
   }
@@ -523,12 +592,18 @@ export class DevEnvironment {
     return this.info.v1Limit;
   }
 
-  /** Makes one and returns it, as `new Runtime().devEnvironments.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /**
+   * Makes one and returns it, as `new Runtime().devEnvironments.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   static async create(options: ClientOptions & RequestOptions = {}): Promise<DevEnvironment> {
     return new DevEnvironments(new Transport(options)).create(options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().devEnvironments.run()` does, with a client of its own. */
+  /**
+   * Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().devEnvironments.run()` does, with a client of its own.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   static async run(options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new DevEnvironments(new Transport(options)).run(options);
   }
@@ -538,72 +613,111 @@ export class DevEnvironment {
     return new DevEnvironments(new Transport(options)).runStream(options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   async refresh(query: DevEnvironmentGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   async pause(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.pause(this.id, options);
     return this;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   async resume(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.resume(this.id, options);
     return this;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   exec(options?: RequestOptions): Promise<Process> {
     return this.#c.exec(this.id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   metrics(query: DevEnvironmentMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.#c.metrics(this.id, query, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   fork(options?: RequestOptions): Promise<Forked> {
     return this.#c.fork(this.id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   async restore(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.restore(this.id, options);
     return this;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   snapshot(options?: RequestOptions): Promise<Stored> {
     return this.#c.snapshot(this.id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   async update(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, options);
     return this;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   screenshot(query: DevEnvironmentScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     return this.#c.screenshot(this.id, query, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   act(options?: RequestOptions): Promise<Acted> {
     return this.#c.act(this.id, options);
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   runCode(options?: RequestOptions): Promise<CodeRun> {
     return this.#c.runCode(this.id, options);
   }
@@ -621,12 +735,18 @@ export class DevEnvironments {
     this.transport = transport;
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   async create(options?: RequestOptions): Promise<DevEnvironment> {
     return new DevEnvironment(this, await this.transport.request<SandboxInfo>("POST", `/v2/dev-environments`, { options, idempotent: true }));
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   run(options?: RequestOptions): Promise<Run> {
     return this.transport.request<Run>("POST", `/v2/dev-environments:run`, { options, idempotent: true });
   }
@@ -640,187 +760,298 @@ export class DevEnvironments {
     );
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   getRun(id: string, query: DevEnvironmentGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
     return this.transport.request<Run>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/run`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   async get(id: string, query: DevEnvironmentGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<DevEnvironment> {
     return new DevEnvironment(this, await this.transport.request<SandboxInfo>("GET", `/v2/dev-environments/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Deprecated: dev environments were removed. Returns an empty page. */
+  /**
+   * Deprecated: dev environments were removed. Returns an empty page.
+   * @deprecated Dev environments were removed. Returns an empty page.
+   */
   list(query: DevEnvironmentListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<SandboxInfo> {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/dev-environments`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/dev-environments/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   exec(id: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:exec`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   read(id: string, query: DevEnvironmentReadQuery & RequestOptions, options?: RequestOptions): Promise<void> {
     return this.transport.request<void>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/files`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   write(id: string, query: DevEnvironmentWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
     return this.transport.request<FileWritten>("PUT", `/v2/dev-environments/${encodeURIComponent(id)}/files`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   processOutput(id: string, process: string, query: DevEnvironmentProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.transport.request<ProcessOutput>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   writeProcess(id: string, process: string, options?: RequestOptions): Promise<ProcessWritten> {
     return this.transport.request<ProcessWritten>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   signalProcess(id: string, process: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   resizeProcess(id: string, process: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:resize`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   listProcesses(id: string, options?: RequestOptions): Promise<ProcessList> {
     return this.transport.request<ProcessList>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/processes`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   remove(id: string, options?: RequestOptions): Promise<FileRemoved> {
     return this.transport.request<FileRemoved>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:remove`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   stat(id: string, query: DevEnvironmentStatQuery & RequestOptions, options?: RequestOptions): Promise<FileInfo> {
     return this.transport.request<FileInfo>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/files/stat`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   listFiles(id: string, query: DevEnvironmentListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.transport.request<FileList>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   downloadFolder(id: string, query: DevEnvironmentDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<void> {
     return this.transport.request<void>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   uploadFolder(id: string, query: DevEnvironmentUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("PUT", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   beginFolderUpload(id: string, options?: RequestOptions): Promise<FolderUpload> {
     return this.transport.request<FolderUpload>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive/uploads`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   writeFolderUpload(id: string, upload: string, query: DevEnvironmentWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
     return this.transport.request<FolderUploadReceived>("PUT", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   abortFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
     return this.transport.request<FolderUploadAborted>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:abort`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   mkdir(id: string, options?: RequestOptions): Promise<FileMade> {
     return this.transport.request<FileMade>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:mkdir`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   rename(id: string, options?: RequestOptions): Promise<FileRenamed> {
     return this.transport.request<FileRenamed>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:rename`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   link(id: string, options?: RequestOptions): Promise<FileLink> {
     return this.transport.request<FileLink>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:link`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.transport.request<FileLinksRevoked>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   getNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.transport.request<SandboxNetwork>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   metrics(id: string, query: DevEnvironmentMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.transport.request<SandboxMetrics>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/metrics`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   setNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.transport.request<SandboxNetwork>("PUT", `/v2/dev-environments/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   fork(id: string, options?: RequestOptions): Promise<Forked> {
     return this.transport.request<Forked>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:fork`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   restore(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:restore`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   snapshot(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   update(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:update`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   screenshot(id: string, query: DevEnvironmentScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     return this.transport.request<void>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   act(id: string, options?: RequestOptions): Promise<Acted> {
     return this.transport.request<Acted>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:act`, { options, idempotent: true });
   }
 
-  /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
   runCode(id: string, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:runCode`, { options, idempotent: true });
   }

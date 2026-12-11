@@ -55,12 +55,18 @@ export class Messages {
     this.transport = transport;
   }
 
-  /** Deprecated: agents are not offered. Returns an ended conversation with no messages. */
+  /**
+   * Deprecated: agents are not offered. Returns an ended conversation with no messages.
+   * @deprecated Agents are not offered. Returns an ended conversation with no messages.
+   */
   read(id: string, query: MessageReadQuery & RequestOptions = {}, options?: RequestOptions): Promise<SessionMessages> {
     return this.transport.request<SessionMessages>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/messages`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
   send(id: string, options?: RequestOptions): Promise<Message> {
     return this.transport.request<Message>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/messages`, { options, idempotent: true });
   }

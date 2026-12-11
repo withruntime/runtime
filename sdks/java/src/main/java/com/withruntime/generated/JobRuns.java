@@ -300,17 +300,32 @@ public final class JobRuns {
     }
   }
 
-  /** Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept. */
+  /**
+   * Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Page<JobRun> list(JobRunListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/job-runs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), JobRun::of);
   }
 
-  /** Returns a run. */
+  /**
+   * Returns a run.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public JobRun get(String id, JobRunGetQuery query, Transport.RequestOptions opts) {
     return JobRun.of(t.request("GET", "/v2/job-runs/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  /**
+   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public JobRunOutput output(String id, JobRunOutputQuery query, Transport.RequestOptions opts) {
     return JobRunOutput.of(t.request("GET", "/v2/job-runs/" + Transport.path(id) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }

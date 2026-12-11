@@ -94,6 +94,8 @@ type Tunnels struct {
 }
 
 // List Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+//
+// Deprecated: Always answers an empty page, as WireGuard tunnels are no longer offered.
 func (c *Tunnels) List(ctx context.Context, q TunnelListQuery, opts *RequestOptions) (*Page[Tunnel], error) {
 	out := new(Page[Tunnel])
 	if err := c.t.Do(ctx, "GET", "/v2/tunnels", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

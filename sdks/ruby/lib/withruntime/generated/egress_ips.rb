@@ -74,7 +74,10 @@ module Withruntime
     end
 
     # Deprecated: always answers an empty page, as static egress IPs are no longer offered.
+    #
+    # @deprecated Always answers an empty page, as static egress IPs are no longer offered.
     def list(cursor: nil, limit: nil)
+      Withruntime.deprecated("Always answers an empty page, as static egress IPs are no longer offered.")
       Withruntime.page(@transport.request("GET", "/v2/egress-ips", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| EgressIp.from(i) }
     end
   end

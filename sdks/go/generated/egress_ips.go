@@ -60,6 +60,8 @@ type EgressIps struct {
 }
 
 // List Deprecated: always answers an empty page, as static egress IPs are no longer offered.
+//
+// Deprecated: Always answers an empty page, as static egress IPs are no longer offered.
 func (c *EgressIps) List(ctx context.Context, q EgressIpListQuery, opts *RequestOptions) (*Page[EgressIp], error) {
 	out := new(Page[EgressIp])
 	if err := c.t.Do(ctx, "GET", "/v2/egress-ips", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

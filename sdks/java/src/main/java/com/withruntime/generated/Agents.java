@@ -576,32 +576,62 @@ public final class Agents {
     }
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   *
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
+  @Deprecated
   public Agent create(Transport.RequestOptions opts) {
     return Agent.of(t.request("POST", "/v2/agents", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Deprecated: agents are not offered. Returns 404: there is no such agent or session. */
+  /**
+   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   *
+   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   */
+  @Deprecated
   public Agent get(String id, AgentGetQuery query, Transport.RequestOptions opts) {
     return Agent.of(t.request("GET", "/v2/agents/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Deprecated: agents are not offered. Returns an empty page. */
+  /**
+   * Deprecated: agents are not offered. Returns an empty page.
+   *
+   * @deprecated Agents are not offered. Returns an empty page.
+   */
+  @Deprecated
   public Page<Agent> list(AgentListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/agents", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Agent::of);
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   *
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
+  @Deprecated
   public Agent update(String id, Transport.RequestOptions opts) {
     return Agent.of(t.request("POST", "/v2/agents/" + Transport.path(id) + ":update", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   *
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
+  @Deprecated
   public Agent delete(String id, Transport.RequestOptions opts) {
     return Agent.of(t.request("DELETE", "/v2/agents/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  /**
+   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   *
+   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   */
+  @Deprecated
   public Sandbox start(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/agents/" + Transport.path(id) + ":start", null, null, new Transport.Call(true, null), opts));
   }

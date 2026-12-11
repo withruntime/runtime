@@ -650,42 +650,82 @@ public final class Jobs {
     }
   }
 
-  /** Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job. */
+  /**
+   * Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Job create(JobCreate input, Transport.RequestOptions opts) {
     return Job.of(t.request("POST", "/v2/jobs", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns a job. */
+  /**
+   * Returns a job.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Job get(String id, JobGetQuery query, Transport.RequestOptions opts) {
     return Job.of(t.request("GET", "/v2/jobs/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Lists the project's jobs, newest first. */
+  /**
+   * Lists the project's jobs, newest first.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Page<Job> list(JobListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/jobs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Job::of);
   }
 
-  /** Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days. */
+  /**
+   * Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Job delete(String id, Transport.RequestOptions opts) {
     return Job.of(t.request("DELETE", "/v2/jobs/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end. */
+  /**
+   * Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Job pause(String id, Transport.RequestOptions opts) {
     return Job.of(t.request("POST", "/v2/jobs/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Resumes a paused job: its next run is made at its schedule's next time from now. */
+  /**
+   * Resumes a paused job: its next run is made at its schedule's next time from now.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Job resume(String id, Transport.RequestOptions opts) {
     return Job.of(t.request("POST", "/v2/jobs/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now. */
+  /**
+   * Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Job update(String id, JobSettings input, Transport.RequestOptions opts) {
     return Job.of(t.request("POST", "/v2/jobs/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more. */
+  /**
+   * Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+   *
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+   */
+  @Deprecated
   public Job run(String id, Transport.RequestOptions opts) {
     return Job.of(t.request("POST", "/v2/jobs/" + Transport.path(id) + ":run", null, null, new Transport.Call(true, null), opts));
   }

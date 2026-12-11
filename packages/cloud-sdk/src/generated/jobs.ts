@@ -211,41 +211,62 @@ export class Job {
     return this.info.deletedAt;
   }
 
-  /** Makes one and returns it, as `new Runtime().jobs.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /**
+   * Makes one and returns it, as `new Runtime().jobs.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   static async create(input: JobCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Job> {
     return new Jobs(new Transport(options)).create(input, options);
   }
 
-  /** Returns a job. */
+  /**
+   * Returns a job.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async refresh(query: JobGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days. */
+  /**
+   * Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   delete(options?: RequestOptions): Promise<JobInfo> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end. */
+  /**
+   * Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async pause(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.pause(this.id, options);
     return this;
   }
 
-  /** Resumes a paused job: its next run is made at its schedule's next time from now. */
+  /**
+   * Resumes a paused job: its next run is made at its schedule's next time from now.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async resume(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.resume(this.id, options);
     return this;
   }
 
-  /** Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now. */
+  /**
+   * Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async update(input: JobSettings = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
   }
 
-  /** Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more. */
+  /**
+   * Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async run(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.run(this.id, options);
     return this;
@@ -264,42 +285,66 @@ export class Jobs {
     this.transport = transport;
   }
 
-  /** Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job. */
+  /**
+   * Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async create(input: JobCreate = {}, options?: RequestOptions): Promise<Job> {
     return new Job(this, await this.transport.request<JobInfo>("POST", `/v2/jobs`, { body: input, options, idempotent: true }));
   }
 
-  /** Returns a job. */
+  /**
+   * Returns a job.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   async get(id: string, query: JobGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Job> {
     return new Job(this, await this.transport.request<JobInfo>("GET", `/v2/jobs/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Lists the project's jobs, newest first. */
+  /**
+   * Lists the project's jobs, newest first.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   list(query: JobListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<JobInfo> {
     return new Paginated<JobInfo>((cursor) => this.transport.request<Page<JobInfo>>("GET", `/v2/jobs`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days. */
+  /**
+   * Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   delete(id: string, options?: RequestOptions): Promise<JobInfo> {
     return this.transport.request<JobInfo>("DELETE", `/v2/jobs/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end. */
+  /**
+   * Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   pause(id: string, options?: RequestOptions): Promise<JobInfo> {
     return this.transport.request<JobInfo>("POST", `/v2/jobs/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
-  /** Resumes a paused job: its next run is made at its schedule's next time from now. */
+  /**
+   * Resumes a paused job: its next run is made at its schedule's next time from now.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   resume(id: string, options?: RequestOptions): Promise<JobInfo> {
     return this.transport.request<JobInfo>("POST", `/v2/jobs/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
-  /** Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now. */
+  /**
+   * Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   update(id: string, input: JobSettings = {}, options?: RequestOptions): Promise<JobInfo> {
     return this.transport.request<JobInfo>("POST", `/v2/jobs/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more. */
+  /**
+   * Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+   * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
+   */
   run(id: string, options?: RequestOptions): Promise<JobInfo> {
     return this.transport.request<JobInfo>("POST", `/v2/jobs/${encodeURIComponent(id)}:run`, { options, idempotent: true });
   }

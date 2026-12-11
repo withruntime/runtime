@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes)
 from .sandboxes import OutputChunk
 
 
@@ -180,12 +180,18 @@ class JobRun:
         return f"JobRun({self.info!r})"
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "JobRun":
-        """Returns a run."""
+        """Returns a run.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
         self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
         return self
 
     def output(self, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
-        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them."""
+        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
         return self._c.output(self.id, cursor=cursor, max_bytes=max_bytes)
 
 
@@ -196,15 +202,27 @@ class JobRuns:
         self._transport = transport
 
     def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[JobRunInfo]:
-        """Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept."""
+        """Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
+        deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return page(self._transport.request("GET", f"/v2/job-runs", query={"job": job, "order": order, "cursor": cursor, "limit": limit}, idempotent=True), JobRunInfo.from_dict, lambda c: self.list(job=job, order=order, cursor=c, limit=limit))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> JobRun:
-        """Returns a run."""
+        """Returns a run.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
+        deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return JobRun(self, JobRunInfo.from_dict(self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
     def output(self, id: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
-        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them."""
+        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
+        deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}/output", query={"cursor": cursor, "maxBytes": max_bytes}, idempotent=True))
 
 
@@ -280,12 +298,18 @@ class AsyncJobRun:
         return f"AsyncJobRun({self.info!r})"
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncJobRun":
-        """Returns a run."""
+        """Returns a run.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
         self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
         return self
 
     async def output(self, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
-        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them."""
+        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
         return await self._c.output(self.id, cursor=cursor, max_bytes=max_bytes)
 
 
@@ -296,15 +320,27 @@ class AsyncJobRuns:
         self._transport = transport
 
     async def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[JobRunInfo]:
-        """Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept."""
+        """Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
+        deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return async_page(await self._transport.request("GET", f"/v2/job-runs", query={"job": job, "order": order, "cursor": cursor, "limit": limit}, idempotent=True), JobRunInfo.from_dict, lambda c: self.list(job=job, order=order, cursor=c, limit=limit))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncJobRun:
-        """Returns a run."""
+        """Returns a run.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
+        deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return AsyncJobRun(self, JobRunInfo.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
     async def output(self, id: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
-        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them."""
+        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+
+        Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
+        """
+        deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return JobRunOutput.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}/output", query={"cursor": cursor, "maxBytes": max_bytes}, idempotent=True))
 
 

@@ -293,6 +293,8 @@ type Notebooks struct {
 }
 
 // Create Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Create(ctx context.Context, opts *RequestOptions) (*Notebook, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -302,6 +304,8 @@ func (c *Notebooks) Create(ctx context.Context, opts *RequestOptions) (*Notebook
 }
 
 // Run Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Run(ctx context.Context, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks:run", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -319,6 +323,8 @@ func (c *Notebooks) RunStream(opts *RequestOptions) *EventStream[RunEvent, Run] 
 }
 
 // GetRun Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) GetRun(ctx context.Context, id string, q NotebookGetRunQuery, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -328,6 +334,8 @@ func (c *Notebooks) GetRun(ctx context.Context, id string, q NotebookGetRunQuery
 }
 
 // Get Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Get(ctx context.Context, id string, q NotebookGetQuery, opts *RequestOptions) (*Notebook, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -337,6 +345,8 @@ func (c *Notebooks) Get(ctx context.Context, id string, q NotebookGetQuery, opts
 }
 
 // List Deprecated: notebooks were removed. Returns an empty page.
+//
+// Deprecated: Notebooks were removed. Returns an empty page.
 func (c *Notebooks) List(ctx context.Context, q NotebookListQuery, opts *RequestOptions) (*Page[SandboxInfo], error) {
 	out := new(Page[SandboxInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -354,6 +364,8 @@ func (c *Notebooks) ListAll(ctx context.Context, q NotebookListQuery, opts *Requ
 }
 
 // Delete Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/notebooks/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -363,6 +375,8 @@ func (c *Notebooks) Delete(ctx context.Context, id string, opts *RequestOptions)
 }
 
 // Pause Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -372,6 +386,8 @@ func (c *Notebooks) Pause(ctx context.Context, id string, opts *RequestOptions) 
 }
 
 // Resume Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -381,6 +397,8 @@ func (c *Notebooks) Resume(ctx context.Context, id string, opts *RequestOptions)
 }
 
 // Exec Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Exec(ctx context.Context, id string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":exec", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -390,11 +408,15 @@ func (c *Notebooks) Exec(ctx context.Context, id string, opts *RequestOptions) (
 }
 
 // Read Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Read(ctx context.Context, id string, q NotebookReadQuery, opts *RequestOptions) error {
 	return c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
 // Write Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Write(ctx context.Context, id string, q NotebookWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
 	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -404,6 +426,8 @@ func (c *Notebooks) Write(ctx context.Context, id string, q NotebookWriteQuery, 
 }
 
 // ProcessOutput Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) ProcessOutput(ctx context.Context, id string, process string, q NotebookProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -413,6 +437,8 @@ func (c *Notebooks) ProcessOutput(ctx context.Context, id string, process string
 }
 
 // WriteProcess Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) WriteProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*ProcessWritten, error) {
 	out := new(ProcessWritten)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":write", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -422,6 +448,8 @@ func (c *Notebooks) WriteProcess(ctx context.Context, id string, process string,
 }
 
 // SignalProcess Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) SignalProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":signal", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -431,6 +459,8 @@ func (c *Notebooks) SignalProcess(ctx context.Context, id string, process string
 }
 
 // ResizeProcess Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) ResizeProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":resize", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -440,6 +470,8 @@ func (c *Notebooks) ResizeProcess(ctx context.Context, id string, process string
 }
 
 // ListProcesses Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) ListProcesses(ctx context.Context, id string, opts *RequestOptions) (*ProcessList, error) {
 	out := new(ProcessList)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/processes", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -449,6 +481,8 @@ func (c *Notebooks) ListProcesses(ctx context.Context, id string, opts *RequestO
 }
 
 // Remove Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Remove(ctx context.Context, id string, opts *RequestOptions) (*FileRemoved, error) {
 	out := new(FileRemoved)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:remove", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -458,6 +492,8 @@ func (c *Notebooks) Remove(ctx context.Context, id string, opts *RequestOptions)
 }
 
 // Stat Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Stat(ctx context.Context, id string, q NotebookStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	out := new(FileInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files/stat", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -467,6 +503,8 @@ func (c *Notebooks) Stat(ctx context.Context, id string, q NotebookStatQuery, op
 }
 
 // ListFiles Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) ListFiles(ctx context.Context, id string, q NotebookListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	out := new(FileList)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files/list", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -476,11 +514,15 @@ func (c *Notebooks) ListFiles(ctx context.Context, id string, q NotebookListFile
 }
 
 // DownloadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) DownloadFolder(ctx context.Context, id string, q NotebookDownloadFolderQuery, opts *RequestOptions) error {
 	return c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
 // UploadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) UploadFolder(ctx context.Context, id string, q NotebookUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -490,6 +532,8 @@ func (c *Notebooks) UploadFolder(ctx context.Context, id string, q NotebookUploa
 }
 
 // BeginFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) BeginFolderUpload(ctx context.Context, id string, opts *RequestOptions) (*FolderUpload, error) {
 	out := new(FolderUpload)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -499,6 +543,8 @@ func (c *Notebooks) BeginFolderUpload(ctx context.Context, id string, opts *Requ
 }
 
 // WriteFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) WriteFolderUpload(ctx context.Context, id string, upload string, q NotebookWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	out := new(FolderUploadReceived)
 	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -508,6 +554,8 @@ func (c *Notebooks) WriteFolderUpload(ctx context.Context, id string, upload str
 }
 
 // CommitFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -517,6 +565,8 @@ func (c *Notebooks) CommitFolderUpload(ctx context.Context, id string, upload st
 }
 
 // AbortFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) AbortFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	out := new(FolderUploadAborted)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":abort", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -526,6 +576,8 @@ func (c *Notebooks) AbortFolderUpload(ctx context.Context, id string, upload str
 }
 
 // Mkdir Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Mkdir(ctx context.Context, id string, opts *RequestOptions) (*FileMade, error) {
 	out := new(FileMade)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:mkdir", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -535,6 +587,8 @@ func (c *Notebooks) Mkdir(ctx context.Context, id string, opts *RequestOptions) 
 }
 
 // Rename Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Rename(ctx context.Context, id string, opts *RequestOptions) (*FileRenamed, error) {
 	out := new(FileRenamed)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:rename", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -544,6 +598,8 @@ func (c *Notebooks) Rename(ctx context.Context, id string, opts *RequestOptions)
 }
 
 // Link Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Link(ctx context.Context, id string, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:link", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -553,6 +609,8 @@ func (c *Notebooks) Link(ctx context.Context, id string, opts *RequestOptions) (
 }
 
 // RevokeLinks Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) RevokeLinks(ctx context.Context, id string, opts *RequestOptions) (*FileLinksRevoked, error) {
 	out := new(FileLinksRevoked)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -562,6 +620,8 @@ func (c *Notebooks) RevokeLinks(ctx context.Context, id string, opts *RequestOpt
 }
 
 // GetNetwork Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) GetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -571,6 +631,8 @@ func (c *Notebooks) GetNetwork(ctx context.Context, id string, opts *RequestOpti
 }
 
 // Metrics Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Metrics(ctx context.Context, id string, q NotebookMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	out := new(SandboxMetrics)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/metrics", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -580,6 +642,8 @@ func (c *Notebooks) Metrics(ctx context.Context, id string, q NotebookMetricsQue
 }
 
 // SetNetwork Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) SetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "PUT", "/v2/notebooks/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -589,6 +653,8 @@ func (c *Notebooks) SetNetwork(ctx context.Context, id string, opts *RequestOpti
 }
 
 // Fork Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Fork(ctx context.Context, id string, opts *RequestOptions) (*Forked, error) {
 	out := new(Forked)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":fork", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -598,6 +664,8 @@ func (c *Notebooks) Fork(ctx context.Context, id string, opts *RequestOptions) (
 }
 
 // Restore Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Restore(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":restore", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -607,6 +675,8 @@ func (c *Notebooks) Restore(ctx context.Context, id string, opts *RequestOptions
 }
 
 // Snapshot Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Snapshot(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":snapshot", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -616,6 +686,8 @@ func (c *Notebooks) Snapshot(ctx context.Context, id string, opts *RequestOption
 }
 
 // Update Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Update(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":update", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -625,11 +697,15 @@ func (c *Notebooks) Update(ctx context.Context, id string, opts *RequestOptions)
 }
 
 // Screenshot Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Screenshot(ctx context.Context, id string, q NotebookScreenshotQuery, opts *RequestOptions) error {
 	return c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
 // Act Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) Act(ctx context.Context, id string, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":act", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -639,6 +715,8 @@ func (c *Notebooks) Act(ctx context.Context, id string, opts *RequestOptions) (*
 }
 
 // RunCode Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) RunCode(ctx context.Context, id string, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/notebooks/"+url.PathEscape(id)+":runCode", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -654,6 +732,8 @@ type NotebookRun struct {
 }
 
 // Get Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookRun) Get(ctx context.Context, q *NotebookGetRunQuery, opts *RequestOptions) (*Run, error) {
 	var qb NotebookGetRunQuery
 	if q != nil {
@@ -669,6 +749,8 @@ type NotebookFiles struct {
 }
 
 // Read Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) Read(ctx context.Context, path string, q *NotebookReadQuery, opts *RequestOptions) error {
 	var qb NotebookReadQuery
 	if q != nil {
@@ -679,6 +761,8 @@ func (g *NotebookFiles) Read(ctx context.Context, path string, q *NotebookReadQu
 }
 
 // Write Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) Write(ctx context.Context, path string, q *NotebookWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	var qb NotebookWriteQuery
 	if q != nil {
@@ -689,11 +773,15 @@ func (g *NotebookFiles) Write(ctx context.Context, path string, q *NotebookWrite
 }
 
 // Remove Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) Remove(ctx context.Context, opts *RequestOptions) (*FileRemoved, error) {
 	return g.c.Remove(ctx, g.id, opts)
 }
 
 // Stat Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) Stat(ctx context.Context, path string, q *NotebookStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	var qb NotebookStatQuery
 	if q != nil {
@@ -704,6 +792,8 @@ func (g *NotebookFiles) Stat(ctx context.Context, path string, q *NotebookStatQu
 }
 
 // List Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) List(ctx context.Context, q *NotebookListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	var qb NotebookListFilesQuery
 	if q != nil {
@@ -713,6 +803,8 @@ func (g *NotebookFiles) List(ctx context.Context, q *NotebookListFilesQuery, opt
 }
 
 // DownloadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) DownloadFolder(ctx context.Context, path string, q *NotebookDownloadFolderQuery, opts *RequestOptions) error {
 	var qb NotebookDownloadFolderQuery
 	if q != nil {
@@ -723,6 +815,8 @@ func (g *NotebookFiles) DownloadFolder(ctx context.Context, path string, q *Note
 }
 
 // UploadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) UploadFolder(ctx context.Context, path string, q *NotebookUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb NotebookUploadFolderQuery
 	if q != nil {
@@ -733,11 +827,15 @@ func (g *NotebookFiles) UploadFolder(ctx context.Context, path string, q *Notebo
 }
 
 // BeginFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) BeginFolderUpload(ctx context.Context, opts *RequestOptions) (*FolderUpload, error) {
 	return g.c.BeginFolderUpload(ctx, g.id, opts)
 }
 
 // WriteFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) WriteFolderUpload(ctx context.Context, upload string, q *NotebookWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	var qb NotebookWriteFolderUploadQuery
 	if q != nil {
@@ -747,31 +845,43 @@ func (g *NotebookFiles) WriteFolderUpload(ctx context.Context, upload string, q 
 }
 
 // CommitFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
 
 // AbortFolderUpload Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) AbortFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	return g.c.AbortFolderUpload(ctx, g.id, upload, opts)
 }
 
 // Mkdir Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) Mkdir(ctx context.Context, opts *RequestOptions) (*FileMade, error) {
 	return g.c.Mkdir(ctx, g.id, opts)
 }
 
 // Rename Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) Rename(ctx context.Context, opts *RequestOptions) (*FileRenamed, error) {
 	return g.c.Rename(ctx, g.id, opts)
 }
 
 // Link Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) Link(ctx context.Context, opts *RequestOptions) (*FileLink, error) {
 	return g.c.Link(ctx, g.id, opts)
 }
 
 // RevokeLinks Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookFiles) RevokeLinks(ctx context.Context, opts *RequestOptions) (*FileLinksRevoked, error) {
 	return g.c.RevokeLinks(ctx, g.id, opts)
 }
@@ -783,6 +893,8 @@ type NotebookProcesses struct {
 }
 
 // Output Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookProcesses) Output(ctx context.Context, process string, q *NotebookProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb NotebookProcessOutputQuery
 	if q != nil {
@@ -792,21 +904,29 @@ func (g *NotebookProcesses) Output(ctx context.Context, process string, q *Noteb
 }
 
 // Write Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookProcesses) Write(ctx context.Context, process string, opts *RequestOptions) (*ProcessWritten, error) {
 	return g.c.WriteProcess(ctx, g.id, process, opts)
 }
 
 // Signal Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookProcesses) Signal(ctx context.Context, process string, opts *RequestOptions) (*Process, error) {
 	return g.c.SignalProcess(ctx, g.id, process, opts)
 }
 
 // Resize Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookProcesses) Resize(ctx context.Context, process string, opts *RequestOptions) (*Process, error) {
 	return g.c.ResizeProcess(ctx, g.id, process, opts)
 }
 
 // List Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookProcesses) List(ctx context.Context, opts *RequestOptions) (*ProcessList, error) {
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
@@ -818,11 +938,15 @@ type NotebookNetwork struct {
 }
 
 // Get Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookNetwork) Get(ctx context.Context, opts *RequestOptions) (*SandboxNetwork, error) {
 	return g.c.GetNetwork(ctx, g.id, opts)
 }
 
 // Set Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (g *NotebookNetwork) Set(ctx context.Context, opts *RequestOptions) (*SandboxNetwork, error) {
 	return g.c.SetNetwork(ctx, g.id, opts)
 }
@@ -846,6 +970,8 @@ func newNotebook(c *Notebooks, info *SandboxInfo) *Notebook {
 func (s *Notebook) ID() string { return s.Info.ID }
 
 // Refresh Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Refresh(ctx context.Context, q *NotebookGetQuery, opts *RequestOptions) error {
 	var qb NotebookGetQuery
 	if q != nil {
@@ -860,11 +986,15 @@ func (s *Notebook) Refresh(ctx context.Context, q *NotebookGetQuery, opts *Reque
 }
 
 // Delete Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
 // Pause Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Pause(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Pause(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -875,6 +1005,8 @@ func (s *Notebook) Pause(ctx context.Context, opts *RequestOptions) error {
 }
 
 // Resume Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Resume(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Resume(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -885,11 +1017,15 @@ func (s *Notebook) Resume(ctx context.Context, opts *RequestOptions) error {
 }
 
 // Exec Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Exec(ctx context.Context, opts *RequestOptions) (*Process, error) {
 	return s.c.Exec(ctx, s.Info.ID, opts)
 }
 
 // Metrics Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Metrics(ctx context.Context, q *NotebookMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	var qb NotebookMetricsQuery
 	if q != nil {
@@ -899,11 +1035,15 @@ func (s *Notebook) Metrics(ctx context.Context, q *NotebookMetricsQuery, opts *R
 }
 
 // Fork Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Fork(ctx context.Context, opts *RequestOptions) (*Forked, error) {
 	return s.c.Fork(ctx, s.Info.ID, opts)
 }
 
 // Restore Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Restore(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Restore(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -914,11 +1054,15 @@ func (s *Notebook) Restore(ctx context.Context, opts *RequestOptions) error {
 }
 
 // Snapshot Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Snapshot(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Snapshot(ctx, s.Info.ID, opts)
 }
 
 // Update Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Update(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Update(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -929,6 +1073,8 @@ func (s *Notebook) Update(ctx context.Context, opts *RequestOptions) error {
 }
 
 // Screenshot Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Screenshot(ctx context.Context, q *NotebookScreenshotQuery, opts *RequestOptions) error {
 	var qb NotebookScreenshotQuery
 	if q != nil {
@@ -938,11 +1084,15 @@ func (s *Notebook) Screenshot(ctx context.Context, q *NotebookScreenshotQuery, o
 }
 
 // Act Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) Act(ctx context.Context, opts *RequestOptions) (*Acted, error) {
 	return s.c.Act(ctx, s.Info.ID, opts)
 }
 
 // RunCode Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) RunCode(ctx context.Context, opts *RequestOptions) (*CodeRun, error) {
 	return s.c.RunCode(ctx, s.Info.ID, opts)
 }

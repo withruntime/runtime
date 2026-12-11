@@ -158,7 +158,10 @@ module Withruntime
     end
 
     # Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+    #
+    # @deprecated Always answers an empty page, as WireGuard tunnels are no longer offered.
     def list(cursor: nil, limit: nil)
+      Withruntime.deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
       Withruntime.page(@transport.request("GET", "/v2/tunnels", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Tunnel.from(i) }
     end
   end

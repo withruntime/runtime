@@ -169,7 +169,12 @@ public final class EgressIps {
     }
   }
 
-  /** Deprecated: always answers an empty page, as static egress IPs are no longer offered. */
+  /**
+   * Deprecated: always answers an empty page, as static egress IPs are no longer offered.
+   *
+   * @deprecated Always answers an empty page, as static egress IPs are no longer offered.
+   */
+  @Deprecated
   public Page<EgressIp> list(EgressIpListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/egress-ips", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), EgressIp::of);
   }
