@@ -84,6 +84,10 @@ public final class Transport {
   private final HttpClient http = HttpClient.newHttpClient();
   /** Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0). */
   private final Map<String, String> servers = new ConcurrentHashMap<>();
+  /** Each server's kept connection (`kept`): TRUE up, FALSE opening, or the Instant its opening failed. */
+  private final Map<String, Object> serverUp = new ConcurrentHashMap<>();
+  /** How long after a server's connection failed to open it is tried again; its machines' calls go by the API. */
+  private static final Duration FAILED_AGAIN = Duration.ofSeconds(30);
   /** The machine a call's path names (/v2/&lt;kind&gt;/&lt;id or name&gt;), whose server its answer names. */
   private static final Pattern MACHINE = Pattern.compile("^/v2/[^/]+/[^/:?]+");
 
@@ -106,6 +110,21 @@ public final class Transport {
     String url = baseUrl != null ? baseUrl : System.getenv("RUNTIME_API_URL");
     this.baseUrl = (url != null ? url : "https://api.withruntime.com").replaceAll("/$", "");
     this.maxRetries = maxRetries;
+  }
+
+  /** Whether {@code server}'s kept connection is up; if not, it is opened beside the calls (its health asked once),
+   * and until it is up its machines' calls go by the API, which carries them there ({@code kept}). Before (10 Dec
+   * 2026), a machine's next call went to its server at once and opened that connection on its path: a name lookup,
+   * TCP and TLS, 200-330 ms from Denver against ~85 ms on a kept connection. */
+  boolean serverUp(String server) {
+    Object s = serverUp.get(server);
+    if (Boolean.TRUE.equals(s)) return true;
+    if (Boolean.FALSE.equals(s) || (s instanceof Instant at && at.plus(FAILED_AGAIN).isAfter(Instant.now()))) return false;
+    if (s == null ? serverUp.putIfAbsent(server, Boolean.FALSE) != null : !serverUp.replace(server, s, Boolean.FALSE)) return false;
+    http.sendAsync(HttpRequest.newBuilder(URI.create("https://" + server + "/healthz")).timeout(Duration.ofMillis(CALL_TIMEOUT_MS)).GET().build(),
+            HttpResponse.BodyHandlers.discarding())
+        .whenComplete((r, e) -> serverUp.put(server, e == null ? (Object) Boolean.TRUE : Instant.now()));
+    return false;
   }
 
   /** In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
@@ -277,6 +296,7 @@ public final class Transport {
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
       String server = machine != null ? servers.get(machine) : null;
+      if (server != null && !serverUp(server)) server = null;
       URI uri = URI.create((server != null ? "https://" + server : baseUrl) + url);
       HttpRequest.Builder b = HttpRequest.newBuilder(uri)
           .header("accept", accept)
@@ -317,7 +337,13 @@ public final class Transport {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(e);
       }
-      if (machine != null) res.headers().firstValue("runtime-server").ifPresent(s -> servers.put(machine, s));
+      if (machine != null) {
+        res.headers().firstValue("runtime-server").ifPresent(s -> {
+          servers.put(machine, s);
+          // Its connection opened now, beside this call's answer, so the machine's next call can go straight.
+          serverUp(s);
+        });
+      }
       String text = new String(res.body(), StandardCharsets.UTF_8);
       // A run's answer begins at once, so an error after that is in its body.
       Map<String, Object> said = res.statusCode() < 300 && call.runs() ? saidError(text) : null;

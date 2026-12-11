@@ -276,6 +276,58 @@ type Transport struct {
 	// servers holds each machine's server, as its last answer named it: that machine's calls go there, straight
 	// (reach#0).
 	servers sync.Map
+	// warms says whether a server's kept connection is opened beside the calls (`kept`): not with a client the
+	// caller gave (a mock, an instrumented one), which sends every call straight to its server as it is.
+	warms bool
+	upMu  sync.Mutex
+	up    map[string]serverState
+}
+
+// serverState is a server's kept connection: up, opening (neither up nor failed), or failed when.
+type serverState struct {
+	up     bool
+	failed time.Time
+}
+
+// failedAgain is how long after a server's connection failed to open it is tried again; its machines' calls go by
+// the API meanwhile.
+const failedAgain = 30 * time.Second
+
+// serverUp says whether server's kept connection is up; if not, it is opened beside the calls (its health asked
+// once), and until it is up the machine's calls go by the API, which carries them there (`kept`). Before (10 Dec
+// 2026), a machine's next call went to its server at once and opened that connection on its path: a name lookup, TCP
+// and TLS, 200-330 ms from Denver against ~85 ms on a kept connection.
+func (t *Transport) serverUp(server string) bool {
+	if !t.warms {
+		return true
+	}
+	t.upMu.Lock()
+	s, ok := t.up[server]
+	if ok && (s.up || s.failed.IsZero() || time.Since(s.failed) < failedAgain) {
+		t.upMu.Unlock()
+		return s.up
+	}
+	if t.up == nil {
+		t.up = map[string]serverState{}
+	}
+	t.up[server] = serverState{}
+	t.upMu.Unlock()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+		defer cancel()
+		state := serverState{failed: time.Now()}
+		if req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+server+"/healthz", nil); err == nil {
+			if res, err := t.http.Do(req); err == nil {
+				_, _ = io.Copy(io.Discard, res.Body)
+				res.Body.Close()
+				state = serverState{up: true}
+			}
+		}
+		t.upMu.Lock()
+		t.up[server] = state
+		t.upMu.Unlock()
+	}()
+	return false
 }
 
 // machinePath is the machine a call's path names (/v2/<kind>/<id or name>), whose server its answer names.
@@ -388,7 +440,7 @@ func (t *Transport) jobKey(ctx context.Context) (string, error) {
 
 // NewTransport makes a Transport.
 func NewTransport(o Options) *Transport {
-	t := &Transport{apiKey: o.APIKey, project: o.Project, baseURL: o.BaseURL, maxRetries: o.MaxRetries, http: o.HTTPClient}
+	t := &Transport{apiKey: o.APIKey, project: o.Project, baseURL: o.BaseURL, maxRetries: o.MaxRetries, http: o.HTTPClient, warms: o.HTTPClient == nil}
 	if t.apiKey == "" {
 		t.apiKey = os.Getenv("RUNTIME_API_KEY")
 	}
@@ -575,7 +627,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			actx, cancel = context.WithCancel(ctx)
 		}
 		server, base := "", t.baseURL
-		if s, ok := t.servers.Load(machine); ok && machine != "" {
+		if s, ok := t.servers.Load(machine); ok && machine != "" && t.serverUp(s.(string)) {
 			server = s.(string)
 			base = "https://" + server
 		}
@@ -629,6 +681,8 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		if named := res.Header.Get("runtime-server"); machine != "" && named != "" {
 			t.servers.Store(machine, named)
+			// Its connection opened now, beside this call's answer, so the machine's next call can go straight.
+			t.serverUp(named)
 		}
 		text, err := io.ReadAll(res.Body)
 		res.Body.Close()

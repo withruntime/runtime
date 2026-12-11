@@ -117,6 +117,17 @@ module Withruntime
     ASSUMING = Mutex.new
     # The machine a call's path names (/v2/<kind>/<id or name>), whose server its answer names (reach#0).
     MACHINE = %r{\A/v2/[^/]+/[^/:?]+}
+    # Kept connections (`kept`), each origin's idle ones, shared by every client in the process: a call takes one and
+    # gives it back, so calls one after another ride one connection and calls side by side each their own. Before
+    # (10 Dec 2026), each call opened a new TCP and TLS connection (Net::HTTP.start), ~130 ms from Denver.
+    KEPT = Hash.new { |h, k| h[k] = [] }
+    KEEPING = Mutex.new
+    # Seconds a kept connection may idle: past it, Net::HTTP opens a new one rather than send into one a path may have
+    # lost (one the server closed is found at once, by its end of file).
+    KEPT_IDLE = 30
+    # Each server's connection: :opening, :up, or the time its opening failed (tried again FAILED_S later).
+    SERVERS_UP = {}
+    FAILED_S = 30
 
     # +api_key+: a bearer key, or a key pair's rtsk_ secret, which signs each
     # request for +project+ (default RUNTIME_PROJECT) and is never sent.
@@ -182,6 +193,51 @@ module Withruntime
       nil
     end
 
+    # A kept connection to +uri+'s origin (+KEPT+), opened when none is idle, given to the block and kept after it;
+    # one a call failed on is closed.
+    def self.kept(uri, timeout)
+      key = "#{uri.scheme}://#{uri.host}:#{uri.port}"
+      http = KEEPING.synchronize { KEPT[key].pop }
+      unless http
+        http = Net::HTTP.new(uri.host, uri.port)
+        http.use_ssl = uri.scheme == "https"
+        http.keep_alive_timeout = KEPT_IDLE
+      end
+      http.open_timeout = http.read_timeout = http.write_timeout = timeout
+      http.start unless http.started?
+      res = yield http
+      KEEPING.synchronize { KEPT[key].push(http) }
+      res
+    rescue StandardError
+      begin
+        http.finish if http&.started?
+      rescue IOError
+        nil
+      end
+      raise
+    end
+
+    # Whether +origin+'s (a machine's server's) kept connection is up; if not, it is opened beside the calls (its
+    # health asked once), and until it is up the machine's calls go by the API, which carries them there (`kept`).
+    def self.up?(origin)
+      KEEPING.synchronize do
+        state = SERVERS_UP[origin]
+        return true if state == :up
+        return false if state == :opening || (state.is_a?(Float) && Time.now.to_f - state < FAILED_S)
+        SERVERS_UP[origin] = :opening
+      end
+      Thread.new do
+        Thread.current.report_on_exception = false
+        begin
+          kept(URI("#{origin}/healthz"), CALL_TIMEOUT_MS / 1000.0) { |h| h.get("/healthz") }
+          KEEPING.synchronize { SERVERS_UP[origin] = :up }
+        rescue StandardError
+          KEEPING.synchronize { SERVERS_UP[origin] = Time.now.to_f }
+        end
+      end
+      false
+    end
+
     # Never its key: inspecting a client, a group or a handle (irb, p, a logger) shows no secret.
     def inspect
       "#<#{self.class.name} #{@base_url}>"
@@ -217,15 +273,13 @@ module Withruntime
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
         server = machine && @servers[machine]
+        server = nil unless server && Transport.up?("https://#{server}")
         uri = URI((server ? "https://#{server}" : @base_url) + target.to_s)
         begin
           # Each attempt authorized anew: a key pair signs it, as the server
           # takes a nonce once.
           auth = @api_key ? ::WithRuntime::Signing.authorize(@api_key, @project, method, uri.request_uri, data, idempotency_key: headers["idempotency-key"]) : {}
-          res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
-                                open_timeout: timeout, read_timeout: timeout, write_timeout: timeout) do |http|
-            http.send_request(method, uri.request_uri, data, headers.merge(auth))
-          end
+          res = Transport.kept(uri, timeout) { |http| http.send_request(method, uri.request_uri, data, headers.merge(auth)) }
         rescue SocketError
           # Its machine's server's name not found: forgotten, and the call, which never left, sent by the API's name.
           raise unless server
@@ -242,7 +296,11 @@ module Withruntime
           next
         end
         named = res["runtime-server"].to_s
-        @servers[machine] = named if machine && !named.empty?
+        if machine && !named.empty?
+          @servers[machine] = named
+          # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
+          Transport.up?("https://#{named}")
+        end
         code = res.code.to_i
         return res.body.to_s.b if code < 300 && raw
         answer = code < 300 && !(res.body.nil? || res.body.empty?) ? JSON.parse(res.body) : nil

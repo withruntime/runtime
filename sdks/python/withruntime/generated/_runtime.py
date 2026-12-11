@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.parse
 import uuid
@@ -38,6 +39,12 @@ LONGEST_WAIT_MS = 60000
 # How long a call waits for its answer, in ms, when it runs for no time its
 # caller names; one that does waits that plus WAIT_MARGIN_MS.
 CALL_TIMEOUT_MS = 60000
+
+# Seconds a kept connection may idle (`kept`): calls up to 30 s apart ride one connection, where httpx's default of 5 s
+# opened a new one (~130 ms from Denver) for a call after a pause; past it, a new one, never one a path may have lost.
+KEPT_IDLE = 30
+# A server whose connection could not be opened is tried again this long after; its machines' calls go by the API.
+FAILED_S = 30
 WAIT_MARGIN_MS = 10000
 
 # The reason a run's answer was cut while the run goes on: followed on under
@@ -338,6 +345,8 @@ class _Request:
     def at(self) -> Tuple[Optional[str], str]:
         """Where this attempt goes: its machine's server, as its last answer named it, straight; else the API."""
         server = self.t.servers.get(self.machine) if self.machine else None
+        if server is not None and not self.t.up(server):
+            server = None
         return server, (f"https://{server}" if server else self.t.base_url) + self.target
 
     def lost(self, server: Optional[str], e: httpx.TransportError) -> bool:
@@ -352,6 +361,8 @@ class _Request:
         named = res.headers.get("runtime-server")
         if self.machine and named:
             self.t.servers[self.machine] = named
+            # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
+            self.t.up(named)
 
     def answer(self, res: httpx.Response) -> Any:
         if self.raw:
@@ -452,6 +463,30 @@ class _Base:
         self.max_retries = max_retries
         # Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0).
         self.servers: Dict[str, str] = {}
+        # Each server's kept connection: "opening", "up", or when its opening failed (`kept`). A client the caller
+        # gives (a mock, an instrumented one) sends every call as it is, each straight to its server.
+        self.server_up: Dict[str, Any] = {}
+        self.warms = True
+
+    def up(self, server: str) -> bool:
+        """Whether ``server``'s kept connection is up; if not, it is opened beside the calls (its health asked once),
+        and until it is up its machines' calls go by the API, which carries them there (`kept`). Before (10 Dec 2026),
+        a machine's next call went to its server at once and opened that connection on its path (240-700 ms from
+        Denver, against ~85 on a kept one)."""
+        state = self.server_up.get(server)
+        if not self.warms or state == "up":
+            return True
+        if state == "opening" or (isinstance(state, float) and time.time() - state < FAILED_S):
+            return False
+        self.server_up[server] = "opening"
+        self._open(server)
+        return False
+
+    def _opened(self, server: str, ok: bool) -> None:
+        self.server_up[server] = "up" if ok else time.time()
+
+    def _open(self, server: str) -> None:
+        raise NotImplementedError
 
     def _held(self) -> bool:
         """Whether the key it sends needs no assuming now: there is none to assume, or the one assumed is not near
@@ -492,10 +527,20 @@ class Transport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.Client] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
-        self.http = http or httpx.Client()
+        self.warms = http is None
+        self.http = http or httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE))
 
     def close(self) -> None:
         self.http.close()
+
+    def _open(self, server: str) -> None:
+        def open_() -> None:
+            try:
+                self.http.get(f"https://{server}/healthz", timeout=CALL_TIMEOUT_MS / 1000)
+                self._opened(server, True)
+            except Exception:  # noqa: BLE001 (any failure: its calls go by the API)
+                self._opened(server, False)
+        threading.Thread(target=open_, daemon=True).start()
 
     def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                 idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
@@ -558,10 +603,24 @@ class AsyncTransport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
-        self.http = http or httpx.AsyncClient()
+        self.warms = http is None
+        self.http = http or httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE))
+        self._opening: set = set()
 
     async def close(self) -> None:
         await self.http.aclose()
+
+    def _open(self, server: str) -> None:
+        async def open_() -> None:
+            try:
+                await self.http.get(f"https://{server}/healthz", timeout=CALL_TIMEOUT_MS / 1000)
+                self._opened(server, True)
+            except Exception:  # noqa: BLE001 (any failure: its calls go by the API)
+                self._opened(server, False)
+        task = asyncio.get_running_loop().create_task(open_())
+        # Held until done: a task nothing holds may be collected before it runs.
+        self._opening.add(task)
+        task.add_done_callback(self._opening.discard)
 
     async def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                       idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
