@@ -69,7 +69,7 @@ const sbx = await runtime.sandboxes.create({ vcpu: 4, memoryGB: 8 });
 | `Project` | `await Project.create()` | A project: where machines, storage, addresses and keys sit, each in one. |
 | `Domain` | `await Domain.create()` | Your own hostname serving a machine's port, with HTTPS. |
 
-Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, `resume`, `exec`, `metrics`, `fork`, `snapshot`, `update`, `screenshot`, `act`, `runCode`, `spawn`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.downloadFolder`, `files.uploadFolder`, `files.beginFolderUpload`, `files.writeFolderUpload`, `files.commitFolderUpload`, `files.abortFolderUpload`, `files.mkdir`, `files.rename`, `files.link`, `files.revokeLinks`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `network.get`, `network.set`.
+Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, `resume`, `exec`, `metrics`, `fork`, `restore`, `snapshot`, `update`, `screenshot`, `act`, `runCode`, `spawn`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.downloadFolder`, `files.uploadFolder`, `files.beginFolderUpload`, `files.writeFolderUpload`, `files.commitFolderUpload`, `files.abortFolderUpload`, `files.mkdir`, `files.rename`, `files.link`, `files.revokeLinks`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `network.get`, `network.set`.
 
 - `Sandbox` also has `execStream`, `previews.create`.
 - `Job` also has `run`.

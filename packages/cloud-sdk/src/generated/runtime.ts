@@ -184,7 +184,7 @@ export class UnauthorizedError extends RuntimeApiError {}
 /** `payment_required` (402): Add a card in the console; the work paused for payment resumes. Nothing was deleted. */
 export class PaymentRequiredError extends RuntimeApiError {}
 
-/** `card_required` (402): Add a card at https://withruntime.com/account/start to start the trial, then send the request again. */
+/** `card_required` (402): Give the person the message and its link; the call goes through once the card is in. */
 export class CardRequiredError extends RuntimeApiError {}
 
 /** `forbidden` (403): Use a key whose grants include this action, or ask an owner of the organization. */
@@ -366,6 +366,20 @@ const WAIT_MARGIN_MS = 10000;
 /** The reason a run's answer was cut while the run goes on: followed on under the same key. */
 const RUN_GOES_ON = "run_goes_on";
 
+/** A sign-up's first machine refused for a card: its person adds it as the error's message says (its words and link),
+ * read from `GET /v2/me` every CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more. */
+const CARD_REQUIRED = "card_required";
+const CARD_POLL_MS = 3000;
+const CARD_WAIT_MS = 900000;
+
+
+/** One line for the person at this terminal: standard error, never the answer's output. */
+function sayToPerson(line: string): void {
+  const stderr = (globalThis as { process?: { stderr?: { write(s: string): unknown } } }).process?.stderr;
+  if (stderr) stderr.write(`${line}\n`);
+  else console.warn(line);
+}
+
 /** The longest an answer may be silent, its head and then each byte of its body: one quiet longer is a connection
  * that stopped answering (a kept link whose path was lost), dropped as a lost one is. A call answers within it, and a
  * run's answer sends a space at least every few seconds while it runs, so only a dead link is this quiet (24 Nov
@@ -541,6 +555,7 @@ export class Transport {
       body = JSON.stringify(init.body);
       headers["content-type"] = "application/json";
     }
+    let carded = false;
     for (let attempt = 0; ; attempt++) {
       const backoff = Math.min(2000, 100 * 2 ** attempt);
       let res: Response;
@@ -623,6 +638,14 @@ export class Transport {
       // A run whose answer a release cut goes on: followed on under the same
       // key, its retries counted afresh, so releases mid-run spend none.
       if (said?.details?.reason === RUN_GOES_ON) attempt = -1;
+      // A sign-up's first machine waits for its person's card: sent once more once it is added.
+      if (error.code === CARD_REQUIRED && !carded) {
+        carded = true;
+        if (await cardAdded(this, error, signal)) {
+          attempt = -1;
+          continue;
+        }
+      }
       // A longer wait than a minute (a daily cap, a sign-in's backoff) is
       // the caller's to schedule: thrown at once, with its retryAfterMs.
       const wait = error.retryAfterMs ?? backoff;
@@ -633,6 +656,24 @@ export class Transport {
       throw error;
     }
   }
+}
+
+/** Whether the org's card was added while this waited ([`CARD_REQUIRED`]): its message said once, then `GET /v2/me`
+ * read every CARD_POLL_MS until its billing is no longer `test`, at most CARD_WAIT_MS. A read that fails is read
+ * again at the next turn. */
+async function cardAdded(t: Transport, error: RuntimeApiError, signal: AbortSignal | undefined): Promise<boolean> {
+  sayToPerson(`${error.message} Waiting for it…`);
+  const until = Date.now() + CARD_WAIT_MS;
+  while (Date.now() < until) {
+    await sleep(CARD_POLL_MS, signal);
+    try {
+      const me = await t.request<{ billing?: string }>("GET", "/v2/me", { idempotent: true, options: { signal } });
+      if (me?.billing !== undefined && me.billing !== "test") return true;
+    } catch (e) {
+      if (signal?.aborted) throw e;
+    }
+  }
+  return false;
 }
 
 /** One verb's route: what `call` sends for it. */

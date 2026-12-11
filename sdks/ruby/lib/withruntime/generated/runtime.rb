@@ -32,6 +32,13 @@ module Withruntime
   # under the same key.
   RUN_GOES_ON = "run_goes_on"
 
+  # A sign-up's first machine refused for a card: its person adds it as the
+  # error's message says (its words and link), read from GET /v2/me every
+  # CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more.
+  CARD_REQUIRED = "card_required"
+  CARD_POLL_MS = 3000
+  CARD_WAIT_MS = 900000
+
   # An error the API returned: its body's code, message and request ID,
   # where the code is explained (doc_url), the answer's status, and whether
   # it is sent again (the spec's retries).
@@ -206,6 +213,7 @@ module Withruntime
         headers["content-type"] = "application/json"
       end
       attempt = 0
+      carded = false
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
         server = machine && @servers[machine]
@@ -259,6 +267,14 @@ module Withruntime
         # A run whose answer a release cut goes on: followed on under the
         # same key, its retries counted afresh, so releases mid-run spend none.
         attempt = -1 if said && said["details"].is_a?(Hash) && said["details"]["reason"] == RUN_GOES_ON
+        # A sign-up's first machine waits for its person's card: sent once more once it is added.
+        if error.code == CARD_REQUIRED && !carded
+          carded = true
+          if card_added?(error.message)
+            attempt = 0
+            next
+          end
+        end
         # A longer wait than LONGEST_WAIT_MS (a daily cap) is the caller's
         # to schedule: raised at once.
         wait = error.retry_after_ms ? error.retry_after_ms / 1000.0 : backoff
@@ -269,6 +285,25 @@ module Withruntime
         end
         raise error
       end
+    end
+
+    # Whether the org's card was added while this waited (CARD_REQUIRED): its
+    # message said once on standard error, then GET /v2/me read every
+    # CARD_POLL_MS until its billing is no longer test, at most CARD_WAIT_MS. A
+    # read that fails is read again.
+    def card_added?(said)
+      warn "#{said} Waiting for it…"
+      ends = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (CARD_WAIT_MS / 1000.0)
+      while Process.clock_gettime(Process::CLOCK_MONOTONIC) < ends
+        sleep(CARD_POLL_MS / 1000.0)
+        begin
+          me = request("GET", "/v2/me", idempotent: true)
+          return true if me.is_a?(Hash) && !me["billing"].nil? && me["billing"] != "test"
+        rescue ApiError, SystemCallError, IOError, Timeout::Error
+          next
+        end
+      end
+      false
     end
   end
 

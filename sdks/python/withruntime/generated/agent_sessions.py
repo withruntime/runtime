@@ -185,6 +185,10 @@ class AgentSessions:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
         return Forked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True))
 
+    def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True))
+
     def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
         return Stored.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True))
@@ -335,6 +339,10 @@ class AsyncAgentSessions:
     async def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> Forked:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
         return Forked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True))
+
+    async def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
+        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True))
 
     async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""

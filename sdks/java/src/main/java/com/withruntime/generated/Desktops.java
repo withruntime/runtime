@@ -53,6 +53,7 @@ import com.withruntime.generated.Sandboxes.MetricsBase;
 import com.withruntime.generated.Sandboxes.SandboxMetrics;
 import com.withruntime.generated.Sandboxes.ForkRequest;
 import com.withruntime.generated.Sandboxes.Forked;
+import com.withruntime.generated.Sandboxes.RestoreRequest;
 import com.withruntime.generated.Sandboxes.SnapshotRequest;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
@@ -621,6 +622,11 @@ public final class Desktops {
   /** Copies a desktop as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   public Forked fork(String id, ForkRequest input, Transport.RequestOptions opts) {
     return Forked.of(t.request("POST", "/v2/desktops/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** Restores a desktop's disk to a past second and boots it fresh from it, as after a power cut at that second: the same desktop, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
+  public Sandbox restore(String id, RestoreRequest input, Transport.RequestOptions opts) {
+    return Sandbox.of(t.request("POST", "/v2/desktops/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Keeps a desktop's memory and disk as they are now, a snapshot to start desktops from; with `image`, its disk alone as that image's next version. The desktop runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */

@@ -565,6 +565,15 @@ func (c *Functions) Fork(ctx context.Context, id string, in ForkRequest, opts *R
 	return out, nil
 }
 
+// Restore Restores a function's disk to a past second and boots it fresh from it, as after a power cut at that second: the same function, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+func (c *Functions) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
+	out := new(SandboxInfo)
+	if err := c.t.Do(ctx, "POST", "/v2/functions/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Snapshot Keeps a function's memory and disk as they are now, a snapshot to start functions from; with `image`, its disk alone as that image's next version. The function runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Functions) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
@@ -899,6 +908,21 @@ func (s *FunctionMachine) Fork(ctx context.Context, in *ForkRequest, opts *Reque
 		b = *in
 	}
 	return s.c.Fork(ctx, s.Info.ID, b, opts)
+}
+
+// Restore Restores a function's disk to a past second and boots it fresh from it, as after a power cut at that second: the same function, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+func (s *FunctionMachine) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
+	var b RestoreRequest
+	if in != nil {
+		b = *in
+	}
+	b.At = at
+	got, err := s.c.Restore(ctx, s.Info.ID, b, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got
+	return nil
 }
 
 // Snapshot Keeps a function's memory and disk as they are now, a snapshot to start functions from; with `image`, its disk alone as that image's next version. The function runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.

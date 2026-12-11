@@ -321,6 +321,11 @@ export class AgentSessions {
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  restore(id: string, options?: RequestOptions): Promise<SandboxInfo> {
+    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:restore`, { options, idempotent: true });
+  }
+
+  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   snapshot(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true });
   }

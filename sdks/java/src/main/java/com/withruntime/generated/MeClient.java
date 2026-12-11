@@ -15,6 +15,50 @@ public final class MeClient {
     this.t = t;
   }
 
+  /** How far the organization's start has come, as its start page follows it: an agent signed in, and its first machine asked for a card. */
+  public static final class Start {
+    /** The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none. */
+    public String agent;
+
+    /** An agent signed in: a key its sign-in made is live. */
+    public Boolean connected;
+
+    /** A machine was refused 402 `card_required` for the organization at least once. */
+    public Boolean asked;
+
+    public Start agent(String v) {
+      this.agent = v;
+      return this;
+    }
+
+    public Start connected(Boolean v) {
+      this.connected = v;
+      return this;
+    }
+
+    public Start asked(Boolean v) {
+      this.asked = v;
+      return this;
+    }
+
+    static Start of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Start o = new Start();
+      o.agent = KitJson.asString(m.get("agent"));
+      o.connected = (m.get("connected") instanceof Boolean b ? b : null);
+      o.asked = (m.get("asked") instanceof Boolean b ? b : null);
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (agent != null) m.put("agent", agent);
+      if (connected != null) m.put("connected", connected);
+      if (asked != null) m.put("asked", asked);
+      return m;
+    }
+  }
+
   /** Who is calling: the key, the agent it is, the org it acts for, and what admits it. */
   public static final class Me {
     /** Always `me`. */
@@ -49,6 +93,9 @@ public final class MeClient {
 
     /** How the organization pays: `test` (no card yet: every call that creates or changes a machine, volume or address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted). */
     public String billing;
+
+    /** How far its start has come. */
+    public Start start;
 
     public Me object(String v) {
       this.object = v;
@@ -105,6 +152,11 @@ public final class MeClient {
       return this;
     }
 
+    public Me start(Start v) {
+      this.start = v;
+      return this;
+    }
+
     static Me of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Me o = new Me();
@@ -119,6 +171,7 @@ public final class MeClient {
       o.role = KitJson.asString(m.get("role"));
       o.scope = KitJson.asString(m.get("scope"));
       o.billing = KitJson.asString(m.get("billing"));
+      o.start = (m.get("start") == null ? null : Start.of(m.get("start")));
       return o;
     }
 
@@ -135,6 +188,7 @@ public final class MeClient {
       if (role != null) m.put("role", role);
       if (scope != null) m.put("scope", scope);
       if (billing != null) m.put("billing", billing);
+      if (start != null) m.put("start", start.toMap());
       return m;
     }
   }

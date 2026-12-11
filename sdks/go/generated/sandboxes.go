@@ -149,7 +149,7 @@ type SandboxCreate struct {
 	Files map[string]string `json:"files,omitempty"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
-	// RestoreHistoryDays Days of its disk's history kept off-site; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
+	// RestoreHistoryDays Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
 }
 
@@ -693,12 +693,20 @@ type ForkRequest struct {
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
 	// DeleteProtection Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	// At A past second: each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now.
+	At *string `json:"at,omitempty"`
 }
 
 // Forked The copies a fork made, each running.
 type Forked struct {
 	// Sandboxes The copies, in the order made.
 	Sandboxes []SandboxInfo `json:"sandboxes"`
+}
+
+// RestoreRequest The second to restore a machine to.
+type RestoreRequest struct {
+	// At A past second, any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise.
+	At string `json:"at"`
 }
 
 // SnapshotRequest A snapshot of a machine to take.
@@ -803,7 +811,7 @@ type MachineUpdate struct {
 	Doors []Door `json:"doors,omitempty"`
 	// Source The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds.
 	Source *RepoSource `json:"source,omitempty"`
-	// RestoreHistoryDays Days of its disk's history kept off-site from now, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
+	// RestoreHistoryDays Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
 }
 
@@ -1488,6 +1496,15 @@ func (c *Sandboxes) Fork(ctx context.Context, id string, in ForkRequest, opts *R
 	return out, nil
 }
 
+// Restore Restores a sandbox's disk to a past second and boots it fresh from it, as after a power cut at that second: the same sandbox, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+func (c *Sandboxes) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
+	out := new(SandboxInfo)
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot to start sandboxes from; with `image`, its disk alone as that image's next version. The sandbox runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Sandboxes) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
@@ -1839,6 +1856,21 @@ func (s *Sandbox) Fork(ctx context.Context, in *ForkRequest, opts *RequestOption
 		b = *in
 	}
 	return s.c.Fork(ctx, s.Info.ID, b, opts)
+}
+
+// Restore Restores a sandbox's disk to a past second and boots it fresh from it, as after a power cut at that second: the same sandbox, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+func (s *Sandbox) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
+	var b RestoreRequest
+	if in != nil {
+		b = *in
+	}
+	b.At = at
+	got, err := s.c.Restore(ctx, s.Info.ID, b, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got
+	return nil
 }
 
 // Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot to start sandboxes from; with `image`, its disk alone as that image's next version. The sandbox runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.

@@ -565,6 +565,15 @@ func (c *Desktops) Fork(ctx context.Context, id string, in ForkRequest, opts *Re
 	return out, nil
 }
 
+// Restore Restores a desktop's disk to a past second and boots it fresh from it, as after a power cut at that second: the same desktop, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+func (c *Desktops) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
+	out := new(SandboxInfo)
+	if err := c.t.Do(ctx, "POST", "/v2/desktops/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Snapshot Keeps a desktop's memory and disk as they are now, a snapshot to start desktops from; with `image`, its disk alone as that image's next version. The desktop runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Desktops) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
@@ -899,6 +908,21 @@ func (s *Desktop) Fork(ctx context.Context, in *ForkRequest, opts *RequestOption
 		b = *in
 	}
 	return s.c.Fork(ctx, s.Info.ID, b, opts)
+}
+
+// Restore Restores a desktop's disk to a past second and boots it fresh from it, as after a power cut at that second: the same desktop, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+func (s *Desktop) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
+	var b RestoreRequest
+	if in != nil {
+		b = *in
+	}
+	b.At = at
+	got, err := s.c.Restore(ctx, s.Info.ID, b, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got
+	return nil
 }
 
 // Snapshot Keeps a desktop's memory and disk as they are now, a snapshot to start desktops from; with `image`, its disk alone as that image's next version. The desktop runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.

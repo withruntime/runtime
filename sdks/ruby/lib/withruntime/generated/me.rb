@@ -5,6 +5,30 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
+  # How far the organization's start has come, as its start page follows it: an agent signed in, and its first machine asked for a card.
+  # - +agent+: The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
+  # - +connected+: An agent signed in: a key its sign-in made is live.
+  # - +asked+: A machine was refused 402 `card_required` for the organization at least once.
+  Start = Struct.new(:agent, :connected, :asked, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        agent: h["agent"],
+        connected: h["connected"],
+        asked: h["asked"],
+      )
+    end
+
+    def to_wire
+      {
+        "agent" => self.agent,
+        "connected" => self.connected,
+        "asked" => self.asked,
+      }.compact
+    end
+  end
+
   # Who is calling: the key, the agent it is, the org it acts for, and what admits it.
   # - +object+: Always `me`.
   # - +org_id+: The organization the key acts for.
@@ -17,7 +41,8 @@ module Withruntime
   # - +role+: The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role.
   # - +scope+: What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
   # - +billing+: How the organization pays: `test` (no card yet: every call that creates or changes a machine, volume or address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
-  Me = Struct.new(:object, :org_id, :org_name, :plan, :key_id, :agent_id, :project_id, :project_name, :role, :scope, :billing, keyword_init: true) do
+  # - +start+: How far its start has come.
+  Me = Struct.new(:object, :org_id, :org_name, :plan, :key_id, :agent_id, :project_id, :project_name, :role, :scope, :billing, :start, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -33,6 +58,7 @@ module Withruntime
         role: h["role"],
         scope: h["scope"],
         billing: h["billing"],
+        start: Start.from(h["start"]),
       )
     end
 
@@ -49,6 +75,7 @@ module Withruntime
         "role" => self.role,
         "scope" => self.scope,
         "billing" => self.billing,
+        "start" => self.start&.to_wire,
       }.compact
     end
   end

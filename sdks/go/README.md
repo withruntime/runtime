@@ -88,7 +88,7 @@ rt := runtime.New(runtime.Options{
 | `Project` | `rt.Projects.Create(ctx, …, nil)` | A project: where machines, storage, addresses and keys sit, each in one. |
 | `Domain` | `rt.Domains.Create(ctx, …, nil)` | Your own hostname serving a machine's port, with HTTPS. |
 
-Every machine (each class above with `files`) has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec`, `Metrics`, `Fork`, `Snapshot`, `Update`, `Screenshot`, `Act`, `RunCode`, `Files.Read`, `Files.Write`, `Files.Remove`, `Files.Stat`, `Files.List`, `Files.DownloadFolder`, `Files.UploadFolder`, `Files.BeginFolderUpload`, `Files.WriteFolderUpload`, `Files.CommitFolderUpload`, `Files.AbortFolderUpload`, `Files.Mkdir`, `Files.Rename`, `Files.Link`, `Files.RevokeLinks`, `Processes.Output`, `Processes.Write`, `Processes.Signal`, `Processes.Resize`, `Processes.List`, `Network.Get`, `Network.Set`.
+Every machine (each class above with `files`) has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec`, `Metrics`, `Fork`, `Restore`, `Snapshot`, `Update`, `Screenshot`, `Act`, `RunCode`, `Files.Read`, `Files.Write`, `Files.Remove`, `Files.Stat`, `Files.List`, `Files.DownloadFolder`, `Files.UploadFolder`, `Files.BeginFolderUpload`, `Files.WriteFolderUpload`, `Files.CommitFolderUpload`, `Files.AbortFolderUpload`, `Files.Mkdir`, `Files.Rename`, `Files.Link`, `Files.RevokeLinks`, `Processes.Output`, `Processes.Write`, `Processes.Signal`, `Processes.Resize`, `Processes.List`, `Network.Get`, `Network.Set`.
 
 - `Sandbox` also has `ExecStream`, `Previews.Create`.
 - `Job` also has `Run`.

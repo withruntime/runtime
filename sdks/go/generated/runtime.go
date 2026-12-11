@@ -50,6 +50,15 @@ const waitMargin = 10000 * time.Millisecond
 // followed on under the same key.
 const runGoesOn = "run_goes_on"
 
+// A sign-up's first machine refused for a card: its person adds it as the
+// error's message says (its words and link), read from GET /v2/me every
+// cardPoll, at most cardWait, then the call is sent once more.
+const (
+	cardRequired = "card_required"
+	cardPoll     = 3000 * time.Millisecond
+	cardWait     = 900000 * time.Millisecond
+)
+
 // retry is an answer sent again after a wait (the spec's calls::RETRIES):
 // the server did nothing with it. An empty code is any; needsWait, only
 // with a Retry-After.
@@ -125,7 +134,7 @@ var (
 	ErrUnauthorized = &Error{Code: "unauthorized", Status: 401}
 	// ErrPaymentRequired is `payment_required` (402): Add a card in the console; the work paused for payment resumes. Nothing was deleted.
 	ErrPaymentRequired = &Error{Code: "payment_required", Status: 402}
-	// ErrCardRequired is `card_required` (402): Add a card at https://withruntime.com/account/start to start the trial, then send the request again.
+	// ErrCardRequired is `card_required` (402): Give the person the message and its link; the call goes through once the card is in.
 	ErrCardRequired = &Error{Code: "card_required", Status: 402}
 	// ErrForbidden is `forbidden` (403): Use a key whose grants include this action, or ask an owner of the organization.
 	ErrForbidden = &Error{Code: "forbidden", Status: 403}
@@ -555,6 +564,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			key = opts.IdempotencyKey
 		}
 	}
+	carded := false
 	for attempt := 0; ; attempt++ {
 		backoff := time.Duration(min(2000, 100<<attempt)) * time.Millisecond
 		var actx context.Context
@@ -684,6 +694,18 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 				attempt = -1
 			}
 		}
+		// A sign-up's first machine waits for its person's card: sent once more once it is added.
+		if apiErr.Code == cardRequired && !carded {
+			carded = true
+			added, err := t.cardAdded(ctx, apiErr)
+			if err != nil {
+				return err
+			}
+			if added {
+				attempt = -1
+				continue
+			}
+		}
 		wait := backoff
 		if apiErr.RetryAfterMs != nil {
 			wait = time.Duration(*apiErr.RetryAfterMs) * time.Millisecond
@@ -698,6 +720,27 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		return apiErr
 	}
+}
+
+// cardAdded reports whether the org's card was added while it waited
+// (cardRequired): its message said once on standard error, then GET /v2/me read
+// every cardPoll until its billing is no longer test, at most cardWait. A read
+// that fails is read again; ctx's end ends the wait.
+func (t *Transport) cardAdded(ctx context.Context, e *Error) (bool, error) {
+	fmt.Fprintf(os.Stderr, "%s Waiting for it…\n", e.Message)
+	until := time.Now().Add(cardWait)
+	for time.Now().Before(until) {
+		if err := sleep(ctx, cardPoll); err != nil {
+			return false, err
+		}
+		var me struct {
+			Billing string `json:"billing"`
+		}
+		if t.Do(ctx, http.MethodGet, "/v2/me", nil, nil, Call{Idempotent: true}, nil, &me) == nil && me.Billing != "" && me.Billing != "test" {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // Route is one verb's route: what Call sends for it.

@@ -606,6 +606,11 @@ public final class AgentSessions {
   }
 
   /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
+  public Sandbox restore(String id, Transport.RequestOptions opts) {
+    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":restore", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken. */
   public Stored snapshot(String id, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":snapshot", null, null, new Transport.Call(true, null), opts));
   }

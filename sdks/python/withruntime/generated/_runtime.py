@@ -10,6 +10,7 @@ import datetime
 import json
 import os
 import re
+import sys
 import time
 import urllib.parse
 import uuid
@@ -42,6 +43,24 @@ WAIT_MARGIN_MS = 10000
 # The reason a run's answer was cut while the run goes on: followed on under
 # the same key.
 RUN_GOES_ON = "run_goes_on"
+
+# A sign-up's first machine refused for a card: its person adds it as the
+# error's message says (its words and link), read from GET /v2/me every
+# CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more.
+CARD_REQUIRED = "card_required"
+CARD_POLL_MS = 3000
+CARD_WAIT_MS = 900000
+
+
+def _card_said(error: "RuntimeApiError") -> float:
+    """Says the error's message once, on standard error; when the wait ends."""
+    print(f"{error.message} Waiting for it…", file=sys.stderr, flush=True)
+    return time.monotonic() + CARD_WAIT_MS / 1000
+
+
+def _billed(me: Any) -> bool:
+    """Whether ``GET /v2/me``'s answer says a card was added: its billing no longer ``test``."""
+    return isinstance(me, dict) and me.get("billing") not in (None, "test")
 def to_bytes(data: Union[bytes, bytearray, str]) -> bytes:
     """Bytes, from text (UTF-8) or bytes."""
     return data.encode() if isinstance(data, str) else bytes(data)
@@ -100,7 +119,7 @@ class PaymentRequiredError(RuntimeApiError):
 
 
 class CardRequiredError(RuntimeApiError):
-    """``card_required`` (402): Add a card at https://withruntime.com/account/start to start the trial, then send the request again."""
+    """``card_required`` (402): Give the person the message and its link; the call goes through once the card is in."""
 
 
 class ForbiddenError(RuntimeApiError):
@@ -488,6 +507,7 @@ class Transport(_Base):
             self._assumed(job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
         attempt = 0
+        carded = False
         while True:
             server, url = r.at()
             try:
@@ -507,11 +527,29 @@ class Transport(_Base):
             if error is None:
                 return r.answer(res)
             attempt = r.follow(error, attempt)
+            # A sign-up's first machine waits for its person's card: sent once more once it is added.
+            if error.code == CARD_REQUIRED and not carded:
+                carded = True
+                if self._card_added(error):
+                    attempt = 0
+                    continue
             wait = self._wait(error, attempt)
             if wait is None:
                 raise error from None
             time.sleep(wait)
             attempt += 1
+
+    def _card_added(self, error: RuntimeApiError) -> bool:
+        """Whether the org's card was added while this waited (CARD_REQUIRED): a read that fails is read again."""
+        until = _card_said(error)
+        while time.monotonic() < until:
+            time.sleep(CARD_POLL_MS / 1000)
+            try:
+                if _billed(self.request("GET", "/v2/me", idempotent=True)):
+                    return True
+            except (RuntimeApiError, httpx.TransportError):
+                continue
+        return False
 
 
 class AsyncTransport(_Base):
@@ -535,6 +573,7 @@ class AsyncTransport(_Base):
             self._assumed(await job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
         attempt = 0
+        carded = False
         while True:
             server, url = r.at()
             try:
@@ -553,11 +592,28 @@ class AsyncTransport(_Base):
             if error is None:
                 return r.answer(res)
             attempt = r.follow(error, attempt)
+            if error.code == CARD_REQUIRED and not carded:
+                carded = True
+                if await self._card_added(error):
+                    attempt = 0
+                    continue
             wait = self._wait(error, attempt)
             if wait is None:
                 raise error from None
             await asyncio.sleep(wait)
             attempt += 1
+
+    async def _card_added(self, error: RuntimeApiError) -> bool:
+        """Whether the org's card was added while this waited (CARD_REQUIRED): a read that fails is read again."""
+        until = _card_said(error)
+        while time.monotonic() < until:
+            await asyncio.sleep(CARD_POLL_MS / 1000)
+            try:
+                if _billed(await self.request("GET", "/v2/me", idempotent=True)):
+                    return True
+            except (RuntimeApiError, httpx.TransportError):
+                continue
+        return False
 
 
 C = TypeVar("C")

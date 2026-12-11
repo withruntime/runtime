@@ -143,7 +143,7 @@ export interface SandboxCreate extends SandboxSettings {
   files?: Record<string, string>;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
   deleteProtection?: boolean;
-  /** Days of its disk's history kept off-site; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
+  /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
   restoreHistoryDays?: number;
 }
 
@@ -683,12 +683,20 @@ export interface ForkRequest {
   deleteAfterSeconds?: number;
   /** Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's. */
   deleteProtection?: boolean;
+  /** A past second: each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now. */
+  at?: string;
 }
 
 /** The copies a fork made, each running. */
 export interface Forked {
   /** The copies, in the order made. */
   sandboxes: SandboxInfo[];
+}
+
+/** The second to restore a machine to. */
+export interface RestoreRequest {
+  /** A past second, any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. */
+  at: string;
 }
 
 /** A snapshot of a machine to take. */
@@ -793,7 +801,7 @@ export interface MachineUpdate {
   doors?: Door[];
   /** The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds. */
   source?: RepoSource;
-  /** Days of its disk's history kept off-site from now, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
+  /** Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
   restoreHistoryDays?: number;
 }
 
@@ -1412,6 +1420,12 @@ export class Sandbox {
     return this.#c.fork(this.id, input, options);
   }
 
+  /** Restores a sandbox's disk to a past second and boots it fresh from it, as after a power cut at that second: the same sandbox, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
+  async restore(at: string, input: Omit<RestoreRequest, "at"> = {}, options?: RequestOptions): Promise<this> {
+    this.info = await this.#c.restore(this.id, { ...input, at: at } as RestoreRequest, options);
+    return this;
+  }
+
   /** Keeps a sandbox's memory and disk as they are now, a snapshot to start sandboxes from; with `image`, its disk alone as that image's next version. The sandbox runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
     return this.#c.snapshot(this.id, input, options);
@@ -1623,6 +1637,11 @@ export class Sandboxes {
   /** Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
     return this.transport.request<Forked>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true });
+  }
+
+  /** Restores a sandbox's disk to a past second and boots it fresh from it, as after a power cut at that second: the same sandbox, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
+  restore(id: string, input: RestoreRequest, options?: RequestOptions): Promise<SandboxInfo> {
+    return this.transport.request<SandboxInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true });
   }
 
   /** Keeps a sandbox's memory and disk as they are now, a snapshot to start sandboxes from; with `image`, its disk alone as that image's next version. The sandbox runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */

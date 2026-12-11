@@ -50,6 +50,7 @@ import type { MetricsBase } from "./sandboxes.js";
 import type { SandboxMetrics } from "./sandboxes.js";
 import type { ForkRequest } from "./sandboxes.js";
 import type { Forked } from "./sandboxes.js";
+import type { RestoreRequest } from "./sandboxes.js";
 import type { SnapshotRequest } from "./sandboxes.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
@@ -336,6 +337,11 @@ export class CronJobs {
   /** Copies a cron job as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
     return this.transport.request<Forked>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true });
+  }
+
+  /** Restores a cron job's disk to a past second and boots it fresh from it, as after a power cut at that second: the same job, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
+  restore(id: string, input: RestoreRequest, options?: RequestOptions): Promise<SandboxInfo> {
+    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true });
   }
 
   /** Keeps a cron job's memory and disk as they are now, a snapshot to start cron-jobs from; with `image`, its disk alone as that image's next version. The job runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */

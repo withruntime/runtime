@@ -557,6 +557,15 @@ func (c *AgentSessions) Fork(ctx context.Context, id string, opts *RequestOption
 	return out, nil
 }
 
+// Restore Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+func (c *AgentSessions) Restore(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
+	out := new(SandboxInfo)
+	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":restore", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Snapshot Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 func (c *AgentSessions) Snapshot(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)

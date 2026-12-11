@@ -170,6 +170,11 @@ module Withruntime
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    def restore(id, idempotency_key: nil)
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:restore", idempotency_key: idempotency_key, idempotent: true))
+    end
+
+    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def snapshot(id, idempotency_key: nil)
       Stored.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:snapshot", idempotency_key: idempotency_key, idempotent: true))
     end

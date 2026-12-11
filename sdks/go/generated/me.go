@@ -7,6 +7,16 @@ import (
 	"context"
 )
 
+// Start How far the organization's start has come, as its start page follows it: an agent signed in, and its first machine asked for a card.
+type Start struct {
+	// Agent The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
+	Agent *string `json:"agent,omitempty"`
+	// Connected An agent signed in: a key its sign-in made is live.
+	Connected bool `json:"connected"`
+	// Asked A machine was refused 402 `card_required` for the organization at least once.
+	Asked bool `json:"asked"`
+}
+
 // Me Who is calling: the key, the agent it is, the org it acts for, and what admits it.
 type Me struct {
 	// Object Always `me`.
@@ -31,6 +41,8 @@ type Me struct {
 	Scope string `json:"scope"`
 	// Billing How the organization pays: `test` (no card yet: every call that creates or changes a machine, volume or address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
 	Billing *string `json:"billing,omitempty"`
+	// Start How far its start has come.
+	Start *Start `json:"start,omitempty"`
 }
 
 // MeClient Who is calling: the key, the organization it acts for, its project, and the role that admits it.

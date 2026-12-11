@@ -41,6 +41,12 @@ public final class Transport {
   /** The reason a run's answer was cut while the run goes on: followed on under the same key. */
   static final String RUN_GOES_ON = "run_goes_on";
 
+  /** A sign-up's first machine refused for a card: its person adds it as the error's message says (its link in it),
+   * read from {@code GET /v2/me} every CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more. */
+  static final String CARD_REQUIRED = "card_required";
+  static final long CARD_POLL_MS = 3000L;
+  static final long CARD_WAIT_MS = 900000L;
+
   /** The most times a request is sent again, by default. */
   public static final int MAX_RETRIES = 3;
 
@@ -267,6 +273,7 @@ public final class Transport {
     if (apiKey != null) Signing.keyFor(apiKey, project);
     Matcher named = MACHINE.matcher(path);
     final String machine = baseUrl.startsWith("https://") && named.find() ? named.group() : null;
+    boolean carded = false;
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
       String server = machine != null ? servers.get(machine) : null;
@@ -334,6 +341,14 @@ public final class Transport {
       // counted afresh, so releases mid-run spend none.
       if (said != null && said.get("details") instanceof Map
           && RUN_GOES_ON.equals(KitJson.object(said.get("details")).get("reason"))) attempt = -1;
+      // A sign-up's first machine waits for its person's card: sent once more once it is added.
+      if (CARD_REQUIRED.equals(code) && !carded) {
+        carded = true;
+        if (cardAdded(message)) {
+          attempt = -1;
+          continue;
+        }
+      }
       // A longer wait than LONGEST_WAIT_MS (a daily cap, a sign-in's backoff) is
       // the caller's to schedule: thrown at once, with its retryAfterMs.
       long wait = after != null ? after : backoff;
@@ -356,6 +371,24 @@ public final class Transport {
   }
 
   /** Waits {@code ms}; an interrupt ends the call, the thread's flag kept. */
+  /** Whether the org's card was added while this waited ({@link #CARD_REQUIRED}): its message said once on standard
+   * error, then {@code GET /v2/me} read every CARD_POLL_MS until its billing is no longer {@code test}, at most
+   * CARD_WAIT_MS. A read that fails is read again. */
+  private boolean cardAdded(String said) {
+    System.err.println(said + " Waiting for it…");
+    long until = System.currentTimeMillis() + CARD_WAIT_MS;
+    while (System.currentTimeMillis() < until) {
+      sleep(CARD_POLL_MS);
+      try {
+        Object billing = KitJson.object(request("GET", "/v2/me", null, null, new Call(true, null), null)).get("billing");
+        if (billing != null && !"test".equals(billing)) return true;
+      } catch (RuntimeException e) {
+        // A read that failed: read again at the next turn.
+      }
+    }
+    return false;
+  }
+
   private static void sleep(long ms) {
     try {
       Thread.sleep(ms);

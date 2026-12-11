@@ -4,6 +4,16 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated } from "./runtime.js";
 
+/** How far the organization's start has come, as its start page follows it: an agent signed in, and its first machine asked for a card. */
+export interface Start {
+  /** The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none. */
+  agent?: string;
+  /** An agent signed in: a key its sign-in made is live. */
+  connected: boolean;
+  /** A machine was refused 402 `card_required` for the organization at least once. */
+  asked: boolean;
+}
+
 /** Who is calling: the key, the agent it is, the org it acts for, and what admits it. */
 export interface Me {
   /** Always `me`. */
@@ -28,6 +38,8 @@ export interface Me {
   scope: "org" | "project" | (string & {});
   /** How the organization pays: `test` (no card yet: every call that creates or changes a machine, volume or address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted). */
   billing?: "test" | "trial" | "live" | "grace" | "paused" | (string & {});
+  /** How far its start has come. */
+  start?: Start;
 }
 
 /** Who is calling: the key, the organization it acts for, its project, and the role that admits it. */

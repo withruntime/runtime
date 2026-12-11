@@ -103,6 +103,13 @@ export function openBrowser(url: string): void {
   }
 }
 
+/** The agent this login runs in, by the mark it leaves in the environment of the commands it runs, each proven one by
+ * one: Claude Code sets CLAUDECODE=1. Any other agent's mark names nothing until it is proven the same way, so the
+ * approval page never names an agent wrongly. */
+export function agentOf(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return env["CLAUDECODE"] === "1" ? "Claude Code" : undefined;
+}
+
 export type LoginOptions = {
   /** Whether standard output is a terminal: a key that cannot be saved is shown only there. */
   tty?: () => boolean;
@@ -156,7 +163,9 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
 
   let started: OAuthAnswer;
   try {
-    const r = await post("/v2/oauth/device", {});
+    // The agent it runs in, named to the approval page and the key it makes.
+    const agent = agentOf(o.env);
+    const r = await post("/v2/oauth/device", agent ? { agent } : {});
     started = r.body;
     if (r.status !== 200 || !started.device_code || !started.user_code || !started.verification_uri) {
       say(`runtime login: ${started.error_description ?? `the API returned ${r.status}`}`);
