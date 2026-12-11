@@ -6,21 +6,21 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
-  # A cache's run.
-  class CacheRun
+  # A keyvaluestore's run.
+  class KeyValueStoreRun
     def initialize(client, id)
       @c = client
       @id = id
     end
 
-    # Returns a cache's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+    # Returns a key-value store's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
     def get(wait: nil)
       @c.get_run(@id, wait: wait)
     end
   end
 
-  # A cache's files.
-  class CacheFiles
+  # A keyvaluestore's files.
+  class KeyValueStoreFiles
     def initialize(client, id)
       @c = client
       @id = id
@@ -51,7 +51,7 @@ module Withruntime
       @c.list_files(@id, path: path, depth: depth, limit: limit, hidden: hidden, glob: glob)
     end
 
-    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cache. A paused cache is woken first.
+    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused cache is woken first.
     def download_folder(path, gzip: nil, user: nil, exclude: nil)
       @c.download_folder(@id, path: path, gzip: gzip, user: user, exclude: exclude)
     end
@@ -96,14 +96,14 @@ module Withruntime
       @c.link(@id, path: path, method: method, expires_in_seconds: expires_in_seconds, filename: filename, max_bytes: max_bytes, wake: wake, archive: archive, idempotency_key: idempotency_key)
     end
 
-    # Ends every file link made for a cache so far; links made after work.
+    # Ends every file link made for a key-value store so far; links made after work.
     def revoke_links(idempotency_key: nil)
       @c.revoke_links(@id, idempotency_key: idempotency_key)
     end
   end
 
-  # A cache's processes.
-  class CacheProcesses
+  # A keyvaluestore's processes.
+  class KeyValueStoreProcesses
     def initialize(client, id)
       @c = client
       @id = id
@@ -129,42 +129,42 @@ module Withruntime
       @c.resize_process(@id, process, cols: cols, rows: rows, idempotency_key: idempotency_key)
     end
 
-    # Lists a cache's processes, newest first: those running and those that ended lately.
+    # Lists a key-value store's processes, newest first: those running and those that ended lately.
     def list()
       @c.list_processes(@id)
     end
   end
 
-  # A cache's network.
-  class CacheNetwork
+  # A keyvaluestore's network.
+  class KeyValueStoreNetwork
     def initialize(client, id)
       @c = client
       @id = id
     end
 
-    # Returns where a cache may connect out.
+    # Returns where a key-value store may connect out.
     def get()
       @c.get_network(@id)
     end
 
-    # Replaces where a cache may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
+    # Replaces where a key-value store may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
     def set(allow_outbound: nil, deny_outbound: nil, idempotency_key: nil)
       @c.set_network(@id, allow_outbound: allow_outbound, deny_outbound: deny_outbound, idempotency_key: idempotency_key)
     end
   end
 
-  # One of caches: A machine running Valkey (runtime/valkey), which speaks the Redis protocol every Redis client does, on port 6379, every write on the machine's disk before it is answered. A machine sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks.
-  class Cache
+  # One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. A machine sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  class KeyValueStore
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
 
     def initialize(client, info)
       @c = client
       @info = info
-      @run = CacheRun.new(client, info.id)
-      @files = CacheFiles.new(client, info.id)
-      @processes = CacheProcesses.new(client, info.id)
-      @network = CacheNetwork.new(client, info.id)
+      @run = KeyValueStoreRun.new(client, info.id)
+      @files = KeyValueStoreFiles.new(client, info.id)
+      @processes = KeyValueStoreProcesses.new(client, info.id)
+      @network = KeyValueStoreNetwork.new(client, info.id)
     end
 
     # Its id.
@@ -343,21 +343,21 @@ module Withruntime
     end
 
     def inspect
-      "#<Cache #{@info.inspect}>"
+      "#<KeyValueStore #{@info.inspect}>"
     end
 
-    # Returns a cache.
+    # Returns a key-value store.
     def refresh(wait: nil, if_state: nil)
       @info = @c.get(@info.id, wait: wait, if_state: if_state).info
       self
     end
 
-    # Deletes a cache, its memory and its disk.
+    # Deletes a key-value store, its memory and its disk.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Pauses a cache with its memory and disk kept. A call to it resumes it.
+    # Pauses a key-value store with its memory and disk kept. A call to it resumes it.
     def pause(idempotency_key: nil)
       @info = @c.pause(@info.id, idempotency_key: idempotency_key)
       self
@@ -374,23 +374,23 @@ module Withruntime
       @c.exec(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, wait: wait, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, idempotency_key: idempotency_key)
     end
 
-    # Returns a cache's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+    # Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
     def metrics(range: nil)
       @c.metrics(@info.id, range: range)
     end
 
-    # Copies a cache as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+    # Copies a key-value store as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
     def fork(count: nil, name: nil, labels: nil, secrets: nil, max_cost: nil, idle_pause_seconds: nil, vcpu: nil, delete_after_seconds: nil, delete_protection: nil, at: nil, idempotency_key: nil)
       @c.fork(@info.id, count: count, name: name, labels: labels, secrets: secrets, max_cost: max_cost, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, at: at, idempotency_key: idempotency_key)
     end
 
-    # Restores a cache's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+    # Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
     def restore(at, idempotency_key: nil)
       @info = @c.restore(@info.id, at: at, idempotency_key: idempotency_key)
       self
     end
 
-    # Keeps a cache's memory and disk as they are now, a snapshot to start caches from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Keeps a key-value store's memory and disk as they are now, a snapshot to start key-value-stores from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(name: nil, labels: nil, image: nil, start: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
       @c.snapshot(@info.id, name: name, labels: labels, image: image, start: start, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key)
     end
@@ -401,223 +401,229 @@ module Withruntime
       self
     end
 
-    # Returns what a cache's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first.
+    # Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first.
     def screenshot(format: nil, quality: nil)
       @c.screenshot(@info.id, format: format, quality: quality)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cache's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first.
+    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first.
     def act(actions, idempotency_key: nil)
       @c.act(@info.id, actions: actions, idempotency_key: idempotency_key)
     end
 
-    # Runs a cell of Python in a cache as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first.
+    # Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first.
     def run_code(code, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
       @c.run_code(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key)
     end
   end
 
-  # A machine running Valkey (runtime/valkey), which speaks the Redis protocol every Redis client does, on port 6379, every write on the machine's disk before it is answered. A machine sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks.
-  class Caches
+  # A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. A machine sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  class KeyValueStores
     attr_reader :transport
 
     def initialize(transport)
       @transport = transport
     end
 
-    # Creates a cache. Asked again with the same Idempotency-Key, it returns the same cache.
+    # Creates a key-value store. Asked again with the same Idempotency-Key, it returns the same cache.
     def create(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil)
-      Cache.new(self, SandboxInfo.from(@transport.request("POST", "/v2/caches", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true)))
+      KeyValueStore.new(self, SandboxInfo.from(@transport.request("POST", "/v2/key-value-stores", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Makes a cache with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+    # Makes a key-value store with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
     def run(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
-      Run.from(@transport.request("POST", "/v2/caches:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: idempotency_key))
+      Run.from(@transport.request("POST", "/v2/key-value-stores:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true))
     end
 
-    # Returns a cache's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+    # Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
+      sent = ->(key, events) { @transport.request("POST", "/v2/key-value-stores:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: key, idempotent: true, events: events) }
+      EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
+    end
+
+    # Returns a key-value store's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
     def get_run(id, wait: nil)
-      Run.from(@transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))
+      Run.from(@transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))
     end
 
-    # Returns a cache.
+    # Returns a key-value store.
     def get(id, wait: nil, if_state: nil)
-      Cache.new(self, SandboxInfo.from(@transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+      KeyValueStore.new(self, SandboxInfo.from(@transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
-    # Lists the project's caches, newest first.
+    # Lists the project's key-value-stores, newest first.
     def list(state: nil, name: nil, label: nil, cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/caches", query: { "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SandboxInfo.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/key-value-stores", query: { "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SandboxInfo.from(i) }
     end
 
-    # Deletes a cache, its memory and its disk.
+    # Deletes a key-value store, its memory and its disk.
     def delete(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("DELETE", "/v2/caches/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("DELETE", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Pauses a cache with its memory and disk kept. A call to it resumes it.
+    # Pauses a key-value store with its memory and disk kept. A call to it resumes it.
     def pause(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Resumes a paused cache where it was, its memory and processes as they were.
     def resume(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused cache is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
     def exec(id, cmd:, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil)
-      Process.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:exec", body: { "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "timeoutSeconds" => timeout_seconds, "stream" => stream, "wait" => wait, "stdinOpen" => stdin_open, "outputEncoding" => output_encoding, "pty" => pty, "user" => user }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true, runs_seconds: timeout_seconds))
+      Process.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:exec", body: { "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "timeoutSeconds" => timeout_seconds, "stream" => stream, "wait" => wait, "stdinOpen" => stdin_open, "outputEncoding" => output_encoding, "pty" => pty, "user" => user }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true, runs_seconds: timeout_seconds))
     end
 
     # Returns a file's bytes.
     def read(id, path:)
-      @transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/files", query: { "path" => path }, raw: true, idempotent: true)
+      @transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files", query: { "path" => path }, raw: true, idempotent: true)
     end
 
     # Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
     def write(id, data, path:, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
-      FileWritten.from(@transport.request("PUT", "/v2/caches/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, data: data, idempotency_key: idempotency_key))
+      FileWritten.from(@transport.request("PUT", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, data: data, idempotency_key: idempotency_key))
     end
 
     # Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
     def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
-      ProcessOutput.from(@transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
     def write_process(id, process, data: nil, offset: nil, eof: nil, idempotency_key: nil)
-      ProcessWritten.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", body: { "data" => data, "offset" => offset, "eof" => eof }.compact, idempotency_key: idempotency_key))
+      ProcessWritten.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", body: { "data" => data, "offset" => offset, "eof" => eof }.compact, idempotency_key: idempotency_key))
     end
 
     # Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
     def signal_process(id, process, signal: nil, idempotency_key: nil)
-      Process.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", body: { "signal" => signal }.compact, idempotency_key: idempotency_key, idempotent: true))
+      Process.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", body: { "signal" => signal }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
     def resize_process(id, process, cols:, rows:, idempotency_key: nil)
-      Process.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:resize", body: { "cols" => cols, "rows" => rows }.compact, idempotency_key: idempotency_key, idempotent: true))
+      Process.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:resize", body: { "cols" => cols, "rows" => rows }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists a cache's processes, newest first: those running and those that ended lately.
+    # Lists a key-value store's processes, newest first: those running and those that ended lately.
     def list_processes(id)
-      ProcessList.from(@transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/processes", idempotent: true))
+      ProcessList.from(@transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/processes", idempotent: true))
     end
 
     # Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
     def remove(id, path:, recursive: nil, idempotency_key: nil)
-      FileRemoved.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/files:remove", body: { "path" => path, "recursive" => recursive }.compact, idempotency_key: idempotency_key))
+      FileRemoved.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files:remove", body: { "path" => path, "recursive" => recursive }.compact, idempotency_key: idempotency_key))
     end
 
     # Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
     def stat(id, path:, sha256: nil)
-      FileInfo.from(@transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/files/stat", query: { "path" => path, "sha256" => sha256 }, idempotent: true))
+      FileInfo.from(@transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files/stat", query: { "path" => path, "sha256" => sha256 }, idempotent: true))
     end
 
     # Lists a directory's entries in path order, to a depth.
     def list_files(id, path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
-      FileList.from(@transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/files/list", query: { "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, idempotent: true))
+      FileList.from(@transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files/list", query: { "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, idempotent: true))
     end
 
-    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cache. A paused cache is woken first.
+    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused cache is woken first.
     def download_folder(id, path:, gzip: nil, user: nil, exclude: nil)
-      @transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, raw: true, idempotent: true)
+      @transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, raw: true, idempotent: true)
     end
 
     # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the cache as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused cache is woken first.
     def upload_folder(id, data, path:, user: nil, idempotency_key: nil)
-      FolderUnpacked.from(@transport.request("PUT", "/v2/caches/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "user" => user }, data: data, idempotency_key: idempotency_key, idempotent: true))
+      FolderUnpacked.from(@transport.request("PUT", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "user" => user }, data: data, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Begins a folder's upload in parts: tar starts in the cache, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused cache is woken first.
     def begin_folder_upload(id, path:, gzip: nil, user: nil, idempotency_key: nil)
-      FolderUpload.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/files/archive/uploads", body: { "path" => path, "gzip" => gzip, "user" => user }.compact, idempotency_key: idempotency_key))
+      FolderUpload.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files/archive/uploads", body: { "path" => path, "gzip" => gzip, "user" => user }.compact, idempotency_key: idempotency_key))
     end
 
     # Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
     def write_folder_upload(id, upload, data, offset: nil, idempotency_key: nil)
-      FolderUploadReceived.from(@transport.request("PUT", "/v2/caches/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}", query: { "offset" => offset }, data: data, idempotency_key: idempotency_key, idempotent: true))
+      FolderUploadReceived.from(@transport.request("PUT", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}", query: { "offset" => offset }, data: data, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
     def commit_folder_upload(id, upload, idempotency_key: nil)
-      FolderUnpacked.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:commit", idempotency_key: idempotency_key, idempotent: true))
+      FolderUnpacked.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:commit", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Stops a folder upload's tar; what it unpacked so far stays.
     def abort_folder_upload(id, upload, idempotency_key: nil)
-      FolderUploadAborted.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:abort", idempotency_key: idempotency_key, idempotent: true))
+      FolderUploadAborted.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:abort", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Makes a directory, and its parents unless parents is false. One there already is success, created false.
     def mkdir(id, path:, parents: nil, idempotency_key: nil)
-      FileMade.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/files:mkdir", body: { "path" => path, "parents" => parents }.compact, idempotency_key: idempotency_key, idempotent: true))
+      FileMade.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files:mkdir", body: { "path" => path, "parents" => parents }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
     def rename(id, from:, to:, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil)
-      FileRenamed.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/files:rename", body: { "from" => from, "to" => to, "overwrite" => overwrite, "sha256" => sha256, "size" => size }.compact, idempotency_key: idempotency_key))
+      FileRenamed.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files:rename", body: { "from" => from, "to" => to, "overwrite" => overwrite, "sha256" => sha256, "size" => size }.compact, idempotency_key: idempotency_key))
     end
 
     # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its cache. A paused cache is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
     def link(id, path:, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil)
-      FileLink.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/files:link", body: { "path" => path, "method" => method, "expiresInSeconds" => expires_in_seconds, "filename" => filename, "maxBytes" => max_bytes, "wake" => wake, "archive" => archive }.compact, idempotency_key: idempotency_key, idempotent: true))
+      FileLink.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files:link", body: { "path" => path, "method" => method, "expiresInSeconds" => expires_in_seconds, "filename" => filename, "maxBytes" => max_bytes, "wake" => wake, "archive" => archive }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Ends every file link made for a cache so far; links made after work.
+    # Ends every file link made for a key-value store so far; links made after work.
     def revoke_links(id, idempotency_key: nil)
-      FileLinksRevoked.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}/files:revokeLinks", idempotency_key: idempotency_key, idempotent: true))
+      FileLinksRevoked.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/files:revokeLinks", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns where a cache may connect out.
+    # Returns where a key-value store may connect out.
     def get_network(id)
-      SandboxNetwork.from(@transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/network", idempotent: true))
+      SandboxNetwork.from(@transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/network", idempotent: true))
     end
 
-    # Returns a cache's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+    # Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
     def metrics(id, range: nil)
-      SandboxMetrics.from(@transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/metrics", query: { "range" => range }, idempotent: true))
+      SandboxMetrics.from(@transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/metrics", query: { "range" => range }, idempotent: true))
     end
 
-    # Replaces where a cache may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
+    # Replaces where a key-value store may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
     def set_network(id, allow_outbound: nil, deny_outbound: nil, idempotency_key: nil)
-      SandboxNetwork.from(@transport.request("PUT", "/v2/caches/#{URI.encode_www_form_component(id)}/network", body: { "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound }.compact, idempotency_key: idempotency_key, idempotent: true))
+      SandboxNetwork.from(@transport.request("PUT", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/network", body: { "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Copies a cache as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+    # Copies a key-value store as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
     def fork(id, count: nil, name: nil, labels: nil, secrets: nil, max_cost: nil, idle_pause_seconds: nil, vcpu: nil, delete_after_seconds: nil, delete_protection: nil, at: nil, idempotency_key: nil)
-      Forked.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:fork", body: { "count" => count, "name" => name, "labels" => labels, "secrets" => secrets, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "at" => at }.compact, idempotency_key: idempotency_key, idempotent: true))
+      Forked.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:fork", body: { "count" => count, "name" => name, "labels" => labels, "secrets" => secrets, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "at" => at }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Restores a cache's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+    # Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
     def restore(id, at:, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:restore", body: { "at" => at }.compact, idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:restore", body: { "at" => at }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Keeps a cache's memory and disk as they are now, a snapshot to start caches from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Keeps a key-value store's memory and disk as they are now, a snapshot to start key-value-stores from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(id, name: nil, labels: nil, image: nil, start: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Stored.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:snapshot", body: { "name" => name, "labels" => labels, "image" => image, "start" => start, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true))
+      Stored.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:snapshot", body: { "name" => name, "labels" => labels, "image" => image, "start" => start, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
     def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "source" => source, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "source" => source, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns what a cache's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first.
+    # Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first.
     def screenshot(id, format: nil, quality: nil)
-      @transport.request("GET", "/v2/caches/#{URI.encode_www_form_component(id)}/screenshot", query: { "format" => format, "quality" => quality }, raw: true, idempotent: true)
+      @transport.request("GET", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}/screenshot", query: { "format" => format, "quality" => quality }, raw: true, idempotent: true)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cache's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first.
+    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first.
     def act(id, actions:, idempotency_key: nil)
-      Acted.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:act", body: { "actions" => actions }.compact, idempotency_key: idempotency_key))
+      Acted.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:act", body: { "actions" => actions }.compact, idempotency_key: idempotency_key))
     end
 
-    # Runs a cell of Python in a cache as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first.
+    # Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first.
     def run_code(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
-      CodeRun.from(@transport.request("POST", "/v2/caches/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
+      CodeRun.from(@transport.request("POST", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
     end
   end
 end

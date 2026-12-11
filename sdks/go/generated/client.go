@@ -29,7 +29,7 @@ type Runtime struct {
 	Stacks             *Stacks
 	Postgres           *Postgres
 	Mysql              *Mysql
-	Caches             *Caches
+	KeyValueStores     *KeyValueStores
 	DocumentDatabases  *DocumentDatabases
 	Search             *Search
 	Queues             *Queues
@@ -86,7 +86,7 @@ func New(o Options) *Runtime {
 		Stacks:             &Stacks{t: t},
 		Postgres:           &Postgres{t: t},
 		Mysql:              &Mysql{t: t},
-		Caches:             &Caches{t: t},
+		KeyValueStores:     &KeyValueStores{t: t},
 		DocumentDatabases:  &DocumentDatabases{t: t},
 		Search:             &Search{t: t},
 		Queues:             &Queues{t: t},

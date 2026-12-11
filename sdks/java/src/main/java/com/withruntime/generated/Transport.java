@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,7 +19,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Flow;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -246,23 +253,125 @@ public final class Transport {
   /** Sends one request; returns its parsed JSON answer. */
   public Object request(String method, String path, Map<String, ?> query, Object body, Call call, RequestOptions opts) {
     byte[] payload = body == null ? null : KitJson.write(body).getBytes(StandardCharsets.UTF_8);
-    byte[] text = send(method, path, query, payload, body == null ? null : "application/json", "application/json", call, opts);
+    byte[] text = (byte[]) send(method, path, query, payload, body == null ? null : "application/json", "application/json", call, opts, false);
     return text.length == 0 ? null : KitJson.parse(new String(text, StandardCharsets.UTF_8));
   }
 
+  /** Sends one request asking for its events ({@code Accept: application/x-ndjson}): a {@link Live} answer of them,
+   * read as they come, each wait for more bounded by its silence (CALL_TIMEOUT_MS); any other answer read whole and
+   * parsed, as every answer is. */
+  public Object requestEvents(String method, String path, Map<String, ?> query, Object body, Call call, RequestOptions opts) {
+    byte[] payload = body == null ? null : KitJson.write(body).getBytes(StandardCharsets.UTF_8);
+    Object got = send(method, path, query, payload, body == null ? null : "application/json", "application/x-ndjson", call, opts, true);
+    if (got instanceof Live) return got;
+    byte[] text = (byte[]) got;
+    return text.length == 0 ? null : KitJson.parse(new String(text, StandardCharsets.UTF_8));
+  }
+
+  /** An answer of events read as it comes ({@link EventStream}): its body's bytes handed over as they arrive, a line
+   * at a time; a wait for more longer than CALL_TIMEOUT_MS is a link that stopped answering, dropped as a lost one. */
+  public static final class Live implements HttpResponse.BodySubscriber<Object> {
+    private static final Object END = new Object();
+    private final BlockingQueue<Object> parts = new LinkedBlockingQueue<>();
+    private final java.io.ByteArrayOutputStream held = new java.io.ByteArrayOutputStream();
+    private volatile Flow.Subscription subscription;
+
+    @Override
+    public CompletionStage<Object> getBody() {
+      return CompletableFuture.completedFuture(this);
+    }
+
+    @Override
+    public void onSubscribe(Flow.Subscription s) {
+      subscription = s;
+      s.request(1);
+    }
+
+    @Override
+    public void onNext(List<ByteBuffer> item) {
+      parts.add(item);
+    }
+
+    @Override
+    public void onError(Throwable t) {
+      parts.add(t);
+    }
+
+    @Override
+    public void onComplete() {
+      parts.add(END);
+    }
+
+    /** Its next line (a blank one skipped), or null at its end; a cut or a silence thrown. */
+    String next() throws IOException {
+      for (;;) {
+        byte[] b = held.toByteArray();
+        for (int i = 0; i < b.length; i++) {
+          if (b[i] != '\n') continue;
+          String line = new String(b, 0, i, StandardCharsets.UTF_8);
+          held.reset();
+          held.write(b, i + 1, b.length - i - 1);
+          if (!line.isBlank()) return line;
+          b = held.toByteArray();
+          i = -1;
+        }
+        Object p;
+        try {
+          p = parts.poll(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          close();
+          throw new java.io.InterruptedIOException("withruntime: interrupted while reading");
+        }
+        if (p == null) {
+          close();
+          throw new HttpTimeoutException("The API sent nothing for " + CALL_TIMEOUT_MS / 1000 + " s, so its connection was dropped.");
+        }
+        if (p == END) {
+          String rest = held.toString(StandardCharsets.UTF_8);
+          held.reset();
+          if (rest.isBlank()) return null;
+          parts.add(END);
+          return rest;
+        }
+        if (p instanceof Throwable t) throw t instanceof IOException io ? io : new IOException(t);
+        @SuppressWarnings("unchecked")
+        List<ByteBuffer> bufs = (List<ByteBuffer>) p;
+        for (ByteBuffer buf : bufs) {
+          byte[] chunk = new byte[buf.remaining()];
+          buf.get(chunk);
+          held.write(chunk, 0, chunk.length);
+        }
+        subscription.request(1);
+      }
+    }
+
+    /** Stops reading it: its connection's stream cancelled. */
+    void close() {
+      Flow.Subscription s = subscription;
+      if (s != null) s.cancel();
+    }
+  }
+
+  /** What an answer asked for its events is read as: a {@link Live} when it is its events, else its bytes whole. */
+  private static final HttpResponse.BodyHandler<Object> EVENTS = info ->
+      info.statusCode() < 300 && info.headers().firstValue("content-type").orElse("").contains("ndjson")
+          ? new Live()
+          : HttpResponse.BodySubscribers.<byte[], Object>mapping(HttpResponse.BodySubscribers.ofByteArray(), b -> b);
+
   /** Sends {@code data} as raw bytes, or none when null; returns the answer's bytes. */
   public byte[] requestBytes(String method, String path, Map<String, ?> query, byte[] data, Call call, RequestOptions opts) {
-    return send(method, path, query, data, data == null ? null : "application/octet-stream", "application/octet-stream", call, opts);
+    return (byte[]) send(method, path, query, data, data == null ? null : "application/octet-stream", "application/octet-stream", call, opts, false);
   }
 
   /** Sends {@code data} as raw bytes; returns its parsed JSON answer. */
   public Object requestData(String method, String path, Map<String, ?> query, byte[] data, Call call, RequestOptions opts) {
-    byte[] text = send(method, path, query, data, "application/octet-stream", "application/json", call, opts);
+    byte[] text = (byte[]) send(method, path, query, data, "application/octet-stream", "application/json", call, opts, false);
     return text.length == 0 ? null : KitJson.parse(new String(text, StandardCharsets.UTF_8));
   }
 
   /** Retry-After's wait in milliseconds: whole seconds, else null. */
-  private static Long retryAfterMs(HttpResponse<byte[]> res) {
+  private static Long retryAfterMs(HttpResponse<?> res) {
     try {
       return res.headers().firstValue("retry-after").map(v -> Long.parseLong(v.trim()) * 1000).orElse(null);
     } catch (NumberFormatException e) {
@@ -270,7 +379,9 @@ public final class Transport {
     }
   }
 
-  private byte[] send(String method, String path, Map<String, ?> query, byte[] payload, String contentType, String accept, Call call, RequestOptions opts) {
+  /** One request, sent again as its call allows: its answer's bytes, or, asked for its {@code events}, a {@link Live}
+   * answer of them. */
+  private Object send(String method, String path, Map<String, ?> query, byte[] payload, String contentType, String accept, Call call, RequestOptions opts, boolean events) {
     StringBuilder url = new StringBuilder(path);
     if (query != null && !query.isEmpty()) {
       char sep = '?';
@@ -310,9 +421,9 @@ public final class Transport {
       } else {
         b.method(method, HttpRequest.BodyPublishers.noBody());
       }
-      HttpResponse<byte[]> res;
+      HttpResponse<?> res;
       try {
-        res = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
+        res = events ? http.send(b.build(), EVENTS) : http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
       } catch (IOException e) {
         // Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's name.
         if (server != null) {
@@ -342,10 +453,12 @@ public final class Transport {
           serverUp(s);
         });
       }
-      String text = new String(res.body(), StandardCharsets.UTF_8);
+      if (res.body() instanceof Live live) return live;
+      byte[] got = (byte[]) res.body();
+      String text = new String(got, StandardCharsets.UTF_8);
       // A run's answer begins at once, so an error after that is in its body.
       Map<String, Object> said = res.statusCode() < 300 && call.runs() ? saidError(text) : null;
-      if (res.statusCode() < 300 && said == null) return res.body();
+      if (res.statusCode() < 300 && said == null) return got;
       Map<String, Object> err;
       try {
         err = said != null ? said : KitJson.object(KitJson.object(KitJson.parse(text)).get("error"));

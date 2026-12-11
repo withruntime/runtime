@@ -307,8 +307,11 @@ class _Request:
 
     def __init__(self, t: "_Base", method: str, path: str, query: Optional[Dict[str, Any]], body: Any,
                  idempotency_key: Optional[str], data: Optional[bytes], raw: bool, runs: bool,
-                 runs_seconds: Optional[float]) -> None:
+                 runs_seconds: Optional[float], events: bool = False) -> None:
         self.method = method
+        # Asked for its events (``Accept: application/x-ndjson``): an answer of them is read as it comes (``_Live``),
+        # each read waiting CALL_TIMEOUT_MS at most, its silence; any other is read whole, as every answer is.
+        self.events = events
         # A verb that runs (``runs``) is waited on as long as it may
         # (``runs_seconds``) and a margin, or to its end when that is None or 0:
         # its answer begins at once with a space a read, so each read of it
@@ -320,7 +323,7 @@ class _Request:
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
         machine = _MACHINE.match(path) if t.base_url.startswith("https://") else None
         self.machine = machine.group(0) if machine else None
-        self.headers = {"accept": "application/octet-stream" if raw else "application/json",
+        self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
                         "runtime-version": API_VERSION, "x-runtime-client": "python"}
         # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
         # every project.
@@ -364,6 +367,10 @@ class _Request:
             self.t.servers[self.machine] = named
             # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
             self.t.up(named)
+
+    def live(self, res: httpx.Response) -> bool:
+        """Whether ``res`` is its events, to be read as they come."""
+        return self.events and res.is_success and "ndjson" in res.headers.get("content-type", "")
 
     def answer(self, res: httpx.Response) -> Any:
         if self.raw:
@@ -590,13 +597,14 @@ class Transport(_Base):
 
     def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                 idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
-                idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None) -> Any:
+                idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
+                events: bool = False) -> Any:
         if not self._held():
             url, headers = _token_ask()
             got = self.http.get(url, headers=headers, timeout=CALL_TIMEOUT_MS / 1000)
             job = Transport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(job.request("POST", self._assume_path()))
-        r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
+        r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
         attempt = 0
         carded = False
         # The API's next address, after an attempt to it none of which was sent (its own client's alone: `warms`).
@@ -606,8 +614,15 @@ class Transport(_Base):
             server, url = r.at()
             at, host, ext = to if to and server is None else (url, {}, {})
             try:
-                res = self.http.request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
-                                        timeout=r.timeout, extensions=ext)
+                if events:
+                    # Its head alone, its body read as it comes when it is its events.
+                    res = self.http.send(self.http.build_request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
+                                                                 timeout=r.timeout, extensions=ext), stream=True)
+                    if not r.live(res):
+                        res.read()
+                else:
+                    res = self.http.request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
+                                            timeout=r.timeout, extensions=ext)
             except httpx.TransportError as e:
                 if r.lost(server, e):
                     continue
@@ -628,6 +643,8 @@ class Transport(_Base):
                     continue
                 raise
             r.heard(res)
+            if r.live(res):
+                return _Live(res)
             error = r.error(res)
             if error is None:
                 return r.answer(res)
@@ -684,13 +701,14 @@ class AsyncTransport(_Base):
 
     async def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                       idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
-                      idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None) -> Any:
+                      idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
+                      events: bool = False) -> Any:
         if not self._held():
             url, headers = _token_ask()
             got = await self.http.get(url, headers=headers, timeout=CALL_TIMEOUT_MS / 1000)
             job = AsyncTransport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(await job.request("POST", self._assume_path()))
-        r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds)
+        r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
         attempt = 0
         carded = False
         elsewhere: Optional[_Elsewhere] = None
@@ -699,8 +717,16 @@ class AsyncTransport(_Base):
             server, url = r.at()
             at, host, ext = to if to and server is None else (url, {}, {})
             try:
-                res = await self.http.request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
-                                              timeout=r.timeout, extensions=ext)
+                if events:
+                    res = await self.http.send(self.http.build_request(method, at, content=r.data,
+                                                                       headers={**r.attempt_headers(), **host},
+                                                                       timeout=r.timeout, extensions=ext),
+                                               stream=True)
+                    if not r.live(res):
+                        await res.aread()
+                else:
+                    res = await self.http.request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
+                                                  timeout=r.timeout, extensions=ext)
             except httpx.TransportError as e:
                 if r.lost(server, e):
                     continue
@@ -719,6 +745,8 @@ class AsyncTransport(_Base):
                     continue
                 raise
             r.heard(res)
+            if r.live(res):
+                return _AsyncLive(res)
             error = r.error(res)
             if error is None:
                 return r.answer(res)
@@ -817,6 +845,175 @@ class AsyncStream(Generic[C, P]):
         async for _ in self:
             pass
         return await self.started()
+
+
+class _Live:
+    """An answer read as it comes (``EventStream``): its JSON lines, each parsed, each read bounded by its silence."""
+
+    def __init__(self, res: httpx.Response) -> None:
+        self.res = res
+
+    def lines(self) -> Iterator[Any]:
+        try:
+            for line in self.res.iter_lines():
+                if line.strip():
+                    yield json.loads(line)
+        finally:
+            self.res.close()
+
+
+class _AsyncLive:
+    """``_Live`` for asyncio."""
+
+    def __init__(self, res: httpx.Response) -> None:
+        self.res = res
+
+    async def lines(self) -> AsyncIterator[Any]:
+        try:
+            async for line in self.res.aiter_lines():
+                if line.strip():
+                    yield json.loads(line)
+        finally:
+            await self.res.aclose()
+
+
+# What ends one answer of events early, which is sent again: a cut, a silence, a line not whole.
+_CUT = (httpx.TransportError, httpx.StreamError, ValueError)
+
+
+class _Folded:
+    """What a stream of a call's own events folded into its answer so far (the spec's ``streams::Events``): each
+    event taken once, however many times an answer sent again says it from its start."""
+
+    def __init__(self, fold: Dict[str, Any], idempotency_key: Optional[str]) -> None:
+        self._fold = fold
+        # Fixed before its first send: one sent again follows it.
+        self._key = idempotency_key or str(uuid.uuid4())
+        self._answer: Any = json.loads(json.dumps(fold["begin"]))
+        self._ended = False
+        # Each type folded by ``set`` already yielded, and each part's text yielded so far, by (part, type).
+        self._said: set = set()
+        self._seen: Dict[Tuple[Any, str], int] = {}
+
+    def _take(self, e: Dict[str, Any], skip: Dict[Tuple[Any, str], int]) -> Optional[Dict[str, Any]]:
+        """``e`` folded into the answer, and what of it is yielded, if anything."""
+        f = self._fold
+        kind = e.get(f["tag"])
+        how = f["folds"].get(kind, {})
+        if kind == f["end"]:
+            self._ended = True
+        if "set" in how:
+            for k in how["set"]:
+                if k in e:
+                    self._answer[k] = e[k]
+            if kind in self._said:
+                return None
+            self._said.add(kind)
+            return e
+        if "push" in how:
+            items = self._answer[how["push"]]
+            at = e.get(f["part"])
+            if isinstance(at, int) and at < len(items):
+                return None
+            items.append({k: v for k, v in e.items() if k not in (f["tag"], f["part"])})
+            return e
+        if "text" in how and isinstance(e.get(how["text"]), str):
+            key = (e.get(f["part"]), kind)
+            text = e[how["text"]]
+            drop = min(skip.get(key, 0), len(text))
+            skip[key] = skip.get(key, 0) - drop
+            if drop == len(text):
+                return None
+            self._seen[key] = self._seen.get(key, 0) + len(text) - drop
+            return e if drop == 0 else {**e, how["text"]: text[drop:]}
+        return e
+
+
+class EventStream(_Folded, Generic[C, P]):
+    """One call's own events (the spec's ``streams::Events``, ``run_stream``), read as one answer as they come:
+    iterate it for each event; ``wait()`` reads it to its end and returns the answer they fold into, exactly the one
+    the call makes without them. An HTTP error before it begins is raised as the call's; an error it carries as an
+    event is part of its answer. A connection cut or silent past its start is sent again under the same
+    Idempotency-Key, which follows the first from its start and never runs it twice: what was yielded already is not
+    yielded again, so a journey outlives one connection."""
+
+    def __init__(self, send: Callable[[str], Any], fold: Dict[str, Any], event: Callable[[Dict[str, Any]], C],
+                 answer: Callable[[Dict[str, Any]], P], idempotency_key: Optional[str] = None) -> None:
+        super().__init__(fold, idempotency_key)
+        self._send, self._event, self._decode = send, event, answer
+
+    def __iter__(self) -> Iterator[C]:
+        # Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
+        idle = -1
+        while not self._ended:
+            if idle >= 0:
+                time.sleep(min(2.0, 0.1 * 2**idle))
+            idle += 1
+            got = self._send(self._key)
+            if not isinstance(got, _Live):
+                # The answer whole (a preview): nothing to yield.
+                self._answer, self._ended = got, True
+                return
+            skip = dict(self._seen)
+            lines = got.lines()
+            try:
+                for line in lines:
+                    e = self._take(line, skip)
+                    if e is not None:
+                        idle = 0
+                        yield self._event(e)
+                    if self._ended:
+                        return
+            except _CUT:
+                pass
+            finally:
+                lines.close()
+
+    def wait(self) -> P:
+        """Reads it to its end, and returns its answer (a run: its machine, each step's answer and its error)."""
+        for _ in self:
+            pass
+        return self._decode(self._answer)
+
+
+class AsyncEventStream(_Folded, Generic[C, P]):
+    """EventStream for asyncio: ``async for`` it, ``await wait()``."""
+
+    def __init__(self, send: Callable[[str], Awaitable[Any]], fold: Dict[str, Any],
+                 event: Callable[[Dict[str, Any]], C], answer: Callable[[Dict[str, Any]], P],
+                 idempotency_key: Optional[str] = None) -> None:
+        super().__init__(fold, idempotency_key)
+        self._send, self._event, self._decode = send, event, answer
+
+    async def __aiter__(self) -> AsyncIterator[C]:
+        idle = -1
+        while not self._ended:
+            if idle >= 0:
+                await asyncio.sleep(min(2.0, 0.1 * 2**idle))
+            idle += 1
+            got = await self._send(self._key)
+            if not isinstance(got, _AsyncLive):
+                self._answer, self._ended = got, True
+                return
+            skip = dict(self._seen)
+            lines = got.lines()
+            try:
+                async for line in lines:
+                    e = self._take(line, skip)
+                    if e is not None:
+                        idle = 0
+                        yield self._event(e)
+                    if self._ended:
+                        return
+            except _CUT:
+                pass
+            finally:
+                await lines.aclose()
+
+    async def wait(self) -> P:
+        async for _ in self:
+            pass
+        return self._decode(self._answer)
 
 
 def routes_of(doc: Any) -> Dict[str, Dict[str, Any]]:

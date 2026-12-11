@@ -562,8 +562,8 @@ type RunError struct {
 type Run struct {
 	// Object Always `run`.
 	Object string `json:"object"`
-	// Machine The machine.
-	Machine RunMachine `json:"machine"`
+	// Machine The machine; none when its create failed (its `error` says why).
+	Machine *RunMachine `json:"machine,omitempty"`
 	// Steps Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
 	Steps []RunAnswer `json:"steps"`
 	// Error The call's error that stopped the run, naming its step; none when every step answered.
@@ -574,8 +574,9 @@ type Run struct {
 	EndedAt *string `json:"endedAt,omitempty"`
 }
 
-// RunEvent One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`.
+// RunEvent One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with the machine as the run left it; `error` for a call's error, then `end`.
 type RunEvent struct {
+	RunAnswer
 	// Type `machine`, `stdout`, `stderr`, `step`, `end` or `error`.
 	Type string `json:"type"`
 	// Step `stdout`, `stderr`, `step` and `error`: the step, from 0.
@@ -586,6 +587,8 @@ type RunEvent struct {
 	Machine *RunMachine `json:"machine,omitempty"`
 	// Error `error`: the call's error.
 	Error *RunError `json:"error,omitempty"`
+	// EndedAt `end`: when its last step answered, as the run's own `endedAt`.
+	EndedAt *string `json:"endedAt,omitempty"`
 }
 
 // ExecEventError A failed read of an exec's events: the error the API would have answered, and where to follow on from.
@@ -1374,10 +1377,18 @@ func (c *Sandboxes) Create(ctx context.Context, in SandboxCreate, opts *RequestO
 // Run Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
 func (c *Sandboxes) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
-	if err := c.t.Do(ctx, "POST", "/v2/sandboxes:run", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/sandboxes:run", nil, in, Call{Idempotent: true, Runs: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// RunStream Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+func (c *Sandboxes) RunStream(in RunRequest, opts *RequestOptions) *EventStream[RunEvent, Run] {
+	return newEventStream[RunEvent, Run](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "POST", "/v2/sandboxes:run", nil, in, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}`, opts)
 }
 
 // GetRun Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.

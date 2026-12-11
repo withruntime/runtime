@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport } from "./runtime.js";
+import { Paginated, Transport, EventStream } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
@@ -525,8 +525,13 @@ export class Notebook {
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().notebooks.run()` does, with a client of its own. */
-  static async run(input: never, options: ClientOptions & RequestOptions = {}): Promise<Run> {
-    return new Notebooks(new Transport(options)).run(input, options);
+  static async run(options: ClientOptions & RequestOptions = {}): Promise<Run> {
+    return new Notebooks(new Transport(options)).run(options);
+  }
+
+  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().notebooks.runStream()` does, with a client of its own. */
+  static runStream(options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+    return new Notebooks(new Transport(options)).runStream(options);
   }
 
   /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
@@ -620,6 +625,15 @@ export class Notebooks {
   /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */
   run(options?: RequestOptions): Promise<Run> {
     return this.transport.request<Run>("POST", `/v2/notebooks:run`, { options, idempotent: true });
+  }
+
+  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  runStream(options?: RequestOptions): EventStream<RunEvent, Run> {
+    return new EventStream<RunEvent, Run>(
+      (o) => this.transport.request<unknown>("POST", `/v2/notebooks:run`, { options: o, idempotent: true, events: true }),
+      {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}},
+      options,
+    );
   }
 
   /** Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made. */

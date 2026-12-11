@@ -143,6 +143,125 @@ export class Stream<C, P> implements AsyncIterable<C> {
   }
 }
 
+/** How a stream's events fold into its answer (the spec's `streams::Events`, as spec-gen writes it). */
+export interface Folding {
+  /** The event's field that says its type. */
+  tag: string;
+  /** The event's field that names the part of the answer it is of. */
+  part: string;
+  /** The type of its last event. */
+  end: string;
+  /** What the answer holds before its first event. */
+  begin: Record<string, unknown>;
+  /** How each type folds: the answer's fields it sets, the list it is pushed to, or its text, only yielded. */
+  folds: Record<string, { set?: string[]; push?: string; text?: string }>;
+}
+
+/** One call's own events (the spec's `streams::Events`, `runStream`), read as one answer as they come: `for await`
+ * it for each event; `wait()` reads it to its end and returns the answer they fold into, exactly the one the call
+ * makes without them. An HTTP error before it begins is thrown as the call's; an error it carries as an event is part
+ * of its answer. A connection cut or silent past its start is sent again under the same Idempotency-Key, which
+ * follows the first from its start and never runs it twice: what was yielded already is not yielded again, so a
+ * journey outlives one connection. Each answer sent again is bounded by the server, which ends a run it follows. */
+export class EventStream<E, A> implements AsyncIterable<E> {
+  readonly #send: (options: RequestOptions) => Promise<unknown>;
+  readonly #fold: Folding;
+  readonly #options: RequestOptions;
+  #answer: Record<string, unknown>;
+  #ended = false;
+  /** Each type folded by `set` already yielded, and each part's text yielded so far, by `<part> <type>`. */
+  readonly #said = new Set<string>();
+  readonly #seen = new Map<string, number>();
+
+  constructor(send: (options: RequestOptions) => Promise<unknown>, fold: Folding, options: RequestOptions = {}) {
+    this.#send = send;
+    this.#fold = fold;
+    // Fixed before its first send: one sent again follows it.
+    this.#options = { ...options, idempotencyKey: options.idempotencyKey ?? crypto.randomUUID() };
+    this.#answer = structuredClone(fold.begin);
+  }
+
+  async *[Symbol.asyncIterator](): AsyncIterator<E> {
+    // Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
+    let idle = -1;
+    while (!this.#ended) {
+      if (idle >= 0) await sleep(Math.min(2000, 100 * 2 ** idle), this.#options.signal);
+      idle++;
+      const got = await this.#send(this.#options);
+      if (!(got instanceof Live)) {
+        // The answer whole (a preview): nothing to yield.
+        this.#answer = got as Record<string, unknown>;
+        this.#ended = true;
+        return;
+      }
+      // What this answer says again from its start that was yielded already.
+      const skip = new Map(this.#seen);
+      try {
+        for await (const line of got.lines) {
+          const e = this.#take(line as Record<string, unknown>, skip);
+          if (e !== undefined) {
+            idle = 0;
+            yield e as E;
+          }
+          if (this.#ended) return;
+        }
+      } catch (e) {
+        // A cut or a silence: sent again, unless its caller stopped it.
+        if (this.#options.signal?.aborted) throw e;
+      }
+      // Cut, cleanly or not, before its last event: sent again.
+    }
+  }
+
+  /** `e` folded into the answer, and what of it is yielded, if anything. */
+  #take(e: Record<string, unknown>, skip: Map<string, number>): Record<string, unknown> | undefined {
+    const f = this.#fold;
+    const type = String(e[f.tag]);
+    const how = f.folds[type] ?? {};
+    if (type === f.end) this.#ended = true;
+    if (how.set !== undefined) {
+      for (const k of how.set) if (k in e) this.#answer[k] = e[k];
+      if (this.#said.has(type)) return undefined;
+      this.#said.add(type);
+      return e;
+    }
+    if (how.push !== undefined) {
+      const list = this.#answer[how.push] as unknown[];
+      const at = e[f.part];
+      if (typeof at === "number" && at < list.length) return undefined;
+      const item = { ...e };
+      delete item[f.tag];
+      delete item[f.part];
+      list.push(item);
+      return e;
+    }
+    if (how.text !== undefined && typeof e[how.text] === "string") {
+      const key = `${String(e[f.part])} ${type}`;
+      const text = e[how.text] as string;
+      const drop = Math.min(skip.get(key) ?? 0, text.length);
+      skip.set(key, (skip.get(key) ?? 0) - drop);
+      if (drop === text.length) return undefined;
+      this.#seen.set(key, (this.#seen.get(key) ?? 0) + text.length - drop);
+      return drop === 0 ? e : { ...e, [how.text]: text.slice(drop) };
+    }
+    return e;
+  }
+
+  /** Reads it to its end, and returns its answer (a run: its machine, each step's answer and its error). */
+  async wait(): Promise<A> {
+    for await (const _ of this) void _;
+    return this.#answer as A;
+  }
+}
+
+/** An answer read as it comes ([`EventStream`]): its JSON lines, each parsed, its silence guarded. */
+export class Live {
+  readonly lines: AsyncIterable<unknown>;
+  constructor(lines: AsyncIterable<unknown>) {
+    this.lines = lines;
+  }
+}
+
 /** An error the API returned: its body, the answer's status, its
  * Retry-After, and whether the client sends it again. Each family is a
  * class of its own (`NotFoundError`), so `instanceof` picks one. */
@@ -454,6 +573,30 @@ export class Silence {
     return v;
   }
 
+  /** `res`'s body as it comes, a JSON value a line (blank lines skipped), each chunk heard; its timer stopped at its
+   * end, or when its reader stops. */
+  async *lines(res: Response): AsyncGenerator<unknown> {
+    const reader = res.body?.getReader();
+    const decoder = new TextDecoder();
+    let held = "";
+    try {
+      for (;;) {
+        const { done, value } = reader ? await Promise.race([reader.read(), this.#ended]) : { done: true, value: undefined };
+        if (!done) this.heard();
+        held += done ? decoder.decode() : decoder.decode(value, { stream: true });
+        const lines = held.split("\n");
+        held = done ? "" : (lines.pop() ?? "");
+        for (const line of lines) if (line.trim()) yield JSON.parse(line);
+        if (done) return;
+      }
+    } catch (e) {
+      void reader?.cancel(e).catch(() => undefined);
+      throw e;
+    } finally {
+      this.done();
+    }
+  }
+
   /** `res`'s body, whole, each chunk heard. */
   async read(res: Response): Promise<Uint8Array> {
     if (!res.body) return new Uint8Array();
@@ -542,6 +685,9 @@ export class Transport {
        * under the same idempotency key. */
       runs?: boolean;
       runsSeconds?: number;
+      /** Asked for its events (`Accept: application/x-ndjson`): an answer of them is a [`Live`] as it comes, held by
+       * its silence alone; any other is read whole, as every answer is. */
+      events?: boolean;
     } = {},
   ): Promise<T> {
     // A query also takes the request options, so a verb that gains its first query field keeps the call it had
@@ -552,7 +698,7 @@ export class Transport {
     }
     const signal = init.options?.signal;
     // Undefined: no limit, the call waits for the run to end.
-    const timeoutMs = !init.runs ? CALL_TIMEOUT_MS : !init.runsSeconds ? undefined : init.runsSeconds * 1000 + WAIT_MARGIN_MS;
+    const timeoutMs = init.events ? undefined : !init.runs ? CALL_TIMEOUT_MS : !init.runsSeconds ? undefined : init.runsSeconds * 1000 + WAIT_MARGIN_MS;
     const urlAt = (base: string): URL => {
       const url = new URL(base + path);
       // A list's parameter, once for each item.
@@ -563,7 +709,7 @@ export class Transport {
     };
     const machine = this.baseUrl.startsWith("https://") ? machineOf(path) : undefined;
     const headers: Record<string, string> = {
-      accept: init.raw ? "application/octet-stream" : "application/json",
+      accept: init.raw ? "application/octet-stream" : init.events ? "application/x-ndjson" : "application/json",
       "runtime-version": API_VERSION,
       "x-runtime-client": this.#client,
     };
@@ -585,8 +731,9 @@ export class Transport {
     for (let attempt = 0; ; attempt++) {
       const backoff = Math.min(2000, 100 * 2 ** attempt);
       let res: Response;
-      let text: string;
+      let text = "";
       let bytes: Uint8Array | undefined;
+      let live: Live | undefined;
       const quiet = new Silence(this.#silentMs);
       const named = machine && this.#servers.get(machine);
       const at = named && this.#up(`https://${named}`) ? named : undefined;
@@ -602,9 +749,14 @@ export class Transport {
             signal: AbortSignal.any(signals),
           }),
         );
-        const all = await quiet.read(res);
-        bytes = res.ok && init.raw ? all : undefined;
-        text = bytes === undefined ? new TextDecoder().decode(all) : "";
+        if (init.events && res.ok && (res.headers.get("content-type") ?? "").includes("ndjson")) {
+          // Its body read by its caller as it comes, its silence still guarded.
+          live = new Live(quiet.lines(res));
+        } else {
+          const all = await quiet.read(res);
+          bytes = res.ok && init.raw ? all : undefined;
+          text = bytes === undefined ? new TextDecoder().decode(all) : "";
+        }
       } catch (e) {
         // Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's name.
         if (at && machine) {
@@ -622,7 +774,7 @@ export class Transport {
         }
         throw e;
       } finally {
-        quiet.done();
+        if (!live) quiet.done();
       }
       const server = res.headers.get("runtime-server");
       if (machine && server) {
@@ -630,6 +782,7 @@ export class Transport {
         // Its connection opened now, beside this call's answer, so the machine's next call can go straight.
         this.#up(`https://${server}`);
       }
+      if (live) return live as T;
       if (bytes !== undefined) return bytes as T;
       let parsed: { error?: ErrorBody & { status?: number; details?: { reason?: string } } } | undefined;
       try {

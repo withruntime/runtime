@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncPage, AsyncStream, AsyncTransport, Page, Stream, Transport, async_page, compact, open_enum, page,
-                       to_bytes)
+from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, open_enum, page, to_bytes)
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -1568,10 +1568,10 @@ class Run:
 
     #: Always `run`.
     object: str
-    #: The machine.
-    machine: "RunMachine"
     #: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
     steps: List["RunAnswer"]
+    #: The machine; none when its create failed (its `error` says why).
+    machine: Optional["RunMachine"] = None
     #: The call's error that stopped the run, naming its step; none when every step answered.
     error: Optional["RunError"] = None
     #: True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent.
@@ -1583,8 +1583,8 @@ class Run:
     def from_dict(cls, d: Dict[str, Any]) -> "Run":
         return cls(
             object=d["object"],
-            machine=RunMachine.from_dict(d["machine"]),
             steps=[RunAnswer.from_dict(i) for i in d["steps"]],
+            machine=RunMachine.from_dict(d["machine"]) if d.get("machine") is not None else None,
             error=RunError.from_dict(d["error"]) if d.get("error") is not None else None,
             preview=d.get("preview"),
             ended_at=d.get("endedAt"),
@@ -1593,8 +1593,8 @@ class Run:
     def to_dict(self) -> Dict[str, Any]:
         return compact({
             "object": self.object,
-            "machine": self.machine,
             "steps": self.steps,
+            "machine": self.machine,
             "error": self.error,
             "preview": self.preview,
             "endedAt": self.ended_at,
@@ -1603,10 +1603,22 @@ class Run:
 
 @dataclass
 class RunEvent:
-    """One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`."""
+    """One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with the machine as the run left it; `error` for a call's error, then `end`."""
 
     #: `machine`, `stdout`, `stderr`, `step`, `end` or `error`.
     type: Literal["machine", "stdout", "stderr", "step", "end", "error", "unknown"]
+    #: exec's answer: the process, its exit code and its output.
+    exec: Optional["Process"] = None
+    #: runCode's answer.
+    run_code: Optional["CodeRun"] = None
+    #: read's answer: the file's bytes.
+    read: Optional["RunBytes"] = None
+    #: write's answer.
+    write: Optional["FileWritten"] = None
+    #: screenshot's answer: the image's bytes.
+    screenshot: Optional["RunBytes"] = None
+    #: act's answer.
+    act: Optional["Acted"] = None
     #: `stdout`, `stderr`, `step` and `error`: the step, from 0.
     step: Optional[int] = None
     #: `stdout` and `stderr`: the output, as text.
@@ -1615,24 +1627,40 @@ class RunEvent:
     machine: Optional["RunMachine"] = None
     #: `error`: the call's error.
     error: Optional["RunError"] = None
+    #: `end`: when its last step answered, as the run's own `endedAt`.
+    ended_at: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunEvent":
         return cls(
             type=open_enum(d["type"], ("machine", "stdout", "stderr", "step", "end", "error",)),
+            exec=Process.from_dict(d["exec"]) if d.get("exec") is not None else None,
+            run_code=CodeRun.from_dict(d["runCode"]) if d.get("runCode") is not None else None,
+            read=RunBytes.from_dict(d["read"]) if d.get("read") is not None else None,
+            write=FileWritten.from_dict(d["write"]) if d.get("write") is not None else None,
+            screenshot=RunBytes.from_dict(d["screenshot"]) if d.get("screenshot") is not None else None,
+            act=Acted.from_dict(d["act"]) if d.get("act") is not None else None,
             step=d.get("step"),
             data=d.get("data"),
             machine=RunMachine.from_dict(d["machine"]) if d.get("machine") is not None else None,
             error=RunError.from_dict(d["error"]) if d.get("error") is not None else None,
+            ended_at=d.get("endedAt"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return compact({
             "type": self.type,
+            "exec": self.exec,
+            "runCode": self.run_code,
+            "read": self.read,
+            "write": self.write,
+            "screenshot": self.screenshot,
+            "act": self.act,
             "step": self.step,
             "data": self.data,
             "machine": self.machine,
             "error": self.error,
+            "endedAt": self.ended_at,
         })
 
 
@@ -3249,6 +3277,11 @@ class Sandbox:
         with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's."""
         return Sandboxes(Transport(api_key=api_key, base_url=base_url, project=project)).run(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, make_password=make_password, volumes=volumes, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key)
 
+    @classmethod
+    def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "EventStream[RunEvent, Run]":
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As ``Runtime().sandboxes.run_stream()`` does, with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``."""
+        return Sandboxes(Transport(api_key=api_key, base_url=base_url, project=project)).run_stream(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, make_password=make_password, volumes=volumes, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key)
+
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Sandbox":
         """Returns a sandbox."""
         self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
@@ -3343,7 +3376,12 @@ class Sandboxes:
 
     def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Run:
         """Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`."""
-        return Run.from_dict(self._transport.request("POST", f"/v2/sandboxes:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=idempotency_key))
+        return Run.from_dict(self._transport.request("POST", f"/v2/sandboxes:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=idempotency_key, idempotent=True, runs=True))
+
+    def run_stream(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> EventStream[RunEvent, Run]:
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
+        return EventStream(lambda key: self._transport.request("POST", f"/v2/sandboxes:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+                Run.from_dict, idempotency_key)
 
     def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
         """Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut."""
@@ -3834,6 +3872,11 @@ class AsyncSandbox:
         with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's."""
         return await AsyncSandboxes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, make_password=make_password, volumes=volumes, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key)
 
+    @classmethod
+    def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncEventStream[RunEvent, Run]":
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As ``Runtime().sandboxes.run_stream()`` does, with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``."""
+        return AsyncSandboxes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run_stream(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, source=source, make_password=make_password, volumes=volumes, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key)
+
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncSandbox":
         """Returns a sandbox."""
         self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
@@ -3928,7 +3971,12 @@ class AsyncSandboxes:
 
     async def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Run:
         """Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`."""
-        return Run.from_dict(await self._transport.request("POST", f"/v2/sandboxes:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=idempotency_key))
+        return Run.from_dict(await self._transport.request("POST", f"/v2/sandboxes:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=idempotency_key, idempotent=True, runs=True))
+
+    def run_stream(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncEventStream[RunEvent, Run]:
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
+        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/sandboxes:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+                Run.from_dict, idempotency_key)
 
     async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
         """Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut."""

@@ -483,6 +483,12 @@ public final class DevEnvironments {
     return Run.of(t.request("POST", "/v2/dev-environments:run", null, null, new Transport.Call(true, null), opts));
   }
 
+  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  public EventStream<RunEvent, Run> runStream(Transport.RequestOptions opts) {
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/dev-environments:run", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key)),
+        "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
+  }
+
   /** Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made. */
   public Run getRun(String id, DevEnvironmentGetRunQuery query, Transport.RequestOptions opts) {
     return Run.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));

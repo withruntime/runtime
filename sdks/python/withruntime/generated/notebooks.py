@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncPage, AsyncStream, AsyncTransport, Page, Stream, Transport, async_page, compact, open_enum, page,
-                       to_bytes)
+from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, open_enum, page, to_bytes)
 from .sandboxes import Door
 from .sandboxes import Schedule
 from .sandboxes import RepoSource
@@ -387,6 +387,11 @@ class Notebook:
         with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's."""
         return Notebooks(Transport(api_key=api_key, base_url=base_url, project=project)).run(idempotency_key=idempotency_key)
 
+    @classmethod
+    def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None) -> "EventStream[RunEvent, Run]":
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As ``Runtime().notebooks.run_stream()`` does, with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``."""
+        return Notebooks(Transport(api_key=api_key, base_url=base_url, project=project)).run_stream(idempotency_key=idempotency_key)
+
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Notebook":
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made."""
         self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
@@ -465,6 +470,11 @@ class Notebooks:
     def run(self, *, idempotency_key: Optional[str] = None) -> Run:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made."""
         return Run.from_dict(self._transport.request("POST", f"/v2/notebooks:run", idempotency_key=idempotency_key, idempotent=True))
+
+    def run_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[RunEvent, Run]:
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
+        return EventStream(lambda key: self._transport.request("POST", f"/v2/notebooks:run", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+                Run.from_dict, idempotency_key)
 
     def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made."""
@@ -941,6 +951,11 @@ class AsyncNotebook:
         with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's."""
         return await AsyncNotebooks(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run(idempotency_key=idempotency_key)
 
+    @classmethod
+    def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None) -> "AsyncEventStream[RunEvent, Run]":
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As ``Runtime().notebooks.run_stream()`` does, with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``."""
+        return AsyncNotebooks(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run_stream(idempotency_key=idempotency_key)
+
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncNotebook":
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made."""
         self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
@@ -1019,6 +1034,11 @@ class AsyncNotebooks:
     async def run(self, *, idempotency_key: Optional[str] = None) -> Run:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made."""
         return Run.from_dict(await self._transport.request("POST", f"/v2/notebooks:run", idempotency_key=idempotency_key, idempotent=True))
+
+    def run_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[RunEvent, Run]:
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
+        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/notebooks:run", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+                Run.from_dict, idempotency_key)
 
     async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made."""

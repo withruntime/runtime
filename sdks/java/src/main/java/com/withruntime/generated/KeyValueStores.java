@@ -79,20 +79,20 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A machine running Valkey (runtime/valkey), which speaks the Redis protocol every Redis client does, on port 6379, every write on the machine's disk before it is answered. A machine sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
-public final class Caches {
+/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. A machine sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+public final class KeyValueStores {
   private final Transport t;
 
-  public Caches(Transport t) {
+  public KeyValueStores(Transport t) {
     this.t = t;
   }
 
   /** What getRun takes in its query. */
-  public static final class CacheGetRunQuery {
+  public static final class KeyValueStoreGetRunQuery {
     /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
     public Double wait;
 
-    public CacheGetRunQuery wait(Double v) {
+    public KeyValueStoreGetRunQuery wait(Double v) {
       this.wait = v;
       return this;
     }
@@ -105,19 +105,19 @@ public final class Caches {
   }
 
   /** What get takes in its query. */
-  public static final class CacheGetQuery {
+  public static final class KeyValueStoreGetQuery {
     /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */
     public String ifState;
 
-    public CacheGetQuery wait(Double v) {
+    public KeyValueStoreGetQuery wait(Double v) {
       this.wait = v;
       return this;
     }
 
-    public CacheGetQuery ifState(String v) {
+    public KeyValueStoreGetQuery ifState(String v) {
       this.ifState = v;
       return this;
     }
@@ -131,7 +131,7 @@ public final class Caches {
   }
 
   /** What list takes in its query. */
-  public static final class CacheListQuery {
+  public static final class KeyValueStoreListQuery {
     /** Only those in these states, comma-separated. */
     public String state;
 
@@ -147,27 +147,27 @@ public final class Caches {
     /** The most items the page holds. At least 1. At most 200. Default: 50. */
     public Long limit;
 
-    public CacheListQuery state(String v) {
+    public KeyValueStoreListQuery state(String v) {
       this.state = v;
       return this;
     }
 
-    public CacheListQuery name(String v) {
+    public KeyValueStoreListQuery name(String v) {
       this.name = v;
       return this;
     }
 
-    public CacheListQuery label(List<String> v) {
+    public KeyValueStoreListQuery label(List<String> v) {
       this.label = v;
       return this;
     }
 
-    public CacheListQuery cursor(String v) {
+    public KeyValueStoreListQuery cursor(String v) {
       this.cursor = v;
       return this;
     }
 
-    public CacheListQuery limit(Long v) {
+    public KeyValueStoreListQuery limit(Long v) {
       this.limit = v;
       return this;
     }
@@ -184,11 +184,11 @@ public final class Caches {
   }
 
   /** What read takes in its query. */
-  public static final class CacheReadQuery {
+  public static final class KeyValueStoreReadQuery {
     /** The file's path in the machine. */
     public String path;
 
-    public CacheReadQuery path(String v) {
+    public KeyValueStoreReadQuery path(String v) {
       this.path = v;
       return this;
     }
@@ -201,7 +201,7 @@ public final class Caches {
   }
 
   /** What write takes in its query. */
-  public static final class CacheWriteQuery {
+  public static final class KeyValueStoreWriteQuery {
     /** The file's path in the machine. */
     public String path;
 
@@ -214,22 +214,22 @@ public final class Caches {
     /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset. */
     public String sha256;
 
-    public CacheWriteQuery path(String v) {
+    public KeyValueStoreWriteQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CacheWriteQuery mode(String v) {
+    public KeyValueStoreWriteQuery mode(String v) {
       this.mode = v;
       return this;
     }
 
-    public CacheWriteQuery offset(Long v) {
+    public KeyValueStoreWriteQuery offset(Long v) {
       this.offset = v;
       return this;
     }
 
-    public CacheWriteQuery sha256(String v) {
+    public KeyValueStoreWriteQuery sha256(String v) {
       this.sha256 = v;
       return this;
     }
@@ -245,7 +245,7 @@ public final class Caches {
   }
 
   /** What processOutput takes in its query. */
-  public static final class CacheProcessOutputQuery {
+  public static final class KeyValueStoreProcessOutputQuery {
     /** Output after this byte. At least 0. Default: 0. */
     public Long cursor;
 
@@ -258,22 +258,22 @@ public final class Caches {
     /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. */
     public Boolean follow;
 
-    public CacheProcessOutputQuery cursor(Long v) {
+    public KeyValueStoreProcessOutputQuery cursor(Long v) {
       this.cursor = v;
       return this;
     }
 
-    public CacheProcessOutputQuery waitSeconds(Double v) {
+    public KeyValueStoreProcessOutputQuery waitSeconds(Double v) {
       this.waitSeconds = v;
       return this;
     }
 
-    public CacheProcessOutputQuery maxBytes(Long v) {
+    public KeyValueStoreProcessOutputQuery maxBytes(Long v) {
       this.maxBytes = v;
       return this;
     }
 
-    public CacheProcessOutputQuery follow(Boolean v) {
+    public KeyValueStoreProcessOutputQuery follow(Boolean v) {
       this.follow = v;
       return this;
     }
@@ -289,19 +289,19 @@ public final class Caches {
   }
 
   /** What stat takes in its query. */
-  public static final class CacheStatQuery {
+  public static final class KeyValueStoreStatQuery {
     /** The file's path in the machine. */
     public String path;
 
     /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
     public Boolean sha256;
 
-    public CacheStatQuery path(String v) {
+    public KeyValueStoreStatQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CacheStatQuery sha256(Boolean v) {
+    public KeyValueStoreStatQuery sha256(Boolean v) {
       this.sha256 = v;
       return this;
     }
@@ -315,7 +315,7 @@ public final class Caches {
   }
 
   /** What listFiles takes in its query. */
-  public static final class CacheListFilesQuery {
+  public static final class KeyValueStoreListFilesQuery {
     /** The directory. Default: "/workspace". */
     public String path;
 
@@ -331,27 +331,27 @@ public final class Caches {
     /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
     public String glob;
 
-    public CacheListFilesQuery path(String v) {
+    public KeyValueStoreListFilesQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CacheListFilesQuery depth(Long v) {
+    public KeyValueStoreListFilesQuery depth(Long v) {
       this.depth = v;
       return this;
     }
 
-    public CacheListFilesQuery limit(Long v) {
+    public KeyValueStoreListFilesQuery limit(Long v) {
       this.limit = v;
       return this;
     }
 
-    public CacheListFilesQuery hidden(Boolean v) {
+    public KeyValueStoreListFilesQuery hidden(Boolean v) {
       this.hidden = v;
       return this;
     }
 
-    public CacheListFilesQuery glob(String v) {
+    public KeyValueStoreListFilesQuery glob(String v) {
       this.glob = v;
       return this;
     }
@@ -368,7 +368,7 @@ public final class Caches {
   }
 
   /** What downloadFolder takes in its query. */
-  public static final class CacheDownloadFolderQuery {
+  public static final class KeyValueStoreDownloadFolderQuery {
     /** The folder, absolute, such as `/workspace/app`. */
     public String path;
 
@@ -381,22 +381,22 @@ public final class Caches {
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
     public String exclude;
 
-    public CacheDownloadFolderQuery path(String v) {
+    public KeyValueStoreDownloadFolderQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CacheDownloadFolderQuery gzip(Boolean v) {
+    public KeyValueStoreDownloadFolderQuery gzip(Boolean v) {
       this.gzip = v;
       return this;
     }
 
-    public CacheDownloadFolderQuery user(String v) {
+    public KeyValueStoreDownloadFolderQuery user(String v) {
       this.user = v;
       return this;
     }
 
-    public CacheDownloadFolderQuery exclude(String v) {
+    public KeyValueStoreDownloadFolderQuery exclude(String v) {
       this.exclude = v;
       return this;
     }
@@ -412,19 +412,19 @@ public final class Caches {
   }
 
   /** What uploadFolder takes in its query. */
-  public static final class CacheUploadFolderQuery {
+  public static final class KeyValueStoreUploadFolderQuery {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
     /** Who unpacks it: `runtime`, `root`, or any user its image holds; the cache's `user` when omitted. */
     public String user;
 
-    public CacheUploadFolderQuery path(String v) {
+    public KeyValueStoreUploadFolderQuery path(String v) {
       this.path = v;
       return this;
     }
 
-    public CacheUploadFolderQuery user(String v) {
+    public KeyValueStoreUploadFolderQuery user(String v) {
       this.user = v;
       return this;
     }
@@ -438,11 +438,11 @@ public final class Caches {
   }
 
   /** What writeFolderUpload takes in its query. */
-  public static final class CacheWriteFolderUploadQuery {
+  public static final class KeyValueStoreWriteFolderUploadQuery {
     /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
     public Long offset;
 
-    public CacheWriteFolderUploadQuery offset(Long v) {
+    public KeyValueStoreWriteFolderUploadQuery offset(Long v) {
       this.offset = v;
       return this;
     }
@@ -455,11 +455,11 @@ public final class Caches {
   }
 
   /** What metrics takes in its query. */
-  public static final class CacheMetricsQuery {
+  public static final class KeyValueStoreMetricsQuery {
     /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
     public String range;
 
-    public CacheMetricsQuery range(String v) {
+    public KeyValueStoreMetricsQuery range(String v) {
       this.range = v;
       return this;
     }
@@ -472,19 +472,19 @@ public final class Caches {
   }
 
   /** What screenshot takes in its query. */
-  public static final class CacheScreenshotQuery {
+  public static final class KeyValueStoreScreenshotQuery {
     /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
     public String format;
 
     /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
     public Long quality;
 
-    public CacheScreenshotQuery format(String v) {
+    public KeyValueStoreScreenshotQuery format(String v) {
       this.format = v;
       return this;
     }
 
-    public CacheScreenshotQuery quality(Long v) {
+    public KeyValueStoreScreenshotQuery quality(Long v) {
       this.quality = v;
       return this;
     }
@@ -497,199 +497,205 @@ public final class Caches {
     }
   }
 
-  /** Creates a cache. Asked again with the same Idempotency-Key, it returns the same cache. */
+  /** Creates a key-value store. Asked again with the same Idempotency-Key, it returns the same cache. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/caches", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/key-value-stores", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Makes a cache with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
+  /** Makes a key-value store with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
   public Run run(RunRequest input, Transport.RequestOptions opts) {
-    return Run.of(t.request("POST", "/v2/caches:run", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Run.of(t.request("POST", "/v2/key-value-stores:run", null, input == null ? null : input.toMap(), new Transport.Call(true, true, null), opts));
   }
 
-  /** Returns a cache's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */
-  public Run getRun(String id, CacheGetRunQuery query, Transport.RequestOptions opts) {
-    return Run.of(t.request("GET", "/v2/caches/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  public EventStream<RunEvent, Run> runStream(RunRequest input, Transport.RequestOptions opts) {
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/key-value-stores:run", null, input == null ? null : input.toMap(), new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key)),
+        "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
-  /** Returns a cache. */
-  public Sandbox get(String id, CacheGetQuery query, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("GET", "/v2/caches/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  /** Returns a key-value store's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */
+  public Run getRun(String id, KeyValueStoreGetRunQuery query, Transport.RequestOptions opts) {
+    return Run.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Lists the project's caches, newest first. */
-  public Page<Sandbox> list(CacheListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/caches", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
+  /** Returns a key-value store. */
+  public Sandbox get(String id, KeyValueStoreGetQuery query, Transport.RequestOptions opts) {
+    return Sandbox.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Deletes a cache, its memory and its disk. */
+  /** Lists the project's key-value-stores, newest first. */
+  public Page<Sandbox> list(KeyValueStoreListQuery query, Transport.RequestOptions opts) {
+    return Page.of(t.request("GET", "/v2/key-value-stores", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
+  }
+
+  /** Deletes a key-value store, its memory and its disk. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("DELETE", "/v2/caches/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(t.request("DELETE", "/v2/key-value-stores/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Pauses a cache with its memory and disk kept. A call to it resumes it. */
+  /** Pauses a key-value store with its memory and disk kept. A call to it resumes it. */
   public Sandbox pause(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Resumes a paused cache where it was, its memory and processes as they were. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused cache is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
+    return Process.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
   }
 
   /** Returns a file's bytes. */
-  public byte[] read(String id, CacheReadQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/caches/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  public byte[] read(String id, KeyValueStoreReadQuery query, Transport.RequestOptions opts) {
+    return t.requestBytes("GET", "/v2/key-value-stores/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
-  public FileWritten write(String id, byte[] data, CacheWriteQuery query, Transport.RequestOptions opts) {
-    return FileWritten.of(t.requestData("PUT", "/v2/caches/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(false, null), opts));
+  public FileWritten write(String id, byte[] data, KeyValueStoreWriteQuery query, Transport.RequestOptions opts) {
+    return FileWritten.of(t.requestData("PUT", "/v2/key-value-stores/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(false, null), opts));
   }
 
   /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
-  public ProcessOutput processOutput(String id, String process, CacheProcessOutputQuery query, Transport.RequestOptions opts) {
-    return ProcessOutput.of(t.request("GET", "/v2/caches/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public ProcessOutput processOutput(String id, String process, KeyValueStoreProcessOutputQuery query, Transport.RequestOptions opts) {
+    return ProcessOutput.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
   public ProcessWritten writeProcess(String id, String process, ProcessInput input, Transport.RequestOptions opts) {
-    return ProcessWritten.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return ProcessWritten.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
   public Process signalProcess(String id, String process, ProcessSignal input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Process.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
   public Process resizeProcess(String id, String process, Terminal input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":resize", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Process.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":resize", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists a cache's processes, newest first: those running and those that ended lately. */
+  /** Lists a key-value store's processes, newest first: those running and those that ended lately. */
   public ProcessList listProcesses(String id, Transport.RequestOptions opts) {
-    return ProcessList.of(t.request("GET", "/v2/caches/" + Transport.path(id) + "/processes", null, null, new Transport.Call(true, null), opts));
+    return ProcessList.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id) + "/processes", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
   public FileRemoved remove(String id, FileRemove input, Transport.RequestOptions opts) {
-    return FileRemoved.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/files:remove", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FileRemoved.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/files:remove", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
-  public FileInfo stat(String id, CacheStatQuery query, Transport.RequestOptions opts) {
-    return FileInfo.of(t.request("GET", "/v2/caches/" + Transport.path(id) + "/files/stat", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public FileInfo stat(String id, KeyValueStoreStatQuery query, Transport.RequestOptions opts) {
+    return FileInfo.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id) + "/files/stat", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Lists a directory's entries in path order, to a depth. */
-  public FileList listFiles(String id, CacheListFilesQuery query, Transport.RequestOptions opts) {
-    return FileList.of(t.request("GET", "/v2/caches/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public FileList listFiles(String id, KeyValueStoreListFilesQuery query, Transport.RequestOptions opts) {
+    return FileList.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cache. A paused cache is woken first. */
-  public byte[] downloadFolder(String id, CacheDownloadFolderQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/caches/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused cache is woken first. */
+  public byte[] downloadFolder(String id, KeyValueStoreDownloadFolderQuery query, Transport.RequestOptions opts) {
+    return t.requestBytes("GET", "/v2/key-value-stores/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
   /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the cache as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused cache is woken first. */
-  public FolderUnpacked uploadFolder(String id, byte[] data, CacheUploadFolderQuery query, Transport.RequestOptions opts) {
-    return FolderUnpacked.of(t.requestData("PUT", "/v2/caches/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
+  public FolderUnpacked uploadFolder(String id, byte[] data, KeyValueStoreUploadFolderQuery query, Transport.RequestOptions opts) {
+    return FolderUnpacked.of(t.requestData("PUT", "/v2/key-value-stores/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
   /** Begins a folder's upload in parts: tar starts in the cache, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused cache is woken first. */
   public FolderUpload beginFolderUpload(String id, FolderUploadBegin input, Transport.RequestOptions opts) {
-    return FolderUpload.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FolderUpload.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
-  public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, CacheWriteFolderUploadQuery query, Transport.RequestOptions opts) {
-    return FolderUploadReceived.of(t.requestData("PUT", "/v2/caches/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
+  public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, KeyValueStoreWriteFolderUploadQuery query, Transport.RequestOptions opts) {
+    return FolderUploadReceived.of(t.requestData("PUT", "/v2/key-value-stores/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
   /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
-    return FolderUnpacked.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
+    return FolderUnpacked.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Stops a folder upload's tar; what it unpacked so far stays. */
   public FolderUploadAborted abortFolderUpload(String id, String upload, Transport.RequestOptions opts) {
-    return FolderUploadAborted.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":abort", null, null, new Transport.Call(true, null), opts));
+    return FolderUploadAborted.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":abort", null, null, new Transport.Call(true, null), opts));
   }
 
   /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
   public FileMade mkdir(String id, FileMkdir input, Transport.RequestOptions opts) {
-    return FileMade.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/files:mkdir", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return FileMade.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/files:mkdir", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes. */
   public FileRenamed rename(String id, FileRename input, Transport.RequestOptions opts) {
-    return FileRenamed.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return FileRenamed.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its cache. A paused cache is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
-    return FileLink.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return FileLink.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Ends every file link made for a cache so far; links made after work. */
+  /** Ends every file link made for a key-value store so far; links made after work. */
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
-    return FileLinksRevoked.of(t.request("POST", "/v2/caches/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
+    return FileLinksRevoked.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns where a cache may connect out. */
+  /** Returns where a key-value store may connect out. */
   public SandboxNetwork getNetwork(String id, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("GET", "/v2/caches/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
+    return SandboxNetwork.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a cache's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
-  public SandboxMetrics metrics(String id, CacheMetricsQuery query, Transport.RequestOptions opts) {
-    return SandboxMetrics.of(t.request("GET", "/v2/caches/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  /** Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  public SandboxMetrics metrics(String id, KeyValueStoreMetricsQuery query, Transport.RequestOptions opts) {
+    return SandboxMetrics.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Replaces where a cache may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
+  /** Replaces where a key-value store may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
   public SandboxNetwork setNetwork(String id, NetworkRules input, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("PUT", "/v2/caches/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return SandboxNetwork.of(t.request("PUT", "/v2/key-value-stores/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Copies a cache as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Copies a key-value store as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   public Forked fork(String id, ForkRequest input, Transport.RequestOptions opts) {
-    return Forked.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Forked.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Restores a cache's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
+  /** Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
   public Sandbox restore(String id, RestoreRequest input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Keeps a cache's memory and disk as they are now, a snapshot to start caches from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a key-value store's memory and disk as they are now, a snapshot to start key-value-stores from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   public Stored snapshot(String id, SnapshotRequest input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Stored.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Sandbox.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns what a cache's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first. */
-  public byte[] screenshot(String id, CacheScreenshotQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/caches/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  /** Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first. */
+  public byte[] screenshot(String id, KeyValueStoreScreenshotQuery query, Transport.RequestOptions opts) {
+    return t.requestBytes("GET", "/v2/key-value-stores/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cache's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first. */
   public Acted act(String id, ActRequest input, Transport.RequestOptions opts) {
-    return Acted.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Acted.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Runs a cell of Python in a cache as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first. */
+  /** Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
-    return CodeRun.of(t.request("POST", "/v2/caches/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return CodeRun.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
 }

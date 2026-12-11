@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncPage, AsyncStream, AsyncTransport, Page, Stream, Transport, async_page, compact, open_enum, page,
-                       to_bytes)
+from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, open_enum, page, to_bytes)
 from .sandboxes import NetworkRules
 from .sandboxes import Door
 from .sandboxes import Schedule

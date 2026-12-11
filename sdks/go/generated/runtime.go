@@ -6,6 +6,7 @@
 package generated
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -252,6 +253,226 @@ func (s *Stream[C, P]) Wait(ctx context.Context) (*P, error) {
 			return nil, err
 		}
 	}
+}
+
+// folding is how a stream's events fold into its answer (the spec's streams::Events, as spec-gen writes it).
+type folding struct {
+	// Tag is the event's field that says its type; Part, the field that names the part of the answer it is of; End,
+	// the type of its last event; Begin, what the answer holds before its first.
+	Tag   string         `json:"tag"`
+	Part  string         `json:"part"`
+	End   string         `json:"end"`
+	Begin map[string]any `json:"begin"`
+	// Folds says how each type folds: the answer's field it sets, the list it is pushed to, or its text, only yielded.
+	Folds map[string]struct {
+		Set  []string `json:"set"`
+		Push string `json:"push"`
+		Text string `json:"text"`
+	} `json:"folds"`
+}
+
+// Live is an answer read as it comes (Call.Events): its body, each read bounded by its silence, or, when the API
+// answered whole (a preview), that answer.
+type Live struct {
+	body  io.ReadCloser
+	whole []byte
+}
+
+// silent is a body whose request is cancelled once it is quiet for callTimeout: a link that stopped answering.
+type silent struct {
+	io.ReadCloser
+	quiet  *time.Timer
+	cancel context.CancelFunc
+}
+
+func (b *silent) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	b.quiet.Reset(callTimeout)
+	return n, err
+}
+
+func (b *silent) Close() error {
+	b.quiet.Stop()
+	b.cancel()
+	return b.ReadCloser.Close()
+}
+
+// EventStream is one call's own events (the spec's streams::Events, RunStream), read as one answer as they come:
+// Next returns each event, io.EOF after its last; Wait reads it to its end and returns the answer they fold into,
+// exactly the one the call makes without them. An HTTP error before it begins is the call's error; an error it
+// carries as an event is part of its answer. A connection cut or silent past its start is sent again under the same
+// Idempotency-Key, which follows the first from its start and never runs it twice: what was returned already is not
+// returned again, so a journey outlives one connection.
+type EventStream[E any, A any] struct {
+	send   func(ctx context.Context, key string) (*Live, error)
+	f      folding
+	key    string
+	answer map[string]any
+	ended  bool
+	// Each type folded by Set already returned, and each part's text returned so far, by "<part> <type>".
+	said map[string]bool
+	seen map[string]int
+	// The answer being read, and what it says again from its start that was returned already.
+	live  *Live
+	lines *bufio.Reader
+	skip  map[string]int
+	// Answers sent again in a row that returned nothing new: each waits longer, to 2 s.
+	idle int
+}
+
+func newEventStream[E any, A any](send func(context.Context, string) (*Live, error), fold string, opts *RequestOptions) *EventStream[E, A] {
+	s := &EventStream[E, A]{send: send, key: newKey(), said: map[string]bool{}, seen: map[string]int{}, idle: -1}
+	if opts != nil && opts.IdempotencyKey != "" {
+		s.key = opts.IdempotencyKey
+	}
+	if err := json.Unmarshal([]byte(fold), &s.f); err != nil {
+		panic("withruntime: a stream's folding is not JSON: " + err.Error())
+	}
+	s.answer = s.f.Begin
+	return s
+}
+
+// drop ends the answer being read.
+func (s *EventStream[E, A]) drop() {
+	if s.live != nil && s.live.body != nil {
+		s.live.body.Close()
+	}
+	s.live, s.lines = nil, nil
+}
+
+// Next is the next event, or io.EOF once its last is read.
+func (s *EventStream[E, A]) Next(ctx context.Context) (*E, error) {
+	for !s.ended {
+		if s.live == nil {
+			if s.idle >= 0 {
+				if err := sleep(ctx, time.Duration(min(2000, 100<<min(s.idle, 5)))*time.Millisecond); err != nil {
+					return nil, err
+				}
+			}
+			s.idle++
+			live, err := s.send(ctx, s.key)
+			if err != nil {
+				return nil, err
+			}
+			if live.body == nil {
+				// The answer whole (a preview): nothing to return.
+				s.ended = true
+				if len(live.whole) > 0 {
+					s.answer = nil
+					if err := json.Unmarshal(live.whole, &s.answer); err != nil {
+						return nil, err
+					}
+				}
+				break
+			}
+			s.live, s.lines, s.skip = live, bufio.NewReader(live.body), map[string]int{}
+			for k, v := range s.seen {
+				s.skip[k] = v
+			}
+		}
+		line, rerr := s.lines.ReadBytes('\n')
+		var got map[string]any
+		if t := bytes.TrimSpace(line); len(t) > 0 {
+			var e map[string]any
+			if json.Unmarshal(t, &e) == nil {
+				got = e
+			} else if rerr == nil {
+				// A line not whole: cut, as a lost connection is.
+				rerr = io.ErrUnexpectedEOF
+			}
+		}
+		var out map[string]any
+		if got != nil {
+			out = s.take(got)
+		}
+		if s.ended || rerr != nil {
+			s.drop()
+			if !s.ended && ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+		}
+		if out != nil {
+			s.idle = 0
+			v := new(E)
+			b, _ := json.Marshal(out)
+			if err := json.Unmarshal(b, v); err != nil {
+				return nil, err
+			}
+			return v, nil
+		}
+	}
+	return nil, io.EOF
+}
+
+// take folds e into the answer, and is what of it is returned, if anything.
+func (s *EventStream[E, A]) take(e map[string]any) map[string]any {
+	kind, _ := e[s.f.Tag].(string)
+	how := s.f.Folds[kind]
+	if kind == s.f.End {
+		s.ended = true
+	}
+	switch {
+	case len(how.Set) > 0:
+		for _, k := range how.Set {
+			if v, ok := e[k]; ok {
+				s.answer[k] = v
+			}
+		}
+		if s.said[kind] {
+			return nil
+		}
+		s.said[kind] = true
+	case how.Push != "":
+		items, _ := s.answer[how.Push].([]any)
+		if at, ok := e[s.f.Part].(float64); ok && int(at) < len(items) {
+			return nil
+		}
+		item := map[string]any{}
+		for k, v := range e {
+			if k != s.f.Tag && k != s.f.Part {
+				item[k] = v
+			}
+		}
+		s.answer[how.Push] = append(items, item)
+	case how.Text != "":
+		text, ok := e[how.Text].(string)
+		if !ok {
+			return e
+		}
+		key := fmt.Sprintf("%v %s", e[s.f.Part], kind)
+		drop := min(s.skip[key], len(text))
+		s.skip[key] -= drop
+		if drop == len(text) {
+			return nil
+		}
+		s.seen[key] += len(text) - drop
+		if drop > 0 {
+			c := make(map[string]any, len(e))
+			for k, v := range e {
+				c[k] = v
+			}
+			c[how.Text] = text[drop:]
+			return c
+		}
+	}
+	return e
+}
+
+// Wait reads it to its end and returns its answer (a run: its machine, each step's answer and its error).
+func (s *EventStream[E, A]) Wait(ctx context.Context) (*A, error) {
+	for {
+		if _, err := s.Next(ctx); err == io.EOF {
+			break
+		} else if err != nil {
+			return nil, err
+		}
+	}
+	b, err := json.Marshal(s.answer)
+	if err != nil {
+		return nil, err
+	}
+	out := new(A)
+	return out, json.Unmarshal(b, out)
 }
 
 // Page is what every list returns: a page of its items, and where the next
@@ -573,6 +794,9 @@ type Call struct {
 	// sending it again under the same idempotency key.
 	Runs        bool
 	RunsSeconds *float64
+	// Events asks for its events (Accept: application/x-ndjson): an answer of them is read as it comes into a *Live
+	// out, each read bounded by its silence (callTimeout); any other answer is read whole, as every answer is.
+	Events bool
 }
 
 // Do sends one request and decodes its answer into out.
@@ -602,6 +826,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 	}
 	rawOut, wantsRaw := out.(*[]byte)
+	liveOut, _ := out.(*Live)
 	apiKey := t.apiKey
 	if t.keyID != "" {
 		var err error
@@ -621,7 +846,12 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		backoff := time.Duration(min(2000, 100<<attempt)) * time.Millisecond
 		var actx context.Context
 		var cancel context.CancelFunc
-		if timeout > 0 {
+		var quiet *time.Timer
+		if call.Events {
+			// Its silence its one bound: its head, then each read of its body.
+			actx, cancel = context.WithCancel(ctx)
+			quiet = time.AfterFunc(callTimeout, cancel)
+		} else if timeout > 0 {
 			actx, cancel = context.WithTimeout(ctx, timeout)
 		} else {
 			actx, cancel = context.WithCancel(ctx)
@@ -638,6 +868,8 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		if wantsRaw {
 			req.Header.Set("accept", "application/octet-stream")
+		} else if call.Events {
+			req.Header.Set("accept", "application/x-ndjson")
 		} else {
 			req.Header.Set("accept", "application/json")
 		}
@@ -658,6 +890,9 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { gotConn = true }}))
 		res, err := t.http.Do(req)
 		if err != nil {
+			if quiet != nil {
+				quiet.Stop()
+			}
 			cancel()
 			// Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's
 			// name.
@@ -682,8 +917,17 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			// Its connection opened now, beside this call's answer, so the machine's next call can go straight.
 			t.serverUp(named)
 		}
+		if liveOut != nil && quiet != nil && res.StatusCode < 300 && strings.Contains(res.Header.Get("content-type"), "ndjson") {
+			// Read by its caller as it comes, its silence still bounding it.
+			quiet.Reset(callTimeout)
+			liveOut.body = &silent{ReadCloser: res.Body, quiet: quiet, cancel: cancel}
+			return nil
+		}
 		text, err := io.ReadAll(res.Body)
 		res.Body.Close()
+		if quiet != nil {
+			quiet.Stop()
+		}
 		cancel()
 		if err != nil {
 			// Cut after its head: a lost connection, sent again as one is.
@@ -700,6 +944,10 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		if res.StatusCode < 300 {
 			if wantsRaw {
 				*rawOut = text
+				return nil
+			}
+			if liveOut != nil {
+				liveOut.whole = text
 				return nil
 			}
 			said = call.Runs && json.Unmarshal(text, &envelope) == nil && envelope.Error != nil

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, toBytes, Stream } from "./runtime.js";
+import { Paginated, Transport, toBytes, Stream, EventStream } from "./runtime.js";
 import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./previews.js";
 
 /** A command a machine starts at every fresh boot. */
@@ -553,8 +553,8 @@ export interface RunError {
 export interface Run {
   /** Always `run`. */
   object: string;
-  /** The machine. */
-  machine: RunMachine;
+  /** The machine; none when its create failed (its `error` says why). */
+  machine?: RunMachine;
   /** Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. */
   steps: RunAnswer[];
   /** The call's error that stopped the run, naming its step; none when every step answered. */
@@ -565,8 +565,8 @@ export interface Run {
   endedAt?: string;
 }
 
-/** One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`. */
-export interface RunEvent {
+/** One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with the machine as the run left it; `error` for a call's error, then `end`. */
+export interface RunEvent extends RunAnswer {
   /** `machine`, `stdout`, `stderr`, `step`, `end` or `error`. */
   type: "machine" | "stdout" | "stderr" | "step" | "end" | "error" | (string & {});
   /** `stdout`, `stderr`, `step` and `error`: the step, from 0. */
@@ -577,6 +577,8 @@ export interface RunEvent {
   machine?: RunMachine;
   /** `error`: the call's error. */
   error?: RunError;
+  /** `end`: when its last step answered, as the run's own `endedAt`. */
+  endedAt?: string;
 }
 
 /** A failed read of an exec's events: the error the API would have answered, and where to follow on from. */
@@ -1563,6 +1565,11 @@ export class Sandbox {
     return new Sandboxes(new Transport(options)).run(input, options);
   }
 
+  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().sandboxes.runStream()` does, with a client of its own. */
+  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+    return new Sandboxes(new Transport(options)).runStream(input, options);
+  }
+
   /** Returns a sandbox. */
   async refresh(query: SandboxGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
@@ -1672,7 +1679,16 @@ export class Sandboxes {
 
   /** Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
   run(input: RunRequest, options?: RequestOptions): Promise<Run> {
-    return this.transport.request<Run>("POST", `/v2/sandboxes:run`, { body: input, options });
+    return this.transport.request<Run>("POST", `/v2/sandboxes:run`, { body: input, options, idempotent: true, runs: true });
+  }
+
+  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  runStream(input: RunRequest, options?: RequestOptions): EventStream<RunEvent, Run> {
+    return new EventStream<RunEvent, Run>(
+      (o) => this.transport.request<unknown>("POST", `/v2/sandboxes:run`, { body: input, options: o, idempotent: true, events: true }),
+      {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}},
+      options,
+    );
   }
 
   /** Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */

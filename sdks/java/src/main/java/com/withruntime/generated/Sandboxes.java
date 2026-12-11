@@ -3060,7 +3060,7 @@ public final class Sandboxes {
     /** Always `run`. */
     public String object;
 
-    /** The machine. */
+    /** The machine; none when its create failed (its `error` says why). */
     public RunMachine machine;
 
     /** Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. */
@@ -3129,8 +3129,26 @@ public final class Sandboxes {
     }
   }
 
-  /** One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`. */
+  /** One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with the machine as the run left it; `error` for a call's error, then `end`. */
   public static final class RunEvent {
+    /** exec's answer: the process, its exit code and its output. */
+    public Process exec;
+
+    /** runCode's answer. */
+    public CodeRun runCode;
+
+    /** read's answer: the file's bytes. */
+    public RunBytes read;
+
+    /** write's answer. */
+    public FileWritten write;
+
+    /** screenshot's answer: the image's bytes. */
+    public RunBytes screenshot;
+
+    /** act's answer. */
+    public Acted act;
+
     /** `machine`, `stdout`, `stderr`, `step`, `end` or `error`. */
     public String type;
 
@@ -3145,6 +3163,39 @@ public final class Sandboxes {
 
     /** `error`: the call's error. */
     public RunError error;
+
+    /** `end`: when its last step answered, as the run's own `endedAt`. */
+    public String endedAt;
+
+    public RunEvent exec(Process v) {
+      this.exec = v;
+      return this;
+    }
+
+    public RunEvent runCode(CodeRun v) {
+      this.runCode = v;
+      return this;
+    }
+
+    public RunEvent read(RunBytes v) {
+      this.read = v;
+      return this;
+    }
+
+    public RunEvent write(FileWritten v) {
+      this.write = v;
+      return this;
+    }
+
+    public RunEvent screenshot(RunBytes v) {
+      this.screenshot = v;
+      return this;
+    }
+
+    public RunEvent act(Acted v) {
+      this.act = v;
+      return this;
+    }
 
     public RunEvent type(String v) {
       this.type = v;
@@ -3171,24 +3222,43 @@ public final class Sandboxes {
       return this;
     }
 
+    public RunEvent endedAt(String v) {
+      this.endedAt = v;
+      return this;
+    }
+
     static RunEvent of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       RunEvent o = new RunEvent();
+      o.exec = (m.get("exec") == null ? null : Process.of(m.get("exec")));
+      o.runCode = (m.get("runCode") == null ? null : CodeRun.of(m.get("runCode")));
+      o.read = (m.get("read") == null ? null : RunBytes.of(m.get("read")));
+      o.write = (m.get("write") == null ? null : FileWritten.of(m.get("write")));
+      o.screenshot = (m.get("screenshot") == null ? null : RunBytes.of(m.get("screenshot")));
+      o.act = (m.get("act") == null ? null : Acted.of(m.get("act")));
       o.type = KitJson.asString(m.get("type"));
       o.step = KitJson.asLong(m.get("step"));
       o.data = KitJson.asString(m.get("data"));
       o.machine = (m.get("machine") == null ? null : RunMachine.of(m.get("machine")));
       o.error = (m.get("error") == null ? null : RunError.of(m.get("error")));
+      o.endedAt = KitJson.asString(m.get("endedAt"));
       return o;
     }
 
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
+      if (exec != null) m.put("exec", exec.toMap());
+      if (runCode != null) m.put("runCode", runCode.toMap());
+      if (read != null) m.put("read", read.toMap());
+      if (write != null) m.put("write", write.toMap());
+      if (screenshot != null) m.put("screenshot", screenshot.toMap());
+      if (act != null) m.put("act", act.toMap());
       if (type != null) m.put("type", type);
       if (step != null) m.put("step", step);
       if (data != null) m.put("data", data);
       if (machine != null) m.put("machine", machine.toMap());
       if (error != null) m.put("error", error.toMap());
+      if (endedAt != null) m.put("endedAt", endedAt);
       return m;
     }
   }
@@ -5970,7 +6040,13 @@ public final class Sandboxes {
 
   /** Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
   public Run run(RunRequest input, Transport.RequestOptions opts) {
-    return Run.of(t.request("POST", "/v2/sandboxes:run", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+    return Run.of(t.request("POST", "/v2/sandboxes:run", null, input == null ? null : input.toMap(), new Transport.Call(true, true, null), opts));
+  }
+
+  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  public EventStream<RunEvent, Run> runStream(RunRequest input, Transport.RequestOptions opts) {
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/sandboxes:run", null, input == null ? null : input.toMap(), new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key)),
+        "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
   /** Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */

@@ -28,7 +28,7 @@ public final class Kit {
   public final Stacks stacks;
   public final Postgres postgres;
   public final Mysql mysql;
-  public final Caches caches;
+  public final KeyValueStores keyValueStores;
   public final DocumentDatabases documentDatabases;
   public final Search search;
   public final Queues queues;
@@ -86,7 +86,7 @@ public final class Kit {
     this.stacks = new Stacks(transport);
     this.postgres = new Postgres(transport);
     this.mysql = new Mysql(transport);
-    this.caches = new Caches(transport);
+    this.keyValueStores = new KeyValueStores(transport);
     this.documentDatabases = new DocumentDatabases(transport);
     this.search = new Search(transport);
     this.queues = new Queues(transport);

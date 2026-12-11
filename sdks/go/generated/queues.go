@@ -287,7 +287,7 @@ func (q QueueScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Queues A machine running Valkey (runtime/valkey) as a queue, on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on the machine's disk before it is acknowledged, and none is evicted. A machine sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// Queues A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on the machine's disk before it is acknowledged, and none is evicted. A machine sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type Queues struct {
 	t *Transport
 }
@@ -304,10 +304,18 @@ func (c *Queues) Create(ctx context.Context, in SandboxCreate, opts *RequestOpti
 // Run Makes a queue with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
 func (c *Queues) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
-	if err := c.t.Do(ctx, "POST", "/v2/queues:run", nil, in, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/queues:run", nil, in, Call{Idempotent: true, Runs: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// RunStream Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+func (c *Queues) RunStream(in RunRequest, opts *RequestOptions) *EventStream[RunEvent, Run] {
+	return newEventStream[RunEvent, Run](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "POST", "/v2/queues:run", nil, in, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}`, opts)
 }
 
 // GetRun Returns a queue's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
@@ -871,7 +879,7 @@ func (g *QueueNetwork) Set(ctx context.Context, in *NetworkRules, opts *RequestO
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// Queue is one of queues: A machine running Valkey (runtime/valkey) as a queue, on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on the machine's disk before it is acknowledged, and none is evicted. A machine sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// Queue is one of queues: A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on the machine's disk before it is acknowledged, and none is evicted. A machine sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type Queue struct {
 	c *Queues
 	// Info is what it was when last read.

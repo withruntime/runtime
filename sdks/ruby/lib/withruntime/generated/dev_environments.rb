@@ -435,6 +435,12 @@ module Withruntime
       Run.from(@transport.request("POST", "/v2/dev-environments:run", idempotency_key: idempotency_key, idempotent: true))
     end
 
+    # Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+    def run_stream(idempotency_key: nil)
+      sent = ->(key, events) { @transport.request("POST", "/v2/dev-environments:run", idempotency_key: key, idempotent: true, events: events) }
+      EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
+    end
+
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def get_run(id, wait: nil)
       Run.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))

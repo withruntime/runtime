@@ -1298,7 +1298,7 @@ module Withruntime
 
   # A run's answer: its machine and each step's answer, in order.
   # - +object+: Always `run`.
-  # - +machine+: The machine.
+  # - +machine+: The machine; none when its create failed (its `error` says why).
   # - +steps+: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
   # - +error+: The call's error that stopped the run, naming its step; none when every step answered.
   # - +preview+: True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent.
@@ -1329,32 +1329,53 @@ module Withruntime
     end
   end
 
-  # One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer, then `end` with the machine as the run left it; `error` for a call's error, then `end`.
+  # One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with the machine as the run left it; `error` for a call's error, then `end`.
+  # - +exec+: exec's answer: the process, its exit code and its output.
+  # - +run_code+: runCode's answer.
+  # - +read+: read's answer: the file's bytes.
+  # - +write+: write's answer.
+  # - +screenshot+: screenshot's answer: the image's bytes.
+  # - +act+: act's answer.
   # - +type+: `machine`, `stdout`, `stderr`, `step`, `end` or `error`.
   # - +step+: `stdout`, `stderr`, `step` and `error`: the step, from 0.
   # - +data+: `stdout` and `stderr`: the output, as text.
   # - +machine+: `machine` and `end`: the machine.
   # - +error+: `error`: the call's error.
-  RunEvent = Struct.new(:type, :step, :data, :machine, :error, keyword_init: true) do
+  # - +ended_at+: `end`: when its last step answered, as the run's own `endedAt`.
+  RunEvent = Struct.new(:exec, :run_code, :read, :write, :screenshot, :act, :type, :step, :data, :machine, :error, :ended_at, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
+        exec: Process.from(h["exec"]),
+        run_code: CodeRun.from(h["runCode"]),
+        read: RunBytes.from(h["read"]),
+        write: FileWritten.from(h["write"]),
+        screenshot: RunBytes.from(h["screenshot"]),
+        act: Acted.from(h["act"]),
         type: h["type"],
         step: h["step"],
         data: h["data"],
         machine: RunMachine.from(h["machine"]),
         error: RunError.from(h["error"]),
+        ended_at: h["endedAt"],
       )
     end
 
     def to_wire
       {
+        "exec" => self.exec&.to_wire,
+        "runCode" => self.run_code&.to_wire,
+        "read" => self.read&.to_wire,
+        "write" => self.write&.to_wire,
+        "screenshot" => self.screenshot&.to_wire,
+        "act" => self.act&.to_wire,
         "type" => self.type,
         "step" => self.step,
         "data" => self.data,
         "machine" => self.machine&.to_wire,
         "error" => self.error&.to_wire,
+        "endedAt" => self.ended_at,
       }.compact
     end
   end
@@ -2897,7 +2918,13 @@ module Withruntime
 
     # Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
     def run(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
-      Run.from(@transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: idempotency_key))
+      Run.from(@transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true))
+    end
+
+    # Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
+      sent = ->(key, events) { @transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: key, idempotent: true, events: events) }
+      EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
     end
 
     # Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.

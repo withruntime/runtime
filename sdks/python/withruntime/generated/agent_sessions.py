@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncPage, AsyncStream, AsyncTransport, Page, Stream, Transport, async_page, compact, open_enum, page,
-                       to_bytes)
+from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, open_enum, page, to_bytes)
 from .sandboxes import Door
 from .sandboxes import Schedule
 from .sandboxes import RepoSource
@@ -74,6 +74,11 @@ class AgentSessions:
     def run(self, *, idempotency_key: Optional[str] = None) -> Run:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
         return Run.from_dict(self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=idempotency_key, idempotent=True))
+
+    def run_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[RunEvent, Run]:
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
+        return EventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+                Run.from_dict, idempotency_key)
 
     def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages."""
@@ -237,6 +242,11 @@ class AsyncAgentSessions:
     async def run(self, *, idempotency_key: Optional[str] = None) -> Run:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken."""
         return Run.from_dict(await self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=idempotency_key, idempotent=True))
+
+    def run_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[RunEvent, Run]:
+        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
+        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+                Run.from_dict, idempotency_key)
 
     async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages."""

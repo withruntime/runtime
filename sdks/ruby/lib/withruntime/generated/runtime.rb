@@ -105,6 +105,105 @@ module Withruntime
     end
   end
 
+  # An answer of events cut or silent after its head began: sent again by its stream, never by the transport, as only
+  # the stream knows what it took of it.
+  class Cut < StandardError; end
+
+  # One call's own events (the spec's +streams::Events+, +run_stream+), read as one answer as they come: +each+
+  # yields each event; +wait+ reads it to its end and returns the answer they fold into, exactly the one the call
+  # makes without them. An HTTP error before it begins is raised as the call's; an error it carries as an event is
+  # part of its answer. A connection cut or silent past its start is sent again under the same Idempotency-Key, which
+  # follows the first from its start and never runs it twice: what was yielded already is not yielded again, so a
+  # journey outlives one connection.
+  class EventStream
+    include Enumerable
+
+    def initialize(send, fold, event, answer, idempotency_key: nil)
+      @send = send
+      @fold = fold
+      @event = event
+      @decode = answer
+      # Fixed before its first send: one sent again follows it.
+      @key = idempotency_key || SecureRandom.uuid
+      @answer = JSON.parse(JSON.generate(fold["begin"]))
+      @ended = false
+      # Each type folded by +set+ already yielded, and each part's text yielded so far, by [part, type].
+      @said = {}
+      @seen = Hash.new(0)
+    end
+
+    def each
+      return enum_for(:each) unless block_given?
+
+      # Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
+      idle = -1
+      until @ended
+        sleep([2.0, 0.1 * (2**idle)].min) if idle >= 0
+        idle += 1
+        skip = @seen.dup
+        begin
+          got = @send.call(@key, lambda do |line|
+            e = take(line, skip)
+            unless e.nil?
+              idle = 0
+              yield @event.call(e)
+            end
+          end)
+        rescue Cut
+          next
+        end
+        next if got.equal?(Transport::LIVE)
+
+        # The answer whole (a preview): nothing to yield.
+        @answer = got
+        @ended = true
+      end
+      self
+    end
+
+    # Reads it to its end, and returns its answer (a run: its machine, each step's answer and its error).
+    def wait
+      each { |_| nil }
+      @decode.call(@answer)
+    end
+
+    private
+
+    # +e+ folded into the answer, and what of it is yielded, if anything.
+    def take(e, skip)
+      f = @fold
+      type = e[f["tag"]]
+      how = f["folds"][type] || {}
+      @ended = true if type == f["end"]
+      if how["set"]
+        how["set"].each { |k| @answer[k] = e[k] if e.key?(k) }
+        return nil if @said[type]
+
+        @said[type] = true
+        return e
+      end
+      if how["push"]
+        items = @answer[how["push"]]
+        at = e[f["part"]]
+        return nil if at.is_a?(Integer) && at < items.length
+
+        items << e.reject { |k, _| k == f["tag"] || k == f["part"] }
+        return e
+      end
+      if how["text"] && e[how["text"]].is_a?(String)
+        key = [e[f["part"]], type]
+        text = e[how["text"]]
+        drop = [skip[key], text.length].min
+        skip[key] -= drop
+        return nil if drop == text.length
+
+        @seen[key] += text.length - drop
+        return drop.zero? ? e : e.merge(how["text"] => text[drop..])
+      end
+      e
+    end
+  end
+
   # The audience a GitHub Actions job asks its OpenID Connect token for, to assume a key.
   GITHUB_AUDIENCE = "withruntime.com"
 
@@ -126,6 +225,8 @@ module Withruntime
     # Seconds a kept connection may idle: past it, Net::HTTP opens a new one rather than send into one a path may have
     # lost (one the server closed is found at once, by its end of file).
     KEPT_IDLE = 30
+    # What +request+ answers when it gave its answer's events to its +events+ as they came.
+    LIVE = Object.new.freeze
     # Each server's connection: :opening, :up, or the time its opening failed (tried again FAILED_S later).
     SERVERS_UP = {}
     FAILED_S = 30
@@ -209,14 +310,17 @@ module Withruntime
       http.start unless http.started?
       res = yield http
       KEEPING.synchronize { KEPT[key].push(http) }
+      kept = true
       res
-    rescue StandardError
-      begin
-        http.finish if http&.started?
-      rescue IOError
-        nil
+    ensure
+      # Left any other way (an error, or a stream's reader that stopped mid-answer): closed, never kept half read.
+      unless kept
+        begin
+          http.finish if http&.started?
+        rescue IOError
+          nil
+        end
       end
-      raise
     end
 
     # A proxy's settings: with any, every request goes to the host as Net::HTTP sends it, never to an address of ours.
@@ -267,13 +371,17 @@ module Withruntime
     # A verb that +runs+ is waited on as long as it may (+runs_seconds+) and a
     # margin, or to its end when that is nil or 0: its answer begins at once with
     # a space a read, so each read of it waits CALL_TIMEOUT_MS at most.
-    def request(method, path, query: nil, body: nil, idempotency_key: nil, data: nil, raw: false, idempotent: false, runs: false, runs_seconds: nil)
+    # Given +events+, it asks for its events (Accept: application/x-ndjson): an answer of them is given to +events+ a
+    # parsed line at a time as they come, each read waiting CALL_TIMEOUT_MS at most, and answered LIVE, a cut of it
+    # raised as Cut; any other answer is read whole, as every answer is.
+    def request(method, path, query: nil, body: nil, idempotency_key: nil, data: nil, raw: false, idempotent: false, runs: false, runs_seconds: nil, events: nil)
       timeout = runs && runs_seconds.to_f.positive? ? runs_seconds + WAIT_MARGIN_MS / 1000.0 : CALL_TIMEOUT_MS / 1000.0
       target = URI(path)
       q = (query || {}).reject { |_, v| v.nil? }
       target.query = URI.encode_www_form(q) unless q.empty?
       machine = path[MACHINE] if @base_url.start_with?("https://")
-      headers = { "accept" => raw ? "application/octet-stream" : "application/json", "runtime-version" => API_VERSION, "x-runtime-client" => "ruby" }
+      accept = raw ? "application/octet-stream" : events ? "application/x-ndjson" : "application/json"
+      headers = { "accept" => accept, "runtime-version" => API_VERSION, "x-runtime-client" => "ruby" }
       @api_key = job_key if @key_id
       headers["authorization"] = "Bearer #{@api_key}" if @api_key
       # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
@@ -298,9 +406,16 @@ module Withruntime
         uri = URI((server ? "https://#{server}" : @base_url) + target.to_s)
         sent = false
         begin
+          live = false
           res = Transport.kept(uri, timeout, server ? nil : ip) do |http|
             sent = true
-            http.send_request(method, uri.request_uri, data, headers)
+            next http.send_request(method, uri.request_uri, data, headers) unless events
+
+            req = Net::HTTPGenericRequest.new(method, !data.nil?, true, uri.request_uri, headers)
+            http.request(req, data) do |r|
+              live = r.code.to_i < 300 && r["content-type"].to_s.include?("ndjson")
+              Transport.lines(r, events) if live
+            end
           end
         rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError => e
           if server
@@ -331,6 +446,8 @@ module Withruntime
           # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
           Transport.up?("https://#{named}")
         end
+        return LIVE if live
+
         code = res.code.to_i
         return res.body.to_s.b if code < 300 && raw
         answer = code < 300 && !(res.body.nil? || res.body.empty?) ? JSON.parse(res.body) : nil
@@ -373,6 +490,22 @@ module Withruntime
         end
         raise error
       end
+    end
+
+    # +res+'s body as it comes, each line parsed and given to +events+ (blank lines skipped); a cut or a silence of it,
+    # or a line not whole, raised as Cut.
+    def self.lines(res, events)
+      held = +""
+      res.read_body do |chunk|
+        held << chunk
+        while (i = held.index("\n"))
+          line = held.slice!(0..i)
+          events.call(JSON.parse(line)) unless line.strip.empty?
+        end
+      end
+      events.call(JSON.parse(held)) unless held.strip.empty?
+    rescue SystemCallError, IOError, Timeout::Error, JSON::ParserError => e
+      raise Cut, e.message
     end
 
     # Whether the org's card was added while this waited (CARD_REQUIRED): its

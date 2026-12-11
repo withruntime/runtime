@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated, toBytes } from "./runtime.js";
+import { Paginated, toBytes, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
@@ -208,7 +208,16 @@ export class CronJobs {
 
   /** Makes a cron job with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
   run(input: RunRequest, options?: RequestOptions): Promise<Run> {
-    return this.transport.request<Run>("POST", `/v2/cron-jobs:run`, { body: input, options });
+    return this.transport.request<Run>("POST", `/v2/cron-jobs:run`, { body: input, options, idempotent: true, runs: true });
+  }
+
+  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  runStream(input: RunRequest, options?: RequestOptions): EventStream<RunEvent, Run> {
+    return new EventStream<RunEvent, Run>(
+      (o) => this.transport.request<unknown>("POST", `/v2/cron-jobs:run`, { body: input, options: o, idempotent: true, events: true }),
+      {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}},
+      options,
+    );
   }
 
   /** Returns a cron job's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */

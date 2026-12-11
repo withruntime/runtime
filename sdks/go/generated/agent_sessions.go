@@ -310,6 +310,14 @@ func (c *AgentSessions) Run(ctx context.Context, opts *RequestOptions) (*Run, er
 	return out, nil
 }
 
+// RunStream Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+func (c *AgentSessions) RunStream(opts *RequestOptions) *EventStream[RunEvent, Run] {
+	return newEventStream[RunEvent, Run](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "POST", "/v2/agent-sessions:run", nil, nil, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}`, opts)
+}
+
 // GetRun Deprecated: agents are not offered. Returns an ended conversation with no messages.
 func (c *AgentSessions) GetRun(ctx context.Context, id string, q AgentSessionGetRunQuery, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
