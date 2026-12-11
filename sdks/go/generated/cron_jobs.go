@@ -10,6 +10,14 @@ import (
 	"strconv"
 )
 
+// JobRunPage A page of a cron job's runs.
+type JobRunPage struct {
+	// Items Each run.
+	Items []JobRunInfo `json:"items"`
+	// Next The cursor of the page after it; none on the last.
+	Next *string `json:"next,omitempty"`
+}
+
 // CronJobGetRunQuery is what GetRun takes in its query.
 type CronJobGetRunQuery struct {
 	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -287,7 +295,50 @@ func (q CronJobScreenshotQuery) values() url.Values {
 	return v
 }
 
-// CronJobs A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, and times missed make one run. Each run is billed as any machine is, for the CPU it uses and the memory it holds.
+// CronJobListRunsQuery is what ListRuns takes in its query.
+type CronJobListRunsQuery struct {
+	// Order `newest` first, or `oldest` first. Default: "oldest".
+	Order *string
+	// Cursor Where the page starts: a page's `next`.
+	Cursor *string
+	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	Limit *int64
+}
+
+func (q CronJobListRunsQuery) values() url.Values {
+	v := url.Values{}
+	if q.Order != nil {
+		v.Set("order", *q.Order)
+	}
+	if q.Cursor != nil {
+		v.Set("cursor", *q.Cursor)
+	}
+	if q.Limit != nil {
+		v.Set("limit", strconv.FormatInt(*q.Limit, 10))
+	}
+	return v
+}
+
+// CronJobGetJobRunOutputQuery is what GetJobRunOutput takes in its query.
+type CronJobGetJobRunOutputQuery struct {
+	// Cursor Output after this byte. At least 0. Default: 0.
+	Cursor *int64
+	// MaxBytes At most this many bytes. At least 1. At most 262144. Default: 65536.
+	MaxBytes *int64
+}
+
+func (q CronJobGetJobRunOutputQuery) values() url.Values {
+	v := url.Values{}
+	if q.Cursor != nil {
+		v.Set("cursor", strconv.FormatInt(*q.Cursor, 10))
+	}
+	if q.MaxBytes != nil {
+		v.Set("maxBytes", strconv.FormatInt(*q.MaxBytes, 10))
+	}
+	return v
+}
+
+// CronJobs A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as any machine is, for the CPU it uses and the memory it holds.
 type CronJobs struct {
 	t *Transport
 }
@@ -654,6 +705,42 @@ func (c *CronJobs) Act(ctx context.Context, id string, in ActRequest, opts *Requ
 func (c *CronJobs) RunCode(ctx context.Context, id string, in RunCode, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/cron-jobs/"+url.PathEscape(id)+":runCode", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Trigger Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+func (c *CronJobs) Trigger(ctx context.Context, id string, opts *RequestOptions) (*JobRunInfo, error) {
+	out := new(JobRunInfo)
+	if err := c.t.Do(ctx, "POST", "/v2/cron-jobs/"+url.PathEscape(id)+":trigger", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListRuns Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size.
+func (c *CronJobs) ListRuns(ctx context.Context, id string, q CronJobListRunsQuery, opts *RequestOptions) (*JobRunPage, error) {
+	out := new(JobRunPage)
+	if err := c.t.Do(ctx, "GET", "/v2/cron-jobs/"+url.PathEscape(id)+"/runs", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetJobRun Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code.
+func (c *CronJobs) GetJobRun(ctx context.Context, id string, run string, opts *RequestOptions) (*JobRunInfo, error) {
+	out := new(JobRunInfo)
+	if err := c.t.Do(ctx, "GET", "/v2/cron-jobs/"+url.PathEscape(id)+"/runs/"+url.PathEscape(run), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetJobRunOutput Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+func (c *CronJobs) GetJobRunOutput(ctx context.Context, id string, run string, q CronJobGetJobRunOutputQuery, opts *RequestOptions) (*JobRunOutput, error) {
+	out := new(JobRunOutput)
+	if err := c.t.Do(ctx, "GET", "/v2/cron-jobs/"+url.PathEscape(id)+"/runs/"+url.PathEscape(run)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

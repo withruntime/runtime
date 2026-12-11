@@ -5,9 +5,11 @@ import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
 import { Paginated, Transport, toBytes, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
+import type { JobRetry } from "./sandboxes.js";
+import type { VolumeMount } from "./sandboxes.js";
+import type { JobError } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
-import type { VolumeMount } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { SandboxSettings } from "./sandboxes.js";
@@ -408,7 +410,7 @@ export class AnalyticsDatabase {
     return this.info.doors;
   }
 
-  /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
+  /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
   get schedule(): Schedule | undefined {
     return this.info.schedule;
   }

@@ -8,9 +8,11 @@ import java.util.List;
 import java.util.Map;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.Door;
+import com.withruntime.generated.Sandboxes.JobRetry;
+import com.withruntime.generated.Sandboxes.VolumeMount;
+import com.withruntime.generated.Sandboxes.JobError;
 import com.withruntime.generated.Sandboxes.Schedule;
 import com.withruntime.generated.Sandboxes.RepoSource;
-import com.withruntime.generated.Sandboxes.VolumeMount;
 import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.NetworkRules;
 import com.withruntime.generated.Sandboxes.SandboxSettings;
@@ -78,13 +80,49 @@ import com.withruntime.generated.Sandboxes.SnapshotRequest;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
+import com.withruntime.generated.JobRuns.JobRun;
+import com.withruntime.generated.JobRuns.JobRunOutput;
 
-/** A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, and times missed make one run. Each run is billed as any machine is, for the CPU it uses and the memory it holds. */
+/** A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as any machine is, for the CPU it uses and the memory it holds. */
 public final class CronJobs {
   private final Transport t;
 
   public CronJobs(Transport t) {
     this.t = t;
+  }
+
+  /** A page of a cron job's runs. */
+  public static final class JobRunPage {
+    /** Each run. */
+    public List<JobRun> items;
+
+    /** The cursor of the page after it; none on the last. */
+    public String next;
+
+    public JobRunPage items(List<JobRun> v) {
+      this.items = v;
+      return this;
+    }
+
+    public JobRunPage next(String v) {
+      this.next = v;
+      return this;
+    }
+
+    static JobRunPage of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      JobRunPage o = new JobRunPage();
+      o.items = (m.get("items") == null ? null : KitJson.array(m.get("items")).stream().map(JobRun::of).toList());
+      o.next = KitJson.asString(m.get("next"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (items != null) m.put("items", items.stream().map(i -> i.toMap()).toList());
+      if (next != null) m.put("next", next);
+      return m;
+    }
   }
 
   /** What getRun takes in its query. */
@@ -497,6 +535,67 @@ public final class CronJobs {
     }
   }
 
+  /** What listRuns takes in its query. */
+  public static final class CronJobListRunsQuery {
+    /** `newest` first, or `oldest` first. Default: "oldest". */
+    public String order;
+
+    /** Where the page starts: a page's `next`. */
+    public String cursor;
+
+    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    public Long limit;
+
+    public CronJobListRunsQuery order(String v) {
+      this.order = v;
+      return this;
+    }
+
+    public CronJobListRunsQuery cursor(String v) {
+      this.cursor = v;
+      return this;
+    }
+
+    public CronJobListRunsQuery limit(Long v) {
+      this.limit = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (order != null) q.put("order", String.valueOf(order));
+      if (cursor != null) q.put("cursor", String.valueOf(cursor));
+      if (limit != null) q.put("limit", String.valueOf(limit));
+      return q;
+    }
+  }
+
+  /** What getJobRunOutput takes in its query. */
+  public static final class CronJobGetJobRunOutputQuery {
+    /** Output after this byte. At least 0. Default: 0. */
+    public Long cursor;
+
+    /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
+    public Long maxBytes;
+
+    public CronJobGetJobRunOutputQuery cursor(Long v) {
+      this.cursor = v;
+      return this;
+    }
+
+    public CronJobGetJobRunOutputQuery maxBytes(Long v) {
+      this.maxBytes = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (cursor != null) q.put("cursor", String.valueOf(cursor));
+      if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
+      return q;
+    }
+  }
+
   /** Creates a cron job. Asked again with the same Idempotency-Key, it returns the same job. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/cron-jobs", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
@@ -696,6 +795,26 @@ public final class CronJobs {
   /** Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused job is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more. */
+  public JobRun trigger(String id, Transport.RequestOptions opts) {
+    return JobRun.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":trigger", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size. */
+  public JobRunPage listRuns(String id, CronJobListRunsQuery query, Transport.RequestOptions opts) {
+    return JobRunPage.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code. */
+  public JobRun getJobRun(String id, String run, Transport.RequestOptions opts) {
+    return JobRun.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs/" + Transport.path(run), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  public JobRunOutput getJobRunOutput(String id, String run, CronJobGetJobRunOutputQuery query, Transport.RequestOptions opts) {
+    return JobRunOutput.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs/" + Transport.path(run) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
 }

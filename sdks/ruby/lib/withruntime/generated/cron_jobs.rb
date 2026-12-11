@@ -3,10 +3,32 @@
 
 require "uri"
 require_relative "runtime"
+require_relative "job_runs"
 require_relative "sandboxes"
 
 module Withruntime
-  # A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, and times missed make one run. Each run is billed as any machine is, for the CPU it uses and the memory it holds.
+  # A page of a cron job's runs.
+  # - +items+: Each run.
+  # - +next+: The cursor of the page after it; none on the last.
+  JobRunPage = Struct.new(:items, :next, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        items: h["items"]&.map { |i| JobRunInfo.from(i) },
+        next: h["next"],
+      )
+    end
+
+    def to_wire
+      {
+        "items" => self.items&.map { |i| i&.to_wire },
+        "next" => self.next,
+      }.compact
+    end
+  end
+
+  # A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as any machine is, for the CPU it uses and the memory it holds.
   class CronJobs
     attr_reader :transport
 
@@ -196,8 +218,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "source" => source, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, idempotency_key: nil)
+      SandboxInfo.from(@transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "source" => source, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Returns what a cron job's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused job is resumed first.
@@ -213,6 +235,26 @@ module Withruntime
     # Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused job is resumed first.
     def run_code(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
       CodeRun.from(@transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
+    end
+
+    # Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+    def trigger(id, idempotency_key: nil)
+      JobRunInfo.from(@transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}:trigger", idempotency_key: idempotency_key, idempotent: true))
+    end
+
+    # Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size.
+    def list_runs(id, order: nil, cursor: nil, limit: nil)
+      JobRunPage.from(@transport.request("GET", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/runs", query: { "order" => order, "cursor" => cursor, "limit" => limit }, idempotent: true))
+    end
+
+    # Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code.
+    def get_job_run(id, run)
+      JobRunInfo.from(@transport.request("GET", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/runs/#{URI.encode_www_form_component(run)}", idempotent: true))
+    end
+
+    # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+    def get_job_run_output(id, run, cursor: nil, max_bytes: nil)
+      JobRunOutput.from(@transport.request("GET", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/runs/#{URI.encode_www_form_component(run)}/output", query: { "cursor" => cursor, "maxBytes" => max_bytes }, idempotent: true))
     end
   end
 end

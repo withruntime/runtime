@@ -30,27 +30,6 @@ module Withruntime
     end
   end
 
-  # How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout.
-  # - +max_attempts+: Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1.
-  # - +backoff_seconds+: Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30.
-  JobRetry = Struct.new(:max_attempts, :backoff_seconds, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        max_attempts: h["maxAttempts"],
-        backoff_seconds: h["backoffSeconds"],
-      )
-    end
-
-    def to_wire
-      {
-        "maxAttempts" => self.max_attempts,
-        "backoffSeconds" => self.backoff_seconds,
-      }.compact
-    end
-  end
-
   # Which of its org's secrets each run gets, and under which variables.
   # - +only+: The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
   # - +env+: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
@@ -170,36 +149,6 @@ module Withruntime
         "maxCost" => self.max_cost,
         "name" => self.name,
         "labels" => self.labels,
-      }.compact
-    end
-  end
-
-  # Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off.
-  # - +at+: The time whose run was not made.
-  # - +status+: The HTTP status its create was answered with.
-  # - +code+: The error's code, as any call's error names it.
-  # - +message+: What went wrong.
-  # - +request_id+: The create's request ID, for support.
-  JobError = Struct.new(:at, :status, :code, :message, :request_id, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        at: h["at"],
-        status: h["status"],
-        code: h["code"],
-        message: h["message"],
-        request_id: h["requestId"],
-      )
-    end
-
-    def to_wire
-      {
-        "at" => self.at,
-        "status" => self.status,
-        "code" => self.code,
-        "message" => self.message,
-        "requestId" => self.request_id,
       }.compact
     end
   end

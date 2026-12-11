@@ -20,14 +20,6 @@ type JobSchedule struct {
 	Timezone *string `json:"timezone,omitempty"`
 }
 
-// JobRetry How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout.
-type JobRetry struct {
-	// MaxAttempts Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1.
-	MaxAttempts *int64 `json:"maxAttempts,omitempty"`
-	// BackoffSeconds Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30.
-	BackoffSeconds *int64 `json:"backoffSeconds,omitempty"`
-}
-
 // JobSecrets Which of its org's secrets each run gets, and under which variables.
 type JobSecrets struct {
 	// Only The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
@@ -69,20 +61,6 @@ type JobCreate struct {
 	Name *string `json:"name,omitempty"`
 	// Labels Labels to find it by; each run carries them.
 	Labels map[string]string `json:"labels,omitempty"`
-}
-
-// JobError Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off.
-type JobError struct {
-	// At The time whose run was not made.
-	At string `json:"at"`
-	// Status The HTTP status its create was answered with.
-	Status int64 `json:"status"`
-	// Code The error's code, as any call's error names it.
-	Code string `json:"code"`
-	// Message What went wrong.
-	Message string `json:"message"`
-	// RequestID The create's request ID, for support.
-	RequestID *string `json:"requestId,omitempty"`
 }
 
 // JobInfo A job.

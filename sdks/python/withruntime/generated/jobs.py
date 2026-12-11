@@ -12,7 +12,9 @@ from urllib.parse import quote
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
                        async_page, compact, open_enum, page, to_bytes)
 from .sandboxes import SandboxRun
+from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
+from .sandboxes import JobError
 
 
 @dataclass
@@ -39,29 +41,6 @@ class JobSchedule:
             "at": self.at,
             "cron": self.cron,
             "timezone": self.timezone,
-        })
-
-
-@dataclass
-class JobRetry:
-    """How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout."""
-
-    #: Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1.
-    max_attempts: Optional[int] = None
-    #: Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30.
-    backoff_seconds: Optional[int] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "JobRetry":
-        return cls(
-            max_attempts=d.get("maxAttempts"),
-            backoff_seconds=d.get("backoffSeconds"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "maxAttempts": self.max_attempts,
-            "backoffSeconds": self.backoff_seconds,
         })
 
 
@@ -211,41 +190,6 @@ class JobCreate:
             "maxCost": self.max_cost,
             "name": self.name,
             "labels": self.labels,
-        })
-
-
-@dataclass
-class JobError:
-    """Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off."""
-
-    #: The time whose run was not made.
-    at: str
-    #: The HTTP status its create was answered with.
-    status: int
-    #: The error's code, as any call's error names it.
-    code: str
-    #: What went wrong.
-    message: str
-    #: The create's request ID, for support.
-    request_id: Optional[str] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "JobError":
-        return cls(
-            at=d["at"],
-            status=d["status"],
-            code=d["code"],
-            message=d["message"],
-            request_id=d.get("requestId"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "at": self.at,
-            "status": self.status,
-            "code": self.code,
-            "message": self.message,
-            "requestId": self.request_id,
         })
 
 
@@ -734,4 +678,4 @@ class AsyncJobs:
         return JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:run", idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["JobSchedule", "JobRetry", "JobSecrets", "JobSettings", "JobCreate", "JobError", "JobInfo", "Jobs", "Job", "AsyncJobs", "AsyncJob"]
+__all__ = ["JobSchedule", "JobSecrets", "JobSettings", "JobCreate", "JobInfo", "Jobs", "Job", "AsyncJobs", "AsyncJob"]

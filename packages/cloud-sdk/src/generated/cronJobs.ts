@@ -5,9 +5,11 @@ import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated, toBytes, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
+import type { JobRetry } from "./sandboxes.js";
+import type { VolumeMount } from "./sandboxes.js";
+import type { JobError } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
-import type { VolumeMount } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { SandboxSettings } from "./sandboxes.js";
@@ -75,6 +77,16 @@ import type { SnapshotRequest } from "./sandboxes.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { MachineUpdate } from "./sandboxes.js";
+import type { JobRunInfo } from "./jobRuns.js";
+import type { JobRunOutput } from "./jobRuns.js";
+
+/** A page of a cron job's runs. */
+export interface JobRunPage {
+  /** Each run. */
+  items: JobRunInfo[];
+  /** The cursor of the page after it; none on the last. */
+  next?: string;
+}
 
 /** What getRun takes in its query. */
 export type CronJobGetRunQuery = {
@@ -194,7 +206,25 @@ export type CronJobScreenshotQuery = {
   quality?: number;
 };
 
-/** A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, and times missed make one run. Each run is billed as any machine is, for the CPU it uses and the memory it holds. */
+/** What listRuns takes in its query. */
+export type CronJobListRunsQuery = {
+  /** `newest` first, or `oldest` first. Default: "oldest". */
+  order?: "oldest" | "newest" | (string & {});
+  /** Where the page starts: a page's `next`. */
+  cursor?: string;
+  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  limit?: number;
+};
+
+/** What getJobRunOutput takes in its query. */
+export type CronJobGetJobRunOutputQuery = {
+  /** Output after this byte. At least 0. Default: 0. */
+  cursor?: number;
+  /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
+  maxBytes?: number;
+};
+
+/** A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as any machine is, for the CPU it uses and the memory it holds. */
 export class CronJobs {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -403,5 +433,25 @@ export class CronJobs {
   /** Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused job is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:runCode`, { body: input, options });
+  }
+
+  /** Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more. */
+  trigger(id: string, options?: RequestOptions): Promise<JobRunInfo> {
+    return this.transport.request<JobRunInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:trigger`, { options, idempotent: true });
+  }
+
+  /** Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size. */
+  listRuns(id: string, query: CronJobListRunsQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunPage> {
+    return this.transport.request<JobRunPage>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs`, { query: { ...query }, options, idempotent: true });
+  }
+
+  /** Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code. */
+  getJobRun(id: string, run: string, options?: RequestOptions): Promise<JobRunInfo> {
+    return this.transport.request<JobRunInfo>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}`, { options, idempotent: true });
+  }
+
+  /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  getJobRunOutput(id: string, run: string, query: CronJobGetJobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
+    return this.transport.request<JobRunOutput>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}/output`, { query: { ...query }, options, idempotent: true });
   }
 }

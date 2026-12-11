@@ -7,7 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import com.withruntime.generated.Sandboxes.SandboxRun;
+import com.withruntime.generated.Sandboxes.JobRetry;
 import com.withruntime.generated.Sandboxes.VolumeMount;
+import com.withruntime.generated.Sandboxes.JobError;
 
 /** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
 public final class Jobs {
@@ -57,40 +59,6 @@ public final class Jobs {
       if (at != null) m.put("at", at);
       if (cron != null) m.put("cron", cron);
       if (timezone != null) m.put("timezone", timezone);
-      return m;
-    }
-  }
-
-  /** How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout. */
-  public static final class JobRetry {
-    /** Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1. */
-    public Long maxAttempts;
-
-    /** Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30. */
-    public Long backoffSeconds;
-
-    public JobRetry maxAttempts(Long v) {
-      this.maxAttempts = v;
-      return this;
-    }
-
-    public JobRetry backoffSeconds(Long v) {
-      this.backoffSeconds = v;
-      return this;
-    }
-
-    static JobRetry of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      JobRetry o = new JobRetry();
-      o.maxAttempts = KitJson.asLong(m.get("maxAttempts"));
-      o.backoffSeconds = KitJson.asLong(m.get("backoffSeconds"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (maxAttempts != null) m.put("maxAttempts", maxAttempts);
-      if (backoffSeconds != null) m.put("backoffSeconds", backoffSeconds);
       return m;
     }
   }
@@ -393,70 +361,6 @@ public final class Jobs {
       if (maxCost != null) m.put("maxCost", maxCost);
       if (name != null) m.put("name", name);
       if (labels != null) m.put("labels", labels);
-      return m;
-    }
-  }
-
-  /** Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off. */
-  public static final class JobError {
-    /** The time whose run was not made. */
-    public String at;
-
-    /** The HTTP status its create was answered with. */
-    public Long status;
-
-    /** The error's code, as any call's error names it. */
-    public String code;
-
-    /** What went wrong. */
-    public String message;
-
-    /** The create's request ID, for support. */
-    public String requestId;
-
-    public JobError at(String v) {
-      this.at = v;
-      return this;
-    }
-
-    public JobError status(Long v) {
-      this.status = v;
-      return this;
-    }
-
-    public JobError code(String v) {
-      this.code = v;
-      return this;
-    }
-
-    public JobError message(String v) {
-      this.message = v;
-      return this;
-    }
-
-    public JobError requestId(String v) {
-      this.requestId = v;
-      return this;
-    }
-
-    static JobError of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      JobError o = new JobError();
-      o.at = KitJson.asString(m.get("at"));
-      o.status = KitJson.asLong(m.get("status"));
-      o.code = KitJson.asString(m.get("code"));
-      o.message = KitJson.asString(m.get("message"));
-      o.requestId = KitJson.asString(m.get("requestId"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (at != null) m.put("at", at);
-      if (status != null) m.put("status", status);
-      if (code != null) m.put("code", code);
-      if (message != null) m.put("message", message);
-      if (requestId != null) m.put("requestId", requestId);
       return m;
     }
   }

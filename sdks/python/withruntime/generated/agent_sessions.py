@@ -12,8 +12,12 @@ from urllib.parse import quote
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
                        async_page, compact, open_enum, page, to_bytes)
 from .sandboxes import Door
+from .sandboxes import JobRetry
+from .sandboxes import VolumeMount
+from .sandboxes import JobError
 from .sandboxes import Schedule
 from .sandboxes import RepoSource
+from .sandboxes import SandboxRun
 from .sandboxes import MachineStart
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady

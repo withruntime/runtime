@@ -163,16 +163,171 @@ public final class Sandboxes {
     }
   }
 
-  /** When a machine runs on its own. */
+  /** How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout. */
+  public static final class JobRetry {
+    /** Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1. */
+    public Long maxAttempts;
+
+    /** Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30. */
+    public Long backoffSeconds;
+
+    public JobRetry maxAttempts(Long v) {
+      this.maxAttempts = v;
+      return this;
+    }
+
+    public JobRetry backoffSeconds(Long v) {
+      this.backoffSeconds = v;
+      return this;
+    }
+
+    static JobRetry of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      JobRetry o = new JobRetry();
+      o.maxAttempts = KitJson.asLong(m.get("maxAttempts"));
+      o.backoffSeconds = KitJson.asLong(m.get("backoffSeconds"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (maxAttempts != null) m.put("maxAttempts", maxAttempts);
+      if (backoffSeconds != null) m.put("backoffSeconds", backoffSeconds);
+      return m;
+    }
+  }
+
+  /** A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not. */
+  public static final class VolumeMount {
+    /** The volume, by name or ID, in the machine's project. */
+    public String volume;
+
+    /** Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`. */
+    public String path;
+
+    public VolumeMount volume(String v) {
+      this.volume = v;
+      return this;
+    }
+
+    public VolumeMount path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    static VolumeMount of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      VolumeMount o = new VolumeMount();
+      o.volume = KitJson.asString(m.get("volume"));
+      o.path = KitJson.asString(m.get("path"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (volume != null) m.put("volume", volume);
+      if (path != null) m.put("path", path);
+      return m;
+    }
+  }
+
+  /** Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off. */
+  public static final class JobError {
+    /** The time whose run was not made. */
+    public String at;
+
+    /** The HTTP status its create was answered with. */
+    public Long status;
+
+    /** The error's code, as any call's error names it. */
+    public String code;
+
+    /** What went wrong. */
+    public String message;
+
+    /** The create's request ID, for support. */
+    public String requestId;
+
+    public JobError at(String v) {
+      this.at = v;
+      return this;
+    }
+
+    public JobError status(Long v) {
+      this.status = v;
+      return this;
+    }
+
+    public JobError code(String v) {
+      this.code = v;
+      return this;
+    }
+
+    public JobError message(String v) {
+      this.message = v;
+      return this;
+    }
+
+    public JobError requestId(String v) {
+      this.requestId = v;
+      return this;
+    }
+
+    static JobError of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      JobError o = new JobError();
+      o.at = KitJson.asString(m.get("at"));
+      o.status = KitJson.asLong(m.get("status"));
+      o.code = KitJson.asString(m.get("code"));
+      o.message = KitJson.asString(m.get("message"));
+      o.requestId = KitJson.asString(m.get("requestId"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (at != null) m.put("at", at);
+      if (status != null) m.put("status", status);
+      if (code != null) m.put("code", code);
+      if (message != null) m.put("message", message);
+      if (requestId != null) m.put("requestId", requestId);
+      return m;
+    }
+  }
+
+  /** When a machine runs on its own: at each time of its `cron`, or once at `at`; one of the two. */
   public static final class Schedule {
-    /** Five-field cron (`0 * * * *`: each hour), in `timezone`. */
+    /** Five-field cron (`0 * * * *`: each hour), in `timezone`, or `&#64;hourly`, `&#64;daily`, `&#64;weekly`, `&#64;monthly` or `&#64;yearly`; numbers only, `1-5` rather than `mon-fri`. */
     public String cron;
 
-    /** An IANA zone (`America/Denver`); UTC when omitted. */
+    /** The one time it runs, instead of a cron; a time past runs at once. */
+    public String at;
+
+    /** An IANA zone (`America/Denver`), daylight saving included, for its cron; UTC when omitted. */
     public String timezone;
+
+    /** How a failed run is run again; never when omitted. */
+    public JobRetry retry;
+
+    /** No run is made at its times while true; a cron job's pause and resume set it. A run asked for is made all the same. False when omitted. */
+    public Boolean paused;
+
+    /** Volumes each run attaches and mounts, at most one, in its project; a run waits while another machine holds it. A cron job's create's `volumes` are these. At most 1 item. */
+    public List<VolumeMount> volumes;
+
+    /** Answered: when its next run is made, or its next retry; none while paused, or once its one time ran. */
+    public String nextRunAt;
+
+    /** Answered: why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made. */
+    public JobError lastError;
 
     public Schedule cron(String v) {
       this.cron = v;
+      return this;
+    }
+
+    public Schedule at(String v) {
+      this.at = v;
       return this;
     }
 
@@ -181,18 +336,55 @@ public final class Sandboxes {
       return this;
     }
 
+    public Schedule retry(JobRetry v) {
+      this.retry = v;
+      return this;
+    }
+
+    public Schedule paused(Boolean v) {
+      this.paused = v;
+      return this;
+    }
+
+    public Schedule volumes(List<VolumeMount> v) {
+      this.volumes = v;
+      return this;
+    }
+
+    public Schedule nextRunAt(String v) {
+      this.nextRunAt = v;
+      return this;
+    }
+
+    public Schedule lastError(JobError v) {
+      this.lastError = v;
+      return this;
+    }
+
     static Schedule of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Schedule o = new Schedule();
       o.cron = KitJson.asString(m.get("cron"));
+      o.at = KitJson.asString(m.get("at"));
       o.timezone = KitJson.asString(m.get("timezone"));
+      o.retry = (m.get("retry") == null ? null : JobRetry.of(m.get("retry")));
+      o.paused = (m.get("paused") instanceof Boolean b ? b : null);
+      o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
+      o.nextRunAt = KitJson.asString(m.get("nextRunAt"));
+      o.lastError = (m.get("lastError") == null ? null : JobError.of(m.get("lastError")));
       return o;
     }
 
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
       if (cron != null) m.put("cron", cron);
+      if (at != null) m.put("at", at);
       if (timezone != null) m.put("timezone", timezone);
+      if (retry != null) m.put("retry", retry.toMap());
+      if (paused != null) m.put("paused", paused);
+      if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
+      if (nextRunAt != null) m.put("nextRunAt", nextRunAt);
+      if (lastError != null) m.put("lastError", lastError.toMap());
       return m;
     }
   }
@@ -247,40 +439,6 @@ public final class Sandboxes {
       if (branch != null) m.put("branch", branch);
       if (path != null) m.put("path", path);
       if (deployOn != null) m.put("deployOn", deployOn);
-      return m;
-    }
-  }
-
-  /** A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not. */
-  public static final class VolumeMount {
-    /** The volume, by name or ID, in the machine's project. */
-    public String volume;
-
-    /** Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`. */
-    public String path;
-
-    public VolumeMount volume(String v) {
-      this.volume = v;
-      return this;
-    }
-
-    public VolumeMount path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    static VolumeMount of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      VolumeMount o = new VolumeMount();
-      o.volume = KitJson.asString(m.get("volume"));
-      o.path = KitJson.asString(m.get("path"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (volume != null) m.put("volume", volume);
-      if (path != null) m.put("path", path);
       return m;
     }
   }
@@ -399,7 +557,7 @@ public final class Sandboxes {
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
-    /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
+    /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
     public Schedule schedule;
 
     /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
@@ -533,7 +691,7 @@ public final class Sandboxes {
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
-    /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
+    /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
     public Schedule schedule;
 
     /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
@@ -996,7 +1154,7 @@ public final class Sandboxes {
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
-    /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
+    /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
     public Schedule schedule;
 
     /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
@@ -1010,6 +1168,9 @@ public final class Sandboxes {
 
     /** Its ID. */
     public String id;
+
+    /** The command its create's `run` named, until it ran (a cron job's, which each of its runs runs, always); its variables' names alone, a value never answered. */
+    public SandboxRun run;
 
     /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
     public String object;
@@ -1137,6 +1298,11 @@ public final class Sandboxes {
 
     public Sandbox id(String v) {
       this.id = v;
+      return this;
+    }
+
+    public Sandbox run(SandboxRun v) {
+      this.run = v;
       return this;
     }
 
@@ -1270,6 +1436,7 @@ public final class Sandboxes {
       o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.id = KitJson.asString(m.get("id"));
+      o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.object = KitJson.asString(m.get("object"));
       o.name = KitJson.asString(m.get("name"));
       o.state = KitJson.asString(m.get("state"));
@@ -1310,6 +1477,7 @@ public final class Sandboxes {
       if (source != null) m.put("source", source.toMap());
       if (makePassword != null) m.put("makePassword", makePassword);
       if (id != null) m.put("id", id);
+      if (run != null) m.put("run", run.toMap());
       if (object != null) m.put("object", object);
       if (name != null) m.put("name", name);
       if (state != null) m.put("state", state);
@@ -1919,7 +2087,7 @@ public final class Sandboxes {
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
-    /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
+    /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
     public Schedule schedule;
 
     /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
@@ -5478,6 +5646,15 @@ public final class Sandboxes {
     /** Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
     public Long restoreHistoryDays;
 
+    /** Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are; null takes it off. Its next run is at its next time from now. */
+    public Schedule schedule;
+
+    /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on a machine that runs itself. */
+    public SandboxRun run;
+
+    /** The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused 400 on a machine that runs itself. */
+    public String image;
+
     public MachineUpdate name(String v) {
       this.name = v;
       return this;
@@ -5573,6 +5750,21 @@ public final class Sandboxes {
       return this;
     }
 
+    public MachineUpdate schedule(Schedule v) {
+      this.schedule = v;
+      return this;
+    }
+
+    public MachineUpdate run(SandboxRun v) {
+      this.run = v;
+      return this;
+    }
+
+    public MachineUpdate image(String v) {
+      this.image = v;
+      return this;
+    }
+
     static MachineUpdate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       MachineUpdate o = new MachineUpdate();
@@ -5595,6 +5787,9 @@ public final class Sandboxes {
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
       o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
+      o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
+      o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
+      o.image = KitJson.asString(m.get("image"));
       return o;
     }
 
@@ -5619,6 +5814,9 @@ public final class Sandboxes {
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
       if (source != null) m.put("source", source.toMap());
       if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
+      if (schedule != null) m.put("schedule", schedule.toMap());
+      if (run != null) m.put("run", run.toMap());
+      if (image != null) m.put("image", image);
       return m;
     }
   }

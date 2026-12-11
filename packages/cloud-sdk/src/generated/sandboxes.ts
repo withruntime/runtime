@@ -37,12 +37,54 @@ export interface Door {
   address?: string;
 }
 
-/** When a machine runs on its own. */
+/** How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout. */
+export interface JobRetry {
+  /** Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1. */
+  maxAttempts?: number;
+  /** Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30. */
+  backoffSeconds?: number;
+}
+
+/** A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not. */
+export interface VolumeMount {
+  /** The volume, by name or ID, in the machine's project. */
+  volume: string;
+  /** Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`. */
+  path: string;
+}
+
+/** Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off. */
+export interface JobError {
+  /** The time whose run was not made. */
+  at: string;
+  /** The HTTP status its create was answered with. */
+  status: number;
+  /** The error's code, as any call's error names it. */
+  code: string;
+  /** What went wrong. */
+  message: string;
+  /** The create's request ID, for support. */
+  requestId?: string;
+}
+
+/** When a machine runs on its own: at each time of its `cron`, or once at `at`; one of the two. */
 export interface Schedule {
-  /** Five-field cron (`0 * * * *`: each hour), in `timezone`. */
-  cron: string;
-  /** An IANA zone (`America/Denver`); UTC when omitted. */
+  /** Five-field cron (`0 * * * *`: each hour), in `timezone`, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`; numbers only, `1-5` rather than `mon-fri`. */
+  cron?: string;
+  /** The one time it runs, instead of a cron; a time past runs at once. */
+  at?: string;
+  /** An IANA zone (`America/Denver`), daylight saving included, for its cron; UTC when omitted. */
   timezone?: string;
+  /** How a failed run is run again; never when omitted. */
+  retry?: JobRetry;
+  /** No run is made at its times while true; a cron job's pause and resume set it. A run asked for is made all the same. False when omitted. */
+  paused?: boolean;
+  /** Volumes each run attaches and mounts, at most one, in its project; a run waits while another machine holds it. A cron job's create's `volumes` are these. At most 1 item. */
+  volumes?: VolumeMount[];
+  /** Answered: when its next run is made, or its next retry; none while paused, or once its one time ran. */
+  nextRunAt?: string;
+  /** Answered: why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made. */
+  lastError?: JobError;
 }
 
 /** The repository a machine is built from. */
@@ -55,14 +97,6 @@ export interface RepoSource {
   path?: string;
   /** When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted. */
   deployOn?: "push" | "checks" | "api" | (string & {});
-}
-
-/** A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not. */
-export interface VolumeMount {
-  /** The volume, by name or ID, in the machine's project. */
-  volume: string;
-  /** Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`. */
-  path: string;
 }
 
 /** A command a machine runs once it starts: when it ends, the machine stops. */
@@ -103,7 +137,7 @@ export interface SandboxSettings {
   user?: string;
   /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   doors?: Door[];
-  /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
+  /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
   schedule?: Schedule;
   /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
   copies?: number;
@@ -183,6 +217,8 @@ export interface V1Limit {
 export interface SandboxInfo extends SandboxSettings {
   /** Its ID. */
   id: string;
+  /** The command its create's `run` named, until it ran (a cron job's, which each of its runs runs, always); its variables' names alone, a value never answered. */
+  run?: SandboxRun;
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
   object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | (string & {});
   /** Its name, unique in its project. */
@@ -1069,6 +1105,12 @@ export interface MachineUpdate {
   source?: RepoSource;
   /** Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
   restoreHistoryDays?: number;
+  /** Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are; null takes it off. Its next run is at its next time from now. */
+  schedule?: Schedule;
+  /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on a machine that runs itself. */
+  run?: SandboxRun;
+  /** The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused 400 on a machine that runs itself. */
+  image?: string;
 }
 
 /** What getRun takes in its query. */
@@ -1420,7 +1462,7 @@ export class Sandbox {
     return this.info.doors;
   }
 
-  /** When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted. */
+  /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
   get schedule(): Schedule | undefined {
     return this.info.schedule;
   }

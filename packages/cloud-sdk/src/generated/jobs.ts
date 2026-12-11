@@ -4,7 +4,9 @@
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
 import { Paginated, Transport } from "./runtime.js";
 import type { SandboxRun } from "./sandboxes.js";
+import type { JobRetry } from "./sandboxes.js";
 import type { VolumeMount } from "./sandboxes.js";
+import type { JobError } from "./sandboxes.js";
 
 /** When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two. */
 export interface JobSchedule {
@@ -14,14 +16,6 @@ export interface JobSchedule {
   cron?: string;
   /** The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted. */
   timezone?: string;
-}
-
-/** How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout. */
-export interface JobRetry {
-  /** Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1. */
-  maxAttempts?: number;
-  /** Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30. */
-  backoffSeconds?: number;
 }
 
 /** Which of its org's secrets each run gets, and under which variables. */
@@ -64,20 +58,6 @@ export interface JobCreate extends JobSettings {
   name?: string;
   /** Labels to find it by; each run carries them. */
   labels?: Record<string, string>;
-}
-
-/** Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off. */
-export interface JobError {
-  /** The time whose run was not made. */
-  at: string;
-  /** The HTTP status its create was answered with. */
-  status: number;
-  /** The error's code, as any call's error names it. */
-  code: string;
-  /** What went wrong. */
-  message: string;
-  /** The create's request ID, for support. */
-  requestId?: string;
 }
 
 /** A job. */

@@ -42,12 +42,54 @@ type Door struct {
 	Address *string `json:"address,omitempty"`
 }
 
-// Schedule When a machine runs on its own.
+// JobRetry How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout.
+type JobRetry struct {
+	// MaxAttempts Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1.
+	MaxAttempts *int64 `json:"maxAttempts,omitempty"`
+	// BackoffSeconds Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30.
+	BackoffSeconds *int64 `json:"backoffSeconds,omitempty"`
+}
+
+// VolumeMount A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not.
+type VolumeMount struct {
+	// Volume The volume, by name or ID, in the machine's project.
+	Volume string `json:"volume"`
+	// Path Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`.
+	Path string `json:"path"`
+}
+
+// JobError Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off.
+type JobError struct {
+	// At The time whose run was not made.
+	At string `json:"at"`
+	// Status The HTTP status its create was answered with.
+	Status int64 `json:"status"`
+	// Code The error's code, as any call's error names it.
+	Code string `json:"code"`
+	// Message What went wrong.
+	Message string `json:"message"`
+	// RequestID The create's request ID, for support.
+	RequestID *string `json:"requestId,omitempty"`
+}
+
+// Schedule When a machine runs on its own: at each time of its `cron`, or once at `at`; one of the two.
 type Schedule struct {
-	// Cron Five-field cron (`0 * * * *`: each hour), in `timezone`.
-	Cron string `json:"cron"`
-	// Timezone An IANA zone (`America/Denver`); UTC when omitted.
+	// Cron Five-field cron (`0 * * * *`: each hour), in `timezone`, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`; numbers only, `1-5` rather than `mon-fri`.
+	Cron *string `json:"cron,omitempty"`
+	// At The one time it runs, instead of a cron; a time past runs at once.
+	At *string `json:"at,omitempty"`
+	// Timezone An IANA zone (`America/Denver`), daylight saving included, for its cron; UTC when omitted.
 	Timezone *string `json:"timezone,omitempty"`
+	// Retry How a failed run is run again; never when omitted.
+	Retry *JobRetry `json:"retry,omitempty"`
+	// Paused No run is made at its times while true; a cron job's pause and resume set it. A run asked for is made all the same. False when omitted.
+	Paused *bool `json:"paused,omitempty"`
+	// Volumes Volumes each run attaches and mounts, at most one, in its project; a run waits while another machine holds it. A cron job's create's `volumes` are these. At most 1 item.
+	Volumes []VolumeMount `json:"volumes,omitempty"`
+	// NextRunAt Answered: when its next run is made, or its next retry; none while paused, or once its one time ran.
+	NextRunAt *string `json:"nextRunAt,omitempty"`
+	// LastError Answered: why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
+	LastError *JobError `json:"lastError,omitempty"`
 }
 
 // RepoSource The repository a machine is built from.
@@ -60,14 +102,6 @@ type RepoSource struct {
 	Path *string `json:"path,omitempty"`
 	// DeployOn When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted.
 	DeployOn *string `json:"deployOn,omitempty"`
-}
-
-// VolumeMount A volume a machine attaches at its create, mounted read-write in it, one machine at a time; detached when the machine is deleted, holding every write the machine made to it, synced or not.
-type VolumeMount struct {
-	// Volume The volume, by name or ID, in the machine's project.
-	Volume string `json:"volume"`
-	// Path Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`.
-	Path string `json:"path"`
 }
 
 // SandboxRun A command a machine runs once it starts: when it ends, the machine stops.
@@ -108,7 +142,7 @@ type SandboxSettings struct {
 	User *string `json:"user,omitempty"`
 	// Doors Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
 	Doors []Door `json:"doors,omitempty"`
-	// Schedule When it runs on its own: at each time of its cron line a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, and a missed time runs once when it can, never twice. Never when omitted.
+	// Schedule When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted.
 	Schedule *Schedule `json:"schedule,omitempty"`
 	// Copies How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
 	Copies *int64 `json:"copies,omitempty"`
@@ -191,6 +225,8 @@ type SandboxInfo struct {
 	SandboxSettings
 	// ID Its ID.
 	ID string `json:"id"`
+	// Run The command its create's `run` named, until it ran (a cron job's, which each of its runs runs, always); its variables' names alone, a value never answered.
+	Run *SandboxRun `json:"run,omitempty"`
 	// Object Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
 	Object string `json:"object"`
 	// Name Its name, unique in its project.
@@ -1081,6 +1117,12 @@ type MachineUpdate struct {
 	Source *RepoSource `json:"source,omitempty"`
 	// RestoreHistoryDays Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
+	// Schedule Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are; null takes it off. Its next run is at its next time from now.
+	Schedule *Schedule `json:"schedule,omitempty"`
+	// Run A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on a machine that runs itself.
+	Run *SandboxRun `json:"run,omitempty"`
+	// Image The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused 400 on a machine that runs itself.
+	Image *string `json:"image,omitempty"`
 }
 
 // SandboxGetRunQuery is what GetRun takes in its query.
