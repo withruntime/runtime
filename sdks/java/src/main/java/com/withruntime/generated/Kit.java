@@ -33,6 +33,7 @@ public final class Kit {
   public final Search search;
   public final Queues queues;
   public final Streams streams;
+  public final AnalyticsDatabases analyticsDatabases;
   public final Workflows workflows;
   public final Snapshots snapshots;
   public final Images images;
@@ -90,6 +91,7 @@ public final class Kit {
     this.search = new Search(transport);
     this.queues = new Queues(transport);
     this.streams = new Streams(transport);
+    this.analyticsDatabases = new AnalyticsDatabases(transport);
     this.workflows = new Workflows(transport);
     this.snapshots = new Snapshots(transport);
     this.images = new Images(transport);

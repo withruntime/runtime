@@ -184,7 +184,7 @@ export interface SandboxInfo extends SandboxSettings {
   /** Its ID. */
   id: string;
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "workflows" | (string & {});
+  object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
   /** Where it is. */
@@ -1439,7 +1439,7 @@ export class Sandbox {
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "workflows" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | (string & {}) {
     return this.info.object;
   }
 

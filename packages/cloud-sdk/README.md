@@ -62,6 +62,7 @@ const sbx = await runtime.sandboxes.create({ vcpu: 4, memoryGB: 8 });
 | `Container` | `await Container.create()` | A machine that boots one OCI image from any public registry as itself, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, pauses and fresh boots: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. |
 | `Build` | `await Build.create()` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
 | `Job` | `await Job.create()` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
+| `DocumentDatabase` | `await DocumentDatabase.create()` | A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
 | `Image` | `await Image.create()` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `await Volume.create()` | A disk that outlives the machines it is attached to. |
 | `Project` | `await Project.create()` | A project: where machines, storage, addresses and keys sit, each in one. |

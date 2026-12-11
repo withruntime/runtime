@@ -520,7 +520,7 @@ class SandboxInfo:
     #: Its ID.
     id: str
     #: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
-    object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "workflows", "unknown"]
+    object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "unknown"]
     #: Where it is.
     state: Literal["starting", "running", "paused", "deleted", "error", "unknown"]
     #: Its labels.
@@ -592,7 +592,7 @@ class SandboxInfo:
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxInfo":
         return cls(
             id=d["id"],
-            object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "workflows",)),
+            object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows",)),
             state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)),
             labels=d["labels"],
             vcpu=d.get("vcpu"),
@@ -3120,7 +3120,7 @@ class Sandbox:
         return self.info.make_password
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "workflows", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -3705,7 +3705,7 @@ class AsyncSandbox:
         return self.info.make_password
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "workflows", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
