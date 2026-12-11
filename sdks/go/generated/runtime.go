@@ -28,6 +28,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -485,6 +486,12 @@ type Page[T any] struct {
 // Ptr is a pointer to v, for optional fields.
 func Ptr[T any](v T) *T { return &v }
 
+// direct says whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a
+// key, which the egress puts the key in for on the API's name alone, and never again once a server refused it (401).
+func (t *Transport) direct(apiKey string) bool {
+	return !strings.HasPrefix(apiKey, "rtsec_") && !t.refused.Load()
+}
+
 // Transport is HTTP, retries and errors, shared by every product's client.
 type Transport struct {
 	apiKey string
@@ -498,6 +505,8 @@ type Transport struct {
 	// servers holds each machine's server, as its last answer named it: that machine's calls go there, straight
 	// (reach#0).
 	servers sync.Map
+	// refused says a server refused this key (401): a machine's calls go by the API's name alone from then on.
+	refused atomic.Bool
 	// warms says whether a server's kept connection is opened beside the calls (`kept`): not with a client the
 	// caller gave (a mock, an instrumented one), which sends every call straight to its server as it is.
 	warms bool
@@ -857,7 +866,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			actx, cancel = context.WithCancel(ctx)
 		}
 		server, base := "", t.baseURL
-		if s, ok := t.servers.Load(machine); ok && machine != "" && t.serverUp(s.(string)) {
+		if s, ok := t.servers.Load(machine); ok && machine != "" && t.direct(apiKey) && t.serverUp(s.(string)) {
 			server = s.(string)
 			base = "https://" + server
 		}
@@ -912,7 +921,16 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			}
 			return err
 		}
-		if named := res.Header.Get("runtime-server"); machine != "" && named != "" {
+		// A server that refused this key: the API's name alone from now on, this call sent again there (nothing ran).
+		if server != "" && res.StatusCode == http.StatusUnauthorized {
+			res.Body.Close()
+			cancel()
+			t.refused.Store(true)
+			t.servers.Clear()
+			attempt--
+			continue
+		}
+		if named := res.Header.Get("runtime-server"); machine != "" && named != "" && t.direct(apiKey) {
 			t.servers.Store(machine, named)
 			// Its connection opened now, beside this call's answer, so the machine's next call can go straight.
 			t.serverUp(named)

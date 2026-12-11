@@ -90,6 +90,14 @@ public final class Transport {
   private final HttpClient http = HttpClient.newHttpClient();
   /** Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0). */
   private final Map<String, String> servers = new ConcurrentHashMap<>();
+  /** A server refused this key (401): a machine's calls go by the API's name alone from then on. */
+  private volatile boolean refused;
+
+  /** Whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a key, which
+   * the egress puts the key in for on the API's name alone, and never again once a server refused it (401). */
+  private boolean direct(String apiKey) {
+    return !refused && (apiKey == null || !apiKey.startsWith("rtsec_"));
+  }
   /** Each server's kept connection (`kept`): TRUE up, FALSE opening, or the Instant its opening failed. */
   private final Map<String, Object> serverUp = new ConcurrentHashMap<>();
   /** How long after a server's connection failed to open it is tried again; its machines' calls go by the API. */
@@ -402,7 +410,7 @@ public final class Transport {
     boolean carded = false;
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
-      String server = machine != null ? servers.get(machine) : null;
+      String server = machine != null && direct(apiKey) ? servers.get(machine) : null;
       if (server != null && !serverUp(server)) server = null;
       URI uri = URI.create((server != null ? "https://" + server : baseUrl) + url);
       HttpRequest.Builder b = HttpRequest.newBuilder(uri)
@@ -446,7 +454,14 @@ public final class Transport {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(e);
       }
-      if (machine != null) {
+      // A server that refused this key: the API's name alone from now on, this call sent again there (nothing ran).
+      if (server != null && res.statusCode() == 401) {
+        refused = true;
+        servers.clear();
+        attempt--;
+        continue;
+      }
+      if (machine != null && direct(apiKey)) {
         res.headers().firstValue("runtime-server").ifPresent(s -> {
           servers.put(machine, s);
           // Its connection opened now, beside this call's answer, so the machine's next call can go straight.

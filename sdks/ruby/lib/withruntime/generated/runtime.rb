@@ -253,6 +253,9 @@ module Withruntime
       @max_retries = max_retries
       # Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0).
       @servers = {}
+      # Whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a key,
+      # which the egress puts the key in for on the API's name alone, and never again once a server refused it (401).
+      @direct = !@api_key.to_s.start_with?("rtsec_")
     end
 
     # In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
@@ -412,7 +415,7 @@ module Withruntime
       ip = nil
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
-        server = machine && @servers[machine]
+        server = machine && @direct && @servers[machine]
         server = nil unless server && Transport.up?("https://#{server}")
         uri = URI((server ? "https://#{server}" : @base_url) + target.to_s)
         sent = false
@@ -451,8 +454,14 @@ module Withruntime
           attempt += 1
           next
         end
+        # A server that refused this key: the API's name alone from now on, this call sent again there (nothing ran).
+        if server && res.code.to_i == 401
+          @direct = false
+          @servers.clear
+          next
+        end
         named = res["runtime-server"].to_s
-        if machine && !named.empty?
+        if machine && @direct && !named.empty?
           @servers[machine] = named
           # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
           Transport.up?("https://#{named}")

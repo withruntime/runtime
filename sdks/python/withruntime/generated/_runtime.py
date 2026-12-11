@@ -362,7 +362,7 @@ class _Request:
 
     def at(self) -> Tuple[Optional[str], str]:
         """Where this attempt goes: its machine's server, as its last answer named it, straight; else the API."""
-        server = self.t.servers.get(self.machine) if self.machine else None
+        server = self.t.servers.get(self.machine) if self.machine and self.t.direct else None
         if server is not None and not self.t.up(server):
             server = None
         return server, (f"https://{server}" if server else self.t.base_url) + self.target
@@ -374,13 +374,19 @@ class _Request:
         self.t.servers.pop(self.machine, None)
         return isinstance(e, httpx.ConnectError)
 
-    def heard(self, res: httpx.Response) -> None:
-        """The machine's server its answer names, where its next calls go."""
+    def heard(self, res: httpx.Response, server: Optional[str]) -> bool:
+        """The machine's server its answer names, where its next calls go; whether a server refused this key (401):
+        then the API's name alone from now on, and this call sent again there (nothing ran)."""
+        if server is not None and res.status_code == 401:
+            self.t.direct = False
+            self.t.servers.clear()
+            return True
         named = res.headers.get("runtime-server")
-        if self.machine and named:
+        if self.machine and named and self.t.direct:
             self.t.servers[self.machine] = named
             # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
             self.t.up(named)
+        return False
 
     def live(self, res: httpx.Response) -> bool:
         """Whether ``res`` is its events, to be read as they come."""
@@ -484,6 +490,9 @@ class _Base:
         self.max_retries = max_retries
         # Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0).
         self.servers: Dict[str, str] = {}
+        # Whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a key,
+        # which the egress puts the key in for on the API's name alone, and never again once a server refused it (401).
+        self.direct = not (self.api_key or "").startswith("rtsec_")
         # Each server's kept connection: "opening", "up", or when its opening failed (`kept`). A client the caller
         # gives (a mock, an instrumented one) sends every call as it is, each straight to its server.
         self.server_up: Dict[str, Any] = {}
@@ -656,7 +665,8 @@ class Transport(_Base):
                         attempt += 1
                     continue
                 raise
-            r.heard(res)
+            if r.heard(res, server):
+                continue
             if r.live(res):
                 return _Live(res)
             error = r.error(res)
@@ -758,7 +768,8 @@ class AsyncTransport(_Base):
                         attempt += 1
                     continue
                 raise
-            r.heard(res)
+            if r.heard(res, server):
+                continue
             if r.live(res):
                 return _AsyncLive(res)
             error = r.error(res)

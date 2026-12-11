@@ -645,6 +645,9 @@ export class Transport {
   readonly #up: (origin: string) => boolean;
   /** Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0). */
   readonly #servers = new Map<string, string>();
+  /** Whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a key, which
+   * the egress puts the key in for on the API's name alone, and never again once a server refused this key (401). */
+  #direct = true;
 
   /** The name each call is sent under (the client header): this SDK's, or a caller's of its own that rides it. */
   readonly #client: string;
@@ -660,6 +663,7 @@ export class Transport {
     const given = options.apiKey ?? env("RUNTIME_API_KEY");
     this.#keyId = given === undefined || given === "" ? jobKeyId() : undefined;
     this.#apiKey = given || (this.#keyId ? undefined : savedKey(this.baseUrl));
+    this.#direct = !this.#apiKey?.startsWith("rtsec_");
     this.#project = options.project ?? env("RUNTIME_PROJECT");
     this.#maxRetries = options.maxRetries ?? 3;
     const k = options.fetch ? undefined : kept();
@@ -735,7 +739,7 @@ export class Transport {
       let bytes: Uint8Array | undefined;
       let live: Live | undefined;
       const quiet = new Silence(this.#silentMs);
-      const named = machine && this.#servers.get(machine);
+      const named = machine && this.#direct && this.#servers.get(machine);
       const at = named && this.#up(`https://${named}`) ? named : undefined;
       const url = urlAt(at ? `https://${at}` : this.baseUrl);
       try {
@@ -776,8 +780,15 @@ export class Transport {
       } finally {
         if (!live) quiet.done();
       }
+      // A server that refused this key: the API's name alone from now on, this call sent again there (nothing ran).
+      if (at && res.status === 401) {
+        this.#direct = false;
+        this.#servers.clear();
+        attempt--;
+        continue;
+      }
       const server = res.headers.get("runtime-server");
-      if (machine && server) {
+      if (machine && server && this.#direct) {
         this.#servers.set(machine, server);
         // Its connection opened now, beside this call's answer, so the machine's next call can go straight.
         this.#up(`https://${server}`);
