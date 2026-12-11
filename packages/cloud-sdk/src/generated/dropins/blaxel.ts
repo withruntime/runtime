@@ -57,7 +57,7 @@ export class SandboxInstance {
     const answer = await k.sandboxes.create({
       ...(o.name !== undefined ? { name: o.name } : {}),
       ...(o.image !== undefined ? { from: await registryImage(k, o.image) } : {}),
-      ...(o.memory !== undefined ? { memoryGB: Math.max(1, o.memory / 1024) } : {}),
+      ...(o.memory !== undefined ? { memoryGB: Math.max(1, o.memory * 1048576 / 1e9) } : {}),
       ...(o.labels !== undefined ? { labels: o.labels } : {}),
     });
     for (const each of o.ports ?? []) await k.previews.create(answer.id, {
@@ -71,7 +71,7 @@ export class SandboxInstance {
     const answer = await k.sandboxes.create({
       ...(o.name !== undefined ? { name: o.name } : {}),
       ...(o.image !== undefined ? { from: await registryImage(k, o.image) } : {}),
-      ...(o.memory !== undefined ? { memoryGB: Math.max(1, o.memory / 1024) } : {}),
+      ...(o.memory !== undefined ? { memoryGB: Math.max(1, o.memory * 1048576 / 1e9) } : {}),
       ...(o.labels !== undefined ? { labels: o.labels } : {}),
       getOrCreate: true,
     });

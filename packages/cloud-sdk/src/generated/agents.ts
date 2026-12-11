@@ -48,11 +48,11 @@ export interface AgentSettings {
   mcpServers?: McpServer[];
   /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
   secrets?: string[];
-  /** Each session's vCPUs. At least 2. At most 32. Default: 2. */
+  /** Each session's vCPUs. At least 1. At most 32. Default: 2. */
   vcpu?: number;
-  /** Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4. */
+  /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4. */
   memoryGB?: number;
-  /** Each session's disk in GB, to the MiB. At least 1. Default: 20. */
+  /** Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16. */
   diskGB?: number;
   /** Where each session may connect out; the open internet behind every machine's walls when omitted. */
   network?: NetworkRules;
@@ -158,17 +158,17 @@ export class Agent {
     return this.info.secrets;
   }
 
-  /** Each session's vCPUs. At least 2. At most 32. Default: 2. */
+  /** Each session's vCPUs. At least 1. At most 32. Default: 2. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }
 
-  /** Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4. */
+  /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
 
-  /** Each session's disk in GB, to the MiB. At least 1. Default: 20. */
+  /** Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }

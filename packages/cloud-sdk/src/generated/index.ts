@@ -106,7 +106,7 @@ export interface RunArgs {
   image?: string;
   /** Its vCPUs; 2 when omitted. At most 32. */
   vcpu?: number;
-  /** Its memory in GB (1 GB is 1,024 MiB); 4 when omitted. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card; when omitted, 2 GB per vCPU it names, else 4. */
   memoryGB?: number;
   /** The directory it runs in; the user's home when omitted. */
   cwd?: string;

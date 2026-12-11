@@ -339,17 +339,17 @@ export class Cache {
     return this.info.id;
   }
 
-  /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. At most 32. */
+  /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }
 
-  /** Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }

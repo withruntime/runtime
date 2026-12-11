@@ -71,7 +71,7 @@ export class Sandbox {
       ...(o.source?.snapshotId !== undefined ? { from: o.source?.snapshotId } : {}),
       ...(o.image !== undefined ? { from: await registryImage(k, o.image) } : {}),
       ...(o.timeout !== undefined ? { deleteAfterSeconds: Math.ceil(o.timeout / 1000) } : {}),
-      ...(o.resources?.vcpus !== undefined ? { vcpu: Math.max(2, o.resources?.vcpus) } : {}),
+      ...(o.resources?.vcpus !== undefined ? { vcpu: Math.max(1, o.resources?.vcpus) } : {}),
     });
     for (const each of ["mkdir -p /vercel/sandbox && chown runtime:runtime /vercel/sandbox"]) await k.sandboxes.exec(answer.id, {
       cmd: each,
@@ -135,7 +135,7 @@ export class Sandbox {
   async update(o: { resources?: { vcpus?: number; [option: string]: unknown }; [option: string]: unknown }): Promise<void> {
     refuseOthers("vercel", "Sandbox.update", o, ["resources.vcpus"]);
     await this.#k.sandboxes.update(this.id, {
-      ...(o.resources?.vcpus !== undefined ? { vcpu: Math.max(2, o.resources?.vcpus) } : {}),
+      ...(o.resources?.vcpus !== undefined ? { vcpu: Math.max(1, o.resources?.vcpus) } : {}),
     });
   }
   async delete(): Promise<void> {

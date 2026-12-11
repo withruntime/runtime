@@ -46,11 +46,11 @@ type JobSettings struct {
 	Retry *JobRetry `json:"retry,omitempty"`
 	// Secrets Which of its org's secrets each run gets; every one whose scope admits it when omitted.
 	Secrets *JobSecrets `json:"secrets,omitempty"`
-	// Vcpu Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. At most 32.
+	// Vcpu Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
 	Vcpu *int64 `json:"vcpu,omitempty"`
-	// MemoryGb Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
+	// MemoryGb Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
-	// DiskGb Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
+	// DiskGb Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1.
 	DiskGb *float64 `json:"diskGB,omitempty"`
 	// Image The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
 	Image *string `json:"image,omitempty"`

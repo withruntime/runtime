@@ -122,8 +122,8 @@ export class SpritesClient {
     refuseOthers("fly", "SpritesClient.createSprite", o, ["config.cpus", "config.ramMB", "waitForCapacity"]);
     const answer = await this.#k.sandboxes.create({
       name: name,
-      ...(o.config?.ramMB !== undefined ? { memoryGB: Math.max(1, o.config?.ramMB / 1024) } : {}),
-      ...(o.config?.cpus !== undefined ? { vcpu: Math.max(2, o.config?.cpus) } : {}),
+      ...(o.config?.ramMB !== undefined ? { memoryGB: Math.max(1, o.config?.ramMB * 1048576 / 1e9) } : {}),
+      ...(o.config?.cpus !== undefined ? { vcpu: Math.max(1, o.config?.cpus) } : {}),
     });
     return new Sprite(this.#k, {
       ...(answer.id !== undefined ? { id: answer.id } : {}),

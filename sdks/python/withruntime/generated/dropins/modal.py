@@ -329,9 +329,9 @@ class Sandbox:
         if getattr(app, "name", None) is not None:
             kw["labels"] = {"modal-app": getattr(app, "name", None)}
         if o.get("cpu") is not None:
-            kw["vcpu"] = max(2, max(1, math.ceil(o.get("cpu"))))
+            kw["vcpu"] = max(1, max(1, math.ceil(o.get("cpu"))))
         if o.get("memory") is not None:
-            kw["memory_gb"] = max(1, o.get("memory") / 1024)
+            kw["memory_gb"] = max(1, o.get("memory") * 1048576 / 1e9)
         if o.get("timeout") is not None:
             kw["delete_after_seconds"] = o.get("timeout")
         if o.get("name") is not None:
@@ -359,9 +359,9 @@ class Sandbox:
         if getattr(app, "name", None) is not None:
             kw["labels"] = {"modal-app": getattr(app, "name", None)}
         if o.get("cpu") is not None:
-            kw["vcpu"] = max(2, max(1, math.ceil(o.get("cpu"))))
+            kw["vcpu"] = max(1, max(1, math.ceil(o.get("cpu"))))
         if o.get("memory") is not None:
-            kw["memory_gb"] = max(1, o.get("memory") / 1024)
+            kw["memory_gb"] = max(1, o.get("memory") * 1048576 / 1e9)
         if o.get("timeout") is not None:
             kw["delete_after_seconds"] = o.get("timeout")
         if o.get("name") is not None:

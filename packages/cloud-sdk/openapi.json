@@ -87671,18 +87671,18 @@
         "properties": {
           "vcpu": {
             "type": "integer",
-            "description": "Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted.",
-            "minimum": 2,
+            "description": "Its vCPUs, 1 to 32; its product's default when omitted.",
+            "minimum": 1,
             "maximum": 32
           },
           "memoryGB": {
             "type": "number",
-            "description": "Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted.",
-            "minimum": 1
+            "description": "Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default.",
+            "minimum": 0
           },
           "diskGB": {
             "type": "number",
-            "description": "Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger.",
+            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -87732,18 +87732,18 @@
         "properties": {
           "vcpu": {
             "type": "integer",
-            "description": "Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted.",
-            "minimum": 2,
+            "description": "Its vCPUs, 1 to 32; its product's default when omitted.",
+            "minimum": 1,
             "maximum": 32
           },
           "memoryGB": {
             "type": "number",
-            "description": "Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted.",
-            "minimum": 1
+            "description": "Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default.",
+            "minimum": 0
           },
           "diskGB": {
             "type": "number",
-            "description": "Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger.",
+            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -87993,18 +87993,18 @@
         "properties": {
           "vcpu": {
             "type": "integer",
-            "description": "Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted.",
-            "minimum": 2,
+            "description": "Its vCPUs, 1 to 32; its product's default when omitted.",
+            "minimum": 1,
             "maximum": 32
           },
           "memoryGB": {
             "type": "number",
-            "description": "Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted.",
-            "minimum": 1
+            "description": "Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default.",
+            "minimum": 0
           },
           "diskGB": {
             "type": "number",
-            "description": "Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger.",
+            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -89373,8 +89373,8 @@
           },
           "vcpu": {
             "type": "integer",
-            "description": "The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's.",
-            "minimum": 2,
+            "description": "The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's, and a number naming one with under 1 or over 8 GB of it per vCPU is refused, naming the numbers that fit. A copy naming none is its source as it is.",
+            "minimum": 1,
             "maximum": 32
           },
           "deleteAfterSeconds": {
@@ -89607,18 +89607,18 @@
           },
           "vcpu": {
             "type": "integer",
-            "description": "Its vCPUs, grown while it runs; a running machine's vCPUs only grow. A number under every plan's least is taken as it.",
-            "minimum": 2,
+            "description": "Its vCPUs, grown while it runs; a running machine's vCPUs only grow. Its size after is held to 1 to 8 GB of memory per vCPU and at least the least machine's memory on the price card, and refused out of it, naming the nearest sizes in it.",
+            "minimum": 1,
             "maximum": 32
           },
           "memoryGB": {
             "type": "number",
-            "description": "Its memory in GB (1 GB is 1,024 MiB), grown while it runs; a running machine's memory only grows.",
-            "minimum": 1
+            "description": "Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card, grown while it runs; a running machine's memory only grows.",
+            "minimum": 0
           },
           "diskGB": {
             "type": "number",
-            "description": "Its disk in GB (1 GB is 1,024 MiB), grown while it runs, its file system with it; a disk only grows.",
+            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of memory, grown while it runs, its file system with it; a disk only grows.",
             "minimum": 1
           },
           "user": {
@@ -90637,18 +90637,18 @@
           },
           "vcpu": {
             "type": "integer",
-            "description": "Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted.",
-            "minimum": 2,
+            "description": "Each run's vCPUs, 1 to 32; a job's default (2) when omitted.",
+            "minimum": 1,
             "maximum": 32
           },
           "memoryGB": {
             "type": "number",
-            "description": "Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted.",
-            "minimum": 1
+            "description": "Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4).",
+            "minimum": 0
           },
           "diskGB": {
             "type": "number",
-            "description": "Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger.",
+            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -90693,18 +90693,18 @@
           },
           "vcpu": {
             "type": "integer",
-            "description": "Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted.",
-            "minimum": 2,
+            "description": "Each run's vCPUs, 1 to 32; a job's default (2) when omitted.",
+            "minimum": 1,
             "maximum": 32
           },
           "memoryGB": {
             "type": "number",
-            "description": "Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted.",
-            "minimum": 1
+            "description": "Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4).",
+            "minimum": 0
           },
           "diskGB": {
             "type": "number",
-            "description": "Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger.",
+            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -90793,18 +90793,18 @@
           },
           "vcpu": {
             "type": "integer",
-            "description": "Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted.",
-            "minimum": 2,
+            "description": "Each run's vCPUs, 1 to 32; a job's default (2) when omitted.",
+            "minimum": 1,
             "maximum": 32
           },
           "memoryGB": {
             "type": "number",
-            "description": "Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted.",
-            "minimum": 1
+            "description": "Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4).",
+            "minimum": 0
           },
           "diskGB": {
             "type": "number",
-            "description": "Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger.",
+            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -94294,7 +94294,7 @@
           },
           "memoryGB": {
             "type": "number",
-            "description": "Its memory in GB (1 GB is 1,024 MiB); 4 when omitted."
+            "description": "Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card; when omitted, 2 GB per vCPU it names, else 4."
           },
           "cwd": {
             "type": "string",

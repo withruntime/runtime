@@ -21,10 +21,21 @@ const FAILED_MS = 30_000;
 /** RST_STREAM's CANCEL, and REFUSED_STREAM: a stream the server took no part of (RFC 9113 8.7). */
 const CANCEL = 8;
 const REFUSED = 7;
+/** How much of one answer, and of all a connection's answers, the server may send ahead of what was read: a 100 MB
+ * read from Denver at 4 MiB took 0.7 s, where HTTP/2's default 64 KiB held it to 8 Mb/s (9.5 s for 5 MB, measured
+ * 10 Dec 2026), and the two together stay under the 10 MB a Node.js or Bun connection may hold before it refuses its
+ * next call (ENHANCE_YOUR_CALM). */
+const WINDOW = 4 << 20;
+const CONNECTION_WINDOW = 8 << 20;
+/** A body is handed to its connection this much at a time, the next once the last is sent: one handed over whole
+ * counts against that same 10 MB, so a 100 MB upload had its connection refuse every other call until it was sent
+ * (each sent again by the API's name, 290 ms where 65 ms). */
+const PIECE = 64 << 10;
 
 interface H2Stream {
   on(e: string, f: (...a: never[]) => void): void;
   once(e: string, f: (...a: never[]) => void): void;
+  write(data: Uint8Array): boolean;
   end(data?: Uint8Array): void;
   close(code?: number): void;
   pause(): void;
@@ -40,6 +51,7 @@ interface Session {
   destroy(e?: Error): void;
   ref(): void;
   unref(): void;
+  setLocalWindowSize?(size: number): void;
   readonly closed: boolean;
   readonly destroyed: boolean;
 }
@@ -50,7 +62,7 @@ interface Socket {
   readonly alpnProtocol: string | false | null;
 }
 interface Modules {
-  http2: { connect(authority: string, o: { createConnection(): Socket }): Session };
+  http2: { connect(authority: string, o: { createConnection(): Socket; settings: { initialWindowSize: number } }): Session };
   tls: { connect(o: { host: string; port: number; servername?: string; ALPNProtocols: string[] }): Socket };
   dns: { promises: { lookup(host: string, o: { all: true }): Promise<{ address: string }[]> } };
   net: { isIP(s: string): number };
@@ -157,7 +169,8 @@ function keptOn(m: Modules): Kept {
           socket.destroy();
           return "plain";
         }
-        const session = m.http2.connect(url.origin, { createConnection: () => socket });
+        const session = m.http2.connect(url.origin, { createConnection: () => socket, settings: { initialWindowSize: WINDOW } });
+        session.setLocalWindowSize?.(CONNECTION_WINDOW);
         const h: Held = { session, calls: 0, last: Date.now(), gone: false };
         const gone = () => {
           h.gone = true;
@@ -299,7 +312,17 @@ function keptOn(m: Modules): Kept {
         if (empty) stream.resume();
         ok(new Response(readable, { status, headers: out }));
       });
-      if (body !== undefined) stream.end(body);
+      if (body !== undefined) {
+        let at = 0;
+        const more = () => {
+          while (at < body.byteLength) {
+            const piece = body.subarray(at, (at += PIECE));
+            if (!stream.write(piece)) return stream.once("drain", more);
+          }
+          stream.end();
+        };
+        more();
+      }
     });
   }
 

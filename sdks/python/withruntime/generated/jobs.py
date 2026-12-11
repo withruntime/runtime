@@ -100,11 +100,11 @@ class JobSettings:
     retry: Optional["JobRetry"] = None
     #: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
     secrets: Optional["JobSecrets"] = None
-    #: Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. At most 32.
+    #: Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
+    #: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
     memory_gb: Optional[float] = None
-    #: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
+    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -159,11 +159,11 @@ class JobCreate:
     retry: Optional["JobRetry"] = None
     #: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
     secrets: Optional["JobSecrets"] = None
-    #: Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. At most 32.
+    #: Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
+    #: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
     memory_gb: Optional[float] = None
-    #: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
+    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -269,11 +269,11 @@ class JobInfo:
     retry: Optional["JobRetry"] = None
     #: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
     secrets: Optional["JobSecrets"] = None
-    #: Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted. At least 2. At most 32.
+    #: Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted. At least 1.
+    #: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
     memory_gb: Optional[float] = None
-    #: Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger. At least 1.
+    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -378,17 +378,17 @@ class Job:
 
     @property
     def vcpu(self) -> Optional[int]:
-        """Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted."""
+        """Each run's vCPUs, 1 to 32; a job's default (2) when omitted."""
         return self.info.vcpu
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted."""
+        """Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4)."""
         return self.info.memory_gb
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger."""
+        """Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger."""
         return self.info.disk_gb
 
     @property
@@ -571,17 +571,17 @@ class AsyncJob:
 
     @property
     def vcpu(self) -> Optional[int]:
-        """Each run's vCPUs, at least every plan's least (a smaller number is taken as it); a job's default (2) when omitted."""
+        """Each run's vCPUs, 1 to 32; a job's default (2) when omitted."""
         return self.info.vcpu
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Each run's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`0.5`). A job's default (1) when omitted."""
+        """Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4)."""
         return self.info.memory_gb
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Each run's disk in GB, to the MiB, over a fresh copy of its image. When omitted, a job's default (4) or its image's size, whichever is larger."""
+        """Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger."""
         return self.info.disk_gb
 
     @property

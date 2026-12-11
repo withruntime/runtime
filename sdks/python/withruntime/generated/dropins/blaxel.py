@@ -124,7 +124,7 @@ class SyncSandboxInstance:
         if (o or {}).get("image") is not None:
             kw["from_"] = registry_image((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
-            kw["memory_gb"] = max(1, (o or {}).get("memory") / 1024)
+            kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
         answer = rt().sandboxes.create(**kw)
@@ -142,7 +142,7 @@ class SyncSandboxInstance:
         if (o or {}).get("image") is not None:
             kw["from_"] = await registry_image_async((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
-            kw["memory_gb"] = max(1, (o or {}).get("memory") / 1024)
+            kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
         answer = await art().sandboxes.create(**kw)
@@ -162,7 +162,7 @@ class SyncSandboxInstance:
         if (o or {}).get("image") is not None:
             kw["from_"] = registry_image((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
-            kw["memory_gb"] = max(1, (o or {}).get("memory") / 1024)
+            kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
         kw["get_or_create"] = True
@@ -181,7 +181,7 @@ class SyncSandboxInstance:
         if (o or {}).get("image") is not None:
             kw["from_"] = await registry_image_async((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
-            kw["memory_gb"] = max(1, (o or {}).get("memory") / 1024)
+            kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
         kw["get_or_create"] = True

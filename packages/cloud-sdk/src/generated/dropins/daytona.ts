@@ -186,9 +186,9 @@ export class Daytona {
       ...(params.image !== undefined ? { from: await registryImage(this.#k, params.image) } : {}),
       ...(params.envVars !== undefined ? { env: params.envVars } : {}),
       ...(params.labels !== undefined ? { labels: params.labels } : {}),
-      ...(params.resources?.cpu !== undefined ? { vcpu: Math.max(2, params.resources?.cpu) } : {}),
-      ...(params.resources?.memory !== undefined ? { memoryGB: Math.max(1, params.resources?.memory) } : {}),
-      ...(params.resources?.disk !== undefined ? { diskGB: params.resources?.disk } : {}),
+      ...(params.resources?.cpu !== undefined ? { vcpu: Math.max(1, params.resources?.cpu) } : {}),
+      ...(params.resources?.memory !== undefined ? { memoryGB: Math.max(1, params.resources?.memory * 1073741824 / 1e9) } : {}),
+      ...(params.resources?.disk !== undefined ? { diskGB: params.resources?.disk * 1073741824 / 1e9 } : {}),
     });
     return new Sandbox(this.#k, {
       ...(answer.id !== undefined ? { id: answer.id } : {}),

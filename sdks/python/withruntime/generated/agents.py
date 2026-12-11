@@ -89,11 +89,11 @@ class AgentSettings:
     mcp_servers: Optional[List["McpServer"]] = None
     #: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
     secrets: Optional[List[str]] = None
-    #: Each session's vCPUs. At least 2. At most 32. Default: 2.
+    #: Each session's vCPUs. At least 1. At most 32. Default: 2.
     vcpu: Optional[int] = None
-    #: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
+    #: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4.
     memory_gb: Optional[float] = None
-    #: Each session's disk in GB, to the MiB. At least 1. Default: 20.
+    #: Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
     disk_gb: Optional[float] = None
     #: Where each session may connect out; the open internet behind every machine's walls when omitted.
     network: Optional["NetworkRules"] = None
@@ -176,11 +176,11 @@ class AgentInfo:
     mcp_servers: Optional[List["McpServer"]] = None
     #: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
     secrets: Optional[List[str]] = None
-    #: Each session's vCPUs. At least 2. At most 32. Default: 2.
+    #: Each session's vCPUs. At least 1. At most 32. Default: 2.
     vcpu: Optional[int] = None
-    #: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
+    #: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4.
     memory_gb: Optional[float] = None
-    #: Each session's disk in GB, to the MiB. At least 1. Default: 20.
+    #: Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
     disk_gb: Optional[float] = None
     #: Where each session may connect out; the open internet behind every machine's walls when omitted.
     network: Optional["NetworkRules"] = None
@@ -315,12 +315,12 @@ class Agent:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`)."""
+        """Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card."""
         return self.info.memory_gb
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Each session's disk in GB, to the MiB."""
+        """Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory."""
         return self.info.disk_gb
 
     @property
@@ -509,12 +509,12 @@ class AsyncAgent:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`)."""
+        """Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card."""
         return self.info.memory_gb
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Each session's disk in GB, to the MiB."""
+        """Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory."""
         return self.info.disk_gb
 
     @property

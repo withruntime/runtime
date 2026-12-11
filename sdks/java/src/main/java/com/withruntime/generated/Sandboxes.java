@@ -375,13 +375,13 @@ public final class Sandboxes {
 
   /** A machine's settings: what a create sets on it. */
   public static final class SandboxSettings {
-    /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. At most 32. */
+    /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
     public Long vcpu;
 
-    /** Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. */
+    /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -499,13 +499,13 @@ public final class Sandboxes {
 
   /** A machine to create. */
   public static final class SandboxCreate {
-    /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. At most 32. */
+    /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
     public Long vcpu;
 
-    /** Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. */
+    /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -955,13 +955,13 @@ public final class Sandboxes {
 
   /** A machine. */
   public static final class Sandbox {
-    /** Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted. At least 2. At most 32. */
+    /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
     public Long vcpu;
 
-    /** Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted. At least 1. */
+    /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -3425,7 +3425,7 @@ public final class Sandboxes {
     /** Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 300 for a sandbox. At least 0. At most 86400. */
     public Long idlePauseSeconds;
 
-    /** The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's. At least 2. At most 32. */
+    /** The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's, and a number naming one with under 1 or over 8 GB of it per vCPU is refused, naming the numbers that fit. A copy naming none is its source as it is. At least 1. At most 32. */
     public Long vcpu;
 
     /** Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000. */
@@ -3880,13 +3880,13 @@ public final class Sandboxes {
     /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means almost no CPU, nothing sent, no API call or door open in it (a command counts while its call waits on it), and no outbound connection it opened still open. */
     public Long idlePauseSeconds;
 
-    /** Its vCPUs, grown while it runs; a running machine's vCPUs only grow. A number under every plan's least is taken as it. At least 2. At most 32. */
+    /** Its vCPUs, grown while it runs; a running machine's vCPUs only grow. Its size after is held to 1 to 8 GB of memory per vCPU and at least the least machine's memory on the price card, and refused out of it, naming the nearest sizes in it. At least 1. At most 32. */
     public Long vcpu;
 
-    /** Its memory in GB (1 GB is 1,024 MiB), grown while it runs; a running machine's memory only grows. At least 1. */
+    /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card, grown while it runs; a running machine's memory only grows. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (1 GB is 1,024 MiB), grown while it runs, its file system with it; a disk only grows. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of memory, grown while it runs, its file system with it; a disk only grows. At least 1. */
     public Double diskGB;
 
     /** Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Running ones keep theirs. */

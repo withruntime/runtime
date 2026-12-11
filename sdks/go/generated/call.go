@@ -61,7 +61,7 @@ type RunArgs struct {
 	Image *string `json:"image,omitempty"`
 	// Vcpu Its vCPUs; 2 when omitted.
 	Vcpu *int64 `json:"vcpu,omitempty"`
-	// MemoryGb Its memory in GB (1 GB is 1,024 MiB); 4 when omitted.
+	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card; when omitted, 2 GB per vCPU it names, else 4.
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
 	// Cwd The directory it runs in; the user's home when omitted.
 	Cwd *string `json:"cwd,omitempty"`

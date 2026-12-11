@@ -57,9 +57,9 @@ module Withruntime
   # - +tools+: Each tool's policy, by name; a tool none names is allowed. At most 128 items.
   # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
   # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
-  # - +vcpu+: Each session's vCPUs. At least 2. At most 32. Default: 2.
-  # - +memory_gb+: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
-  # - +disk_gb+: Each session's disk in GB, to the MiB. At least 1. Default: 20.
+  # - +vcpu+: Each session's vCPUs. At least 1. At most 32. Default: 2.
+  # - +memory_gb+: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4.
+  # - +disk_gb+: Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
   # - +network+: Where each session may connect out; the open internet behind every machine's walls when omitted.
   # - +idle_pause_seconds+: Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300.
   # - +max_cost+: The most one session may cost in machine time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
@@ -117,9 +117,9 @@ module Withruntime
   # - +tools+: Each tool's policy, by name; a tool none names is allowed. At most 128 items.
   # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
   # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
-  # - +vcpu+: Each session's vCPUs. At least 2. At most 32. Default: 2.
-  # - +memory_gb+: Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
-  # - +disk_gb+: Each session's disk in GB, to the MiB. At least 1. Default: 20.
+  # - +vcpu+: Each session's vCPUs. At least 1. At most 32. Default: 2.
+  # - +memory_gb+: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4.
+  # - +disk_gb+: Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
   # - +network+: Where each session may connect out; the open internet behind every machine's walls when omitted.
   # - +idle_pause_seconds+: Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300.
   # - +max_cost+: The most one session may cost in machine time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
@@ -255,12 +255,12 @@ module Withruntime
       @info.vcpu
     end
 
-    # Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`).
+    # Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card.
     def memory_gb
       @info.memory_gb
     end
 
-    # Each session's disk in GB, to the MiB.
+    # Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory.
     def disk_gb
       @info.disk_gb
     end

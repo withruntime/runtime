@@ -204,17 +204,17 @@ class Cache:
 
     @property
     def vcpu(self) -> Optional[int]:
-        """Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted."""
+        """Its vCPUs, 1 to 32; its product's default when omitted."""
         return self.info.vcpu
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
         return self.info.memory_gb
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger."""
+        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger."""
         return self.info.disk_gb
 
     @property
@@ -720,17 +720,17 @@ class AsyncCache:
 
     @property
     def vcpu(self) -> Optional[int]:
-        """Its vCPUs, at least every plan's least (a smaller number is taken as it); its product's default when omitted."""
+        """Its vCPUs, 1 to 32; its product's default when omitted."""
         return self.info.vcpu
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). Its product's default when omitted."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
         return self.info.memory_gb
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Its disk in GB (1 GB is 1,024 MiB), to the MiB. When omitted, its product's default or its image's size, whichever is larger."""
+        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger."""
         return self.info.disk_gb
 
     @property

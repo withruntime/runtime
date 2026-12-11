@@ -44,11 +44,11 @@ type AgentSettings struct {
 	McpServers []McpServer `json:"mcpServers,omitempty"`
 	// Secrets The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
 	Secrets []string `json:"secrets,omitempty"`
-	// Vcpu Each session's vCPUs. At least 2. At most 32. Default: 2.
+	// Vcpu Each session's vCPUs. At least 1. At most 32. Default: 2.
 	Vcpu *int64 `json:"vcpu,omitempty"`
-	// MemoryGb Each session's memory in GB (1 GB is 1,024 MiB); a fraction is taken to the MiB (`1.5`). At least 1. Default: 4.
+	// MemoryGb Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4.
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
-	// DiskGb Each session's disk in GB, to the MiB. At least 1. Default: 20.
+	// DiskGb Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
 	DiskGb *float64 `json:"diskGB,omitempty"`
 	// Network Where each session may connect out; the open internet behind every machine's walls when omitted.
 	Network *NetworkRules `json:"network,omitempty"`
