@@ -470,7 +470,7 @@ module Withruntime
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Returns an image's build log after a line, once the build has ended: none while it builds.
+    # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
     def logs(after: nil, limit: nil, follow: nil)
       @c.logs(@info.id, after: after, limit: limit, follow: follow)
     end
@@ -520,7 +520,7 @@ module Withruntime
       Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: { "name" => name, "labels" => labels, "tags" => tags, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerignore" => dockerignore, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Returns an image's build log after a line, once the build has ended: none while it builds.
+    # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
     def logs(id, after: nil, limit: nil, follow: nil)
       ImageLogs.from(@transport.request("GET", "/v2/images/#{URI.encode_www_form_component(id)}/logs", query: { "after" => after, "limit" => limit, "follow" => follow }, idempotent: true))
     end

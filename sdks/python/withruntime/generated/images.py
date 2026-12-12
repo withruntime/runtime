@@ -538,7 +538,7 @@ class Image:
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def logs(self, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None) -> ImageLogs:
-        """Returns an image's build log after a line, once the build has ended: none while it builds."""
+        """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
         return self._c.logs(self.id, after=after, limit=limit, follow=follow)
 
     def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Image":
@@ -585,7 +585,7 @@ class Images:
         return Image(self, Stored.from_dict(self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "tags": tags, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerignore": dockerignore, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
 
     def logs(self, id: str, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None) -> ImageLogs:
-        """Returns an image's build log after a line, once the build has ended: none while it builds."""
+        """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
         return ImageLogs.from_dict(self._transport.request("GET", f"/v2/images/{quote(id, safe='')}/logs", query={"after": after, "limit": limit, "follow": follow}, idempotent=True))
 
     def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
@@ -710,7 +710,7 @@ class AsyncImage:
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def logs(self, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None) -> ImageLogs:
-        """Returns an image's build log after a line, once the build has ended: none while it builds."""
+        """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
         return await self._c.logs(self.id, after=after, limit=limit, follow=follow)
 
     async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncImage":
@@ -757,7 +757,7 @@ class AsyncImages:
         return AsyncImage(self, Stored.from_dict(await self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "tags": tags, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerignore": dockerignore, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
 
     async def logs(self, id: str, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None) -> ImageLogs:
-        """Returns an image's build log after a line, once the build has ended: none while it builds."""
+        """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
         return ImageLogs.from_dict(await self._transport.request("GET", f"/v2/images/{quote(id, safe='')}/logs", query={"after": after, "limit": limit, "follow": follow}, idempotent=True))
 
     async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:

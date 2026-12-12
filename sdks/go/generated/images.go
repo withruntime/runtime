@@ -314,7 +314,7 @@ func (c *Images) Create(ctx context.Context, in ImageCreate, opts *RequestOption
 	return newImage(c, out), nil
 }
 
-// Logs Returns an image's build log after a line, once the build has ended: none while it builds.
+// Logs Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
 func (c *Images) Logs(ctx context.Context, id string, q ImageLogsQuery, opts *RequestOptions) (*ImageLogs, error) {
 	out := new(ImageLogs)
 	if err := c.t.Do(ctx, "GET", "/v2/images/"+url.PathEscape(id)+"/logs", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -365,7 +365,7 @@ func (s *Image) Delete(ctx context.Context, opts *RequestOptions) (*Stored, erro
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Logs Returns an image's build log after a line, once the build has ended: none while it builds.
+// Logs Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
 func (s *Image) Logs(ctx context.Context, q *ImageLogsQuery, opts *RequestOptions) (*ImageLogs, error) {
 	var qb ImageLogsQuery
 	if q != nil {

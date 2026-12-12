@@ -891,7 +891,7 @@ public final class Images {
     return Stored.of(t.request("POST", "/v2/images", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns an image's build log after a line, once the build has ended: none while it builds. */
+  /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
   public ImageLogs logs(String id, ImageLogsQuery query, Transport.RequestOptions opts) {
     return ImageLogs.of(t.request("GET", "/v2/images/" + Transport.path(id) + "/logs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }

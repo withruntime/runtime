@@ -94624,7 +94624,7 @@
     "/v2/images/{id}/logs": {
       "get": {
         "operationId": "images.logs",
-        "summary": "Returns an image's build log after a line, once the build has ended: none while it builds.",
+        "summary": "Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.",
         "tags": [
           "images"
         ],

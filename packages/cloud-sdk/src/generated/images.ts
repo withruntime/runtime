@@ -315,7 +315,7 @@ export class Image {
     return this.#c.delete(this.id, options);
   }
 
-  /** Returns an image's build log after a line, once the build has ended: none while it builds. */
+  /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
   logs(query: ImageLogsQuery & RequestOptions = {}, options?: RequestOptions): Promise<ImageLogs> {
     return this.#c.logs(this.id, query, options);
   }
@@ -369,7 +369,7 @@ export class Images {
     return new Image(this, await this.transport.request<Stored>("POST", `/v2/images`, { body: input, options, idempotent: true }));
   }
 
-  /** Returns an image's build log after a line, once the build has ended: none while it builds. */
+  /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
   logs(id: string, query: ImageLogsQuery & RequestOptions = {}, options?: RequestOptions): Promise<ImageLogs> {
     return this.transport.request<ImageLogs>("GET", `/v2/images/${encodeURIComponent(id)}/logs`, { query: { ...query }, options, idempotent: true });
   }
