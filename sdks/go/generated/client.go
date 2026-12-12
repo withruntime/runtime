@@ -46,6 +46,8 @@ type Runtime struct {
 	Roles              *Roles
 	Audit              *Audit
 	Me                 *MeClient
+	Members            *Members
+	Invitations        *Invitations
 	Usage              *UsageClient
 	Previews           *Previews
 	Domains            *Domains
@@ -103,6 +105,8 @@ func New(o Options) *Runtime {
 		Roles:              &Roles{t: t},
 		Audit:              &Audit{t: t},
 		Me:                 &MeClient{t: t},
+		Members:            &Members{t: t},
+		Invitations:        &Invitations{t: t},
 		Usage:              &UsageClient{t: t},
 		Previews:           &Previews{t: t},
 		Domains:            &Domains{t: t},

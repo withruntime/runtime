@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of analyticsDatabases: A machine running ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), every part on the machine's disk before an insert is answered. A machine sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. A machine sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class AnalyticsDatabase
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -417,7 +417,7 @@ module Withruntime
     end
   end
 
-  # A machine running ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), every part on the machine's disk before an insert is answered. A machine sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. A machine sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class AnalyticsDatabases
     attr_reader :transport
 

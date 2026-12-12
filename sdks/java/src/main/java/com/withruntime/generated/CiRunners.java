@@ -115,7 +115,7 @@ public final class CiRunners {
 
   /** What a person does to connect: open the page. */
   public static final class CiNextStep {
-    /** Runtime's GitHub App's install page on GitHub. */
+    /** Runtime's GitHub App's install page on GitHub, or its authorization when the organization connected before. */
     public String url;
 
     /** What the page asks of them. */
@@ -561,12 +561,12 @@ public final class CiRunners {
     }
   }
 
-  /** An installation of Runtime's GitHub App connected to this organization: its private repositories' jobs with Runtime's `runs-on` label run on its CI machines. */
+  /** An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI machines. */
   public static final class CiInstallation {
     /** GitHub's number for the installation. */
     public Long installationId;
 
-    /** The GitHub account (a user or an organization) it is installed on; omitted until Runtime's runners named it. */
+    /** The GitHub account (a user or an organization) it is installed on. */
     public String account;
 
     /** The key the connect made, which its jobs' machines are made with: revoking it disconnects GitHub. */
@@ -1250,12 +1250,12 @@ public final class CiRunners {
     return CodeRun.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before any install page: 402 `card_required` with the page that adds its card, or 402 `payment_required`. A public repository's jobs never run. */
+  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An organization that connected before is sent to the App's authorization instead, so an installation already on GitHub connects again with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before any install page: 402 `card_required` with the page that adds its card, or 402 `payment_required`. */
   public CiConnection connect(CiConnect input, Transport.RequestOptions opts) {
     return CiConnection.of(t.request("POST", "/v2/ci-runners:connect", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists the installations of Runtime's GitHub App connected to this organization, newest first, each read from the key its connect made: its GitHub account, when it was connected and that key. Empty until GitHub is connected (`ciRunners.connect`). An installation uninstalled on GitHub, or whose key is revoked, leaves the list within a minute. Its repositories are the ones picked on GitHub's install page; connect again to change them. */
+  /** Lists the installations of Runtime's GitHub App connected to this organization, newest first: its GitHub account, when it was connected and the key its jobs' machines are made with. Empty until GitHub is connected (`ciRunners.connect`). An installation whose key is revoked, or that is uninstalled on GitHub, leaves the list within a minute. Its repositories are the ones picked on GitHub; change them in the App's settings there. */
   public CiInstallationList listConnections(Transport.RequestOptions opts) {
     return CiInstallationList.of(t.request("GET", "/v2/ci-runners/connections", null, null, new Transport.Call(true, null), opts));
   }

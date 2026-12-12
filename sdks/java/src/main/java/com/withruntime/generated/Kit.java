@@ -45,6 +45,8 @@ public final class Kit {
   public final Roles roles;
   public final Audit audit;
   public final MeClient me;
+  public final Members members;
+  public final Invitations invitations;
   public final UsageClient usage;
   public final Previews previews;
   public final Domains domains;
@@ -103,6 +105,8 @@ public final class Kit {
     this.roles = new Roles(transport);
     this.audit = new Audit(transport);
     this.me = new MeClient(transport);
+    this.members = new Members(transport);
+    this.invitations = new Invitations(transport);
     this.usage = new UsageClient(transport);
     this.previews = new Previews(transport);
     this.domains = new Domains(transport);

@@ -42,6 +42,8 @@ require_relative "identities"
 require_relative "roles"
 require_relative "audit"
 require_relative "me"
+require_relative "members"
+require_relative "invitations"
 require_relative "usage"
 require_relative "previews"
 require_relative "domains"
@@ -58,7 +60,7 @@ module Withruntime
   # Runtime: every product's client over one transport. +Runtime.new+ reads
   # RUNTIME_API_KEY; +runtime.sandboxes.create+ is a sandbox to work in.
   class Runtime
-    attr_reader :transport, :sandboxes, :functions, :secrets, :web_services, :workers, :sites, :ci_runners, :browsers, :desktops, :notebooks, :dev_environments, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :stacks, :postgres, :mysql, :key_value_stores, :document_databases, :search, :queues, :streams, :analytics_databases, :workflows, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
+    attr_reader :transport, :sandboxes, :functions, :secrets, :web_services, :workers, :sites, :ci_runners, :browsers, :desktops, :notebooks, :dev_environments, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :stacks, :postgres, :mysql, :key_value_stores, :document_databases, :search, :queues, :streams, :analytics_databases, :workflows, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :members, :invitations, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
 
     def initialize(**options)
       @transport = Transport.new(**options)
@@ -101,6 +103,8 @@ module Withruntime
       @roles = Roles.new(@transport)
       @audit = Audit.new(@transport)
       @me = MeClient.new(@transport)
+      @members = Members.new(@transport)
+      @invitations = Invitations.new(@transport)
       @usage = UsageClient.new(@transport)
       @previews = Previews.new(@transport)
       @domains = Domains.new(@transport)

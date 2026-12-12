@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A machine running ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), every part on the machine's disk before an insert is answered. A machine sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. A machine sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 public final class AnalyticsDatabases {
   private final Transport t;
 

@@ -35,7 +35,7 @@ call `await sbx.delete()` in a `finally` block.
 
 ## Configuration
 
-```ts
+```ts check
 import { Runtime } from "withruntime";
 
 const runtime = new Runtime({
@@ -65,6 +65,7 @@ const sbx = await runtime.sandboxes.create({ vcpu: 4, memoryGB: 8 });
 | `DocumentDatabase` | `await DocumentDatabase.create()` | A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
 | `SearchMachine` | `await SearchMachine.create()` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
 | `Queue` | `await Queue.create()` | A message queue on Redis streams, every message on disk before it is acknowledged. |
+| `AnalyticsDatabase` | `await AnalyticsDatabase.create()` | A ClickHouse analytics database, every insert on disk before it is answered. |
 | `Image` | `await Image.create()` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `await Volume.create()` | A disk that outlives the machines it is attached to. |
 | `Project` | `await Project.create()` | A project: where machines, storage, addresses and keys sit, each in one. |

@@ -65,6 +65,7 @@ sandbox = runtime.sandboxes.create(vcpu: 4, memory_gb: 8)
 | `DocumentDatabase` | `runtime.document_databases.create` | A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
 | `SearchMachine` | `runtime.search.create` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
 | `Queue` | `runtime.queues.create` | A message queue on Redis streams, every message on disk before it is acknowledged. |
+| `AnalyticsDatabase` | `runtime.analytics_databases.create` | A ClickHouse analytics database, every insert on disk before it is answered. |
 | `Image` | `runtime.images.create` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `runtime.volumes.create` | A disk that outlives the machines it is attached to. |
 | `Project` | `runtime.projects.create` | A project: where machines, storage, addresses and keys sit, each in one. |
