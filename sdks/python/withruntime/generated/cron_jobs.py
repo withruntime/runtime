@@ -91,7 +91,7 @@ from .job_runs import JobRunOutput
 
 @dataclass
 class JobRunPage:
-    """A page of a cron job's runs."""
+    """A page of runs: a cron job's, or every cron job's."""
 
     #: Each run.
     items: List["JobRunInfo"]
@@ -287,6 +287,10 @@ class CronJobs:
         """Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size."""
         return JobRunPage.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/runs", query={"order": order, "cursor": cursor, "limit": limit}, idempotent=True))
 
+    def list_all_runs(self, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> JobRunPage:
+        """Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`."""
+        return JobRunPage.from_dict(self._transport.request("GET", f"/v2/cron-jobs/runs", query={"order": order, "cursor": cursor, "limit": limit}, idempotent=True))
+
     def get_job_run(self, id: str, run: str) -> JobRunInfo:
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""
         return JobRunInfo.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/runs/{quote(run, safe='')}", idempotent=True))
@@ -470,6 +474,10 @@ class AsyncCronJobs:
     async def list_runs(self, id: str, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> JobRunPage:
         """Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size."""
         return JobRunPage.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/runs", query={"order": order, "cursor": cursor, "limit": limit}, idempotent=True))
+
+    async def list_all_runs(self, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> JobRunPage:
+        """Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`."""
+        return JobRunPage.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/runs", query={"order": order, "cursor": cursor, "limit": limit}, idempotent=True))
 
     async def get_job_run(self, id: str, run: str) -> JobRunInfo:
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""

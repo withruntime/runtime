@@ -13,7 +13,7 @@ export interface VolumeSettings {
   snapshotSchedule?: SnapshotSchedule;
 }
 
-/** A volume to create: an empty disk, formatted ext4 at its first mount. */
+/** A volume to create: an empty disk, formatted ext4 at its first mount. Give exactly one of `sizeMiB` and `from`. */
 export interface VolumeCreate extends VolumeSettings {
   /** Its name, unique in its project among volumes. */
   name?: string;

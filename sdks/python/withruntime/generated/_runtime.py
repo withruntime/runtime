@@ -360,12 +360,14 @@ class _Request:
             return self.headers
         return {**self.headers, "authorization": "Bearer " + self.t.api_key}
 
-    def at(self) -> Tuple[Optional[str], str]:
-        """Where this attempt goes: its machine's server, as its last answer named it, straight; else the API."""
-        server = self.t.servers.get(self.machine) if self.machine and self.t.direct else None
-        if server is not None and not self.t.up(server):
-            server = None
-        return server, (f"https://{server}" if server else self.t.base_url) + self.target
+    def at(self) -> Tuple[Optional[str], str, Dict[str, str], Dict[str, Any]]:
+        """Where this attempt goes: its machine's server, as its last answer named it, straight, under the API's name
+        ([`_Base.via`]); else the API. Its URL, Host and extensions."""
+        server = self.t.servers.get(self.machine) if self.machine else None
+        via = self.t.via(server) if server is not None else None
+        if via is None or not self.t.up(server or ""):
+            return None, self.t.base_url + self.target, {}, {}
+        return server, via[0] + self.target, via[1], via[2]
 
     def lost(self, server: Optional[str], e: httpx.TransportError) -> bool:
         """Its machine's server did not answer: forgotten; whether the call never left, to be sent by the API's name."""
@@ -374,19 +376,13 @@ class _Request:
         self.t.servers.pop(self.machine, None)
         return isinstance(e, httpx.ConnectError)
 
-    def heard(self, res: httpx.Response, server: Optional[str]) -> bool:
-        """The machine's server its answer names, where its next calls go; whether a server refused this key (401):
-        then the API's name alone from now on, and this call sent again there (nothing ran)."""
-        if server is not None and res.status_code == 401:
-            self.t.direct = False
-            self.t.servers.clear()
-            return True
+    def heard(self, res: httpx.Response) -> None:
+        """The machine's server its answer names, where its next calls go."""
         named = res.headers.get("runtime-server")
-        if self.machine and named and self.t.direct:
+        if self.machine and named and self.t.via(named) is not None:
             self.t.servers[self.machine] = named
             # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
             self.t.up(named)
-        return False
 
     def live(self, res: httpx.Response) -> bool:
         """Whether ``res`` is its events, to be read as they come."""
@@ -490,13 +486,23 @@ class _Base:
         self.max_retries = max_retries
         # Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0).
         self.servers: Dict[str, str] = {}
-        # Whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a key,
-        # which the egress puts the key in for on the API's name alone, and never again once a server refused it (401).
-        self.direct = not (self.api_key or "").startswith("rtsec_")
         # Each server's kept connection: "opening", "up", or when its opening failed (`kept`). A client the caller
         # gives (a mock, an instrumented one) sends every call as it is, each straight to its server.
         self.server_up: Dict[str, Any] = {}
         self.warms = True
+
+    def via(self, server: str) -> Optional[Tuple[str, Dict[str, str], Dict[str, Any]]]:
+        """How a machine's call reaches its server (`direct`): to the server's address, under the API's own name, as
+        its Host and its TLS name (SNI, which the certificate is checked against). So every guard that judges a call by
+        its name (a hidden secret's hosts, a machine's network rules) sees the one name its caller gave. None, its
+        machine's calls going by the API's name, where a proxy carries the API's calls. Before (6 to 11 Dec 2026), a
+        machine's calls went to the server's own name, and a key held as a hidden secret was refused there on every
+        call after its first."""
+        api = urllib.parse.urlsplit(self.base_url)
+        proxies = urllib.request.getproxies()
+        if api.scheme != "https" or any(k in proxies for k in ("https", "http", "all")):
+            return None
+        return f"https://{server}", {"host": api.netloc}, {"sni_hostname": api.hostname}
 
     def up(self, server: str) -> bool:
         """Whether ``server``'s kept connection is up; if not, it is opened beside the calls (its health asked once),
@@ -612,7 +618,8 @@ class Transport(_Base):
     def _open(self, server: str) -> None:
         def open_() -> None:
             try:
-                self.http.get(f"https://{server}/healthz", timeout=CALL_TIMEOUT_MS / 1000)
+                origin, host, ext = self.via(server) or (f"https://{server}", {}, {})
+                self.http.get(origin + "/healthz", headers=host, extensions=ext, timeout=CALL_TIMEOUT_MS / 1000)
                 self._opened(server, True)
             except Exception:  # noqa: BLE001 (any failure: its calls go by the API)
                 self._opened(server, False)
@@ -634,8 +641,8 @@ class Transport(_Base):
         elsewhere: Optional[_Elsewhere] = None
         to: Optional[Tuple[str, Dict[str, str], Dict[str, Any]]] = None
         while True:
-            server, url = r.at()
-            at, host, ext = to if to and server is None else (url, {}, {})
+            server, url, named, said = r.at()
+            at, host, ext = to if to and server is None else (url, named, said)
             try:
                 if events:
                     # Its head alone, its body read as it comes when it is its events.
@@ -665,8 +672,7 @@ class Transport(_Base):
                         attempt += 1
                     continue
                 raise
-            if r.heard(res, server):
-                continue
+            r.heard(res)
             if r.live(res):
                 return _Live(res)
             error = r.error(res)
@@ -714,7 +720,8 @@ class AsyncTransport(_Base):
     def _open(self, server: str) -> None:
         async def open_() -> None:
             try:
-                await self.http.get(f"https://{server}/healthz", timeout=CALL_TIMEOUT_MS / 1000)
+                origin, host, ext = self.via(server) or (f"https://{server}", {}, {})
+                await self.http.get(origin + "/healthz", headers=host, extensions=ext, timeout=CALL_TIMEOUT_MS / 1000)
                 self._opened(server, True)
             except Exception:  # noqa: BLE001 (any failure: its calls go by the API)
                 self._opened(server, False)
@@ -738,8 +745,8 @@ class AsyncTransport(_Base):
         elsewhere: Optional[_Elsewhere] = None
         to: Optional[Tuple[str, Dict[str, str], Dict[str, Any]]] = None
         while True:
-            server, url = r.at()
-            at, host, ext = to if to and server is None else (url, {}, {})
+            server, url, named, said = r.at()
+            at, host, ext = to if to and server is None else (url, named, said)
             try:
                 if events:
                     res = await self.http.send(self.http.build_request(method, at, content=r.data,
@@ -768,8 +775,7 @@ class AsyncTransport(_Base):
                         attempt += 1
                     continue
                 raise
-            if r.heard(res, server):
-                continue
+            r.heard(res)
             if r.live(res):
                 return _AsyncLive(res)
             error = r.error(res)

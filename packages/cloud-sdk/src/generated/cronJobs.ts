@@ -80,7 +80,7 @@ import type { MachineUpdate } from "./sandboxes.js";
 import type { JobRunInfo } from "./jobRuns.js";
 import type { JobRunOutput } from "./jobRuns.js";
 
-/** A page of a cron job's runs. */
+/** A page of runs: a cron job's, or every cron job's. */
 export interface JobRunPage {
   /** Each run. */
   items: JobRunInfo[];
@@ -208,6 +208,16 @@ export type CronJobScreenshotQuery = {
 
 /** What listRuns takes in its query. */
 export type CronJobListRunsQuery = {
+  /** `newest` first, or `oldest` first. Default: "oldest". */
+  order?: "oldest" | "newest" | (string & {});
+  /** Where the page starts: a page's `next`. */
+  cursor?: string;
+  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  limit?: number;
+};
+
+/** What listAllRuns takes in its query. */
+export type CronJobListAllRunsQuery = {
   /** `newest` first, or `oldest` first. Default: "oldest". */
   order?: "oldest" | "newest" | (string & {});
   /** Where the page starts: a page's `next`. */
@@ -443,6 +453,11 @@ export class CronJobs {
   /** Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size. */
   listRuns(id: string, query: CronJobListRunsQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunPage> {
     return this.transport.request<JobRunPage>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs`, { query: { ...query }, options, idempotent: true });
+  }
+
+  /** Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`. */
+  listAllRuns(query: CronJobListAllRunsQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunPage> {
+    return this.transport.request<JobRunPage>("GET", `/v2/cron-jobs/runs`, { query: { ...query }, options, idempotent: true });
   }
 
   /** Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code. */

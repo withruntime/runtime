@@ -15,6 +15,8 @@ type Start struct {
 	Connected bool `json:"connected"`
 	// Asked A machine was refused 402 `card_required` for the organization at least once.
 	Asked bool `json:"asked"`
+	// Landing The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first.
+	Landing *string `json:"landing,omitempty"`
 }
 
 // Me Who is calling: the key, the agent it is, the org it acts for, and what admits it.

@@ -10,6 +10,14 @@ import (
 	"strconv"
 )
 
+// JobSecrets Which of its org's secrets each run gets, and under which variables.
+type JobSecrets struct {
+	// Only The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
+	Only []string `json:"only,omitempty"`
+	// Env Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
+	Env map[string]string `json:"env,omitempty"`
+}
+
 // JobSchedule When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two.
 type JobSchedule struct {
 	// At The one time it runs.
@@ -18,14 +26,6 @@ type JobSchedule struct {
 	Cron *string `json:"cron,omitempty"`
 	// Timezone The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted.
 	Timezone *string `json:"timezone,omitempty"`
-}
-
-// JobSecrets Which of its org's secrets each run gets, and under which variables.
-type JobSecrets struct {
-	// Only The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
-	Only []string `json:"only,omitempty"`
-	// Env Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
-	Env map[string]string `json:"env,omitempty"`
 }
 
 // JobSettings A job's settings: what each of its runs is made with.
@@ -57,6 +57,10 @@ type JobSettings struct {
 // JobCreate A job to create: its schedule and run are required.
 type JobCreate struct {
 	JobSettings
+	// Schedule When it runs.
+	Schedule JobSchedule `json:"schedule"`
+	// Run The command each run runs; the run ends when it ends.
+	Run SandboxRun `json:"run"`
 	// Name Its name, unique in its project.
 	Name *string `json:"name,omitempty"`
 	// Labels Labels to find it by; each run carries them.

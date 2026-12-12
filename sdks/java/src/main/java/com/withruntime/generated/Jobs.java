@@ -6,9 +6,9 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.JobRetry;
 import com.withruntime.generated.Sandboxes.VolumeMount;
+import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.JobError;
 
 /** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
@@ -17,6 +17,40 @@ public final class Jobs {
 
   public Jobs(Transport t) {
     this.t = t;
+  }
+
+  /** Which of its org's secrets each run gets, and under which variables. */
+  public static final class JobSecrets {
+    /** The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items. */
+    public List<String> only;
+
+    /** Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`. */
+    public Map<String, String> env;
+
+    public JobSecrets only(List<String> v) {
+      this.only = v;
+      return this;
+    }
+
+    public JobSecrets env(Map<String, String> v) {
+      this.env = v;
+      return this;
+    }
+
+    static JobSecrets of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      JobSecrets o = new JobSecrets();
+      o.only = KitJson.asStringList(m.get("only"));
+      o.env = KitJson.asStringMap(m.get("env"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (only != null) m.put("only", only);
+      if (env != null) m.put("env", env);
+      return m;
+    }
   }
 
   /** When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two. */
@@ -59,40 +93,6 @@ public final class Jobs {
       if (at != null) m.put("at", at);
       if (cron != null) m.put("cron", cron);
       if (timezone != null) m.put("timezone", timezone);
-      return m;
-    }
-  }
-
-  /** Which of its org's secrets each run gets, and under which variables. */
-  public static final class JobSecrets {
-    /** The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items. */
-    public List<String> only;
-
-    /** Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`. */
-    public Map<String, String> env;
-
-    public JobSecrets only(List<String> v) {
-      this.only = v;
-      return this;
-    }
-
-    public JobSecrets env(Map<String, String> v) {
-      this.env = v;
-      return this;
-    }
-
-    static JobSecrets of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      JobSecrets o = new JobSecrets();
-      o.only = KitJson.asStringList(m.get("only"));
-      o.env = KitJson.asStringMap(m.get("env"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (only != null) m.put("only", only);
-      if (env != null) m.put("env", env);
       return m;
     }
   }
@@ -223,12 +223,6 @@ public final class Jobs {
 
   /** A job to create: its schedule and run are required. */
   public static final class JobCreate {
-    /** When it runs. */
-    public JobSchedule schedule;
-
-    /** The command each run runs; the run ends when it ends. */
-    public SandboxRun run;
-
     /** How a failed run is run again; never when omitted. */
     public JobRetry retry;
 
@@ -256,21 +250,17 @@ public final class Jobs {
     /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does. */
     public String maxCost;
 
+    /** When it runs. */
+    public JobSchedule schedule;
+
+    /** The command each run runs; the run ends when it ends. */
+    public SandboxRun run;
+
     /** Its name, unique in its project. */
     public String name;
 
     /** Labels to find it by; each run carries them. */
     public Map<String, String> labels;
-
-    public JobCreate schedule(JobSchedule v) {
-      this.schedule = v;
-      return this;
-    }
-
-    public JobCreate run(SandboxRun v) {
-      this.run = v;
-      return this;
-    }
 
     public JobCreate retry(JobRetry v) {
       this.retry = v;
@@ -317,6 +307,16 @@ public final class Jobs {
       return this;
     }
 
+    public JobCreate schedule(JobSchedule v) {
+      this.schedule = v;
+      return this;
+    }
+
+    public JobCreate run(SandboxRun v) {
+      this.run = v;
+      return this;
+    }
+
     public JobCreate name(String v) {
       this.name = v;
       return this;
@@ -330,8 +330,6 @@ public final class Jobs {
     static JobCreate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       JobCreate o = new JobCreate();
-      o.schedule = (m.get("schedule") == null ? null : JobSchedule.of(m.get("schedule")));
-      o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.retry = (m.get("retry") == null ? null : JobRetry.of(m.get("retry")));
       o.secrets = (m.get("secrets") == null ? null : JobSecrets.of(m.get("secrets")));
       o.vcpu = KitJson.asLong(m.get("vcpu"));
@@ -341,6 +339,8 @@ public final class Jobs {
       o.user = KitJson.asString(m.get("user"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       o.maxCost = KitJson.asString(m.get("maxCost"));
+      o.schedule = (m.get("schedule") == null ? null : JobSchedule.of(m.get("schedule")));
+      o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.name = KitJson.asString(m.get("name"));
       o.labels = KitJson.asStringMap(m.get("labels"));
       return o;
@@ -348,8 +348,6 @@ public final class Jobs {
 
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
-      if (schedule != null) m.put("schedule", schedule.toMap());
-      if (run != null) m.put("run", run.toMap());
       if (retry != null) m.put("retry", retry.toMap());
       if (secrets != null) m.put("secrets", secrets.toMap());
       if (vcpu != null) m.put("vcpu", vcpu);
@@ -359,6 +357,8 @@ public final class Jobs {
       if (user != null) m.put("user", user);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       if (maxCost != null) m.put("maxCost", maxCost);
+      if (schedule != null) m.put("schedule", schedule.toMap());
+      if (run != null) m.put("run", run.toMap());
       if (name != null) m.put("name", name);
       if (labels != null) m.put("labels", labels);
       return m;

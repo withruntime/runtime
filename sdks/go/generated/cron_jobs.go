@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-// JobRunPage A page of a cron job's runs.
+// JobRunPage A page of runs: a cron job's, or every cron job's.
 type JobRunPage struct {
 	// Items Each run.
 	Items []JobRunInfo `json:"items"`
@@ -306,6 +306,30 @@ type CronJobListRunsQuery struct {
 }
 
 func (q CronJobListRunsQuery) values() url.Values {
+	v := url.Values{}
+	if q.Order != nil {
+		v.Set("order", *q.Order)
+	}
+	if q.Cursor != nil {
+		v.Set("cursor", *q.Cursor)
+	}
+	if q.Limit != nil {
+		v.Set("limit", strconv.FormatInt(*q.Limit, 10))
+	}
+	return v
+}
+
+// CronJobListAllRunsQuery is what ListAllRuns takes in its query.
+type CronJobListAllRunsQuery struct {
+	// Order `newest` first, or `oldest` first. Default: "oldest".
+	Order *string
+	// Cursor Where the page starts: a page's `next`.
+	Cursor *string
+	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	Limit *int64
+}
+
+func (q CronJobListAllRunsQuery) values() url.Values {
 	v := url.Values{}
 	if q.Order != nil {
 		v.Set("order", *q.Order)
@@ -723,6 +747,15 @@ func (c *CronJobs) Trigger(ctx context.Context, id string, opts *RequestOptions)
 func (c *CronJobs) ListRuns(ctx context.Context, id string, q CronJobListRunsQuery, opts *RequestOptions) (*JobRunPage, error) {
 	out := new(JobRunPage)
 	if err := c.t.Do(ctx, "GET", "/v2/cron-jobs/"+url.PathEscape(id)+"/runs", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListAllRuns Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`.
+func (c *CronJobs) ListAllRuns(ctx context.Context, q CronJobListAllRunsQuery, opts *RequestOptions) (*JobRunPage, error) {
+	out := new(JobRunPage)
+	if err := c.t.Do(ctx, "GET", "/v2/cron-jobs/runs", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

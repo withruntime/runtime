@@ -370,7 +370,7 @@ public final class CiRunners {
     /** What those minutes cost on GitHub, at its published per-minute rates. */
     public String githubCost;
 
-    /** What they cost on Runtime, by the second, at its per-vCPU-minute rate for each runner's size. */
+    /** What they cost on Runtime, by the second, at the price card in force, as any machine of each runner's size is billed. */
     public String runtimeCost;
 
     /** Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners). */
@@ -557,6 +557,84 @@ public final class CiRunners {
       if (changed != null) m.put("changed", changed.stream().map(i -> i.toMap()).toList());
       if (unchanged != null) m.put("unchanged", unchanged.stream().map(i -> i.toMap()).toList());
       if (usage != null) m.put("usage", usage.toMap());
+      return m;
+    }
+  }
+
+  /** An installation of Runtime's GitHub App connected to this organization: its private repositories' jobs with Runtime's `runs-on` label run on its CI machines. */
+  public static final class CiInstallation {
+    /** GitHub's number for the installation. */
+    public Long installationId;
+
+    /** The GitHub account (a user or an organization) it is installed on; omitted until Runtime's runners named it. */
+    public String account;
+
+    /** The key the connect made, which its jobs' machines are made with: revoking it disconnects GitHub. */
+    public String keyId;
+
+    /** When it was connected. */
+    public String connectedAt;
+
+    public CiInstallation installationId(Long v) {
+      this.installationId = v;
+      return this;
+    }
+
+    public CiInstallation account(String v) {
+      this.account = v;
+      return this;
+    }
+
+    public CiInstallation keyId(String v) {
+      this.keyId = v;
+      return this;
+    }
+
+    public CiInstallation connectedAt(String v) {
+      this.connectedAt = v;
+      return this;
+    }
+
+    static CiInstallation of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiInstallation o = new CiInstallation();
+      o.installationId = KitJson.asLong(m.get("installationId"));
+      o.account = KitJson.asString(m.get("account"));
+      o.keyId = KitJson.asString(m.get("keyId"));
+      o.connectedAt = KitJson.asString(m.get("connectedAt"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (installationId != null) m.put("installationId", installationId);
+      if (account != null) m.put("account", account);
+      if (keyId != null) m.put("keyId", keyId);
+      if (connectedAt != null) m.put("connectedAt", connectedAt);
+      return m;
+    }
+  }
+
+  /** Every installation of Runtime's GitHub App connected to this organization. */
+  public static final class CiInstallationList {
+    /** Each, newest first; empty when GitHub is not connected. */
+    public List<CiInstallation> items;
+
+    public CiInstallationList items(List<CiInstallation> v) {
+      this.items = v;
+      return this;
+    }
+
+    static CiInstallationList of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiInstallationList o = new CiInstallationList();
+      o.items = (m.get("items") == null ? null : KitJson.array(m.get("items")).stream().map(CiInstallation::of).toList());
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (items != null) m.put("items", items.stream().map(i -> i.toMap()).toList());
       return m;
     }
   }
@@ -1172,9 +1250,14 @@ public final class CiRunners {
     return CodeRun.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. A public repository's jobs never run. */
+  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before any install page: 402 `card_required` with the page that adds its card, or 402 `payment_required`. A public repository's jobs never run. */
   public CiConnection connect(CiConnect input, Transport.RequestOptions opts) {
     return CiConnection.of(t.request("POST", "/v2/ci-runners:connect", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** Lists the installations of Runtime's GitHub App connected to this organization, newest first, each read from the key its connect made: its GitHub account, when it was connected and that key. Empty until GitHub is connected (`ciRunners.connect`). An installation uninstalled on GitHub, or whose key is revoked, leaves the list within a minute. Its repositories are the ones picked on GitHub's install page; connect again to change them. */
+  public CiInstallationList listConnections(Transport.RequestOptions opts) {
+    return CiInstallationList.of(t.request("GET", "/v2/ci-runners/connections", null, null, new Transport.Call(true, null), opts));
   }
 
 }

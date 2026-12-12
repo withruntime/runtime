@@ -11,10 +11,33 @@ from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
                        async_page, compact, deprecated, open_enum, page, to_bytes)
-from .sandboxes import SandboxRun
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
+from .sandboxes import SandboxRun
 from .sandboxes import JobError
+
+
+@dataclass
+class JobSecrets:
+    """Which of its org's secrets each run gets, and under which variables."""
+
+    #: The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
+    only: Optional[List[str]] = None
+    #: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
+    env: Optional[Dict[str, str]] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "JobSecrets":
+        return cls(
+            only=d["only"] if d.get("only") is not None else None,
+            env=d.get("env"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "only": self.only,
+            "env": self.env,
+        })
 
 
 @dataclass
@@ -41,29 +64,6 @@ class JobSchedule:
             "at": self.at,
             "cron": self.cron,
             "timezone": self.timezone,
-        })
-
-
-@dataclass
-class JobSecrets:
-    """Which of its org's secrets each run gets, and under which variables."""
-
-    #: The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
-    only: Optional[List[str]] = None
-    #: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
-    env: Optional[Dict[str, str]] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "JobSecrets":
-        return cls(
-            only=d["only"] if d.get("only") is not None else None,
-            env=d.get("env"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "only": self.only,
-            "env": self.env,
         })
 
 
@@ -131,9 +131,9 @@ class JobCreate:
     """A job to create: its schedule and run are required."""
 
     #: When it runs.
-    schedule: Optional["JobSchedule"] = None
+    schedule: "JobSchedule"
     #: The command each run runs; the run ends when it ends.
-    run: Optional["SandboxRun"] = None
+    run: "SandboxRun"
     #: How a failed run is run again; never when omitted.
     retry: Optional["JobRetry"] = None
     #: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
@@ -160,8 +160,8 @@ class JobCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobCreate":
         return cls(
-            schedule=JobSchedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
-            run=SandboxRun.from_dict(d["run"]) if d.get("run") is not None else None,
+            schedule=JobSchedule.from_dict(d["schedule"]),
+            run=SandboxRun.from_dict(d["run"]),
             retry=JobRetry.from_dict(d["retry"]) if d.get("retry") is not None else None,
             secrets=JobSecrets.from_dict(d["secrets"]) if d.get("secrets") is not None else None,
             vcpu=d.get("vcpu"),
@@ -404,7 +404,7 @@ class Job:
         return f"Job({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "Job":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "Job":
         """Makes one and returns it, as ``Runtime().jobs.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's.
 
@@ -473,7 +473,7 @@ class Jobs:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Job:
+    def create(self, *, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Job:
         """Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
@@ -650,7 +650,7 @@ class AsyncJob:
         return f"AsyncJob({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "AsyncJob":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "AsyncJob":
         """Makes one and returns it, as ``Runtime().jobs.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's.
 
@@ -719,7 +719,7 @@ class AsyncJobs:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> AsyncJob:
+    async def create(self, *, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> AsyncJob:
         """Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
@@ -784,4 +784,4 @@ class AsyncJobs:
         return JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:run", idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["JobSchedule", "JobSecrets", "JobSettings", "JobCreate", "JobInfo", "Jobs", "Job", "AsyncJobs", "AsyncJob"]
+__all__ = ["JobSecrets", "JobSchedule", "JobSettings", "JobCreate", "JobInfo", "Jobs", "Job", "AsyncJobs", "AsyncJob"]

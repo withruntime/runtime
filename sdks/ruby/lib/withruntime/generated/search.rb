@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of search: A machine running OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL, every write on the machine's disk before it is acknowledged. A machine sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. A machine sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class SearchMachine
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -417,7 +417,7 @@ module Withruntime
     end
   end
 
-  # A machine running OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL, every write on the machine's disk before it is acknowledged. A machine sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. A machine sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class Search
     attr_reader :transport
 

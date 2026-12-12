@@ -91,7 +91,7 @@ public final class CronJobs {
     this.t = t;
   }
 
-  /** A page of a cron job's runs. */
+  /** A page of runs: a cron job's, or every cron job's. */
   public static final class JobRunPage {
     /** Each run. */
     public List<JobRun> items;
@@ -570,6 +570,41 @@ public final class CronJobs {
     }
   }
 
+  /** What listAllRuns takes in its query. */
+  public static final class CronJobListAllRunsQuery {
+    /** `newest` first, or `oldest` first. Default: "oldest". */
+    public String order;
+
+    /** Where the page starts: a page's `next`. */
+    public String cursor;
+
+    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    public Long limit;
+
+    public CronJobListAllRunsQuery order(String v) {
+      this.order = v;
+      return this;
+    }
+
+    public CronJobListAllRunsQuery cursor(String v) {
+      this.cursor = v;
+      return this;
+    }
+
+    public CronJobListAllRunsQuery limit(Long v) {
+      this.limit = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (order != null) q.put("order", String.valueOf(order));
+      if (cursor != null) q.put("cursor", String.valueOf(cursor));
+      if (limit != null) q.put("limit", String.valueOf(limit));
+      return q;
+    }
+  }
+
   /** What getJobRunOutput takes in its query. */
   public static final class CronJobGetJobRunOutputQuery {
     /** Output after this byte. At least 0. Default: 0. */
@@ -805,6 +840,11 @@ public final class CronJobs {
   /** Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size. */
   public JobRunPage listRuns(String id, CronJobListRunsQuery query, Transport.RequestOptions opts) {
     return JobRunPage.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`. */
+  public JobRunPage listAllRuns(CronJobListAllRunsQuery query, Transport.RequestOptions opts) {
+    return JobRunPage.of(t.request("GET", "/v2/cron-jobs/runs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code. */

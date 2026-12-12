@@ -78,11 +78,16 @@ interface Held {
   took?: number;
 }
 
-/** What `kept` gives the transport: its fetch, and whether an origin's connection is up (one is opened if not). */
+/** What `kept` gives the transport: its fetch, a call sent `at` a machine's server when given; and whether the
+ * connection to `origin` at `at` is up (one is opened if not). */
 export interface Kept {
-  fetch: Fetch;
-  up(origin: string): boolean;
+  fetch(input: string | URL | Request, init?: RequestInit, at?: string): Promise<Response>;
+  up(origin: string, at: string): boolean;
 }
+
+/** The connection a call to `url` rides: its origin's, or, `at` a machine's server, one to that server's address under
+ * the origin's name (`direct`). */
+const keyOf = (url: URL, at?: string): string => (at ? `${url.origin} at ${at}` : url.origin);
 
 const modules = (): Modules | undefined => {
   const p = (globalThis as { process?: { versions?: Record<string, string>; getBuiltinModule?: (m: string) => unknown } }).process;
@@ -151,11 +156,18 @@ function keptOn(m: Modules): Kept {
   const failed = new Map<string, number>();
 
   /** A connection to `url`'s origin, made at each of its host's addresses in turn until one takes the handshake, and
-   * none sent a byte past it: a refused or failed handshake is passed over for the next address. */
-  async function open(url: URL): Promise<Held | "plain"> {
+   * none sent a byte past it: a refused or failed handshake is passed over for the next address. `at` a machine's
+   * server (`host` or `host:port`), made at that server's addresses instead, still naming `url`'s host in TLS (SNI,
+   * which its certificate is checked against) and in each call's :authority: so every guard that judges a call by its
+   * name (a hidden secret's hosts, a machine's network rules) sees the one name its caller gave. Before (6 to 11 Dec
+   * 2026), a machine's calls went to the server's own name, and a key held as a hidden secret was refused there on
+   * every call after its first. */
+  async function open(url: URL, at?: string): Promise<Held | "plain"> {
     const host = url.hostname.replace(/^\[|\]$/g, "");
-    const port = Number(url.port || 443);
-    const addresses = m.net.isIP(host) ? [host] : (await m.dns.promises.lookup(host, { all: true })).map((a) => a.address);
+    const [dial, dialPort] = at ? (/^(.+?)(?::(\d+))?$/.exec(at) ?? [at, at]).slice(1) : [host, undefined];
+    const port = Number(dialPort || url.port || 443);
+    const to = (dial ?? host).replace(/^\[|\]$/g, "");
+    const addresses = m.net.isIP(to) ? [to] : (await m.dns.promises.lookup(to, { all: true })).map((a) => a.address);
     let last: unknown;
     for (const address of addresses) {
       try {
@@ -191,9 +203,9 @@ function keptOn(m: Modules): Kept {
     throw new Unopened(last);
   }
 
-  /** `url`'s origin's connection, opened when it has none, or none alive. */
-  async function connection(url: URL): Promise<Held | "plain"> {
-    const origin = url.origin;
+  /** `url`'s origin's connection (`at` a machine's server, that one's), opened when it has none, or none alive. */
+  async function connection(url: URL, server?: string): Promise<Held | "plain"> {
+    const origin = keyOf(url, server);
     for (;;) {
       const at = held.get(origin);
       if (!at) break;
@@ -203,7 +215,7 @@ function keptOn(m: Modules): Kept {
       if (held.get(origin) === at) held.delete(origin);
       if (h && opened.get(origin) === h) opened.delete(origin);
     }
-    const opening = open(url);
+    const opening = open(url, server);
     const at = opening.then((h) => {
       if (h === "plain") throw new Error("plain");
       opened.set(origin, h);
@@ -326,11 +338,12 @@ function keptOn(m: Modules): Kept {
     });
   }
 
-  async function keptFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  async function keptFetch(input: string | URL | Request, init: RequestInit = {}, at?: string): Promise<Response> {
     const f = globalThis.fetch;
     const url = new URL(input instanceof Request ? input.url : String(input));
+    const key = keyOf(url, at);
     const body = typeof init.body === "string" ? new TextEncoder().encode(init.body) : init.body instanceof Uint8Array ? init.body : init.body == null ? undefined : null;
-    if (!own(f) || input instanceof Request || body === null || url.protocol !== "https:" || plain.has(url.origin) || proxied(url.hostname)) return f(input, init);
+    if (!own(f) || input instanceof Request || body === null || url.protocol !== "https:" || plain.has(key) || proxied(url.hostname)) return f(input, init);
     const headers: Record<string, string> = {};
     new Headers(init.headers).forEach((v, k) => {
       headers[k] = v;
@@ -339,9 +352,9 @@ function keptOn(m: Modules): Kept {
     const method = (init.method ?? "GET").toUpperCase();
     // A call the server took no part of (a closing connection's, or one it refused) is sent on a new connection.
     for (let tries = 0; ; tries++) {
-      const h = await connection(url);
+      const h = await connection(url, at);
       if (h === "plain") {
-        plain.add(url.origin);
+        plain.add(key);
         return f(input, init);
       }
       const r = await call(h, url, method, headers, body, init.signal);
@@ -353,18 +366,18 @@ function keptOn(m: Modules): Kept {
 
   return {
     fetch: keptFetch,
-    up(origin: string): boolean {
-      const h = opened.get(origin);
-      if (h && !h.gone && !h.session.closed && !h.session.destroyed) return true;
-      // A swapped fetch sends every call: each to its machine's server, today's way.
-      if (!own(globalThis.fetch)) return true;
+    up(origin: string, at: string): boolean {
       const url = new URL(origin);
-      // One `fetch` sends (no HTTP/2, a proxy) goes as it would have.
-      if (url.protocol !== "https:" || plain.has(origin) || proxied(url.hostname)) return true;
-      if (held.has(origin) || Date.now() - (failed.get(origin) ?? 0) < FAILED_MS) return false;
-      void connection(url).then(
-        (c) => void (c === "plain" && plain.add(origin)),
-        () => void failed.set(origin, Date.now()),
+      const key = keyOf(url, at);
+      const h = opened.get(key);
+      if (h && !h.gone && !h.session.closed && !h.session.destroyed) return true;
+      // Only a kept connection reaches a server's address under the API's name: a swapped fetch, a proxy or a server
+      // without HTTP/2 sends every call by the API's name.
+      if (!own(globalThis.fetch) || url.protocol !== "https:" || plain.has(key) || proxied(url.hostname)) return false;
+      if (held.has(key) || Date.now() - (failed.get(key) ?? 0) < FAILED_MS) return false;
+      void connection(url, at).then(
+        (c) => void (c === "plain" && plain.add(key)),
+        () => void failed.set(key, Date.now()),
       );
       return false;
     },

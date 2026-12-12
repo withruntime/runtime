@@ -26,8 +26,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Flow;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** HTTP, retries and errors, shared by every product's client. */
 public final class Transport {
@@ -88,22 +86,12 @@ public final class Transport {
   private final String baseUrl;
   private final int maxRetries;
   private final HttpClient http = HttpClient.newHttpClient();
-  /** Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0). */
-  private final Map<String, String> servers = new ConcurrentHashMap<>();
-  /** A server refused this key (401): a machine's calls go by the API's name alone from then on. */
-  private volatile boolean refused;
-
-  /** Whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a key, which
-   * the egress puts the key in for on the API's name alone, and never again once a server refused it (401). */
-  private boolean direct(String apiKey) {
-    return !refused && (apiKey == null || !apiKey.startsWith("rtsec_"));
-  }
-  /** Each server's kept connection (`kept`): TRUE up, FALSE opening, or the Instant its opening failed. */
-  private final Map<String, Object> serverUp = new ConcurrentHashMap<>();
-  /** How long after a server's connection failed to open it is tried again; its machines' calls go by the API. */
-  private static final Duration FAILED_AGAIN = Duration.ofSeconds(30);
-  /** The machine a call's path names (/v2/&lt;kind&gt;/&lt;id or name&gt;), whose server its answer names. */
-  private static final Pattern MACHINE = Pattern.compile("^/v2/[^/]+/[^/:?]+");
+  /* Every call goes by the API's name, a machine's too, which the API carries to its server (`direct`): java.net.http
+     offers no supported way to send a call to one address under another name (its certificate checked against the
+     name), which is how the other SDKs send a machine's calls straight to its server, and a call to the server's own
+     name is one every guard that judges a call by its name (a hidden secret's hosts, a machine's network rules) refuses.
+     Before (6 to 11 Dec 2026), a machine's calls went to the server's own name, and a key held as a hidden secret was
+     refused there on every call after its first. */
 
   /** Reads RUNTIME_API_KEY, RUNTIME_PROJECT and RUNTIME_API_URL. */
   public Transport() {
@@ -123,21 +111,6 @@ public final class Transport {
     String url = baseUrl != null ? baseUrl : System.getenv("RUNTIME_API_URL");
     this.baseUrl = (url != null ? url : "https://api.withruntime.com").replaceAll("/$", "");
     this.maxRetries = maxRetries;
-  }
-
-  /** Whether {@code server}'s kept connection is up; if not, it is opened beside the calls (its health asked once),
-   * and until it is up its machines' calls go by the API, which carries them there ({@code kept}). Before (10 Dec
-   * 2026), a machine's next call went to its server at once and opened that connection on its path: a name lookup,
-   * TCP and TLS, 200-330 ms from Denver against ~85 ms on a kept connection. */
-  boolean serverUp(String server) {
-    Object s = serverUp.get(server);
-    if (Boolean.TRUE.equals(s)) return true;
-    if (Boolean.FALSE.equals(s) || (s instanceof Instant at && at.plus(FAILED_AGAIN).isAfter(Instant.now()))) return false;
-    if (s == null ? serverUp.putIfAbsent(server, Boolean.FALSE) != null : !serverUp.replace(server, s, Boolean.FALSE)) return false;
-    http.sendAsync(HttpRequest.newBuilder(URI.create("https://" + server + "/healthz")).timeout(Duration.ofMillis(CALL_TIMEOUT_MS)).GET().build(),
-            HttpResponse.BodyHandlers.discarding())
-        .whenComplete((r, e) -> serverUp.put(server, e == null ? (Object) Boolean.TRUE : Instant.now()));
-    return false;
   }
 
   /** In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
@@ -405,14 +378,10 @@ public final class Transport {
     String key = null;
     if (!method.equals("GET")) key = opts != null && opts.idempotencyKey != null ? opts.idempotencyKey : UUID.randomUUID().toString();
     String apiKey = keyId != null ? (this.apiKey = jobKey()) : this.apiKey;
-    Matcher named = MACHINE.matcher(path);
-    final String machine = baseUrl.startsWith("https://") && named.find() ? named.group() : null;
     boolean carded = false;
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
-      String server = machine != null && direct(apiKey) ? servers.get(machine) : null;
-      if (server != null && !serverUp(server)) server = null;
-      URI uri = URI.create((server != null ? "https://" + server : baseUrl) + url);
+      URI uri = URI.create(baseUrl + url);
       HttpRequest.Builder b = HttpRequest.newBuilder(uri)
           .header("accept", accept)
           .header("runtime-version", API_VERSION)
@@ -433,14 +402,6 @@ public final class Transport {
       try {
         res = events ? http.send(b.build(), EVENTS) : http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
       } catch (IOException e) {
-        // Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's name.
-        if (server != null) {
-          servers.remove(machine);
-          if (e instanceof java.net.ConnectException) {
-            attempt--;
-            continue;
-          }
-        }
         // A lost connection or a timeout: sent again only when a second send cannot run it twice.
         if (call.idempotent() && attempt < maxRetries) {
           sleep(backoff);
@@ -453,20 +414,6 @@ public final class Transport {
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(e);
-      }
-      // A server that refused this key: the API's name alone from now on, this call sent again there (nothing ran).
-      if (server != null && res.statusCode() == 401) {
-        refused = true;
-        servers.clear();
-        attempt--;
-        continue;
-      }
-      if (machine != null && direct(apiKey)) {
-        res.headers().firstValue("runtime-server").ifPresent(s -> {
-          servers.put(machine, s);
-          // Its connection opened now, beside this call's answer, so the machine's next call can go straight.
-          serverUp(s);
-        });
       }
       if (res.body() instanceof Live live) return live;
       byte[] got = (byte[]) res.body();

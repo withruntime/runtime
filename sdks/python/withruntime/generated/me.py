@@ -23,6 +23,8 @@ class Start:
     asked: bool
     #: The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
     agent: Optional[str] = None
+    #: The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first.
+    landing: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Start":
@@ -30,6 +32,7 @@ class Start:
             connected=d["connected"],
             asked=d["asked"],
             agent=d.get("agent"),
+            landing=d.get("landing"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -37,6 +40,7 @@ class Start:
             "connected": self.connected,
             "asked": self.asked,
             "agent": self.agent,
+            "landing": self.landing,
         })
 
 

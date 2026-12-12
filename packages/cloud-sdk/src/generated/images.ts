@@ -104,7 +104,7 @@ export interface ImageBuild {
   timeoutSeconds?: number;
 }
 
-/** An image to build, from exactly one of `image`, `dockerfile` and `recipe`. */
+/** An image to build, from exactly one of `image`, `dockerfile` and `recipe`. Give exactly one of `image`, `dockerfile` and `recipe`. */
 export interface ImageCreate {
   /** Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version. */
   name?: string;

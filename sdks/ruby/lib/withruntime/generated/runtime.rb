@@ -253,9 +253,6 @@ module Withruntime
       @max_retries = max_retries
       # Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0).
       @servers = {}
-      # Whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a key,
-      # which the egress puts the key in for on the API's name alone, and never again once a server refused it (401).
-      @direct = !@api_key.to_s.start_with?("rtsec_")
     end
 
     # In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
@@ -309,13 +306,13 @@ module Withruntime
     end
 
     # A kept connection to +uri+'s origin (+KEPT+), opened when none is idle, given to the block and kept after it;
-    # one a call failed on is closed. With +ip+, the connection goes to that address of the host, which it still names
-    # in TLS (SNI) and in Host.
-    def self.kept(uri, timeout, ip = nil)
-      key = "#{uri.scheme}://#{uri.host}:#{uri.port}#{" at #{ip}" if ip}"
+    # one a call failed on is closed. With +ip+ (and +port+), the connection goes to that address, a machine's server or
+    # another address of the host, and still names the host in TLS (SNI, which the certificate is checked against).
+    def self.kept(uri, timeout, ip = nil, port = nil)
+      key = "#{uri.scheme}://#{uri.host}:#{uri.port}#{" at #{ip}:#{port}" if ip}"
       http = KEEPING.synchronize { KEPT[key].pop }
       unless http
-        http = Net::HTTP.new(uri.host, uri.port)
+        http = Net::HTTP.new(uri.host, port || uri.port)
         http.ipaddr = ip if ip
         http.use_ssl = uri.scheme == "https"
         http.keep_alive_timeout = KEPT_IDLE
@@ -351,9 +348,29 @@ module Withruntime
       []
     end
 
-    # Whether +origin+'s (a machine's server's) kept connection is up; if not, it is opened beside the calls (its
-    # health asked once), and until it is up the machine's calls go by the API, which carries them there (`kept`).
-    def self.up?(origin)
+    # How a machine's call to +server+ reaches it (`direct`): its address and port, which its connection goes to while
+    # the call names the API at +base+ (as its Host and its TLS name, which the certificate is checked against). So every
+    # guard that judges a call by its name (a hidden secret's hosts, a machine's network rules) sees the one name its
+    # caller gave. Nil, its machine's calls going by the API's name, over http or with a proxy. Before (6 to 11 Dec 2026),
+    # a machine's calls went to the server's own name, and a key held as a hidden secret was refused there on every call
+    # after its first.
+    def self.via(base, server)
+      return nil if !base.start_with?("https://") || PROXIES.any? { |v| !ENV[v].to_s.empty? }
+      host, port = server.match(/\A(.+?)(?::(\d+))?\z/).captures
+      [host, port ? port.to_i : URI(base).port]
+    end
+
+    # The Host a call to +base+ names: its host, and its port where that is not https's.
+    def self.named(base)
+      u = URI(base)
+      u.port == u.default_port ? u.host : "#{u.host}:#{u.port}"
+    end
+
+    # Whether +server+'s (a machine's server's) kept connection under +base+'s name is up; if not, it is opened beside
+    # the calls (its health asked once), and until it is up the machine's calls go by the API, which carries them there
+    # (`kept`).
+    def self.up?(base, server)
+      origin = "#{base} at #{server}"
       KEEPING.synchronize do
         state = SERVERS_UP[origin]
         return true if state == :up
@@ -363,7 +380,7 @@ module Withruntime
       Thread.new do
         Thread.current.report_on_exception = false
         begin
-          kept(URI("#{origin}/healthz"), CALL_TIMEOUT_MS / 1000.0) { |h| h.get("/healthz") }
+          kept(URI("#{base}/healthz"), CALL_TIMEOUT_MS / 1000.0, *via(base, server)) { |h| h.get("/healthz", { "host" => named(base) }) }
           KEEPING.synchronize { SERVERS_UP[origin] = :up }
         rescue StandardError
           KEEPING.synchronize { SERVERS_UP[origin] = Time.now.to_f }
@@ -415,17 +432,19 @@ module Withruntime
       ip = nil
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
-        server = machine && @direct && @servers[machine]
-        server = nil unless server && Transport.up?("https://#{server}")
-        uri = URI((server ? "https://#{server}" : @base_url) + target.to_s)
+        server = machine && @servers[machine]
+        at = server && Transport.via(@base_url, server)
+        server = nil unless at && Transport.up?(@base_url, server)
+        uri = URI(@base_url + target.to_s)
         sent = false
         begin
           live = false
-          res = Transport.kept(uri, timeout, server ? nil : ip) do |http|
+          sent_headers = server ? headers.merge("host" => Transport.named(@base_url)) : headers
+          res = Transport.kept(uri, timeout, *(server ? at : [ip])) do |http|
             sent = true
-            next http.send_request(method, uri.request_uri, data, headers) unless events
+            next http.send_request(method, uri.request_uri, data, sent_headers) unless events
 
-            req = Net::HTTPGenericRequest.new(method, !data.nil?, true, uri.request_uri, headers)
+            req = Net::HTTPGenericRequest.new(method, !data.nil?, true, uri.request_uri, sent_headers)
             http.request(req, data) do |r|
               live = r.code.to_i < 300 && r["content-type"].to_s.include?("ndjson")
               Transport.lines(r, events) if live
@@ -454,17 +473,11 @@ module Withruntime
           attempt += 1
           next
         end
-        # A server that refused this key: the API's name alone from now on, this call sent again there (nothing ran).
-        if server && res.code.to_i == 401
-          @direct = false
-          @servers.clear
-          next
-        end
         named = res["runtime-server"].to_s
-        if machine && @direct && !named.empty?
+        if machine && !named.empty? && Transport.via(@base_url, named)
           @servers[machine] = named
           # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
-          Transport.up?("https://#{named}")
+          Transport.up?(@base_url, named)
         end
         return LIVE if live
 

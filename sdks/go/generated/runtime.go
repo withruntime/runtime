@@ -28,7 +28,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -486,12 +485,6 @@ type Page[T any] struct {
 // Ptr is a pointer to v, for optional fields.
 func Ptr[T any](v T) *T { return &v }
 
-// direct says whether a machine's calls may go straight to its server: never with a hidden secret's placeholder for a
-// key, which the egress puts the key in for on the API's name alone, and never again once a server refused it (401).
-func (t *Transport) direct(apiKey string) bool {
-	return !strings.HasPrefix(apiKey, "rtsec_") && !t.refused.Load()
-}
-
 // Transport is HTTP, retries and errors, shared by every product's client.
 type Transport struct {
 	apiKey string
@@ -505,8 +498,8 @@ type Transport struct {
 	// servers holds each machine's server, as its last answer named it: that machine's calls go there, straight
 	// (reach#0).
 	servers sync.Map
-	// refused says a server refused this key (401): a machine's calls go by the API's name alone from then on.
-	refused atomic.Bool
+	// via holds each server's client ([Transport.at]), made at its machine's first call there.
+	via sync.Map
 	// warms says whether a server's kept connection is opened beside the calls (`kept`): not with a client the
 	// caller gave (a mock, an instrumented one), which sends every call straight to its server as it is.
 	warms bool
@@ -523,6 +516,47 @@ type serverState struct {
 // failedAgain is how long after a server's connection failed to open it is tried again; its machines' calls go by
 // the API meanwhile.
 const failedAgain = 30 * time.Second
+
+// at is the client that sends a machine's calls to its server (`direct`): the API's own name, as its TLS name, its Host
+// and what its certificate is checked against, at the server's address. So every guard that judges a call by its name
+// (a hidden secret's hosts, a machine's network rules) sees the one name its caller gave. Nil, its machine's calls going
+// by the API's name, where Go's transport is not the one sending (a client the caller gave with its own), or a proxy
+// carries the API's calls. Before (6 to 11 Dec 2026), a machine's calls went to the server's own name, and a key held as
+// a hidden secret was refused there on every call after its first.
+func (t *Transport) at(server string) *http.Client {
+	if c, ok := t.via.Load(server); ok {
+		return c.(*http.Client)
+	}
+	own, ok := t.http.Transport.(*http.Transport)
+	if t.http.Transport == nil {
+		own, ok = http.DefaultTransport.(*http.Transport), true
+	}
+	api, err := url.Parse(t.baseURL)
+	if !ok || err != nil || api.Scheme != "https" {
+		return nil
+	}
+	if own.Proxy != nil {
+		if p, _ := own.Proxy(&http.Request{URL: api}); p != nil {
+			return nil
+		}
+	}
+	host, port, err := net.SplitHostPort(server)
+	if err != nil {
+		host, port = server, ""
+	}
+	tr := own.Clone()
+	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	tr.DialTLSContext = nil
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		p := port
+		if p == "" {
+			_, p, _ = net.SplitHostPort(addr)
+		}
+		return dialer.DialContext(ctx, network, net.JoinHostPort(host, p))
+	}
+	c, _ := t.via.LoadOrStore(server, &http.Client{Transport: tr, CheckRedirect: t.http.CheckRedirect, Jar: t.http.Jar, Timeout: t.http.Timeout})
+	return c.(*http.Client)
+}
 
 // serverUp says whether server's kept connection is up; if not, it is opened beside the calls (its health asked
 // once), and until it is up the machine's calls go by the API, which carries them there (`kept`). Before (10 Dec
@@ -547,8 +581,8 @@ func (t *Transport) serverUp(server string) bool {
 		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 		defer cancel()
 		state := serverState{failed: time.Now()}
-		if req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+server+"/healthz", nil); err == nil {
-			if res, err := t.http.Do(req); err == nil {
+		if req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.baseURL+"/healthz", nil); err == nil {
+			if res, err := t.at(server).Do(req); err == nil {
 				_, _ = io.Copy(io.Discard, res.Body)
 				res.Body.Close()
 				state = serverState{up: true}
@@ -865,12 +899,13 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		} else {
 			actx, cancel = context.WithCancel(ctx)
 		}
-		server, base := "", t.baseURL
-		if s, ok := t.servers.Load(machine); ok && machine != "" && t.direct(apiKey) && t.serverUp(s.(string)) {
-			server = s.(string)
-			base = "https://" + server
+		server, client := "", t.http
+		if s, ok := t.servers.Load(machine); ok && machine != "" {
+			if c := t.at(s.(string)); c != nil && t.serverUp(s.(string)) {
+				server, client = s.(string), c
+			}
 		}
-		req, err := http.NewRequestWithContext(actx, method, base+u, bytes.NewReader(payload))
+		req, err := http.NewRequestWithContext(actx, method, t.baseURL+u, bytes.NewReader(payload))
 		if err != nil {
 			cancel()
 			return err
@@ -897,7 +932,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		gotConn := false
 		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { gotConn = true }}))
-		res, err := t.http.Do(req)
+		res, err := client.Do(req)
 		if err != nil {
 			if quiet != nil {
 				quiet.Stop()
@@ -921,16 +956,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			}
 			return err
 		}
-		// A server that refused this key: the API's name alone from now on, this call sent again there (nothing ran).
-		if server != "" && res.StatusCode == http.StatusUnauthorized {
-			res.Body.Close()
-			cancel()
-			t.refused.Store(true)
-			t.servers.Clear()
-			attempt--
-			continue
-		}
-		if named := res.Header.Get("runtime-server"); machine != "" && named != "" && t.direct(apiKey) {
+		if named := res.Header.Get("runtime-server"); machine != "" && named != "" && t.at(named) != nil {
 			t.servers.Store(machine, named)
 			// Its connection opened now, beside this call's answer, so the machine's next call can go straight.
 			t.serverUp(named)

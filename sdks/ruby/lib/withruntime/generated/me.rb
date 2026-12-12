@@ -9,7 +9,8 @@ module Withruntime
   # - +agent+: The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
   # - +connected+: An agent signed in: a key its sign-in made is live.
   # - +asked+: A machine was refused 402 `card_required` for the organization at least once.
-  Start = Struct.new(:agent, :connected, :asked, keyword_init: true) do
+  # - +landing+: The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first.
+  Start = Struct.new(:agent, :connected, :asked, :landing, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -17,6 +18,7 @@ module Withruntime
         agent: h["agent"],
         connected: h["connected"],
         asked: h["asked"],
+        landing: h["landing"],
       )
     end
 
@@ -25,6 +27,7 @@ module Withruntime
         "agent" => self.agent,
         "connected" => self.connected,
         "asked" => self.asked,
+        "landing" => self.landing,
       }.compact
     end
   end

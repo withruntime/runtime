@@ -274,7 +274,7 @@ class ImageBuild:
 
 @dataclass
 class ImageCreate:
-    """An image to build, from exactly one of `image`, `dockerfile` and `recipe`."""
+    """An image to build, from exactly one of `image`, `dockerfile` and `recipe`. Give exactly one of `image`, `dockerfile` and `recipe`."""
 
     #: Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version.
     name: Optional[str] = None

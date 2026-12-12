@@ -37,7 +37,7 @@ class VolumeSettings:
 
 @dataclass
 class VolumeCreate:
-    """A volume to create: an empty disk, formatted ext4 at its first mount."""
+    """A volume to create: an empty disk, formatted ext4 at its first mount. Give exactly one of `sizeMiB` and `from`."""
 
     #: Its snapshots on a timer; off when omitted.
     snapshot_schedule: Optional["SnapshotSchedule"] = None

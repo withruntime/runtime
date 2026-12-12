@@ -26,6 +26,9 @@ public final class MeClient {
     /** A machine was refused 402 `card_required` for the organization at least once. */
     public Boolean asked;
 
+    /** The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first. */
+    public String landing;
+
     public Start agent(String v) {
       this.agent = v;
       return this;
@@ -41,12 +44,18 @@ public final class MeClient {
       return this;
     }
 
+    public Start landing(String v) {
+      this.landing = v;
+      return this;
+    }
+
     static Start of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Start o = new Start();
       o.agent = KitJson.asString(m.get("agent"));
       o.connected = (m.get("connected") instanceof Boolean b ? b : null);
       o.asked = (m.get("asked") instanceof Boolean b ? b : null);
+      o.landing = KitJson.asString(m.get("landing"));
       return o;
     }
 
@@ -55,6 +64,7 @@ public final class MeClient {
       if (agent != null) m.put("agent", agent);
       if (connected != null) m.put("connected", connected);
       if (asked != null) m.put("asked", asked);
+      if (landing != null) m.put("landing", landing);
       return m;
     }
   }

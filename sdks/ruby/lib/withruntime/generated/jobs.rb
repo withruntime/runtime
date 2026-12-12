@@ -6,6 +6,27 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
+  # Which of its org's secrets each run gets, and under which variables.
+  # - +only+: The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
+  # - +env+: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
+  JobSecrets = Struct.new(:only, :env, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        only: h["only"],
+        env: h["env"],
+      )
+    end
+
+    def to_wire
+      {
+        "only" => self.only,
+        "env" => self.env,
+      }.compact
+    end
+  end
+
   # When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two.
   # - +at+: The one time it runs.
   # - +cron+: A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
@@ -26,27 +47,6 @@ module Withruntime
         "at" => self.at,
         "cron" => self.cron,
         "timezone" => self.timezone,
-      }.compact
-    end
-  end
-
-  # Which of its org's secrets each run gets, and under which variables.
-  # - +only+: The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
-  # - +env+: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
-  JobSecrets = Struct.new(:only, :env, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        only: h["only"],
-        env: h["env"],
-      )
-    end
-
-    def to_wire
-      {
-        "only" => self.only,
-        "env" => self.env,
       }.compact
     end
   end
@@ -100,8 +100,6 @@ module Withruntime
   end
 
   # A job to create: its schedule and run are required.
-  # - +schedule+: When it runs.
-  # - +run+: The command each run runs; the run ends when it ends.
   # - +retry+: How a failed run is run again; never when omitted.
   # - +secrets+: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
   # - +vcpu+: Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
@@ -111,15 +109,15 @@ module Withruntime
   # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
+  # - +schedule+: When it runs.
+  # - +run+: The command each run runs; the run ends when it ends.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by; each run carries them.
-  JobCreate = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :name, :labels, keyword_init: true) do
+  JobCreate = Struct.new(:retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :schedule, :run, :name, :labels, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
-        schedule: JobSchedule.from(h["schedule"]),
-        run: SandboxRun.from(h["run"]),
         retry: JobRetry.from(h["retry"]),
         secrets: JobSecrets.from(h["secrets"]),
         vcpu: h["vcpu"],
@@ -129,6 +127,8 @@ module Withruntime
         user: h["user"],
         volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
         max_cost: h["maxCost"],
+        schedule: JobSchedule.from(h["schedule"]),
+        run: SandboxRun.from(h["run"]),
         name: h["name"],
         labels: h["labels"],
       )
@@ -136,8 +136,6 @@ module Withruntime
 
     def to_wire
       {
-        "schedule" => self.schedule&.to_wire,
-        "run" => self.run&.to_wire,
         "retry" => self.retry&.to_wire,
         "secrets" => self.secrets&.to_wire,
         "vcpu" => self.vcpu,
@@ -147,6 +145,8 @@ module Withruntime
         "user" => self.user,
         "volumes" => self.volumes&.map { |i| i&.to_wire },
         "maxCost" => self.max_cost,
+        "schedule" => self.schedule&.to_wire,
+        "run" => self.run&.to_wire,
         "name" => self.name,
         "labels" => self.labels,
       }.compact
@@ -404,9 +404,9 @@ module Withruntime
     # Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def create(schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, name: nil, labels: nil, idempotency_key: nil)
+    def create(retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, schedule:, run:, name: nil, labels: nil, idempotency_key: nil)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      Job.new(self, JobInfo.from(@transport.request("POST", "/v2/jobs", body: { "schedule" => schedule, "run" => run, "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost, "name" => name, "labels" => labels }.compact, idempotency_key: idempotency_key, idempotent: true)))
+      Job.new(self, JobInfo.from(@transport.request("POST", "/v2/jobs", body: { "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost, "schedule" => schedule, "run" => run, "name" => name, "labels" => labels }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns a job.

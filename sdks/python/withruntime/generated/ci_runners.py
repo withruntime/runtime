@@ -263,7 +263,7 @@ class CiUsage:
     minutes: int
     #: What those minutes cost on GitHub, at its published per-minute rates.
     github_cost: str
-    #: What they cost on Runtime, by the second, at its per-vCPU-minute rate for each runner's size.
+    #: What they cost on Runtime, by the second, at the price card in force, as any machine of each runner's size is billed.
     runtime_cost: str
     #: Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners).
     other_minutes: int
@@ -348,6 +348,56 @@ class CiConnection:
             "pullRequest": self.pull_request,
             "check": self.check,
             "usage": self.usage,
+        })
+
+
+@dataclass
+class CiInstallation:
+    """An installation of Runtime's GitHub App connected to this organization: its private repositories' jobs with Runtime's `runs-on` label run on its CI machines."""
+
+    #: GitHub's number for the installation.
+    installation_id: int
+    #: The key the connect made, which its jobs' machines are made with: revoking it disconnects GitHub.
+    key_id: str
+    #: When it was connected.
+    connected_at: str
+    #: The GitHub account (a user or an organization) it is installed on; omitted until Runtime's runners named it.
+    account: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "CiInstallation":
+        return cls(
+            installation_id=d["installationId"],
+            key_id=d["keyId"],
+            connected_at=d["connectedAt"],
+            account=d.get("account"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "installationId": self.installation_id,
+            "keyId": self.key_id,
+            "connectedAt": self.connected_at,
+            "account": self.account,
+        })
+
+
+@dataclass
+class CiInstallationList:
+    """Every installation of Runtime's GitHub App connected to this organization."""
+
+    #: Each, newest first; empty when GitHub is not connected.
+    items: List["CiInstallation"]
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "CiInstallationList":
+        return cls(
+            items=[CiInstallation.from_dict(i) for i in d["items"]],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "items": self.items,
         })
 
 
@@ -919,8 +969,12 @@ class CiRunners:
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
     def connect(self, *, repository: Optional[str] = None, idempotency_key: Optional[str] = None) -> CiConnection:
-        """Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. A public repository's jobs never run."""
+        """Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before any install page: 402 `card_required` with the page that adds its card, or 402 `payment_required`. A public repository's jobs never run."""
         return CiConnection.from_dict(self._transport.request("POST", f"/v2/ci-runners:connect", body=compact({"repository": repository}), idempotency_key=idempotency_key, idempotent=True))
+
+    def list_connections(self) -> CiInstallationList:
+        """Lists the installations of Runtime's GitHub App connected to this organization, newest first, each read from the key its connect made: its GitHub account, when it was connected and that key. Empty until GitHub is connected (`ciRunners.connect`). An installation uninstalled on GitHub, or whose key is revoked, leaves the list within a minute. Its repositories are the ones picked on GitHub's install page; connect again to change them."""
+        return CiInstallationList.from_dict(self._transport.request("GET", f"/v2/ci-runners/connections", idempotent=True))
 
 
 class AsyncCiRunnerRun:
@@ -1491,8 +1545,12 @@ class AsyncCiRunners:
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/ci-runners/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
     async def connect(self, *, repository: Optional[str] = None, idempotency_key: Optional[str] = None) -> CiConnection:
-        """Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. A public repository's jobs never run."""
+        """Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before any install page: 402 `card_required` with the page that adds its card, or 402 `payment_required`. A public repository's jobs never run."""
         return CiConnection.from_dict(await self._transport.request("POST", f"/v2/ci-runners:connect", body=compact({"repository": repository}), idempotency_key=idempotency_key, idempotent=True))
 
+    async def list_connections(self) -> CiInstallationList:
+        """Lists the installations of Runtime's GitHub App connected to this organization, newest first, each read from the key its connect made: its GitHub account, when it was connected and that key. Empty until GitHub is connected (`ciRunners.connect`). An installation uninstalled on GitHub, or whose key is revoked, leaves the list within a minute. Its repositories are the ones picked on GitHub's install page; connect again to change them."""
+        return CiInstallationList.from_dict(await self._transport.request("GET", f"/v2/ci-runners/connections", idempotent=True))
 
-__all__ = ["CiConnect", "CiNextStep", "CiPush", "CiPullRequest", "CiCheck", "CiRunsOn", "CiUsage", "CiConnection", "CiRunners", "CiRunner", "CiRunnerRun", "CiRunnerFiles", "CiRunnerProcesses", "CiRunnerNetwork", "AsyncCiRunners", "AsyncCiRunner", "AsyncCiRunnerRun", "AsyncCiRunnerFiles", "AsyncCiRunnerProcesses", "AsyncCiRunnerNetwork"]
+
+__all__ = ["CiConnect", "CiNextStep", "CiPush", "CiPullRequest", "CiCheck", "CiRunsOn", "CiUsage", "CiConnection", "CiInstallation", "CiInstallationList", "CiRunners", "CiRunner", "CiRunnerRun", "CiRunnerFiles", "CiRunnerProcesses", "CiRunnerNetwork", "AsyncCiRunners", "AsyncCiRunner", "AsyncCiRunnerRun", "AsyncCiRunnerFiles", "AsyncCiRunnerProcesses", "AsyncCiRunnerNetwork"]

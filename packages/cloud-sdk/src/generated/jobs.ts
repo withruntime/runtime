@@ -3,10 +3,18 @@
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
 import { Paginated, Transport } from "./runtime.js";
-import type { SandboxRun } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
 import type { VolumeMount } from "./sandboxes.js";
+import type { SandboxRun } from "./sandboxes.js";
 import type { JobError } from "./sandboxes.js";
+
+/** Which of its org's secrets each run gets, and under which variables. */
+export interface JobSecrets {
+  /** The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items. */
+  only?: string[];
+  /** Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`. */
+  env?: Record<string, string>;
+}
 
 /** When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two. */
 export interface JobSchedule {
@@ -16,14 +24,6 @@ export interface JobSchedule {
   cron?: string;
   /** The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted. */
   timezone?: string;
-}
-
-/** Which of its org's secrets each run gets, and under which variables. */
-export interface JobSecrets {
-  /** The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items. */
-  only?: string[];
-  /** Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`. */
-  env?: Record<string, string>;
 }
 
 /** A job's settings: what each of its runs is made with. */
@@ -54,6 +54,10 @@ export interface JobSettings {
 
 /** A job to create: its schedule and run are required. */
 export interface JobCreate extends JobSettings {
+  /** When it runs. */
+  schedule: JobSchedule;
+  /** The command each run runs; the run ends when it ends. */
+  run: SandboxRun;
   /** Its name, unique in its project. */
   name?: string;
   /** Labels to find it by; each run carries them. */
@@ -215,7 +219,7 @@ export class Job {
    * Makes one and returns it, as `new Runtime().jobs.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
-  static async create(input: JobCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Job> {
+  static async create(input: JobCreate, options: ClientOptions & RequestOptions = {}): Promise<Job> {
     return new Jobs(new Transport(options)).create(input, options);
   }
 
@@ -289,7 +293,7 @@ export class Jobs {
    * Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
-  async create(input: JobCreate = {}, options?: RequestOptions): Promise<Job> {
+  async create(input: JobCreate, options?: RequestOptions): Promise<Job> {
     return new Job(this, await this.transport.request<JobInfo>("POST", `/v2/jobs`, { body: input, options, idempotent: true }));
   }
 

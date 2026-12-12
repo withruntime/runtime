@@ -156,7 +156,7 @@ module Withruntime
   # - +read+: The runs whose jobs were read: the newest, when there were more than are read.
   # - +minutes+: Minutes GitHub billed for the jobs this pull request moves (each job rounded up to a minute), counted over the runs read and scaled to every run.
   # - +github_cost+: What those minutes cost on GitHub, at its published per-minute rates.
-  # - +runtime_cost+: What they cost on Runtime, by the second, at its per-vCPU-minute rate for each runner's size.
+  # - +runtime_cost+: What they cost on Runtime, by the second, at the price card in force, as any machine of each runner's size is billed.
   # - +other_minutes+: Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners).
   CiUsage = Struct.new(:days, :runs, :read, :minutes, :github_cost, :runtime_cost, :other_minutes, keyword_init: true) do
     def self.from(h)
@@ -230,6 +230,51 @@ module Withruntime
         "changed" => self.changed&.map { |i| i&.to_wire },
         "unchanged" => self.unchanged&.map { |i| i&.to_wire },
         "usage" => self.usage&.to_wire,
+      }.compact
+    end
+  end
+
+  # An installation of Runtime's GitHub App connected to this organization: its private repositories' jobs with Runtime's `runs-on` label run on its CI machines.
+  # - +installation_id+: GitHub's number for the installation.
+  # - +account+: The GitHub account (a user or an organization) it is installed on; omitted until Runtime's runners named it.
+  # - +key_id+: The key the connect made, which its jobs' machines are made with: revoking it disconnects GitHub.
+  # - +connected_at+: When it was connected.
+  CiInstallation = Struct.new(:installation_id, :account, :key_id, :connected_at, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        installation_id: h["installationId"],
+        account: h["account"],
+        key_id: h["keyId"],
+        connected_at: h["connectedAt"],
+      )
+    end
+
+    def to_wire
+      {
+        "installationId" => self.installation_id,
+        "account" => self.account,
+        "keyId" => self.key_id,
+        "connectedAt" => self.connected_at,
+      }.compact
+    end
+  end
+
+  # Every installation of Runtime's GitHub App connected to this organization.
+  # - +items+: Each, newest first; empty when GitHub is not connected.
+  CiInstallationList = Struct.new(:items, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        items: h["items"]&.map { |i| CiInstallation.from(i) },
+      )
+    end
+
+    def to_wire
+      {
+        "items" => self.items&.map { |i| i&.to_wire },
       }.compact
     end
   end
@@ -854,9 +899,14 @@ module Withruntime
       CodeRun.from(@transport.request("POST", "/v2/ci-runners/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
     end
 
-    # Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. A public repository's jobs never run.
+    # Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their private repositories' jobs then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (its spend capped at 100 dollars a day; revoking it disconnects). A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before any install page: 402 `card_required` with the page that adds its card, or 402 `payment_required`. A public repository's jobs never run.
     def connect(repository: nil, idempotency_key: nil)
       CiConnection.from(@transport.request("POST", "/v2/ci-runners:connect", body: { "repository" => repository }.compact, idempotency_key: idempotency_key, idempotent: true))
+    end
+
+    # Lists the installations of Runtime's GitHub App connected to this organization, newest first, each read from the key its connect made: its GitHub account, when it was connected and that key. Empty until GitHub is connected (`ciRunners.connect`). An installation uninstalled on GitHub, or whose key is revoked, leaves the list within a minute. Its repositories are the ones picked on GitHub's install page; connect again to change them.
+    def list_connections()
+      CiInstallationList.from(@transport.request("GET", "/v2/ci-runners/connections", idempotent: true))
     end
   end
 end
