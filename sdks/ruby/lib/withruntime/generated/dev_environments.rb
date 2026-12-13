@@ -318,6 +318,11 @@ module Withruntime
       @info.restore_history_days
     end
 
+    # The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
+    def restored_to
+      @info.restored_to
+    end
+
     # The most it may cost in all, in US dollars; none when it has no such cap.
     def max_cost
       @info.max_cost

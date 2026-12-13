@@ -602,7 +602,7 @@ class SandboxInfo:
     #: Its ID.
     id: str
     #: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
-    object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "unknown"]
+    object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]
     #: Where it is.
     state: Literal["starting", "running", "paused", "deleted", "error", "unknown"]
     #: Its labels.
@@ -643,6 +643,8 @@ class SandboxInfo:
     idle_pause_seconds: Optional[int] = None
     #: Days of its disk's history kept off-site; 0 none. Default: 0.
     restore_history_days: Optional[int] = None
+    #: The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
+    restored_to: Optional[str] = None
     #: The most it may cost in all, in US dollars; none when it has no such cap.
     max_cost: Optional[str] = None
     #: Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
@@ -676,7 +678,7 @@ class SandboxInfo:
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxInfo":
         return cls(
             id=d["id"],
-            object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows",)),
+            object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth",)),
             state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)),
             labels=d["labels"],
             vcpu=d.get("vcpu"),
@@ -697,6 +699,7 @@ class SandboxInfo:
             revision=d.get("revision"),
             idle_pause_seconds=d.get("idlePauseSeconds"),
             restore_history_days=d.get("restoreHistoryDays"),
+            restored_to=d.get("restoredTo"),
             max_cost=d.get("maxCost"),
             auto_wake=d.get("autoWake"),
             exit_code=d.get("exitCode"),
@@ -737,6 +740,7 @@ class SandboxInfo:
             "revision": self.revision,
             "idlePauseSeconds": self.idle_pause_seconds,
             "restoreHistoryDays": self.restore_history_days,
+            "restoredTo": self.restored_to,
             "maxCost": self.max_cost,
             "autoWake": self.auto_wake,
             "exitCode": self.exit_code,
@@ -3246,7 +3250,7 @@ class Sandbox:
         return self.info.make_password
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -3289,6 +3293,11 @@ class Sandbox:
     def restore_history_days(self) -> Optional[int]:
         """Days of its disk's history kept off-site; 0 none."""
         return self.info.restore_history_days
+
+    @property
+    def restored_to(self) -> Optional[str]:
+        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
+        return self.info.restored_to
 
     @property
     def max_cost(self) -> Optional[str]:
@@ -3841,7 +3850,7 @@ class AsyncSandbox:
         return self.info.make_password
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -3884,6 +3893,11 @@ class AsyncSandbox:
     def restore_history_days(self) -> Optional[int]:
         """Days of its disk's history kept off-site; 0 none."""
         return self.info.restore_history_days
+
+    @property
+    def restored_to(self) -> Optional[str]:
+        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
+        return self.info.restored_to
 
     @property
     def max_cost(self) -> Optional[str]:

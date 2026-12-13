@@ -430,13 +430,6 @@ export const apiUrl = (baseUrl?: string): string => (baseUrl ?? env("RUNTIME_API
 /** The machine a call's path names (`/v2/<kind>/<id or name>`), whose server its answer names (reach#0). */
 const machineOf = (path: string): string | undefined => /^\/v2\/[^/]+\/[^/:?]+/.exec(path)?.[0];
 
-/** A call that never left: its server's name not found, or its connection refused (Node says it in `cause`, Bun on
- * the error itself). */
-const unsent = (e: unknown): boolean => {
-  const x = e as { code?: unknown; cause?: { code?: unknown } } | undefined;
-  return ["ENOTFOUND", "EAI_AGAIN", "ENODATA", "ECONNREFUSED", "ConnectionRefused"].includes(String(x?.code ?? x?.cause?.code));
-};
-
 /** The audience a GitHub Actions job asks its OpenID Connect token for, to assume a key. */
 export const GITHUB_AUDIENCE = "withruntime.com";
 /** An assumed key is assumed again this long before its end. */
@@ -737,7 +730,7 @@ export class Transport {
       let live: Live | undefined;
       const quiet = new Silence(this.#silentMs);
       const named = machine && this.#servers.get(machine);
-      const at = named && this.#kept?.up(this.baseUrl, named) ? named : undefined;
+      const at = named && this.#kept?.up(this.baseUrl, named, () => machine && this.#servers.delete(machine)) ? named : undefined;
       const url = urlAt(this.baseUrl);
       try {
         const timeout = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
@@ -753,10 +746,9 @@ export class Transport {
           text = bytes === undefined ? new TextDecoder().decode(all) : "";
         }
       } catch (e) {
-        // Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's name.
         if (at && machine) {
           this.#servers.delete(machine);
-          if (unsent(e)) {
+          if ((e as { unsent?: unknown } | undefined)?.unsent === true) {
             attempt--;
             continue;
           }
@@ -774,8 +766,7 @@ export class Transport {
       const server = res.headers.get("runtime-server");
       if (machine && server && this.#kept) {
         this.#servers.set(machine, server);
-        // Its connection opened now, beside this call's answer, so the machine's next call can go straight.
-        this.#kept.up(this.baseUrl, server);
+        this.#kept.up(this.baseUrl, server, () => this.#servers.get(machine) === server && this.#servers.delete(machine));
       }
       if (live) return live as T;
       if (bytes !== undefined) return bytes as T;

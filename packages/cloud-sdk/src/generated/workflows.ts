@@ -351,7 +351,7 @@ export class WorkflowsMachineNetwork {
   }
 }
 
-/** One of workflows: A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** One of workflows: A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class WorkflowsMachine {
   readonly #c: Workflows;
   /** What it was when last read. */
@@ -431,7 +431,7 @@ export class WorkflowsMachine {
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {}) {
     return this.info.object;
   }
 
@@ -473,6 +473,11 @@ export class WorkflowsMachine {
   /** Days of its disk's history kept off-site; 0 none. Default: 0. */
   get restoreHistoryDays(): number | undefined {
     return this.info.restoreHistoryDays;
+  }
+
+  /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
+  get restoredTo(): string | undefined {
+    return this.info.restoredTo;
   }
 
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
@@ -641,7 +646,7 @@ export class WorkflowsMachine {
   }
 }
 
-/** A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Workflows {
   readonly transport: Transport;
   constructor(transport: Transport) {

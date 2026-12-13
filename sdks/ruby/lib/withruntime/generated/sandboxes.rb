@@ -515,6 +515,7 @@ module Withruntime
   # - +revision+: Its revision, changed by every change to it: what an update's If-Match names.
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses; 0 never. Default: 300.
   # - +restore_history_days+: Days of its disk's history kept off-site; 0 none. Default: 0.
+  # - +restored_to+: The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
   # - +max_cost+: The most it may cost in all, in US dollars; none when it has no such cap.
   # - +auto_wake+: Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
   # - +exit_code+: Its run's exit code, once its run ended; none for one a signal or its timeout ended.
@@ -529,7 +530,7 @@ module Withruntime
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +v1_limit+: The time limit a v1 call set, read-only; none on a machine no v1 call gave one.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :user, :doors, :schedule, :copies, :source, :make_password, :id, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :max_cost, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :user, :doors, :schedule, :copies, :source, :make_password, :id, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -556,6 +557,7 @@ module Withruntime
         revision: h["revision"],
         idle_pause_seconds: h["idlePauseSeconds"],
         restore_history_days: h["restoreHistoryDays"],
+        restored_to: h["restoredTo"],
         max_cost: h["maxCost"],
         auto_wake: h["autoWake"],
         exit_code: h["exitCode"],
@@ -597,6 +599,7 @@ module Withruntime
         "revision" => self.revision,
         "idlePauseSeconds" => self.idle_pause_seconds,
         "restoreHistoryDays" => self.restore_history_days,
+        "restoredTo" => self.restored_to,
         "maxCost" => self.max_cost,
         "autoWake" => self.auto_wake,
         "exitCode" => self.exit_code,
@@ -2825,6 +2828,11 @@ module Withruntime
     # Days of its disk's history kept off-site; 0 none.
     def restore_history_days
       @info.restore_history_days
+    end
+
+    # The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
+    def restored_to
+      @info.restored_to
     end
 
     # The most it may cost in all, in US dollars; none when it has no such cap.

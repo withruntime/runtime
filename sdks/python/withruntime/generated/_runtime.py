@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import dataclasses
 import datetime
-import ipaddress
 import json
 import os
 import re
@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from typing import (Any, AsyncIterator, Awaitable, Callable, Dict, Generic, Iterator, List, Optional, Sequence, Tuple,
                     TypeVar, Union)
 
+import anyio.to_thread
+import httpcore
 import httpx
 
 
@@ -46,9 +48,8 @@ CALL_TIMEOUT_MS = 60000
 # Seconds a kept connection may idle (`kept`): calls up to 30 s apart ride one connection, where httpx's default of 5 s
 # opened a new one (~130 ms from Denver) for a call after a pause; past it, a new one, never one a path may have lost.
 KEPT_IDLE = 30
-# A server whose connection could not be opened is tried again this long after; its machines' calls go by the API.
-FAILED_S = 30
 WAIT_MARGIN_MS = 10000
+NEXT_ADDRESS_MS = 250
 
 # The reason a run's answer was cut while the run goes on: followed on under
 # the same key.
@@ -360,29 +361,26 @@ class _Request:
             return self.headers
         return {**self.headers, "authorization": "Bearer " + self.t.api_key}
 
-    def at(self) -> Tuple[Optional[str], str, Dict[str, str], Dict[str, Any]]:
-        """Where this attempt goes: its machine's server, as its last answer named it, straight, under the API's name
-        ([`_Base.via`]); else the API. Its URL, Host and extensions."""
+    def at(self) -> Tuple[Optional[str], str, Dict[str, str], Dict[str, Any], Any]:
         server = self.t.servers.get(self.machine) if self.machine else None
-        via = self.t.via(server) if server is not None else None
-        if via is None or not self.t.up(server or ""):
-            return None, self.t.base_url + self.target, {}, {}
-        return server, via[0] + self.target, via[1], via[2]
+        if server is None or self.t.opened.get(server) is not True:
+            return None, self.t.base_url + self.target, {}, {}, self.timeout
+        return (server, f"https://{server}{self.target}", {"host": self.t.api_netloc},
+                {"sni_hostname": self.t.api_host}, httpx.Timeout(self.timeout, connect=NEXT_ADDRESS_MS / 1000))
 
     def lost(self, server: Optional[str], e: httpx.TransportError) -> bool:
-        """Its machine's server did not answer: forgotten; whether the call never left, to be sent by the API's name."""
         if server is None or self.machine is None:
             return False
-        self.t.servers.pop(self.machine, None)
-        return isinstance(e, httpx.ConnectError)
+        self.t._forget(self.machine, server)
+        return _not_sent(e)
 
     def heard(self, res: httpx.Response) -> None:
-        """The machine's server its answer names, where its next calls go."""
         named = res.headers.get("runtime-server")
-        if self.machine and named and self.t.via(named) is not None:
+        if self.machine and named and self.t.api_host:
             self.t.servers[self.machine] = named
-            # Its connection opened now, beside this call's answer, so the machine's next call can go straight.
-            self.t.up(named)
+            if named not in self.t.opened:
+                self.t.opened[named] = False
+                self.t._open(self.machine, named)
 
     def live(self, res: httpx.Response) -> bool:
         """Whether ``res`` is its events, to be read as they come."""
@@ -484,45 +482,27 @@ class _Base:
         self.key_id = None if given else _job_key_id()
         self.api_key = given or (None if self.key_id else _saved_key(self.base_url))
         self.max_retries = max_retries
-        # Each machine's server, as its last answer named it: that machine's calls go there, straight (reach#0).
         self.servers: Dict[str, str] = {}
-        # Each server's kept connection: "opening", "up", or when its opening failed (`kept`). A client the caller
-        # gives (a mock, an instrumented one) sends every call as it is, each straight to its server.
-        self.server_up: Dict[str, Any] = {}
-        self.warms = True
-
-    def via(self, server: str) -> Optional[Tuple[str, Dict[str, str], Dict[str, Any]]]:
-        """How a machine's call reaches its server (`direct`): to the server's address, under the API's own name, as
-        its Host and its TLS name (SNI, which the certificate is checked against). So every guard that judges a call by
-        its name (a hidden secret's hosts, a machine's network rules) sees the one name its caller gave. None, its
-        machine's calls going by the API's name, where a proxy carries the API's calls. Before (6 to 11 Dec 2026), a
-        machine's calls went to the server's own name, and a key held as a hidden secret was refused there on every
-        call after its first."""
+        self.opened: Dict[str, bool] = {}
         api = urllib.parse.urlsplit(self.base_url)
-        proxies = urllib.request.getproxies()
-        if api.scheme != "https" or any(k in proxies for k in ("https", "http", "all")):
-            return None
-        return f"https://{server}", {"host": api.netloc}, {"sni_hostname": api.hostname}
+        self.api_host = api.hostname if api.scheme == "https" and not _proxied() else None
+        self.api_netloc = api.netloc
+        self._ssl: Any = None
 
-    def up(self, server: str) -> bool:
-        """Whether ``server``'s kept connection is up; if not, it is opened beside the calls (its health asked once),
-        and until it is up its machines' calls go by the API, which carries them there (`kept`). Before (10 Dec 2026),
-        a machine's next call went to its server at once and opened that connection on its path (240-700 ms from
-        Denver, against ~85 on a kept one)."""
-        state = self.server_up.get(server)
-        if not self.warms or state == "up":
-            return True
-        if state == "opening" or (isinstance(state, float) and time.time() - state < FAILED_S):
-            return False
-        self.server_up[server] = "opening"
-        self._open(server)
-        return False
+    def _forget(self, machine: str, server: str) -> None:
+        if self.servers.get(machine) == server:
+            del self.servers[machine]
+        self.opened.pop(server, None)
 
-    def _opened(self, server: str, ok: bool) -> None:
-        self.server_up[server] = "up" if ok else time.time()
-
-    def _open(self, server: str) -> None:
-        raise NotImplementedError
+    def _reach(self, machine: str, server: str) -> None:
+        u = urllib.parse.urlsplit("//" + server)
+        try:
+            self._ssl = self._ssl or httpx.create_ssl_context()
+            with socket.create_connection((u.hostname, u.port or 443), NEXT_ADDRESS_MS / 1000) as s:
+                self._ssl.wrap_socket(s, server_hostname=self.api_host).close()
+            self.opened[server] = True
+        except (OSError, ValueError):
+            self._forget(machine, server)
 
     def _held(self) -> bool:
         """Whether the key it sends needs no assuming now: there is none to assume, or the one assumed is not near
@@ -562,44 +542,128 @@ def _not_sent(e: Exception) -> bool:
     return isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout))
 
 
-class _Elsewhere:
-    """Where a call goes next after an attempt none of which was sent: the host's addresses each in turn, so an
-    address that refuses (a server whose router has no certificate: 2 Dec 2026, one of api.withruntime.com's three for
-    3 min 25 s, while a resolver's cache kept handing it out first) is passed over. The address is named as the host in
-    TLS (SNI, which the certificate is checked against) and in Host. Only with the transport's own client, over https,
-    with no proxy."""
+def _cut(timeout: Optional[float], left: List[str]) -> Optional[float]:
+    return timeout if not left else NEXT_ADDRESS_MS / 1000 if timeout is None else min(timeout, NEXT_ADDRESS_MS / 1000)
 
-    def __init__(self, url: str, own: bool) -> None:
-        self.u = urllib.parse.urlsplit(url)
-        self.left: Optional[List[str]] = None
+
+class _Next:
+    def __init__(self, stream: Any, left: List[str], again: Any) -> None:
+        self.stream, self.left, self.again = stream, left, again
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.stream, name)
+
+    def start_tls(self, *a: Any, **k: Any) -> Any:
         try:
-            ipaddress.ip_address(self.u.hostname or "")
-            literal = True
-        except ValueError:
-            literal = False
-        proxies = urllib.request.getproxies()
-        self.on = own and self.u.scheme == "https" and not literal and not any(k in proxies for k in ("https", "http", "all"))
+            return self.stream.start_tls(*a, **k)
+        except httpcore.ConnectError:
+            if not self.left:
+                raise
+            return self.again(self.left).start_tls(*a, **k)
 
-    def addresses(self) -> List[str]:
+
+class _AsyncNext(_Next):
+    async def start_tls(self, *a: Any, **k: Any) -> Any:
         try:
-            found = socket.getaddrinfo(self.u.hostname, self.u.port or 443, type=socket.SOCK_STREAM)
-        except OSError:
-            return []
-        return list(dict.fromkeys(str(a[4][0]) for a in found))
+            return await self.stream.start_tls(*a, **k)
+        except httpcore.ConnectError:
+            if not self.left:
+                raise
+            return await (await self.again(self.left)).start_tls(*a, **k)
 
-    def next(self, found: Optional[List[str]] = None) -> Optional[Tuple[str, Dict[str, str], Dict[str, Any]]]:
-        """The request sent to the next address not yet tried: its URL, Host and extensions; None when none is left."""
-        if not self.on:
-            return None
-        if self.left is None:
-            self.left = found if found is not None else self.addresses()
-        if not self.left:
-            return None
-        ip = self.left.pop(0)
-        at = "[" + ip + "]" if ":" in ip else ip
-        netloc = at + (":" + str(self.u.port) if self.u.port else "")
-        url = urllib.parse.urlunsplit((self.u.scheme, netloc, self.u.path, self.u.query, ""))
-        return url, {"host": self.u.netloc}, {"sni_hostname": self.u.hostname}
+
+class _Addresses(httpcore.SyncBackend):
+    def connect_tcp(self, host: str, port: int, timeout: Optional[float] = None, local_address: Optional[str] = None,
+                    socket_options: Any = None) -> Any:
+        def again(left: List[str]) -> Any:
+            while True:
+                ip = left.pop(0)
+                try:
+                    return _Next(httpcore.SyncBackend.connect_tcp(self, ip, port, _cut(timeout, left), local_address, socket_options),
+                                 left, again)
+                except (httpcore.ConnectError, httpcore.ConnectTimeout):
+                    if not left:
+                        raise
+        return again(list(dict.fromkeys(str(a[4][0]) for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM))) or [host])
+
+
+class _AsyncAddresses(httpcore.AnyIOBackend):
+    async def connect_tcp(self, host: str, port: int, timeout: Optional[float] = None,
+                          local_address: Optional[str] = None, socket_options: Any = None) -> Any:
+        async def again(left: List[str]) -> Any:
+            while True:
+                ip = left.pop(0)
+                try:
+                    stream = await httpcore.AnyIOBackend.connect_tcp(self, ip, port, _cut(timeout, left), local_address,
+                                                                     socket_options)
+                    return _AsyncNext(stream, left, again)
+                except (httpcore.ConnectError, httpcore.ConnectTimeout):
+                    if not left:
+                        raise
+        found = await anyio.to_thread.run_sync(socket.getaddrinfo, host, port, 0, socket.SOCK_STREAM)
+        return await again(list(dict.fromkeys(str(a[4][0]) for a in found)) or [host])
+
+
+@contextlib.contextmanager
+def _mapped() -> Iterator[None]:
+    try:
+        yield
+    except (httpcore.TimeoutException, httpcore.NetworkError, httpcore.ProtocolError, httpcore.UnsupportedProtocol) as e:
+        raise getattr(httpx, type(e).__name__, httpx.TransportError)(str(e)) from e
+    except OSError as e:
+        raise httpx.ConnectError(str(e)) from e
+
+
+def _proxied() -> bool:
+    return any(k in urllib.request.getproxies() for k in ("https", "http", "all"))
+
+
+def _sent(request: httpx.Request) -> httpcore.Request:
+    u = request.url
+    return httpcore.Request(request.method, httpcore.URL(scheme=u.raw_scheme, host=u.raw_host, port=u.port, target=u.raw_path),
+                            headers=request.headers.raw, content=request.stream, extensions=request.extensions)
+
+
+class _Body(httpx.SyncByteStream, httpx.AsyncByteStream):
+    def __init__(self, stream: Any) -> None:
+        self.stream = stream
+
+    def __iter__(self) -> Iterator[bytes]:
+        with _mapped():
+            yield from self.stream
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        with _mapped():
+            async for part in self.stream:
+                yield part
+
+    def close(self) -> None:
+        self.stream.close()
+
+    async def aclose(self) -> None:
+        await self.stream.aclose()
+
+
+class _Kept(httpx.BaseTransport, httpx.AsyncBaseTransport):
+    def __init__(self, kind: Any, backend: Any) -> None:
+        self.pool = kind(ssl_context=httpx.create_ssl_context(), max_connections=100, max_keepalive_connections=20,
+                         keepalive_expiry=KEPT_IDLE, network_backend=backend)
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        with _mapped():
+            r = self.pool.handle_request(_sent(request))
+        return httpx.Response(r.status, headers=r.headers, stream=_Body(r.stream), extensions=r.extensions)
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        with _mapped():
+            r = await self.pool.handle_async_request(_sent(request))
+        return httpx.Response(r.status, headers=r.headers, stream=_Body(r.stream), extensions=r.extensions)
+
+    def close(self) -> None:
+        self.pool.close()
+
+    async def aclose(self) -> None:
+        await self.pool.aclose()
 
 
 class Transport(_Base):
@@ -609,21 +673,13 @@ class Transport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.Client] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
-        self.warms = http is None
-        self.http = http or httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE))
+        self.http = http or httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _Kept(httpcore.ConnectionPool, _Addresses()))
 
     def close(self) -> None:
         self.http.close()
 
-    def _open(self, server: str) -> None:
-        def open_() -> None:
-            try:
-                origin, host, ext = self.via(server) or (f"https://{server}", {}, {})
-                self.http.get(origin + "/healthz", headers=host, extensions=ext, timeout=CALL_TIMEOUT_MS / 1000)
-                self._opened(server, True)
-            except Exception:  # noqa: BLE001 (any failure: its calls go by the API)
-                self._opened(server, False)
-        threading.Thread(target=open_, daemon=True).start()
+    def _open(self, machine: str, server: str) -> None:
+        threading.Thread(target=self._reach, args=(machine, server), daemon=True).start()
 
     def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                 idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
@@ -637,39 +693,27 @@ class Transport(_Base):
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
         attempt = 0
         carded = False
-        # The API's next address, after an attempt to it none of which was sent (its own client's alone: `warms`).
-        elsewhere: Optional[_Elsewhere] = None
-        to: Optional[Tuple[str, Dict[str, str], Dict[str, Any]]] = None
         while True:
-            server, url, named, said = r.at()
-            at, host, ext = to if to and server is None else (url, named, said)
+            server, at, host, ext, timeout = r.at()
             try:
                 if events:
                     # Its head alone, its body read as it comes when it is its events.
                     res = self.http.send(self.http.build_request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
-                                                                 timeout=r.timeout, extensions=ext), stream=True)
+                                                                 timeout=timeout, extensions=ext), stream=True)
                     if not r.live(res):
                         res.read()
                 else:
                     res = self.http.request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
-                                            timeout=r.timeout, extensions=ext)
+                                            timeout=timeout, extensions=ext)
             except httpx.TransportError as e:
                 if r.lost(server, e):
                     continue
                 # A lost connection or a timeout may have run the call: sent
                 # again only when the verb is safe to (it reads, or dedupes),
-                # or when none of it was sent: then to an address not yet
-                # tried, at once and spending no retry, while there is one
-                # (each is tried once a call).
-                unsent = _not_sent(e)
-                if (idempotent or unsent) and attempt < self.max_retries:
-                    to = None
-                    if unsent and server is None:
-                        elsewhere = elsewhere or _Elsewhere(url, self.warms)
-                        to = elsewhere.next()
-                    if to is None:
-                        time.sleep(min(2.0, 0.1 * 2**attempt))
-                        attempt += 1
+                # or when none of it was sent.
+                if (idempotent or _not_sent(e)) and attempt < self.max_retries:
+                    time.sleep(min(2.0, 0.1 * 2**attempt))
+                    attempt += 1
                     continue
                 raise
             r.heard(res)
@@ -710,25 +754,14 @@ class AsyncTransport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
-        self.warms = http is None
-        self.http = http or httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE))
-        self._opening: set = set()
+        self.http = http or httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE),
+                                       transport=None if _proxied() else _Kept(httpcore.AsyncConnectionPool, _AsyncAddresses()))
 
     async def close(self) -> None:
         await self.http.aclose()
 
-    def _open(self, server: str) -> None:
-        async def open_() -> None:
-            try:
-                origin, host, ext = self.via(server) or (f"https://{server}", {}, {})
-                await self.http.get(origin + "/healthz", headers=host, extensions=ext, timeout=CALL_TIMEOUT_MS / 1000)
-                self._opened(server, True)
-            except Exception:  # noqa: BLE001 (any failure: its calls go by the API)
-                self._opened(server, False)
-        task = asyncio.get_running_loop().create_task(open_())
-        # Held until done: a task nothing holds may be collected before it runs.
-        self._opening.add(task)
-        task.add_done_callback(self._opening.discard)
+    def _open(self, machine: str, server: str) -> None:
+        asyncio.get_running_loop().run_in_executor(None, self._reach, machine, server)
 
     async def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                       idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
@@ -742,37 +775,25 @@ class AsyncTransport(_Base):
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
         attempt = 0
         carded = False
-        elsewhere: Optional[_Elsewhere] = None
-        to: Optional[Tuple[str, Dict[str, str], Dict[str, Any]]] = None
         while True:
-            server, url, named, said = r.at()
-            at, host, ext = to if to and server is None else (url, named, said)
+            server, at, host, ext, timeout = r.at()
             try:
                 if events:
                     res = await self.http.send(self.http.build_request(method, at, content=r.data,
                                                                        headers={**r.attempt_headers(), **host},
-                                                                       timeout=r.timeout, extensions=ext),
+                                                                       timeout=timeout, extensions=ext),
                                                stream=True)
                     if not r.live(res):
                         await res.aread()
                 else:
                     res = await self.http.request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
-                                                  timeout=r.timeout, extensions=ext)
+                                                  timeout=timeout, extensions=ext)
             except httpx.TransportError as e:
                 if r.lost(server, e):
                     continue
-                unsent = _not_sent(e)
-                if (idempotent or unsent) and attempt < self.max_retries:
-                    to = None
-                    if unsent and server is None:
-                        elsewhere = elsewhere or _Elsewhere(url, self.warms)
-                        found = None
-                        if elsewhere.on and elsewhere.left is None:
-                            found = await asyncio.get_running_loop().run_in_executor(None, elsewhere.addresses)
-                        to = elsewhere.next(found)
-                    if to is None:
-                        await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
-                        attempt += 1
+                if (idempotent or _not_sent(e)) and attempt < self.max_retries:
+                    await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
+                    attempt += 1
                     continue
                 raise
             r.heard(res)

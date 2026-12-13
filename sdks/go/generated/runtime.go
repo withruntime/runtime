@@ -46,6 +46,8 @@ const callTimeout = 60000 * time.Millisecond
 // the answer's way back.
 const waitMargin = 10000 * time.Millisecond
 
+const nextAddress = 250 * time.Millisecond
+
 // runGoesOn is the reason a run's answer was cut while the run goes on:
 // followed on under the same key.
 const runGoesOn = "run_goes_on"
@@ -495,38 +497,13 @@ type Transport struct {
 	baseURL    string
 	maxRetries int
 	http       *http.Client
-	// servers holds each machine's server, as its last answer named it: that machine's calls go there, straight
-	// (reach#0).
-	servers sync.Map
-	// via holds each server's client ([Transport.at]), made at its machine's first call there.
-	via sync.Map
-	// warms says whether a server's kept connection is opened beside the calls (`kept`): not with a client the
-	// caller gave (a mock, an instrumented one), which sends every call straight to its server as it is.
-	warms bool
-	upMu  sync.Mutex
-	up    map[string]serverState
+	direct     *http.Client
+	apiHost    string
+	servers    sync.Map
+	opened     sync.Map
 }
 
-// serverState is a server's kept connection: up, opening (neither up nor failed), or failed when.
-type serverState struct {
-	up     bool
-	failed time.Time
-}
-
-// failedAgain is how long after a server's connection failed to open it is tried again; its machines' calls go by
-// the API meanwhile.
-const failedAgain = 30 * time.Second
-
-// at is the client that sends a machine's calls to its server (`direct`): the API's own name, as its TLS name, its Host
-// and what its certificate is checked against, at the server's address. So every guard that judges a call by its name
-// (a hidden secret's hosts, a machine's network rules) sees the one name its caller gave. Nil, its machine's calls going
-// by the API's name, where Go's transport is not the one sending (a client the caller gave with its own), or a proxy
-// carries the API's calls. Before (6 to 11 Dec 2026), a machine's calls went to the server's own name, and a key held as
-// a hidden secret was refused there on every call after its first.
-func (t *Transport) at(server string) *http.Client {
-	if c, ok := t.via.Load(server); ok {
-		return c.(*http.Client)
-	}
+func (t *Transport) directClient() *http.Client {
 	own, ok := t.http.Transport.(*http.Transport)
 	if t.http.Transport == nil {
 		own, ok = http.DefaultTransport.(*http.Transport), true
@@ -540,59 +517,52 @@ func (t *Transport) at(server string) *http.Client {
 			return nil
 		}
 	}
-	host, port, err := net.SplitHostPort(server)
-	if err != nil {
-		host, port = server, ""
+	t.apiHost = api.Host
+	cfg := &tls.Config{}
+	if own.TLSClientConfig != nil {
+		cfg = own.TLSClientConfig.Clone()
 	}
+	cfg.ServerName = api.Hostname()
+	cfg.NextProtos = []string{"h2", "http/1.1"}
 	tr := own.Clone()
-	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
-	tr.DialTLSContext = nil
-	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		p := port
-		if p == "" {
-			_, p, _ = net.SplitHostPort(addr)
-		}
-		return dialer.DialContext(ctx, network, net.JoinHostPort(host, p))
+	tr.Proxy = nil
+	tr.TLSClientConfig = cfg
+	tr.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return dialServer(ctx, network, addr, cfg)
 	}
-	c, _ := t.via.LoadOrStore(server, &http.Client{Transport: tr, CheckRedirect: t.http.CheckRedirect, Jar: t.http.Jar, Timeout: t.http.Timeout})
-	return c.(*http.Client)
+	return &http.Client{Transport: tr, CheckRedirect: t.http.CheckRedirect, Jar: t.http.Jar, Timeout: t.http.Timeout}
 }
 
-// serverUp says whether server's kept connection is up; if not, it is opened beside the calls (its health asked
-// once), and until it is up the machine's calls go by the API, which carries them there (`kept`). Before (10 Dec
-// 2026), a machine's next call went to its server at once and opened that connection on its path: a name lookup, TCP
-// and TLS, 200-330 ms from Denver against ~85 ms on a kept connection.
-func (t *Transport) serverUp(server string) bool {
-	if !t.warms {
-		return true
+func dialServer(ctx context.Context, network, addr string, cfg *tls.Config) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, nextAddress)
+	defer cancel()
+	raw, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+	if err != nil {
+		return nil, err
 	}
-	t.upMu.Lock()
-	s, ok := t.up[server]
-	if ok && (s.up || s.failed.IsZero() || time.Since(s.failed) < failedAgain) {
-		t.upMu.Unlock()
-		return s.up
+	c := tls.Client(raw, cfg)
+	if err := c.HandshakeContext(ctx); err != nil {
+		raw.Close()
+		return nil, &net.OpError{Op: "dial", Net: network, Err: err}
 	}
-	if t.up == nil {
-		t.up = map[string]serverState{}
+	return c, nil
+}
+
+func (t *Transport) open(machine, server string) {
+	if _, was := t.opened.LoadOrStore(server, false); was {
+		return
 	}
-	t.up[server] = serverState{}
-	t.upMu.Unlock()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
-		defer cancel()
-		state := serverState{failed: time.Now()}
-		if req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.baseURL+"/healthz", nil); err == nil {
-			if res, err := t.at(server).Do(req); err == nil {
-				_, _ = io.Copy(io.Discard, res.Body)
-				res.Body.Close()
-				state = serverState{up: true}
-			}
+		cfg := t.direct.Transport.(*http.Transport).TLSClientConfig
+		c, err := dialServer(context.Background(), "tcp", server, cfg)
+		if err != nil {
+			t.opened.Delete(server)
+			t.servers.CompareAndDelete(machine, server)
+			return
 		}
-		t.upMu.Lock()
-		t.up[server] = state
-		t.upMu.Unlock()
+		c.Close()
+		t.opened.Store(server, true)
 	}()
-	return false
 }
 
 // machinePath is the machine a call's path names (/v2/<kind>/<id or name>), whose server its answer names.
@@ -705,7 +675,7 @@ func (t *Transport) jobKey(ctx context.Context) (string, error) {
 
 // NewTransport makes a Transport.
 func NewTransport(o Options) *Transport {
-	t := &Transport{apiKey: o.APIKey, project: o.Project, baseURL: o.BaseURL, maxRetries: o.MaxRetries, http: o.HTTPClient, warms: o.HTTPClient == nil}
+	t := &Transport{apiKey: o.APIKey, project: o.Project, baseURL: o.BaseURL, maxRetries: o.MaxRetries, http: o.HTTPClient}
 	if t.apiKey == "" {
 		t.apiKey = os.Getenv("RUNTIME_API_KEY")
 	}
@@ -731,6 +701,7 @@ func NewTransport(o Options) *Transport {
 	if t.http == nil {
 		t.http = defaultClient
 	}
+	t.direct = t.directClient()
 	return t
 }
 
@@ -762,48 +733,37 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// defaultClient is http.DefaultClient's transport, except that an address
-// that refuses the TLS handshake (a server whose router has no certificate:
-// 2 Dec 2026, one of api.withruntime.com's three for 3 min 25 s) is passed
-// over for the host's next: Go's dialer goes on to the next address only when
-// a connect fails. A request through a proxy never comes here.
+// defaultClient is http.DefaultClient's transport, except that each of the API's addresses but the last gets
+// nextAddress to connect, and one that refuses the TLS handshake is passed over for the next. A request through a
+// proxy never comes here.
 var defaultClient = func() *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
-	handshake := func(ctx context.Context, network, addr, host string) (*tls.Conn, string, error) {
-		raw, err := dialer.DialContext(ctx, network, addr)
-		if err != nil {
-			return nil, "", err
-		}
-		c := tls.Client(raw, &tls.Config{ServerName: host, NextProtos: []string{"h2", "http/1.1"}})
-		if err := c.HandshakeContext(ctx); err != nil {
-			raw.Close()
-			return nil, raw.RemoteAddr().String(), err
-		}
-		return c, "", nil
-	}
 	tr.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
 			return nil, err
 		}
-		c, refused, err := handshake(ctx, network, addr, host)
-		if refused == "" || net.ParseIP(host) != nil {
-			return c, err
+		ips := []string{host}
+		if net.ParseIP(host) == nil {
+			if ips, err = net.DefaultResolver.LookupHost(ctx, host); err != nil {
+				return nil, err
+			}
 		}
-		// The handshake failed: each other address in turn.
-		ips, lerr := net.DefaultResolver.LookupHost(ctx, host)
-		if lerr != nil {
-			return nil, err
-		}
-		for _, ip := range ips {
-			at := net.JoinHostPort(ip, port)
-			if at == refused {
+		for i, ip := range ips {
+			d := *dialer
+			if i < len(ips)-1 {
+				d.Timeout = nextAddress
+			}
+			raw, derr := d.DialContext(ctx, network, net.JoinHostPort(ip, port))
+			if err = derr; err != nil {
 				continue
 			}
-			if c, _, err2 := handshake(ctx, network, at, host); err2 == nil {
+			c := tls.Client(raw, &tls.Config{ServerName: host, NextProtos: []string{"h2", "http/1.1"}})
+			if err = c.HandshakeContext(ctx); err == nil {
 				return c, nil
 			}
+			raw.Close()
 		}
 		return nil, err
 	}
@@ -899,17 +859,18 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		} else {
 			actx, cancel = context.WithCancel(ctx)
 		}
-		server, client := "", t.http
+		server, client, base := "", t.http, t.baseURL
 		if s, ok := t.servers.Load(machine); ok && machine != "" {
-			if c := t.at(s.(string)); c != nil && t.serverUp(s.(string)) {
-				server, client = s.(string), c
+			if up, _ := t.opened.Load(s); up == true {
+				server, client, base = s.(string), t.direct, "https://"+s.(string)
 			}
 		}
-		req, err := http.NewRequestWithContext(actx, method, t.baseURL+u, bytes.NewReader(payload))
+		req, err := http.NewRequestWithContext(actx, method, base+u, bytes.NewReader(payload))
 		if err != nil {
 			cancel()
 			return err
 		}
+		req.Host = t.apiHost
 		if wantsRaw {
 			req.Header.Set("accept", "application/octet-stream")
 		} else if call.Events {
@@ -938,12 +899,10 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 				quiet.Stop()
 			}
 			cancel()
-			// Its machine's server did not answer: forgotten, and a call that never left sent at once by the API's
-			// name.
 			if server != "" {
-				t.servers.Delete(machine)
-				var dial *net.OpError
-				if errors.As(err, &dial) && dial.Op == "dial" {
+				t.servers.CompareAndDelete(machine, server)
+				t.opened.Delete(server)
+				if notSent(err, false) {
 					attempt--
 					continue
 				}
@@ -956,10 +915,9 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			}
 			return err
 		}
-		if named := res.Header.Get("runtime-server"); machine != "" && named != "" && t.at(named) != nil {
+		if named := res.Header.Get("runtime-server"); machine != "" && named != "" && t.direct != nil {
 			t.servers.Store(machine, named)
-			// Its connection opened now, beside this call's answer, so the machine's next call can go straight.
-			t.serverUp(named)
+			t.open(machine, named)
 		}
 		if liveOut != nil && quiet != nil && res.StatusCode < 300 && strings.Contains(res.Header.Get("content-type"), "ndjson") {
 			// Read by its caller as it comes, its silence still bounding it.

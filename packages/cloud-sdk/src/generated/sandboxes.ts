@@ -220,7 +220,7 @@ export interface SandboxInfo extends SandboxSettings {
   /** The command its create's `run` named, until it ran (a cron job's, which each of its runs runs, always); its variables' names alone, a value never answered. */
   run?: SandboxRun;
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | (string & {});
+  object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
   /** Where it is. */
@@ -237,6 +237,8 @@ export interface SandboxInfo extends SandboxSettings {
   idlePauseSeconds?: number;
   /** Days of its disk's history kept off-site; 0 none. Default: 0. */
   restoreHistoryDays?: number;
+  /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
+  restoredTo?: string;
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
   maxCost?: string;
   /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */
@@ -1483,7 +1485,7 @@ export class Sandbox {
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {}) {
     return this.info.object;
   }
 
@@ -1525,6 +1527,11 @@ export class Sandbox {
   /** Days of its disk's history kept off-site; 0 none. Default: 0. */
   get restoreHistoryDays(): number | undefined {
     return this.info.restoreHistoryDays;
+  }
+
+  /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
+  get restoredTo(): string | undefined {
+    return this.info.restoredTo;
   }
 
   /** The most it may cost in all, in US dollars; none when it has no such cap. */

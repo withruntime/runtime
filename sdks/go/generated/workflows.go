@@ -287,7 +287,7 @@ func (q WorkflowsScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Workflows A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// Workflows A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type Workflows struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *WorkflowsMachineNetwork) Set(ctx context.Context, in *NetworkRules, opt
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// WorkflowsMachine is one of workflows: A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// WorkflowsMachine is one of workflows: A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type WorkflowsMachine struct {
 	c *Workflows
 	// Info is what it was when last read.

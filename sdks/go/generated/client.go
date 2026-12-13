@@ -36,6 +36,7 @@ type Runtime struct {
 	Streams            *Streams
 	AnalyticsDatabases *AnalyticsDatabases
 	Workflows          *Workflows
+	Auth               *Auth
 	Snapshots          *Snapshots
 	Images             *Images
 	Volumes            *Volumes
@@ -95,6 +96,7 @@ func New(o Options) *Runtime {
 		Streams:            &Streams{t: t},
 		AnalyticsDatabases: &AnalyticsDatabases{t: t},
 		Workflows:          &Workflows{t: t},
+		Auth:               &Auth{t: t},
 		Snapshots:          &Snapshots{t: t},
 		Images:             &Images{t: t},
 		Volumes:            &Volumes{t: t},

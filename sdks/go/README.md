@@ -81,11 +81,14 @@ rt := runtime.New(runtime.Options{
 | `Container` | `rt.Containers.Create(ctx, …, nil)` | A machine that boots one OCI image from any public registry as itself, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, pauses and fresh boots: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. |
 | `Build` | `rt.Builds.Create(ctx, …, nil)` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
 | `Job` | `rt.Jobs.Create(ctx, …, nil)` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
+| `PostgresMachine` | `rt.Postgres.Create(ctx, …, nil)` | A machine running PostgreSQL 18 (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on the machine's disk. |
 | `MySQL` | `rt.Mysql.Create(ctx, …, nil)` | A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. |
 | `DocumentDatabase` | `rt.DocumentDatabases.Create(ctx, …, nil)` | A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
 | `SearchMachine` | `rt.Search.Create(ctx, …, nil)` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
 | `Queue` | `rt.Queues.Create(ctx, …, nil)` | A message queue on Redis streams, every message on disk before it is acknowledged. |
 | `AnalyticsDatabase` | `rt.AnalyticsDatabases.Create(ctx, …, nil)` | A ClickHouse analytics database, every insert on disk before it is answered. |
+| `WorkflowsMachine` | `rt.Workflows.Create(ctx, …, nil)` | A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. |
+| `AuthMachine` | `rt.Auth.Create(ctx, …, nil)` | Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. |
 | `Image` | `rt.Images.Create(ctx, …, nil)` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `rt.Volumes.Create(ctx, …, nil)` | A disk that outlives the machines it is attached to. |
 | `Project` | `rt.Projects.Create(ctx, …, nil)` | A project: where machines, storage, addresses and keys sit, each in one. |

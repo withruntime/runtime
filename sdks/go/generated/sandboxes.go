@@ -245,6 +245,8 @@ type SandboxInfo struct {
 	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
 	// RestoreHistoryDays Days of its disk's history kept off-site; 0 none. Default: 0.
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
+	// RestoredTo The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
+	RestoredTo *string `json:"restoredTo,omitempty"`
 	// MaxCost The most it may cost in all, in US dollars; none when it has no such cap.
 	MaxCost *string `json:"maxCost,omitempty"`
 	// AutoWake Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.

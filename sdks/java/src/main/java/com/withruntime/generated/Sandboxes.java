@@ -1199,6 +1199,9 @@ public final class Sandboxes {
     /** Days of its disk's history kept off-site; 0 none. Default: 0. */
     public Long restoreHistoryDays;
 
+    /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
+    public String restoredTo;
+
     /** The most it may cost in all, in US dollars; none when it has no such cap. */
     public String maxCost;
 
@@ -1351,6 +1354,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox restoredTo(String v) {
+      this.restoredTo = v;
+      return this;
+    }
+
     public Sandbox maxCost(String v) {
       this.maxCost = v;
       return this;
@@ -1446,6 +1454,7 @@ public final class Sandboxes {
       o.revision = KitJson.asLong(m.get("revision"));
       o.idlePauseSeconds = KitJson.asLong(m.get("idlePauseSeconds"));
       o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
+      o.restoredTo = KitJson.asString(m.get("restoredTo"));
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.exitCode = KitJson.asLong(m.get("exitCode"));
@@ -1487,6 +1496,7 @@ public final class Sandboxes {
       if (revision != null) m.put("revision", revision);
       if (idlePauseSeconds != null) m.put("idlePauseSeconds", idlePauseSeconds);
       if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
+      if (restoredTo != null) m.put("restoredTo", restoredTo);
       if (maxCost != null) m.put("maxCost", maxCost);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (exitCode != null) m.put("exitCode", exitCode);

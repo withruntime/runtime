@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of workflows: A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # One of workflows: A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class WorkflowsMachine
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -270,6 +270,11 @@ module Withruntime
     # Days of its disk's history kept off-site; 0 none.
     def restore_history_days
       @info.restore_history_days
+    end
+
+    # The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
+    def restored_to
+      @info.restored_to
     end
 
     # The most it may cost in all, in US dollars; none when it has no such cap.
@@ -417,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A machine running PostgreSQL 18 (runtime/postgres) that keeps durable workflows: a workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class Workflows
     attr_reader :transport
 

@@ -8,7 +8,6 @@
   },
   "files": [
     "base.json",
-    "nextjs.json",
     "react-library.json",
     "tsc5.mjs",
     "tsgo.mjs"

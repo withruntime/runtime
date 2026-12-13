@@ -86,7 +86,7 @@ export interface CiConnect {
 
 /** What a person does to connect: open the page. */
 export interface CiNextStep {
-  /** Runtime's GitHub App's install page on GitHub, or its authorization when the organization connected before. */
+  /** Runtime's GitHub App's authorization on GitHub, which goes on to its install page for a person with none. */
   url: string;
   /** What the page asks of them. */
   message: string;
@@ -156,17 +156,17 @@ export interface CiUsage {
   otherMinutes: number;
 }
 
-/** A connect: the page where a person installs Runtime's GitHub App. */
+/** A connect: the page where a person approves Runtime's GitHub App, and installs it if they have not. */
 export interface CiConnection {
   /** Always `ci_connection`. */
   object: "ci_connection" | (string & {});
   /** The repository the call named, else empty: the repositories are the ones picked on GitHub's install page. */
   repository: string;
-  /** Always `needs_install`. */
+  /** Always `needs_authorization`. */
   status: "needs_card" | "needs_install" | "needs_authorization" | "needs_push" | "opened" | "up_to_date" | (string & {});
   /** What it tells a person. */
   message: string;
-  /** The install page to open. */
+  /** GitHub's page to open. */
   next?: CiNextStep;
   /** Never answered: a connect opens no pull request. */
   push?: CiPush;
@@ -553,7 +553,7 @@ export class CiRunner {
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
-  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | (string & {}) {
+  get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {}) {
     return this.info.object;
   }
 
@@ -595,6 +595,11 @@ export class CiRunner {
   /** Days of its disk's history kept off-site; 0 none. Default: 0. */
   get restoreHistoryDays(): number | undefined {
     return this.info.restoreHistoryDays;
+  }
+
+  /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
+  get restoredTo(): string | undefined {
+    return this.info.restoredTo;
   }
 
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
@@ -974,7 +979,7 @@ export class CiRunners {
     return this.transport.request<CodeRun>("POST", `/v2/ci-runners/${encodeURIComponent(id)}:runCode`, { body: input, options });
   }
 
-  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An organization that connected before is sent to the App's authorization instead, so an installation already on GitHub connects again with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before any install page: 402 `card_required` with the page that adds its card, or 402 `payment_required`. */
+  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before GitHub is opened: 402 `card_required` with the page that adds its card, or 402 `payment_required`. */
   connect(input: CiConnect = {}, options?: RequestOptions): Promise<CiConnection> {
     return this.transport.request<CiConnection>("POST", `/v2/ci-runners:connect`, { body: input, options, idempotent: true });
   }

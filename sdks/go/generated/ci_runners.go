@@ -18,7 +18,7 @@ type CiConnect struct {
 
 // CiNextStep What a person does to connect: open the page.
 type CiNextStep struct {
-	// Url Runtime's GitHub App's install page on GitHub, or its authorization when the organization connected before.
+	// Url Runtime's GitHub App's authorization on GitHub, which goes on to its install page for a person with none.
 	Url string `json:"url"`
 	// Message What the page asks of them.
 	Message string `json:"message"`
@@ -88,17 +88,17 @@ type CiUsage struct {
 	OtherMinutes int64 `json:"otherMinutes"`
 }
 
-// CiConnection A connect: the page where a person installs Runtime's GitHub App.
+// CiConnection A connect: the page where a person approves Runtime's GitHub App, and installs it if they have not.
 type CiConnection struct {
 	// Object Always `ci_connection`.
 	Object string `json:"object"`
 	// Repository The repository the call named, else empty: the repositories are the ones picked on GitHub's install page.
 	Repository string `json:"repository"`
-	// Status Always `needs_install`.
+	// Status Always `needs_authorization`.
 	Status string `json:"status"`
 	// Message What it tells a person.
 	Message string `json:"message"`
-	// Next The install page to open.
+	// Next GitHub's page to open.
 	Next *CiNextStep `json:"next,omitempty"`
 	// Push Never answered: a connect opens no pull request.
 	Push *CiPush `json:"push,omitempty"`
@@ -781,7 +781,7 @@ func (c *CiRunners) RunCode(ctx context.Context, id string, in RunCode, opts *Re
 	return out, nil
 }
 
-// Connect Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's install page, where the person who called picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An organization that connected before is sent to the App's authorization instead, so an installation already on GitHub connects again with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before any install page: 402 `card_required` with the page that adds its card, or 402 `payment_required`.
+// Connect Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization whose machines cannot start yet is answered as a machine's start would be, before GitHub is opened: 402 `card_required` with the page that adds its card, or 402 `payment_required`.
 func (c *CiRunners) Connect(ctx context.Context, in CiConnect, opts *RequestOptions) (*CiConnection, error) {
 	out := new(CiConnection)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners:connect", nil, in, Call{Idempotent: true}, opts, out); err != nil {

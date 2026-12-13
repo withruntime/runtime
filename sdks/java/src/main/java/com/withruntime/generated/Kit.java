@@ -35,6 +35,7 @@ public final class Kit {
   public final Streams streams;
   public final AnalyticsDatabases analyticsDatabases;
   public final Workflows workflows;
+  public final Auth auth;
   public final Snapshots snapshots;
   public final Images images;
   public final Volumes volumes;
@@ -95,6 +96,7 @@ public final class Kit {
     this.streams = new Streams(transport);
     this.analyticsDatabases = new AnalyticsDatabases(transport);
     this.workflows = new Workflows(transport);
+    this.auth = new Auth(transport);
     this.snapshots = new Snapshots(transport);
     this.images = new Images(transport);
     this.volumes = new Volumes(transport);

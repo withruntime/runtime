@@ -4,6 +4,6 @@
   "private": true,
   "files": [
     "oxlint.json",
-    "next.json"
+    "react.json"
   ]
 }

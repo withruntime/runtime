@@ -331,7 +331,7 @@ class Notebook:
         return self.info.make_password
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -374,6 +374,11 @@ class Notebook:
     def restore_history_days(self) -> Optional[int]:
         """Days of its disk's history kept off-site; 0 none."""
         return self.info.restore_history_days
+
+    @property
+    def restored_to(self) -> Optional[str]:
+        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
+        return self.info.restored_to
 
     @property
     def max_cost(self) -> Optional[str]:
@@ -1165,7 +1170,7 @@ class AsyncNotebook:
         return self.info.make_password
 
     @property
-    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "unknown"]:
+    def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]:
         """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
         return self.info.object
 
@@ -1208,6 +1213,11 @@ class AsyncNotebook:
     def restore_history_days(self) -> Optional[int]:
         """Days of its disk's history kept off-site; 0 none."""
         return self.info.restore_history_days
+
+    @property
+    def restored_to(self) -> Optional[str]:
+        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
+        return self.info.restored_to
 
     @property
     def max_cost(self) -> Optional[str]:
