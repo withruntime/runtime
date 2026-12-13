@@ -62,6 +62,7 @@ sandbox = runtime.sandboxes.create(vcpu: 4, memory_gb: 8)
 | `Container` | `runtime.containers.create` | A machine that boots one OCI image from any public registry as itself, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, pauses and fresh boots: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. |
 | `Build` | `runtime.builds.create` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
 | `Job` | `runtime.jobs.create` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
+| `MySQL` | `runtime.mysql.create` | A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. |
 | `DocumentDatabase` | `runtime.document_databases.create` | A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
 | `SearchMachine` | `runtime.search.create` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
 | `Queue` | `runtime.queues.create` | A message queue on Redis streams, every message on disk before it is acknowledged. |

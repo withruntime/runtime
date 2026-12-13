@@ -1,0 +1,32 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "plugins": [],
+  "categories": {
+    "correctness": "off"
+  },
+  "rules": {
+    "no-restricted-globals": [
+      "error",
+      { "name": "setTimeout", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" },
+      { "name": "setInterval", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" }
+    ],
+    "no-restricted-properties": [
+      "error",
+      { "object": "Bun", "property": "sleep", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" },
+      { "object": "Bun", "property": "sleepSync", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" },
+      { "object": "globalThis", "property": "setTimeout", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" },
+      { "object": "globalThis", "property": "setInterval", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" }
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          { "name": "node:timers", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" },
+          { "name": "node:timers/promises", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" },
+          { "name": "timers", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" },
+          { "name": "timers/promises", "message": "a test never waits on real time: bun's fake clock (jest.useFakeTimers, cloud-web's test-setup drive), or await the event itself" }
+        ]
+      }
+    ]
+  }
+}
