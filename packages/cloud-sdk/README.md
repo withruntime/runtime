@@ -64,9 +64,11 @@ const sbx = await runtime.sandboxes.create({ vcpu: 4, memoryGB: 8 });
 | `Job` | `await Job.create()` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
 | `PostgresMachine` | `await PostgresMachine.create()` | A machine running PostgreSQL 18 (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on the machine's disk. |
 | `MySQL` | `await MySQL.create()` | A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. |
+| `KeyValueStore` | `await KeyValueStore.create()` | A Redis-compatible key-value store (KV), fast enough to be your cache. |
 | `DocumentDatabase` | `await DocumentDatabase.create()` | A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
 | `SearchMachine` | `await SearchMachine.create()` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
 | `Queue` | `await Queue.create()` | A message queue on Redis streams, every message on disk before it is acknowledged. |
+| `StreamMachine` | `await StreamMachine.create()` | Apache Kafka, every message on disk before it is acknowledged. |
 | `AnalyticsDatabase` | `await AnalyticsDatabase.create()` | A ClickHouse analytics database, every insert on disk before it is answered. |
 | `WorkflowsMachine` | `await WorkflowsMachine.create()` | A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. |
 | `AuthMachine` | `await AuthMachine.create()` | Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. |

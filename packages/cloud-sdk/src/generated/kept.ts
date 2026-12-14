@@ -151,7 +151,7 @@ function keptOn(m: Modules): Kept {
       const wait = at || i < addresses.length - 1 ? NEXT_ADDRESS_MS : undefined;
       try {
         const socket = await new Promise<Socket>((ok, fail) => {
-          const s = m.tls.connect({ host: address, port, servername: m.net.isIP(host) ? undefined : host, ALPNProtocols: ["h2"] });
+          const s = m.tls.connect({ host: address, port, servername: m.net.isIP(host) ? undefined : host, ALPNProtocols: ["h2", "http/1.1"] });
           const timer = wait && setTimeout(() => s.destroy(new Error(`${address} did not connect within ${wait} ms`)), wait);
           const done = (e?: Error) => (clearTimeout(timer), e ? fail(e) : ok(s));
           s.once("connect", () => at || clearTimeout(timer));

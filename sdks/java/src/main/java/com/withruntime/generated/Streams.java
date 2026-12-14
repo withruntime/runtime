@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A machine running Apache Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092, every message on the machine's disk before it is acknowledged. A machine sharing one of its private networks connects with no password, by its name, which the broker advertises to it; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. A machine sharing one of its private networks connects with no password, by its name, which the broker advertises to it; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 public final class Streams {
   private final Transport t;
 

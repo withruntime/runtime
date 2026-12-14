@@ -83,9 +83,11 @@ rt := runtime.New(runtime.Options{
 | `Job` | `rt.Jobs.Create(ctx, …, nil)` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
 | `PostgresMachine` | `rt.Postgres.Create(ctx, …, nil)` | A machine running PostgreSQL 18 (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on the machine's disk. |
 | `MySQL` | `rt.Mysql.Create(ctx, …, nil)` | A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. |
+| `KeyValueStore` | `rt.KeyValueStores.Create(ctx, …, nil)` | A Redis-compatible key-value store (KV), fast enough to be your cache. |
 | `DocumentDatabase` | `rt.DocumentDatabases.Create(ctx, …, nil)` | A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
 | `SearchMachine` | `rt.Search.Create(ctx, …, nil)` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
 | `Queue` | `rt.Queues.Create(ctx, …, nil)` | A message queue on Redis streams, every message on disk before it is acknowledged. |
+| `StreamMachine` | `rt.Streams.Create(ctx, …, nil)` | Apache Kafka, every message on disk before it is acknowledged. |
 | `AnalyticsDatabase` | `rt.AnalyticsDatabases.Create(ctx, …, nil)` | A ClickHouse analytics database, every insert on disk before it is answered. |
 | `WorkflowsMachine` | `rt.Workflows.Create(ctx, …, nil)` | A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. |
 | `AuthMachine` | `rt.Auth.Create(ctx, …, nil)` | Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. |
