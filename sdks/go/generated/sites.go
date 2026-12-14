@@ -287,7 +287,7 @@ func (q SiteScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Sites A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. It pauses after 60 seconds with nothing happening, its memory kept, and a visit resumes it.
+// Sites A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it bills only its disk, and the next visit is answered.
 type Sites struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *SiteNetwork) Set(ctx context.Context, in *NetworkRules, opts *RequestOp
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// Site is one of sites: A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. It pauses after 60 seconds with nothing happening, its memory kept, and a visit resumes it.
+// Site is one of sites: A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it bills only its disk, and the next visit is answered.
 type Site struct {
 	c *Sites
 	// Info is what it was when last read.

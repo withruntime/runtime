@@ -287,7 +287,7 @@ func (q MySQLScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Mysql A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. A machine sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// Mysql A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type Mysql struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *MySQLNetwork) Set(ctx context.Context, in *NetworkRules, opts *RequestO
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// MySQL is one of mysql: A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. A machine sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// MySQL is one of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type MySQL struct {
 	c *Mysql
 	// Info is what it was when last read.

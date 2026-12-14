@@ -5,11 +5,11 @@ build-backend = "hatchling.build"
 [project]
 name = "openai-agents-withruntime"
 version = "0.1.0"
-description = "Runtime Cloud sandboxes for the OpenAI Agents SDK: run a SandboxAgent in a Firecracker microVM"
+description = "Runtime Cloud sandboxes for the OpenAI Agents SDK: run a SandboxAgent in an isolated sandbox"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]
-keywords = ["openai agents sdk", "openai-agents", "openai", "sandboxagent", "sandbox", "ai agents", "code execution", "code interpreter", "firecracker", "microvm", "runtime"]
+keywords = ["openai agents sdk", "openai-agents", "openai", "sandboxagent", "sandbox", "ai agents", "code execution", "code interpreter", "cloud", "runtime"]
 classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",

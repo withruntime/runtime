@@ -351,7 +351,7 @@ export class WorkerNetwork {
   }
 }
 
-/** One of workers: A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** One of workers: A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
 export class Worker {
   readonly #c: Workers;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class Worker {
   }
 }
 
-/** A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
 export class Workers {
   readonly transport: Transport;
   constructor(transport: Transport) {

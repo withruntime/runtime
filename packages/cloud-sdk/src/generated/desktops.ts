@@ -351,7 +351,7 @@ export class DesktopNetwork {
   }
 }
 
-/** One of desktops: A machine running a Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the machine, so a link signed for that preview is the one way to watch it. It pauses after 300 seconds with nothing happening, its memory kept. */
+/** One of desktops: A Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it bills only its disk, its screen kept as it was. */
 export class Desktop {
   readonly #c: Desktops;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class Desktop {
   }
 }
 
-/** A machine running a Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the machine, so a link signed for that preview is the one way to watch it. It pauses after 300 seconds with nothing happening, its memory kept. */
+/** A Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it bills only its disk, its screen kept as it was. */
 export class Desktops {
   readonly transport: Transport;
   constructor(transport: Transport) {

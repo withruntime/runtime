@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks. */
 public final class WebServices {
   private final Transport t;
 

@@ -191,7 +191,7 @@ class Stack:
         return f"Stack({self.info!r})"
 
     def apply(self, file: str, *, env: Optional[str] = None, files: Optional[Dict[str, str]] = None, prune: Optional[List[str]] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> StackApplied:
-        """Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version on its own machine and disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once."""
+        """Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once."""
         return self._c.apply(self.name, env=env, files=files, prune=prune, preview=preview, file=file, idempotency_key=idempotency_key)
 
     def refresh(self) -> "Stack":
@@ -207,7 +207,7 @@ class Stacks:
         self._transport = transport
 
     def apply(self, name: str, *, file: str, env: Optional[str] = None, files: Optional[Dict[str, str]] = None, prune: Optional[List[str]] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> StackApplied:
-        """Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version on its own machine and disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once."""
+        """Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once."""
         return StackApplied.from_dict(self._transport.request("POST", f"/v2/stacks/{quote(name, safe='')}:apply", body=compact({"file": file, "env": env, "files": files, "prune": prune, "preview": preview}), idempotency_key=idempotency_key, idempotent=True))
 
     def get(self, name: str) -> Stack:
@@ -242,7 +242,7 @@ class AsyncStack:
         return f"AsyncStack({self.info!r})"
 
     async def apply(self, file: str, *, env: Optional[str] = None, files: Optional[Dict[str, str]] = None, prune: Optional[List[str]] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> StackApplied:
-        """Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version on its own machine and disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once."""
+        """Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once."""
         return await self._c.apply(self.name, env=env, files=files, prune=prune, preview=preview, file=file, idempotency_key=idempotency_key)
 
     async def refresh(self) -> "AsyncStack":
@@ -258,7 +258,7 @@ class AsyncStacks:
         self._transport = transport
 
     async def apply(self, name: str, *, file: str, env: Optional[str] = None, files: Optional[Dict[str, str]] = None, prune: Optional[List[str]] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> StackApplied:
-        """Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version on its own machine and disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once."""
+        """Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once."""
         return StackApplied.from_dict(await self._transport.request("POST", f"/v2/stacks/{quote(name, safe='')}:apply", body=compact({"file": file, "env": env, "files": files, "prune": prune, "preview": preview}), idempotency_key=idempotency_key, idempotent=True))
 
     async def get(self, name: str) -> AsyncStack:

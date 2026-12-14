@@ -426,7 +426,7 @@ module Withruntime
     end
   end
 
-  # One of ciRunners: A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then.
+  # One of ciRunners: A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then.
   class CiRunner
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -695,7 +695,7 @@ module Withruntime
     end
   end
 
-  # A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then.
+  # A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then.
   class CiRunners
     attr_reader :transport
 

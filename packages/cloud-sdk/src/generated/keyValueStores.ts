@@ -351,7 +351,7 @@ export class KeyValueStoreNetwork {
   }
 }
 
-/** One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. A machine sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class KeyValueStore {
   readonly #c: KeyValueStores;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class KeyValueStore {
   }
 }
 
-/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. A machine sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class KeyValueStores {
   readonly transport: Transport;
   constructor(transport: Transport) {

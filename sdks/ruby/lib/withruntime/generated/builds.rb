@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of builds: The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as any machine is, for the CPU it uses and the memory it holds while it builds.
+  # One of builds: An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds.
   class Build
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as any machine is, for the CPU it uses and the memory it holds while it builds.
+  # An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds.
   class Builds
     attr_reader :transport
 

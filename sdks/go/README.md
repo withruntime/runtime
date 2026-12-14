@@ -1,6 +1,6 @@
 # withruntime
 
-The official client for [Runtime Cloud](https://withruntime.com). Runtime is a better, cheaper and faster cloud for everything your code and your AI agents run: sandboxes, web services, cron jobs, functions, sites, containers, CI runners, browsers and desktops, all on one API, from every SDK and over MCP. You pay for the CPU your code uses, not the CPU you reserve, and an idle machine pauses with its memory kept and resumes where it was.
+The official client for [Runtime Cloud](https://withruntime.com). Runtime is a cheaper, faster, and better cloud for everything your code and your AI agents run: sandboxes, web services, cron jobs, functions, sites, containers, CI runners, browsers and desktops, all on one API, from every SDK and over MCP. Each costs less than the cloud it replaces, because you pay for the CPU your code uses, not the CPU you reserve, and each product's page names the rivals it beats and by how much.
 
 The client is generated from the API's OpenAPI description, so every product and every operation of
 `https://api.withruntime.com/v2` is here, typed.
@@ -70,26 +70,26 @@ rt := runtime.New(runtime.Options{
 
 | Class | Create one | What it is |
 | --- | --- | --- |
-| `Sandbox` | `rt.Sandboxes.Create(ctx, …, nil)` | A Linux machine with its own kernel, paused with its memory kept when idle and resumed where it was. |
-| `FunctionMachine` | `rt.Functions.Create(ctx, …, nil)` | A machine that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. |
-| `WebService` | `rt.WebServices.Create(ctx, …, nil)` | A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. |
-| `Worker` | `rt.Workers.Create(ctx, …, nil)` | A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). |
-| `Site` | `rt.Sites.Create(ctx, …, nil)` | A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. |
-| `CiRunner` | `rt.CiRunners.Create(ctx, …, nil)` | A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. |
-| `Browser` | `rt.Browsers.Create(ctx, …, nil)` | A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
-| `Desktop` | `rt.Desktops.Create(ctx, …, nil)` | A machine running a Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
-| `Container` | `rt.Containers.Create(ctx, …, nil)` | A machine that boots one OCI image from any public registry as itself, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, pauses and fresh boots: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. |
-| `Build` | `rt.Builds.Create(ctx, …, nil)` | The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
+| `Sandbox` | `rt.Sandboxes.Create(ctx, …, nil)` | A Linux sandbox with its own kernel, memory and disk, nothing shared with another customer; idle, it is paused with its memory kept and resumed where it was. |
+| `FunctionMachine` | `rt.Functions.Create(ctx, …, nil)` | A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. |
+| `WebService` | `rt.WebServices.Create(ctx, …, nil)` | A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. |
+| `Worker` | `rt.Workers.Create(ctx, …, nil)` | A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). |
+| `Site` | `rt.Sites.Create(ctx, …, nil)` | A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. |
+| `CiRunner` | `rt.CiRunners.Create(ctx, …, nil)` | A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. |
+| `Browser` | `rt.Browsers.Create(ctx, …, nil)` | A headless Chromium browser, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
+| `Desktop` | `rt.Desktops.Create(ctx, …, nil)` | A Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
+| `Container` | `rt.Containers.Create(ctx, …, nil)` | A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. |
+| `Build` | `rt.Builds.Create(ctx, …, nil)` | An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
 | `Job` | `rt.Jobs.Create(ctx, …, nil)` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
-| `PostgresMachine` | `rt.Postgres.Create(ctx, …, nil)` | A machine running PostgreSQL 18 (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on the machine's disk. |
-| `MySQL` | `rt.Mysql.Create(ctx, …, nil)` | A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. |
+| `PostgresMachine` | `rt.Postgres.Create(ctx, …, nil)` | A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. |
+| `MySQL` | `rt.Mysql.Create(ctx, …, nil)` | A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. |
 | `KeyValueStore` | `rt.KeyValueStores.Create(ctx, …, nil)` | A Redis-compatible key-value store (KV), fast enough to be your cache. |
-| `DocumentDatabase` | `rt.DocumentDatabases.Create(ctx, …, nil)` | A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
+| `DocumentDatabase` | `rt.DocumentDatabases.Create(ctx, …, nil)` | A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
 | `SearchMachine` | `rt.Search.Create(ctx, …, nil)` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
 | `Queue` | `rt.Queues.Create(ctx, …, nil)` | A message queue on Redis streams, every message on disk before it is acknowledged. |
 | `StreamMachine` | `rt.Streams.Create(ctx, …, nil)` | Apache Kafka, every message on disk before it is acknowledged. |
 | `AnalyticsDatabase` | `rt.AnalyticsDatabases.Create(ctx, …, nil)` | A ClickHouse analytics database, every insert on disk before it is answered. |
-| `WorkflowsMachine` | `rt.Workflows.Create(ctx, …, nil)` | A PostgreSQL 18 machine (runtime/postgres) that keeps durable workflows. |
+| `WorkflowsMachine` | `rt.Workflows.Create(ctx, …, nil)` | A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. |
 | `AuthMachine` | `rt.Auth.Create(ctx, …, nil)` | Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. |
 | `Image` | `rt.Images.Create(ctx, …, nil)` | What a machine boots: a root filesystem, its environment and its start. |
 | `Volume` | `rt.Volumes.Create(ctx, …, nil)` | A disk that outlives the machines it is attached to. |

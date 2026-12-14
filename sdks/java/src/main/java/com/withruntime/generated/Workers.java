@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
 public final class Workers {
   private final Transport t;
 

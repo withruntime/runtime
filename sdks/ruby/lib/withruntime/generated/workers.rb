@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of workers: A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
+  # One of workers: A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
   class Worker
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
+  # A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
   class Workers
     attr_reader :transport
 

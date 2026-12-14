@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-withruntime"
-version = "0.2.0"
+version = "0.2.1"
 description = "Runtime sandbox integration for Deep Agents: a sandbox backend, and a provider that deletes the sandboxes it made"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]
-keywords = ["langchain", "deepagents", "sandbox", "firecracker", "microvm", "runtime"]
+keywords = ["langchain", "deepagents", "sandbox", "ai agents", "code execution", "cloud", "runtime"]
 classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",

@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of mysql: A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. A machine sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class MySQL
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A machine running MySQL 8.4 LTS (runtime/mysql) on port 3306, its data on the machine's disk and every commit on it before it is acknowledged. A machine sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class Mysql
     attr_reader :transport
 

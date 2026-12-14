@@ -1,8 +1,8 @@
 # pydantic-ai-withruntime
 
 Runtime sandboxes as a [Pydantic AI](https://ai.pydantic.dev) toolset. Each
-agent run gets its own [Runtime](https://withruntime.com) sandbox, a
-Firecracker microVM with its own Linux kernel. The sandbox is made when the run
+agent run gets its own [Runtime](https://withruntime.com) sandbox,
+isolated with its own kernel, memory and disk. The sandbox is made when the run
 starts and deleted when it ends, whether the run finished, failed or was
 cancelled.
 

@@ -1,7 +1,7 @@
 """A Runtime sandbox as a LangChain Deep Agents backend.
 
 ``RuntimeSandbox`` implements Deep Agents' ``BaseSandbox``: the agent's ``execute``, ``ls``, ``read_file``,
-``write_file``, ``edit_file``, ``glob`` and ``grep`` tools all run in one Runtime microVM, a ``withruntime.Sandbox``
+``write_file``, ``edit_file``, ``glob`` and ``grep`` tools all run in one Runtime sandbox, a ``withruntime.Sandbox``
 the application made. It never deletes that sandbox: whoever made it does (``with Sandbox.create() as sbx:`` deletes it
 when the block ends; ``RuntimeProvider`` deletes the ones it made).
 """

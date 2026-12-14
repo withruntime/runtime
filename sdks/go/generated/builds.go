@@ -287,7 +287,7 @@ func (q BuildScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Builds The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as any machine is, for the CPU it uses and the memory it holds while it builds.
+// Builds An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds.
 type Builds struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *BuildNetwork) Set(ctx context.Context, in *NetworkRules, opts *RequestO
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// Build is one of builds: The machine an image's build runs on: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as any machine is, for the CPU it uses and the memory it holds while it builds.
+// Build is one of builds: An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds.
 type Build struct {
 	c *Builds
 	// Info is what it was when last read.

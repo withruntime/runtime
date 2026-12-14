@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of sites: A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. It pauses after 60 seconds with nothing happening, its memory kept, and a visit resumes it.
+  # One of sites: A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it bills only its disk, and the next visit is answered.
   class Site
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. It pauses after 60 seconds with nothing happening, its memory kept, and a visit resumes it.
+  # A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it bills only its disk, and the next visit is answered.
   class Sites
     attr_reader :transport
 

@@ -10,7 +10,7 @@ It keeps the two surfaces ``RuntimeSandbox`` uses, in withruntime 1.x's shapes:
   names a path under it is mapped to the same directory; any other path is
   this machine's own.
 
-Commands run on the host, not in a microVM, so the tests prove the backend's
+Commands run on the host, not in a sandbox, so the tests prove the backend's
 protocol and the shell and Python it sends, not the sandbox image.
 """
 

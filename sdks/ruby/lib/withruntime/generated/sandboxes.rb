@@ -2710,7 +2710,7 @@ module Withruntime
     end
   end
 
-  # One of sandboxes: A Linux machine with its own kernel, paused with its memory kept when idle and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
+  # One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
   class Sandbox
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network, :previews
@@ -2992,7 +2992,7 @@ module Withruntime
     end
   end
 
-  # A Linux machine with its own kernel, paused with its memory kept when idle and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
+  # A Linux sandbox with its own kernel, memory and disk, nothing shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
   class Sandboxes
     attr_reader :transport
 

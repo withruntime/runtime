@@ -287,7 +287,7 @@ func (q DocumentDatabaseScreenshotQuery) values() url.Values {
 	return v
 }
 
-// DocumentDatabases A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Its private networks' machines connect with no password, any other client with its made password.
+// DocumentDatabases A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password.
 type DocumentDatabases struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *DocumentDatabaseNetwork) Set(ctx context.Context, in *NetworkRules, opt
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// DocumentDatabase is one of documentDatabases: A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Its private networks' machines connect with no password, any other client with its made password.
+// DocumentDatabase is one of documentDatabases: A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password.
 type DocumentDatabase struct {
 	c *DocumentDatabases
 	// Info is what it was when last read.

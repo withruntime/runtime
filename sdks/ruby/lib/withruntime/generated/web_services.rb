@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of webServices: A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks.
+  # One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks.
   class WebService
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks.
+  # A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks.
   class WebServices
     attr_reader :transport
 

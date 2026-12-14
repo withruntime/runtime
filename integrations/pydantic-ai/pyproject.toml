@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pydantic-ai-withruntime"
-version = "0.2.0"
-description = "Runtime sandboxes as a Pydantic AI toolset: shell, files and listings in a Firecracker microVM, deleted when the run ends"
+version = "0.2.1"
+description = "Runtime sandboxes as a Pydantic AI toolset: shell, files and listings in an isolated sandbox, deleted when the run ends"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]
-keywords = ["pydantic ai", "pydantic-ai", "pydantic", "toolset", "sandbox", "ai agents", "code execution", "firecracker", "microvm", "runtime"]
+keywords = ["pydantic ai", "pydantic-ai", "pydantic", "toolset", "sandbox", "ai agents", "code execution", "cloud", "runtime"]
 classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",

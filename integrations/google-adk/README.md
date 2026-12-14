@@ -1,8 +1,8 @@
 # google-adk-withruntime
 
 [Runtime](https://withruntime.com) sandboxes for
-[Google ADK](https://google.github.io/adk-docs/). Each sandbox is a
-Firecracker microVM with its own Linux kernel. There are two ways to use one:
+[Google ADK](https://google.github.io/adk-docs/). Each sandbox is
+isolated, with its own kernel, memory and disk. There are two ways to use one:
 
 ```bash
 pip install google-adk-withruntime

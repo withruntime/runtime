@@ -351,7 +351,7 @@ export class SiteNetwork {
   }
 }
 
-/** One of sites: A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. It pauses after 60 seconds with nothing happening, its memory kept, and a visit resumes it. */
+/** One of sites: A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it bills only its disk, and the next visit is answered. */
 export class Site {
   readonly #c: Sites;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class Site {
   }
 }
 
-/** A machine that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. It pauses after 60 seconds with nothing happening, its memory kept, and a visit resumes it. */
+/** A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it bills only its disk, and the next visit is answered. */
 export class Sites {
   readonly transport: Transport;
   constructor(transport: Transport) {

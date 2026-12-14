@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "smolagents-withruntime"
-version = "0.2.0"
-description = "Runtime Cloud sandboxes as a smolagents code executor: a CodeAgent's Python runs in a Firecracker microVM"
+version = "0.2.1"
+description = "Runtime Cloud sandboxes as a smolagents code executor: a CodeAgent's Python runs in an isolated sandbox"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]
-keywords = ["smolagents", "hugging face", "codeagent", "executor", "sandbox", "ai agents", "code execution", "firecracker", "microvm", "runtime"]
+keywords = ["smolagents", "hugging face", "codeagent", "executor", "sandbox", "ai agents", "code execution", "cloud", "runtime"]
 classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",

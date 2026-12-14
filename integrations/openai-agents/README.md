@@ -1,8 +1,8 @@
 # openai-agents-withruntime
 
 Run an [OpenAI Agents SDK](https://github.com/openai/openai-agents-python)
-`SandboxAgent` in a [Runtime Cloud](https://withruntime.com) sandbox, a
-Firecracker microVM with its own Linux kernel. Change the sandbox client in
+`SandboxAgent` in a [Runtime Cloud](https://withruntime.com) sandbox,
+isolated with its own kernel, memory and disk. Change the sandbox client in
 the run configuration; the agent stays the same.
 
 ```bash

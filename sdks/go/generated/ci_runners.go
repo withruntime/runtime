@@ -409,7 +409,7 @@ func (q CiRunnerScreenshotQuery) values() url.Values {
 	return v
 }
 
-// CiRunners A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then.
+// CiRunners A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then.
 type CiRunners struct {
 	t *Transport
 }
@@ -1019,7 +1019,7 @@ func (g *CiRunnerNetwork) Set(ctx context.Context, in *NetworkRules, opts *Reque
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// CiRunner is one of ciRunners: A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then.
+// CiRunner is one of ciRunners: A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then.
 type CiRunner struct {
 	c *CiRunners
 	// Info is what it was when last read.

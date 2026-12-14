@@ -2,7 +2,7 @@
 
 This repository holds Runtime's SDKs, the `runtime` CLI, its MCP server and the
 agent integrations. [Runtime](https://withruntime.com) runs Linux sandboxes for
-AI agents: each is a Firecracker microVM with its own kernel and disk.
+AI agents: each is isolated, with its own kernel, memory and disk.
 
 ## Use Runtime from a project
 

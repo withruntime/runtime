@@ -6,8 +6,8 @@
 
 Runtime sandbox integration for [Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview).
 
-[Runtime](https://withruntime.com) runs each sandbox in a Firecracker microVM
-with its own kernel. `RuntimeSandbox` is a Deep Agents sandbox backend. The
+[Runtime](https://withruntime.com) runs each sandbox isolated, with its own
+kernel, memory and disk. `RuntimeSandbox` is a Deep Agents sandbox backend. The
 agent's `execute`, `ls`, `read_file`, `write_file`, `edit_file`, `glob` and
 `grep` tools all run in one sandbox.
 

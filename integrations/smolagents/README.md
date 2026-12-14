@@ -1,8 +1,8 @@
 # smolagents-withruntime
 
 Run the Python a [smolagents](https://github.com/huggingface/smolagents)
-`CodeAgent` writes in a [Runtime Cloud](https://withruntime.com) sandbox, a
-Firecracker microVM with its own Linux kernel, instead of in your own process.
+`CodeAgent` writes in a [Runtime Cloud](https://withruntime.com) sandbox,
+isolated with its own kernel, memory and disk, instead of in your own process.
 It is a smolagents remote executor, like the E2B, Modal and Blaxel ones:
 variables, imports and files persist between the agent's steps.
 

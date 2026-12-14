@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A machine running PostgreSQL 18 (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on the machine's disk. A machine sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 public final class Postgres {
   private final Transport t;
 

@@ -7,5 +7,5 @@
   "homepage": "https://withruntime.com/docs/mcp",
   "repository": "https://github.com/withruntime/runtime",
   "license": "Apache-2.0",
-  "keywords": ["sandbox", "microvm", "mcp", "cloud", "code-execution"]
+  "keywords": ["sandbox", "ai-agents", "mcp", "cloud", "code-execution"]
 }

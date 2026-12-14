@@ -287,7 +287,7 @@ func (q WorkerScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Workers A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
+// Workers A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
 type Workers struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *WorkerNetwork) Set(ctx context.Context, in *NetworkRules, opts *Request
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// Worker is one of workers: A machine that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
+// Worker is one of workers: A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
 type Worker struct {
 	c *Workers
 	// Info is what it was when last read.

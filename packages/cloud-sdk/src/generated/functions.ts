@@ -351,7 +351,7 @@ export class FunctionMachineNetwork {
   }
 }
 
-/** One of functions: A machine that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. It pauses after 60 seconds with nothing happening, its memory kept, and a request resumes it. */
+/** One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it bills only its disk, and the next request is answered where it left off. */
 export class FunctionMachine {
   readonly #c: Functions;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class FunctionMachine {
   }
 }
 
-/** A machine that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. It pauses after 60 seconds with nothing happening, its memory kept, and a request resumes it. */
+/** A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it bills only its disk, and the next request is answered where it left off. */
 export class Functions {
   readonly transport: Transport;
   constructor(transport: Transport) {

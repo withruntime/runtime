@@ -473,7 +473,7 @@ export class CiRunnerNetwork {
   }
 }
 
-/** One of ciRunners: A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. */
+/** One of ciRunners: A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. */
 export class CiRunner {
   readonly #c: CiRunners;
   /** What it was when last read. */
@@ -768,7 +768,7 @@ export class CiRunner {
   }
 }
 
-/** A machine that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and is paused then. */
+/** A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. */
 export class CiRunners {
   readonly transport: Transport;
   constructor(transport: Transport) {

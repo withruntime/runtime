@@ -1,6 +1,6 @@
 """Runtime sandbox integration for LangChain Deep Agents.
 
-Runtime (https://withruntime.com) runs each sandbox in a Firecracker microVM.
+Runtime (https://withruntime.com) runs each sandbox isolated, with its own kernel, memory and disk.
 `RuntimeSandbox` is a Deep Agents `BaseSandbox`, so the agent's `execute`,
 `ls`, `read_file`, `write_file`, `edit_file`, `glob` and `grep` tools run in
 the sandbox::

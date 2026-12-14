@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of postgres: A machine running PostgreSQL 18 (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on the machine's disk. A machine sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class PostgresMachine
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A machine running PostgreSQL 18 (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on the machine's disk. A machine sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
   class Postgres
     attr_reader :transport
 

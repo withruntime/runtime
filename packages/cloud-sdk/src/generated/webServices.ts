@@ -351,7 +351,7 @@ export class WebServiceNetwork {
   }
 }
 
-/** One of webServices: A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks. */
 export class WebService {
   readonly #c: WebServices;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class WebService {
   }
 }
 
-/** A machine that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks. */
 export class WebServices {
   readonly transport: Transport;
   constructor(transport: Transport) {

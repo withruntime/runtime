@@ -1,8 +1,9 @@
 # Runtime
 
 The SDKs, CLI, MCP server and agent integrations for
-[Runtime](https://withruntime.com): sandboxes for AI agents. Each sandbox is a
-Firecracker microVM with its own Linux kernel, started from one call.
+[Runtime](https://withruntime.com): sandboxes for AI agents. Each sandbox is
+isolated (its own kernel, memory and disk), ready fast from one call, and billed
+for the CPU it uses, not the CPU it reserves.
 
 ```bash
 npm install withruntime   # TypeScript SDK, the `runtime` CLI and the MCP server

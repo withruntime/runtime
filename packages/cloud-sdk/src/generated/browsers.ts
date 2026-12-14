@@ -351,7 +351,7 @@ export class BrowserNetwork {
   }
 }
 
-/** One of browsers: A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. It pauses after 60 seconds with nothing happening, its memory kept, and a connection resumes it. */
+/** One of browsers: A headless Chromium browser, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it bills only its disk, its pages kept, and a connection resumes it. */
 export class Browser {
   readonly #c: Browsers;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class Browser {
   }
 }
 
-/** A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. It pauses after 60 seconds with nothing happening, its memory kept, and a connection resumes it. */
+/** A headless Chromium browser, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it bills only its disk, its pages kept, and a connection resumes it. */
 export class Browsers {
   readonly transport: Transport;
   constructor(transport: Transport) {

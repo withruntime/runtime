@@ -351,7 +351,7 @@ export class DocumentDatabaseNetwork {
   }
 }
 
-/** One of documentDatabases: A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Its private networks' machines connect with no password, any other client with its made password. */
+/** One of documentDatabases: A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. */
 export class DocumentDatabase {
   readonly #c: DocumentDatabases;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class DocumentDatabase {
   }
 }
 
-/** A machine for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Its private networks' machines connect with no password, any other client with its made password. */
+/** A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. */
 export class DocumentDatabases {
   readonly transport: Transport;
   constructor(transport: Transport) {

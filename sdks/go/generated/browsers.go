@@ -287,7 +287,7 @@ func (q BrowserScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Browsers A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. It pauses after 60 seconds with nothing happening, its memory kept, and a connection resumes it.
+// Browsers A headless Chromium browser, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it bills only its disk, its pages kept, and a connection resumes it.
 type Browsers struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *BrowserNetwork) Set(ctx context.Context, in *NetworkRules, opts *Reques
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// Browser is one of browsers: A machine running headless Chromium, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. It pauses after 60 seconds with nothing happening, its memory kept, and a connection resumes it.
+// Browser is one of browsers: A headless Chromium browser, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it bills only its disk, its pages kept, and a connection resumes it.
 type Browser struct {
 	c *Browsers
 	// Info is what it was when last read.

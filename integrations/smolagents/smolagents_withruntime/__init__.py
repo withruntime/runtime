@@ -1,7 +1,7 @@
 """Runtime Cloud sandboxes as a smolagents code executor.
 
 ``RuntimeExecutor`` runs the Python a ``CodeAgent`` writes in a Runtime Cloud
-sandbox, a Firecracker microVM with its own kernel, through the sandbox's
+sandbox, isolated with its own kernel, memory and disk, through the sandbox's
 stateful interpreter: variables, imports and files persist between steps, as
 in E2B's or Modal's executor::
 
@@ -38,7 +38,7 @@ from withruntime import Sandbox
 from ._sandbox import Lease, create_fields, delete, logger
 
 __all__ = ["RuntimeExecutor"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 # The richest representation first, as smolagents' E2B executor reads a result.
 _DATA_TYPES = ("json", "html", "markdown", "latex", "svg", "text")

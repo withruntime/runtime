@@ -6,7 +6,7 @@
     agent = Agent("anthropic:claude-sonnet-4-6", toolsets=[RuntimeToolset()])
     result = agent.run_sync("Fit a line to (1,2), (2,4.1), (3,6.2) with numpy.")
 
-Each agent run gets its own sandbox, a Firecracker microVM, made when the run first lists its tools and deleted when
+Each agent run gets its own isolated sandbox, made when the run first lists its tools and deleted when
 the run ends, whether it finished, failed or was cancelled. Pass ``sandbox=`` to use one you created instead; it is
 never deleted for you. The model sees four tools: ``runtime_exec``, ``runtime_read_file``, ``runtime_write_file`` and
 ``runtime_list_files``. The key comes from ``RUNTIME_API_KEY`` or this machine's ``withruntime login``.
@@ -35,7 +35,7 @@ from ._sandbox import (
 )
 
 __all__ = ["RuntimeToolset"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 _INSTRUCTIONS = (
     "You have a Linux sandbox (Ubuntu 24.04 with Python, Node.js, git and passwordless sudo). "

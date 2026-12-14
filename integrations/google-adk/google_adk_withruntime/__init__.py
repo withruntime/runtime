@@ -1,6 +1,6 @@
 """Runtime sandboxes for Google ADK.
 
-Two ways in, both running in a Runtime sandbox (a Firecracker microVM):
+Two ways in, both running in a isolated Runtime sandbox:
 
     from google.adk.agents import Agent
     from google_adk_withruntime import RuntimeCodeExecutor, RuntimeToolset
@@ -46,7 +46,7 @@ from ._sandbox import (
 )
 
 __all__ = ["RuntimeCodeExecutor", "RuntimeToolset"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 _TIMEOUT_EXIT_CODE = 124
 
