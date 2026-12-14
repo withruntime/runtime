@@ -5,12 +5,12 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # One of the org's own machines or routers on a tunnel.
+  # One of the org's own computers or routers on a tunnel.
   # - +id+: Its ID.
   # - +name+: Its name, unique in the tunnel.
   # - +public_key+: Its WireGuard public key.
   # - +address+: Its address in the tunnel's subnet.
-  # - +routes+: The org's own ranges behind it that machines may reach.
+  # - +routes+: The org's own ranges behind it that everything the org runs may reach.
   # - +created_at+: When it was added.
   # - +rotated_at+: When its key was last replaced.
   TunnelPeer = Struct.new(:id, :name, :public_key, :address, :routes, :created_at, :rotated_at, keyword_init: true) do
@@ -41,8 +41,8 @@ module Withruntime
     end
   end
 
-  # A machine's address in a tunnel's subnet.
-  # - +sandbox_id+: The machine.
+  # The address of one thing you run in a tunnel's subnet.
+  # - +sandbox_id+: What has the address.
   # - +address+: Its address in the subnet.
   TunnelMember = Struct.new(:sandbox_id, :address, keyword_init: true) do
     def self.from(h)
@@ -68,8 +68,8 @@ module Withruntime
   # - +endpoint+: Where peers send WireGuard: address:port.
   # - +gateway_public_key+: The gateway's WireGuard public key; none until the gateway has made its pair.
   # - +rate+: Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
-  # - +peers+: The org's machines and routers on it.
-  # - +members+: Each machine's address in the subnet.
+  # - +peers+: The org's own computers and routers on it.
+  # - +members+: The addresses in the subnet of everything in it.
   TunnelSettings = Struct.new(:subnet, :gateway_address, :endpoint, :gateway_public_key, :rate, :peers, :members, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -98,14 +98,14 @@ module Withruntime
     end
   end
 
-  # A WireGuard tunnel from the org's own network into its machines.
+  # A WireGuard tunnel from the org's own network into everything it runs.
   # - +subnet+: Its private IPv4 range, /16 to /24.
   # - +gateway_address+: The gateway's address in the subnet.
   # - +endpoint+: Where peers send WireGuard: address:port.
   # - +gateway_public_key+: The gateway's WireGuard public key; none until the gateway has made its pair.
   # - +rate+: Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
-  # - +peers+: The org's machines and routers on it.
-  # - +members+: Each machine's address in the subnet.
+  # - +peers+: The org's own computers and routers on it.
+  # - +members+: The addresses in the subnet of everything in it.
   # - +id+: Its ID.
   # - +object+: Always `tunnel`.
   # - +state+: Its state: `ready` once its gateway answers.

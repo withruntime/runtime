@@ -6,7 +6,7 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
-  # A machine that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken.
+  # A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken.
   class AgentSessions
     attr_reader :transport
 

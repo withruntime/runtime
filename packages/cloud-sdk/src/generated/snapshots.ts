@@ -22,7 +22,7 @@ export type SnapshotListQuery = {
   state?: string;
   /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
   label?: string[];
-  /** Only those taken of this machine, by its ID; a deleted one's snapshots too. */
+  /** Only those taken of what has this ID; a deleted one's snapshots too. */
   sandbox?: string;
   /** Only those taken of this volume, by its ID; a deleted one's snapshots too. */
   volume?: string;
@@ -38,7 +38,7 @@ export type SnapshotGetQuery = {
   ifState?: string;
 };
 
-/** One of snapshots: A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume. */
+/** One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
 export class Snapshot {
   readonly #c: Snapshots;
   /** What it was when last read. */
@@ -84,12 +84,12 @@ export class Snapshot {
     return this.info.storedBytes;
   }
 
-  /** What it was made from (a snapshot's machine, an image's base), if anything. */
+  /** What it was made from (what a snapshot was taken of, an image's base), if anything. */
   get parentId(): string | undefined {
     return this.info.parentId;
   }
 
-  /** The machine it is attached to now, if any. */
+  /** What it is attached to now, if any. */
   get attachedTo(): string | undefined {
     return this.info.attachedTo;
   }
@@ -124,7 +124,7 @@ export class Snapshot {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
+  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }
@@ -162,7 +162,7 @@ export class Snapshot {
   }
 }
 
-/** A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume. */
+/** The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
 export class Snapshots {
   readonly transport: Transport;
   constructor(transport: Transport) {

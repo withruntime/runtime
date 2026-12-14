@@ -5,10 +5,10 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A custom domain to add, or to point at another machine or port.
+  # A custom domain to add, or to point at something else you run or another port.
   # - +hostname+: The hostname, at most 253 characters.
-  # - +sandbox_id+: The machine to serve.
-  # - +port+: The port inside the machine, 1 to 65535.
+  # - +sandbox_id+: What to serve.
+  # - +port+: The port to serve, 1 to 65535.
   DomainCreate = Struct.new(:hostname, :sandbox_id, :port, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -30,7 +30,7 @@ module Withruntime
   end
 
   # A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts.
-  # - +port+: The port inside the machine. At least 1. At most 65535.
+  # - +port+: The port it serves. At least 1. At most 65535.
   # - +token+: The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
   # - +verified_at+: When the TXT record was last found to hold the token; none until it is.
   # - +checked_at+: When the TXT record was last looked up.
@@ -59,8 +59,8 @@ module Withruntime
     end
   end
 
-  # A custom domain: your own hostname serving a machine's port.
-  # - +port+: The port inside the machine. At least 1. At most 65535.
+  # A custom domain: your own hostname serving a port of anything you run.
+  # - +port+: The port it serves. At least 1. At most 65535.
   # - +token+: The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
   # - +verified_at+: When the TXT record was last found to hold the token; none until it is.
   # - +checked_at+: When the TXT record was last looked up.
@@ -68,11 +68,11 @@ module Withruntime
   # - +id+: Its ID.
   # - +object+: Always `domain`.
   # - +hostname+: The hostname, lower case.
-  # - +sandbox_id+: The machine it serves.
+  # - +sandbox_id+: What it serves.
   # - +state+: Its state: `ready` once every serving host routes it.
   # - +disabled+: Turned off by Runtime.
   # - +created_at+: When it was added.
-  # - +records+: The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs.
+  # - +records+: The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   DomainInfo = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, :id, :object, :hostname, :sandbox_id, :state, :disabled, :created_at, :records, :deleted_at, keyword_init: true) do
     def self.from(h)
@@ -116,7 +116,7 @@ module Withruntime
     end
   end
 
-  # One of domains: Your own hostname serving a machine's port, with HTTPS.
+  # One of domains: Your own hostname serving a port of anything you run, with HTTPS.
   class Domain
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -136,7 +136,7 @@ module Withruntime
       @info.id
     end
 
-    # The port inside the machine.
+    # The port it serves.
     def port
       @info.port
     end
@@ -166,7 +166,7 @@ module Withruntime
       @info.object
     end
 
-    # The machine it serves.
+    # What it serves.
     def sandbox_id
       @info.sandbox_id
     end
@@ -186,7 +186,7 @@ module Withruntime
       @info.created_at
     end
 
-    # The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs.
+    # The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
     def records
       @info.records
     end
@@ -218,7 +218,7 @@ module Withruntime
     end
   end
 
-  # Your own hostname serving a machine's port, with HTTPS.
+  # Your own hostname serving a port of anything you run, with HTTPS.
   class Domains
     attr_reader :transport
 
@@ -226,7 +226,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Adds a hostname to serve a machine's port, checks its TXT record, and returns the DNS records to set. Asked again with another machine or port, it points the name there.
+    # Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there.
     def create(hostname:, sandbox_id:, port:, idempotency_key: nil)
       Domain.new(self, DomainInfo.from(@transport.request("POST", "/v2/domains", body: { "hostname" => hostname, "sandboxId" => sandbox_id, "port" => port }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end

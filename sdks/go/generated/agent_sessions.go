@@ -47,7 +47,7 @@ func (q AgentSessionGetQuery) values() url.Values {
 type AgentSessionListQuery struct {
 	// State Only those in these states, comma-separated.
 	State *string
-	// Name Only the agent.session of this name.
+	// Name Only the one of this name.
 	Name *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
@@ -79,7 +79,7 @@ func (q AgentSessionListQuery) values() url.Values {
 
 // AgentSessionReadQuery is what Read takes in its query.
 type AgentSessionReadQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 }
 
@@ -91,7 +91,7 @@ func (q AgentSessionReadQuery) values() url.Values {
 
 // AgentSessionWriteQuery is what Write takes in its query.
 type AgentSessionWriteQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Mode Its mode, in octal (`644`).
 	Mode *string
@@ -147,7 +147,7 @@ func (q AgentSessionProcessOutputQuery) values() url.Values {
 
 // AgentSessionStatQuery is what Stat takes in its query.
 type AgentSessionStatQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Sha256 Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false.
 	Sha256 *bool
@@ -202,7 +202,7 @@ type AgentSessionDownloadFolderQuery struct {
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted.
+	// User Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
 	Exclude *string
@@ -227,7 +227,7 @@ func (q AgentSessionDownloadFolderQuery) values() url.Values {
 type AgentSessionUploadFolderQuery struct {
 	// Path The folder, absolute, such as `/workspace/app`: made with its parents.
 	Path string
-	// User Who unpacks it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted.
+	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 }
 
@@ -287,7 +287,7 @@ func (q AgentSessionScreenshotQuery) values() url.Values {
 	return v
 }
 
-// AgentSessions A machine that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken.
+// AgentSessions A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken.
 type AgentSessions struct {
 	t *Transport
 }

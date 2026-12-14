@@ -27,7 +27,7 @@ module Withruntime
     end
   end
 
-  # One of snapshots: A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
+  # One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
   class Snapshot
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -72,12 +72,12 @@ module Withruntime
       @info.stored_bytes
     end
 
-    # What it was made from (a snapshot's machine, an image's base), if anything.
+    # What it was made from (what a snapshot was taken of, an image's base), if anything.
     def parent_id
       @info.parent_id
     end
 
-    # The machine it is attached to now, if any.
+    # What it is attached to now, if any.
     def attached_to
       @info.attached_to
     end
@@ -112,7 +112,7 @@ module Withruntime
       @info.delete_at
     end
 
-    # Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
+    # Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
     def delete_waits_for
       @info.delete_waits_for
     end
@@ -149,7 +149,7 @@ module Withruntime
     end
   end
 
-  # A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
+  # The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
   class Snapshots
     attr_reader :transport
 

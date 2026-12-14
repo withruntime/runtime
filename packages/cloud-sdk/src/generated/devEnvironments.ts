@@ -74,7 +74,7 @@ export type DevEnvironmentGetQuery = {
 export type DevEnvironmentListQuery = {
   /** Only those in these states, comma-separated. */
   state?: string;
-  /** Only the workspace of this name. */
+  /** Only the one of this name. */
   name?: string;
   /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
   label?: string[];
@@ -84,13 +84,13 @@ export type DevEnvironmentListQuery = {
 
 /** What read takes in its query. */
 export type DevEnvironmentReadQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
 };
 
 /** What write takes in its query. */
 export type DevEnvironmentWriteQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
   /** Its mode, in octal (`644`). */
   mode?: string;
@@ -114,7 +114,7 @@ export type DevEnvironmentProcessOutputQuery = {
 
 /** What stat takes in its query. */
 export type DevEnvironmentStatQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
   /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
   sha256?: boolean;
@@ -140,7 +140,7 @@ export type DevEnvironmentDownloadFolderQuery = {
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime`, `root`, or any user its image holds; the workspace's `user` when omitted. */
+  /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
   user?: string;
   /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
   exclude?: string;
@@ -150,7 +150,7 @@ export type DevEnvironmentDownloadFolderQuery = {
 export type DevEnvironmentUploadFolderQuery = {
   /** The folder, absolute, such as `/workspace/app`: made with its parents. */
   path: string;
-  /** Who unpacks it: `runtime`, `root`, or any user its image holds; the workspace's `user` when omitted. */
+  /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
   user?: string;
 };
 
@@ -427,7 +427,7 @@ export class DevEnvironment {
     return this.info.vcpu;
   }
 
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
@@ -457,17 +457,17 @@ export class DevEnvironment {
     return this.info.doors;
   }
 
-  /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
+  /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted. */
   get schedule(): Schedule | undefined {
     return this.info.schedule;
   }
 
-  /** How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
+  /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
   }
 
-  /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
+  /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
   get source(): RepoSource | undefined {
     return this.info.source;
   }
@@ -567,17 +567,17 @@ export class DevEnvironment {
     return this.info.ready;
   }
 
-  /** What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it. */
+  /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
   get refused(): Record<string, string> | undefined {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
+  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
   get url(): string | undefined {
     return this.info.url;
   }
@@ -592,7 +592,7 @@ export class DevEnvironment {
     return this.info.deleteProtection;
   }
 
-  /** The time limit a v1 call set, read-only; none on a machine no v1 call gave one. */
+  /** The time limit a v1 call set, read-only; none on one no v1 call gave one. */
   get v1Limit(): V1Limit | undefined {
     return this.info.v1Limit;
   }

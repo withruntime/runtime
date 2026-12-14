@@ -10,19 +10,19 @@ import (
 	"strconv"
 )
 
-// DomainCreate A custom domain to add, or to point at another machine or port.
+// DomainCreate A custom domain to add, or to point at something else you run or another port.
 type DomainCreate struct {
 	// Hostname The hostname, at most 253 characters.
 	Hostname string `json:"hostname"`
-	// SandboxID The machine to serve.
+	// SandboxID What to serve.
 	SandboxID string `json:"sandboxId"`
-	// Port The port inside the machine, 1 to 65535.
+	// Port The port to serve, 1 to 65535.
 	Port int64 `json:"port"`
 }
 
 // DomainSettings A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts.
 type DomainSettings struct {
-	// Port The port inside the machine. At least 1. At most 65535.
+	// Port The port it serves. At least 1. At most 65535.
 	Port int64 `json:"port"`
 	// Token The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
 	Token string `json:"token"`
@@ -34,7 +34,7 @@ type DomainSettings struct {
 	CheckError *string `json:"checkError,omitempty"`
 }
 
-// DomainInfo A custom domain: your own hostname serving a machine's port.
+// DomainInfo A custom domain: your own hostname serving a port of anything you run.
 type DomainInfo struct {
 	DomainSettings
 	// ID Its ID.
@@ -43,7 +43,7 @@ type DomainInfo struct {
 	Object string `json:"object"`
 	// Hostname The hostname, lower case.
 	Hostname string `json:"hostname"`
-	// SandboxID The machine it serves.
+	// SandboxID What it serves.
 	SandboxID string `json:"sandboxId"`
 	// State Its state: `ready` once every serving host routes it.
 	State string `json:"state"`
@@ -51,7 +51,7 @@ type DomainInfo struct {
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
-	// Records The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs.
+	// Records The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
 	Records []map[string]string `json:"records,omitempty"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
 	DeletedAt *string `json:"deletedAt,omitempty"`
@@ -95,12 +95,12 @@ func (q DomainGetQuery) values() url.Values {
 	return v
 }
 
-// Domains Your own hostname serving a machine's port, with HTTPS.
+// Domains Your own hostname serving a port of anything you run, with HTTPS.
 type Domains struct {
 	t *Transport
 }
 
-// Create Adds a hostname to serve a machine's port, checks its TXT record, and returns the DNS records to set. Asked again with another machine or port, it points the name there.
+// Create Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there.
 func (c *Domains) Create(ctx context.Context, in DomainCreate, opts *RequestOptions) (*Domain, error) {
 	out := new(DomainInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/domains", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -153,7 +153,7 @@ func (c *Domains) Delete(ctx context.Context, hostname string, opts *RequestOpti
 	return out, nil
 }
 
-// Domain is one of domains: Your own hostname serving a machine's port, with HTTPS.
+// Domain is one of domains: Your own hostname serving a port of anything you run, with HTTPS.
 type Domain struct {
 	c *Domains
 	// Info is what it was when last read.

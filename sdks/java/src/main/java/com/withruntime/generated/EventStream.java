@@ -164,7 +164,7 @@ public final class EventStream<E, A> implements Iterable<E> {
     return e;
   }
 
-  /** Reads it to its end, and returns its answer (a run: its machine, each step's answer and its error). */
+  /** Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error). */
   public A waitFor() {
     for (Iterator<E> it = iterator(); it.hasNext(); ) it.next();
     return decode.apply(answer);

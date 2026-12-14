@@ -12,19 +12,19 @@ import (
 
 // ProjectLimits A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's.
 type ProjectLimits struct {
-	// RunningVcpu The most vCPUs its machines run at once. At least 0.
+	// RunningVcpu The most vCPUs everything in it runs at once. At least 0.
 	RunningVcpu *int64 `json:"runningVcpu,omitempty"`
-	// RunningMemoryGib The most memory its machines hold at once, in GiB. At least 0.
+	// RunningMemoryGib The most memory everything in it holds at once, in GiB. At least 0.
 	RunningMemoryGib *int64 `json:"runningMemoryGib,omitempty"`
-	// MachineVcpu The most vCPUs one of its machines has. At least 0.
+	// MachineVcpu The most vCPUs any one thing in it has. At least 0.
 	MachineVcpu *int64 `json:"machineVcpu,omitempty"`
-	// MachineMemoryGib The most memory one of its machines has, in GiB. At least 0.
+	// MachineMemoryGib The most memory any one thing in it has, in GiB. At least 0.
 	MachineMemoryGib *int64 `json:"machineMemoryGib,omitempty"`
-	// NewMachinesPerSecond The most machines it starts a second. At least 0.
+	// NewMachinesPerSecond The most it starts a second. At least 0.
 	NewMachinesPerSecond *int64 `json:"newMachinesPerSecond,omitempty"`
 }
 
-// ProjectInfo A project: where machines, storage, addresses and keys sit.
+// ProjectInfo A project: where everything you run, its storage, addresses and keys sit.
 type ProjectInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
@@ -102,7 +102,7 @@ func (q ProjectGetQuery) values() url.Values {
 	return v
 }
 
-// Projects A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+// Projects A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
 type Projects struct {
 	t *Transport
 }
@@ -160,7 +160,7 @@ func (c *Projects) Update(ctx context.Context, id string, in Rename, opts *Reque
 	return out, nil
 }
 
-// Delete Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
 func (c *Projects) Delete(ctx context.Context, id string, opts *RequestOptions) (*ProjectInfo, error) {
 	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/projects/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -169,7 +169,7 @@ func (c *Projects) Delete(ctx context.Context, id string, opts *RequestOptions) 
 	return out, nil
 }
 
-// Project is one of projects: A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+// Project is one of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
 type Project struct {
 	c *Projects
 	// Info is what it was when last read.
@@ -227,7 +227,7 @@ func (s *Project) Update(ctx context.Context, name string, in *Rename, opts *Req
 	return nil
 }
 
-// Delete Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
 func (s *Project) Delete(ctx context.Context, opts *RequestOptions) (*ProjectInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

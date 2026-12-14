@@ -52,7 +52,7 @@ const nextAddress = 250 * time.Millisecond
 // followed on under the same key.
 const runGoesOn = "run_goes_on"
 
-// A sign-up's first machine refused for a card: its person adds it as the
+// A sign-up's first create refused for a card: its person adds it as the
 // error's message says (its words and link), read from GET /v2/me every
 // cardPoll, at most cardWait, then the call is sent once more.
 const (
@@ -460,7 +460,7 @@ func (s *EventStream[E, A]) take(e map[string]any) map[string]any {
 	return e
 }
 
-// Wait reads it to its end and returns its answer (a run: its machine, each step's answer and its error).
+// Wait reads it to its end and returns its answer (a run: what it made, each step's answer and its error).
 func (s *EventStream[E, A]) Wait(ctx context.Context) (*A, error) {
 	for {
 		if _, err := s.Next(ctx); err == io.EOF {

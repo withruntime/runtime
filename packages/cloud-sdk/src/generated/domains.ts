@@ -4,19 +4,19 @@
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
 import { Paginated, Transport } from "./runtime.js";
 
-/** A custom domain to add, or to point at another machine or port. */
+/** A custom domain to add, or to point at something else you run or another port. */
 export interface DomainCreate {
   /** The hostname, at most 253 characters. */
   hostname: string;
-  /** The machine to serve. */
+  /** What to serve. */
   sandboxId: string;
-  /** The port inside the machine, 1 to 65535. */
+  /** The port to serve, 1 to 65535. */
   port: number;
 }
 
 /** A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts. */
 export interface DomainSettings {
-  /** The port inside the machine. At least 1. At most 65535. */
+  /** The port it serves. At least 1. At most 65535. */
   port: number;
   /** The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`. */
   token: string;
@@ -28,7 +28,7 @@ export interface DomainSettings {
   checkError?: string;
 }
 
-/** A custom domain: your own hostname serving a machine's port. */
+/** A custom domain: your own hostname serving a port of anything you run. */
 export interface DomainInfo extends DomainSettings {
   /** Its ID. */
   id: string;
@@ -36,7 +36,7 @@ export interface DomainInfo extends DomainSettings {
   object: "domain" | (string & {});
   /** The hostname, lower case. */
   hostname: string;
-  /** The machine it serves. */
+  /** What it serves. */
   sandboxId: string;
   /** Its state: `ready` once every serving host routes it. */
   state: "making" | "ready" | "deleted" | (string & {});
@@ -44,7 +44,7 @@ export interface DomainInfo extends DomainSettings {
   disabled: boolean;
   /** When it was added. */
   createdAt: string;
-  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs. */
+  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs. */
   records?: Record<string, string>[];
   /** When it was deleted: a delete's answer, its state `deleted`. */
   deletedAt?: string;
@@ -64,7 +64,7 @@ export type DomainGetQuery = {
   ifState?: string;
 };
 
-/** One of domains: Your own hostname serving a machine's port, with HTTPS. */
+/** One of domains: Your own hostname serving a port of anything you run, with HTTPS. */
 export class Domain {
   readonly #c: Domains;
   /** What it was when last read. */
@@ -85,7 +85,7 @@ export class Domain {
     return this.info.id;
   }
 
-  /** The port inside the machine. At least 1. At most 65535. */
+  /** The port it serves. At least 1. At most 65535. */
   get port(): number {
     return this.info.port;
   }
@@ -115,7 +115,7 @@ export class Domain {
     return this.info.object;
   }
 
-  /** The machine it serves. */
+  /** What it serves. */
   get sandboxId(): string {
     return this.info.sandboxId;
   }
@@ -135,7 +135,7 @@ export class Domain {
     return this.info.createdAt;
   }
 
-  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`<sandbox hex>.runtimehost.com`), which follows the machine wherever it runs. */
+  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs. */
   get records(): Record<string, string>[] | undefined {
     return this.info.records;
   }
@@ -173,14 +173,14 @@ export class Domain {
   }
 }
 
-/** Your own hostname serving a machine's port, with HTTPS. */
+/** Your own hostname serving a port of anything you run, with HTTPS. */
 export class Domains {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Adds a hostname to serve a machine's port, checks its TXT record, and returns the DNS records to set. Asked again with another machine or port, it points the name there. */
+  /** Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there. */
   async create(input: DomainCreate, options?: RequestOptions): Promise<Domain> {
     return new Domain(this, await this.transport.request<DomainInfo>("POST", `/v2/domains`, { body: input, options, idempotent: true }));
   }

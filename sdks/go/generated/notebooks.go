@@ -47,7 +47,7 @@ func (q NotebookGetQuery) values() url.Values {
 type NotebookListQuery struct {
 	// State Only those in these states, comma-separated.
 	State *string
-	// Name Only the notebook of this name.
+	// Name Only the one of this name.
 	Name *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
@@ -79,7 +79,7 @@ func (q NotebookListQuery) values() url.Values {
 
 // NotebookReadQuery is what Read takes in its query.
 type NotebookReadQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 }
 
@@ -91,7 +91,7 @@ func (q NotebookReadQuery) values() url.Values {
 
 // NotebookWriteQuery is what Write takes in its query.
 type NotebookWriteQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Mode Its mode, in octal (`644`).
 	Mode *string
@@ -147,7 +147,7 @@ func (q NotebookProcessOutputQuery) values() url.Values {
 
 // NotebookStatQuery is what Stat takes in its query.
 type NotebookStatQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Sha256 Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false.
 	Sha256 *bool
@@ -202,7 +202,7 @@ type NotebookDownloadFolderQuery struct {
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime`, `root`, or any user its image holds; the notebook's `user` when omitted.
+	// User Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
 	Exclude *string
@@ -227,7 +227,7 @@ func (q NotebookDownloadFolderQuery) values() url.Values {
 type NotebookUploadFolderQuery struct {
 	// Path The folder, absolute, such as `/workspace/app`: made with its parents.
 	Path string
-	// User Who unpacks it: `runtime`, `root`, or any user its image holds; the notebook's `user` when omitted.
+	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 }
 

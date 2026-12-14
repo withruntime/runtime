@@ -6,11 +6,11 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
-  # One run of a job: a machine made at one of its times, deleted when its command ended.
+  # One run of a job: a fresh copy of it made at one of its times, deleted when its command ended.
   # - +id+: Its ID.
   # - +object+: Always `job.run`.
   # - +job+: Its job's ID.
-  # - +state+: Its machine's state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
+  # - +state+: Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
   # - +at+: The time it is for: its schedule's, or when it was asked for.
   # - +attempt+: Its attempt at that time, from 1.
   # - +manual+: Someone asked for it (`run`), rather than its schedule.
@@ -84,7 +84,7 @@ module Withruntime
     end
   end
 
-  # One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+  # One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
   class JobRun
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -109,7 +109,7 @@ module Withruntime
       @info.job
     end
 
-    # Its machine's state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
+    # Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
     def state
       @info.state
     end
@@ -174,7 +174,7 @@ module Withruntime
     end
   end
 
-  # Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+  # Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
   class JobRuns
     attr_reader :transport
 

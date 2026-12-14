@@ -1022,7 +1022,7 @@ class EventStream(_Folded, Generic[C, P]):
                 lines.close()
 
     def wait(self) -> P:
-        """Reads it to its end, and returns its answer (a run: its machine, each step's answer and its error)."""
+        """Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error)."""
         for _ in self:
             pass
         return self._decode(self._answer)

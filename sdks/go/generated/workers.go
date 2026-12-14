@@ -47,7 +47,7 @@ func (q WorkerGetQuery) values() url.Values {
 type WorkerListQuery struct {
 	// State Only those in these states, comma-separated.
 	State *string
-	// Name Only the worker of this name.
+	// Name Only the one of this name.
 	Name *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
@@ -79,7 +79,7 @@ func (q WorkerListQuery) values() url.Values {
 
 // WorkerReadQuery is what Read takes in its query.
 type WorkerReadQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 }
 
@@ -91,7 +91,7 @@ func (q WorkerReadQuery) values() url.Values {
 
 // WorkerWriteQuery is what Write takes in its query.
 type WorkerWriteQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Mode Its mode, in octal (`644`).
 	Mode *string
@@ -147,7 +147,7 @@ func (q WorkerProcessOutputQuery) values() url.Values {
 
 // WorkerStatQuery is what Stat takes in its query.
 type WorkerStatQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Sha256 Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false.
 	Sha256 *bool
@@ -202,7 +202,7 @@ type WorkerDownloadFolderQuery struct {
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime`, `root`, or any user its image holds; the worker's `user` when omitted.
+	// User Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
 	Exclude *string
@@ -227,7 +227,7 @@ func (q WorkerDownloadFolderQuery) values() url.Values {
 type WorkerUploadFolderQuery struct {
 	// Path The folder, absolute, such as `/workspace/app`: made with its parents.
 	Path string
-	// User Who unpacks it: `runtime`, `root`, or any user its image holds; the worker's `user` when omitted.
+	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 }
 
@@ -292,7 +292,7 @@ type Workers struct {
 	t *Transport
 }
 
-// Create Creates a worker. Asked again with the same Idempotency-Key, it returns the same worker.
+// Create Creates a worker. Asked again with the same Idempotency-Key, it returns the same one.
 func (c *Workers) Create(ctx context.Context, in SandboxCreate, opts *RequestOptions) (*Worker, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/workers", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -371,7 +371,7 @@ func (c *Workers) Pause(ctx context.Context, id string, opts *RequestOptions) (*
 	return out, nil
 }
 
-// Resume Resumes a paused worker where it was, its memory and processes as they were.
+// Resume Resumes a worker that is paused where it was, its memory and processes as they were.
 func (c *Workers) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -380,7 +380,7 @@ func (c *Workers) Resume(ctx context.Context, id string, opts *RequestOptions) (
 	return out, nil
 }
 
-// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused worker is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
+// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
 func (c *Workers) Exec(ctx context.Context, id string, in ExecRequest, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+":exec", nil, in, Call{Idempotent: true, Runs: true, RunsSeconds: in.TimeoutSeconds}, opts, out); err != nil {
@@ -479,7 +479,7 @@ func (c *Workers) ListFiles(ctx context.Context, id string, q WorkerListFilesQue
 	return out, nil
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the worker as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a worker. A paused worker is woken first.
+// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a worker. A paused one is woken first.
 func (c *Workers) DownloadFolder(ctx context.Context, id string, q WorkerDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/workers/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -488,7 +488,7 @@ func (c *Workers) DownloadFolder(ctx context.Context, id string, q WorkerDownloa
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the worker as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused worker is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
 func (c *Workers) UploadFolder(ctx context.Context, id string, data []byte, q WorkerUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/workers/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -497,7 +497,7 @@ func (c *Workers) UploadFolder(ctx context.Context, id string, data []byte, q Wo
 	return out, nil
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts in the worker, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused worker is woken first.
+// BeginFolderUpload Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
 func (c *Workers) BeginFolderUpload(ctx context.Context, id string, in FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
 	out := new(FolderUpload)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+"/files/archive/uploads", nil, in, Call{}, opts, out); err != nil {
@@ -551,7 +551,7 @@ func (c *Workers) Rename(ctx context.Context, id string, in FileRename, opts *Re
 	return out, nil
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its worker. A paused worker is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
+// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (c *Workers) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+"/files:link", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -578,7 +578,7 @@ func (c *Workers) GetNetwork(ctx context.Context, id string, opts *RequestOption
 	return out, nil
 }
 
-// Metrics Returns a worker's CPU, memory, disks and pressure, as its host reads them from the worker's own cgroup over a fifth of a second: never a call into the worker, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Returns a worker's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
 func (c *Workers) Metrics(ctx context.Context, id string, q WorkerMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	out := new(SandboxMetrics)
 	if err := c.t.Do(ctx, "GET", "/v2/workers/"+url.PathEscape(id)+"/metrics", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -605,7 +605,7 @@ func (c *Workers) Fork(ctx context.Context, id string, in ForkRequest, opts *Req
 	return out, nil
 }
 
-// Restore Restores a worker's disk to a past second and boots it fresh from it, as after a power cut at that second: the same worker, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+// Restore Restores a worker's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
 func (c *Workers) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -614,7 +614,7 @@ func (c *Workers) Restore(ctx context.Context, id string, in RestoreRequest, opt
 	return out, nil
 }
 
-// Snapshot Keeps a worker's memory and disk as they are now, a snapshot to start workers from; with `image`, its disk alone as that image's next version. The worker runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a worker's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Workers) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -623,7 +623,7 @@ func (c *Workers) Snapshot(ctx context.Context, id string, in SnapshotRequest, o
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (c *Workers) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -632,7 +632,7 @@ func (c *Workers) Update(ctx context.Context, id string, in MachineUpdate, opts 
 	return out, nil
 }
 
-// Screenshot Returns what a worker's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused worker is resumed first.
+// Screenshot Returns what a worker's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (c *Workers) Screenshot(ctx context.Context, id string, q WorkerScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/workers/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -641,7 +641,7 @@ func (c *Workers) Screenshot(ctx context.Context, id string, q WorkerScreenshotQ
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a worker's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused worker is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a worker's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (c *Workers) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
@@ -650,7 +650,7 @@ func (c *Workers) Act(ctx context.Context, id string, in ActRequest, opts *Reque
 	return out, nil
 }
 
-// RunCode Runs a cell of Python in a worker as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused worker is resumed first.
+// RunCode Runs a cell of Python in a worker as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.
 func (c *Workers) RunCode(ctx context.Context, id string, in RunCode, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+":runCode", nil, in, Call{}, opts, out); err != nil {
@@ -729,7 +729,7 @@ func (g *WorkerFiles) List(ctx context.Context, q *WorkerListFilesQuery, opts *R
 	return g.c.ListFiles(ctx, g.id, qb, opts)
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the worker as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a worker. A paused worker is woken first.
+// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a worker. A paused one is woken first.
 func (g *WorkerFiles) DownloadFolder(ctx context.Context, path string, q *WorkerDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
 	var qb WorkerDownloadFolderQuery
 	if q != nil {
@@ -739,7 +739,7 @@ func (g *WorkerFiles) DownloadFolder(ctx context.Context, path string, q *Worker
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the worker as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused worker is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
 func (g *WorkerFiles) UploadFolder(ctx context.Context, path string, data []byte, q *WorkerUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb WorkerUploadFolderQuery
 	if q != nil {
@@ -749,7 +749,7 @@ func (g *WorkerFiles) UploadFolder(ctx context.Context, path string, data []byte
 	return g.c.UploadFolder(ctx, g.id, data, qb, opts)
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts in the worker, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused worker is woken first.
+// BeginFolderUpload Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
 func (g *WorkerFiles) BeginFolderUpload(ctx context.Context, path string, in *FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
 	var b FolderUploadBegin
 	if in != nil {
@@ -797,7 +797,7 @@ func (g *WorkerFiles) Rename(ctx context.Context, in *FileRename, opts *RequestO
 	return g.c.Rename(ctx, g.id, b, opts)
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its worker. A paused worker is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
+// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (g *WorkerFiles) Link(ctx context.Context, path string, in *FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	var b FileLinkCreate
 	if in != nil {
@@ -926,7 +926,7 @@ func (s *Worker) Pause(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Resume Resumes a paused worker where it was, its memory and processes as they were.
+// Resume Resumes a worker that is paused where it was, its memory and processes as they were.
 func (s *Worker) Resume(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Resume(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -936,7 +936,7 @@ func (s *Worker) Resume(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused worker is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
+// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
 func (s *Worker) Exec(ctx context.Context, cmd string, in *ExecRequest, opts *RequestOptions) (*Process, error) {
 	var b ExecRequest
 	if in != nil {
@@ -948,7 +948,7 @@ func (s *Worker) Exec(ctx context.Context, cmd string, in *ExecRequest, opts *Re
 	return s.c.Exec(ctx, s.Info.ID, b, opts)
 }
 
-// Metrics Returns a worker's CPU, memory, disks and pressure, as its host reads them from the worker's own cgroup over a fifth of a second: never a call into the worker, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Returns a worker's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
 func (s *Worker) Metrics(ctx context.Context, q *WorkerMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	var qb WorkerMetricsQuery
 	if q != nil {
@@ -966,7 +966,7 @@ func (s *Worker) Fork(ctx context.Context, in *ForkRequest, opts *RequestOptions
 	return s.c.Fork(ctx, s.Info.ID, b, opts)
 }
 
-// Restore Restores a worker's disk to a past second and boots it fresh from it, as after a power cut at that second: the same worker, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+// Restore Restores a worker's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
 func (s *Worker) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
 	var b RestoreRequest
 	if in != nil {
@@ -981,7 +981,7 @@ func (s *Worker) Restore(ctx context.Context, at string, in *RestoreRequest, opt
 	return nil
 }
 
-// Snapshot Keeps a worker's memory and disk as they are now, a snapshot to start workers from; with `image`, its disk alone as that image's next version. The worker runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a worker's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (s *Worker) Snapshot(ctx context.Context, in *SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	var b SnapshotRequest
 	if in != nil {
@@ -990,7 +990,7 @@ func (s *Worker) Snapshot(ctx context.Context, in *SnapshotRequest, opts *Reques
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (s *Worker) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
 	var b MachineUpdate
 	if in != nil {
@@ -1004,7 +1004,7 @@ func (s *Worker) Update(ctx context.Context, in *MachineUpdate, opts *RequestOpt
 	return nil
 }
 
-// Screenshot Returns what a worker's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused worker is resumed first.
+// Screenshot Returns what a worker's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (s *Worker) Screenshot(ctx context.Context, q *WorkerScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var qb WorkerScreenshotQuery
 	if q != nil {
@@ -1013,7 +1013,7 @@ func (s *Worker) Screenshot(ctx context.Context, q *WorkerScreenshotQuery, opts 
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a worker's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused worker is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a worker's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (s *Worker) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
 	var b ActRequest
 	if in != nil {
@@ -1023,7 +1023,7 @@ func (s *Worker) Act(ctx context.Context, actions []Action, in *ActRequest, opts
 	return s.c.Act(ctx, s.Info.ID, b, opts)
 }
 
-// RunCode Runs a cell of Python in a worker as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused worker is resumed first.
+// RunCode Runs a cell of Python in a worker as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.
 func (s *Worker) RunCode(ctx context.Context, code string, in *RunCode, opts *RequestOptions) (*CodeRun, error) {
 	var b RunCode
 	if in != nil {

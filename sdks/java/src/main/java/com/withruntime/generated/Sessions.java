@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A short-lived token a frontend holds to reach one machine directly: it reads the machine, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key. */
+/** A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key. */
 public final class Sessions {
   private final Transport t;
 
@@ -17,7 +17,7 @@ public final class Sessions {
 
   /** A session to make. */
   public static final class SessionCreate {
-    /** The machine it reaches (a sandbox, an app, a desktop, any machine), by its ID. */
+    /** What it reaches (anything you run), by its ID. */
     public String machineId;
 
     /** Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400. */
@@ -59,7 +59,7 @@ public final class Sessions {
     }
   }
 
-  /** A session: a token for one machine, for a frontend. */
+  /** A session: a token for one thing you run, for a frontend. */
   public static final class Session {
     /** Its ID. */
     public String id;
@@ -67,7 +67,7 @@ public final class Sessions {
     /** Always `session`. */
     public String object;
 
-    /** The machine it reaches, alone. */
+    /** What it reaches, alone. */
     public String machineId;
 
     /** Its name, as its maker gave it. */
@@ -181,7 +181,7 @@ public final class Sessions {
     /** Always `session`. */
     public String object;
 
-    /** The machine it reaches, alone. */
+    /** What it reaches, alone. */
     public String machineId;
 
     /** Its name, as its maker gave it. */
@@ -297,7 +297,7 @@ public final class Sessions {
     }
   }
 
-  /** Makes a session for one machine the caller reaches and returns its token this once. The token reads the machine, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`. */
+  /** Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`. */
   public SessionCreated create(SessionCreate input, Transport.RequestOptions opts) {
     return SessionCreated.of(t.request("POST", "/v2/sessions", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

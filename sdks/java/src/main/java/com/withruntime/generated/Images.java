@@ -11,7 +11,7 @@ import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Snapshots.StoredUpdate;
 
-/** What a machine boots: a root filesystem, its environment and its start. */
+/** What anything you run boots: a root filesystem, its environment and its start. */
 public final class Images {
   private final Transport t;
 
@@ -188,7 +188,7 @@ public final class Images {
     /** Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items. */
     public List<ImageFile> files;
 
-    /** Where its commands run and its machines start: `/workspace` by default. */
+    /** Where its commands run and everything you run from it starts: `/workspace` by default. */
     public String workdir;
 
     public ImageRecipe base(String v) {
@@ -391,15 +391,15 @@ public final class Images {
     }
   }
 
-  /** What an image's build runs on: a machine of its own, deleted once the build ends. */
+  /** What an image's build runs on: a server of its own, deleted once the build ends. */
   public static final class ImageBuild {
-    /** Its vCPUs; a build machine's default when omitted. At least 1. At most 8. */
+    /** Its vCPUs; a build server's default when omitted. At least 1. At most 8. */
     public Long vcpu;
 
-    /** Its memory in GB; a build machine's default when omitted. At least 1. At most 16. */
+    /** Its memory in GB; a build server's default when omitted. At least 1. At most 16. */
     public Double memoryGB;
 
-    /** Its disk in GB: the base image, the earlier stages and the context. A build machine's default when omitted, at least its image's size. At least 4. At most 32. */
+    /** Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32. */
     public Double diskGB;
 
     /** Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800. */
@@ -459,7 +459,7 @@ public final class Images {
     /** An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo&#64;sha256:&lt;64 hex digits&gt;`, pins it. */
     public String image;
 
-    /** The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no machine's requests carry it. Runtime's egress proxy signs in with it for this import's build machine alone, which never holds the login. The caller needs the `secrets:use` permission. */
+    /** The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission. */
     public String pullSecret;
 
     /** A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`. */
@@ -483,10 +483,10 @@ public final class Images {
     /** The Dockerfile's `ARG` values. */
     public Map<String, String> buildArgs;
 
-    /** Environment every machine from it starts with, over the Dockerfile's `ENV`. */
+    /** Environment everything you run from it starts with, over the Dockerfile's `ENV`. */
     public Map<String, String> env;
 
-    /** What every machine from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`. */
+    /** What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`. */
     public MachineStart start;
 
     /** What its build runs on. */
@@ -881,12 +881,12 @@ public final class Images {
     return ChunkStored.of(t.requestData("PUT", "/v2/images/context/" + Transport.path(digest), null, data, new Transport.Call(true, null), opts));
   }
 
-  /** Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App. */
+  /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */
   public Stored delete(String id, Transport.RequestOptions opts) {
     return Stored.of(t.request("DELETE", "/v2/images/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Builds an image from an OCI image or a Dockerfile on a machine of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
   public Stored create(ImageCreate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/images", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

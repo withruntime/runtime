@@ -6,7 +6,7 @@ require_relative "runtime"
 
 module Withruntime
   # A session to make.
-  # - +machine_id+: The machine it reaches (a sandbox, an app, a desktop, any machine), by its ID.
+  # - +machine_id+: What it reaches (anything you run), by its ID.
   # - +expires_in_seconds+: Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400.
   # - +name+: Its name: your own handle for it, such as the user it is for. At least 1 character. At most 64 characters.
   SessionCreate = Struct.new(:machine_id, :expires_in_seconds, :name, keyword_init: true) do
@@ -29,10 +29,10 @@ module Withruntime
     end
   end
 
-  # A session: a token for one machine, for a frontend.
+  # A session: a token for one thing you run, for a frontend.
   # - +id+: Its ID.
   # - +object+: Always `session`.
-  # - +machine_id+: The machine it reaches, alone.
+  # - +machine_id+: What it reaches, alone.
   # - +name+: Its name, as its maker gave it.
   # - +account_id+: The person it acts as or for.
   # - +agent_id+: The agent or CI pipeline it acts as.
@@ -77,7 +77,7 @@ module Withruntime
   # A session just made, with its token: shown this once, never again.
   # - +id+: Its ID.
   # - +object+: Always `session`.
-  # - +machine_id+: The machine it reaches, alone.
+  # - +machine_id+: What it reaches, alone.
   # - +name+: Its name, as its maker gave it.
   # - +account_id+: The person it acts as or for.
   # - +agent_id+: The agent or CI pipeline it acts as.
@@ -122,7 +122,7 @@ module Withruntime
     end
   end
 
-  # A short-lived token a frontend holds to reach one machine directly: it reads the machine, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key.
+  # A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key.
   class Sessions
     attr_reader :transport
 
@@ -130,7 +130,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Makes a session for one machine the caller reaches and returns its token this once. The token reads the machine, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`.
+    # Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`.
     def create(machine_id:, expires_in_seconds: nil, name: nil, idempotency_key: nil)
       SessionCreated.from(@transport.request("POST", "/v2/sessions", body: { "machineId" => machine_id, "expiresInSeconds" => expires_in_seconds, "name" => name }.compact, idempotency_key: idempotency_key, idempotent: true))
     end

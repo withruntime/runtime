@@ -6,9 +6,9 @@ import { Paginated } from "./runtime.js";
 
 /** A public TCP port to open. */
 export interface PortCreate {
-  /** The machine to carry to. */
+  /** What to carry to. */
   sandboxId: string;
-  /** The port inside the machine, 1 to 65535. */
+  /** The port to carry to, 1 to 65535. */
   port: number;
   /** `tcp`, the only one a public port carries: any other is refused, never made as TCP. */
   protocol?: "tcp" | (string & {});
@@ -16,23 +16,23 @@ export interface PortCreate {
 
 /** A public TCP port's settings, as it keeps them. */
 export interface PortSettings {
-  /** The port inside the machine. At least 1. At most 65535. */
+  /** The port it carries to. At least 1. At most 65535. */
   port: number;
 }
 
-/** A public TCP port: raw TCP from a public address and port to a port of a machine. */
+/** A public TCP port: raw TCP from a public address and port to a port of anything you run. */
 export interface Port extends PortSettings {
   /** Its ID. */
   id: string;
   /** Always `port`. */
   object: "port" | (string & {});
-  /** `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`<sandbox hex>.runtimehost.com`) and its public port. */
+  /** `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the name of what it carries to (`<sandbox hex>.runtimehost.com`) and its public port. */
   connect: string;
   /** The public address to connect to. */
   address: string;
   /** The public port to connect to. */
   publicPort: number;
-  /** The machine it carries to. */
+  /** What it carries to. */
   sandboxId: string;
   /** Its state: `ready` once every edge carries it. */
   state: "making" | "ready" | "deleted" | (string & {});
@@ -46,25 +46,25 @@ export interface Port extends PortSettings {
 
 /** What list takes in its query. */
 export type PortListQuery = {
-  /** Only this machine's ports. */
+  /** Only the ports of what has this ID. */
   sandboxId?: string;
   /** The most items the page holds. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** A public TCP port carried to a port of a machine: a database, a game server, anything that is not HTTP. */
+/** A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP. */
 export class Ports {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Opens a public TCP port to a port of a machine: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same machine and port, it returns the same public port. */
+  /** Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same one and port, it returns the same public port. */
   create(input: PortCreate, options?: RequestOptions): Promise<Port> {
     return this.transport.request<Port>("POST", `/v2/ports`, { body: input, options, idempotent: true });
   }
 
-  /** Lists the org's public TCP ports, or one machine's, by `connect`. */
+  /** Lists the org's public TCP ports, or those of one thing you run, by `connect`. */
   list(query: PortListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Port> {
     return new Paginated<Port>((cursor) => this.transport.request<Page<Port>>("GET", `/v2/ports`, { query: { ...query, cursor }, options, idempotent: true }));
   }

@@ -14,13 +14,13 @@ import (
 type NetworkCreate struct {
 	// Name Its name, unique among the org's networks.
 	Name string `json:"name"`
-	// Members The machines in it, by ID; none for every machine of the org. A machine is in at most 8 networks.
+	// Members What is in it, by ID; none for everything the org runs. Each is in at most 8 networks.
 	Members []string `json:"members,omitempty"`
 }
 
 // NetworkSettings A private network's settings, as it keeps them.
 type NetworkSettings struct {
-	// Members The machines in it, by ID; none for every machine of the org.
+	// Members What is in it, by ID; none for everything the org runs.
 	Members []string `json:"members,omitempty"`
 }
 
@@ -45,7 +45,7 @@ type Network struct {
 type NetworkUpdate struct {
 	// Name Its name, unique among the org's networks.
 	Name *string `json:"name,omitempty"`
-	// Members Its machines, by ID, in place of its own; [] for every machine of the org.
+	// Members What is in it, by ID, in place of what was; [] for everything the org runs.
 	Members []string `json:"members,omitempty"`
 }
 
@@ -68,12 +68,12 @@ func (q NetworkListQuery) values() url.Values {
 	return v
 }
 
-// Networks A private network: its machines reach each other by name, over TCP.
+// Networks A private network: its members reach each other by name, over TCP.
 type Networks struct {
 	t *Transport
 }
 
-// Create Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.
+// Create Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.
 func (c *Networks) Create(ctx context.Context, in NetworkCreate, opts *RequestOptions) (*Network, error) {
 	out := new(Network)
 	if err := c.t.Do(ctx, "POST", "/v2/networks", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -99,7 +99,7 @@ func (c *Networks) ListAll(ctx context.Context, q NetworkListQuery, opts *Reques
 	})
 }
 
-// Update Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection.
+// Update Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
 func (c *Networks) Update(ctx context.Context, id string, in NetworkUpdate, opts *RequestOptions) (*Network, error) {
 	out := new(Network)
 	if err := c.t.Do(ctx, "POST", "/v2/networks/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {

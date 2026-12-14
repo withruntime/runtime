@@ -4,13 +4,13 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated } from "./runtime.js";
 
-/** Which machines may use a secret. */
+/** Which of what you run may use a secret. */
 export interface SecretScope {
-  /** Machines of these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items. */
+  /** What runs in these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items. */
   projects?: string[];
-  /** Machines with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`. */
+  /** What you run with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`. */
   labelsAny?: Record<string, string>[];
-  /** `true`: no machine. Runtime alone uses the secret: it is in no machine's requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`. */
+  /** `true`: none. Runtime alone uses the secret: nothing you run has it in its requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`. */
   none?: boolean;
 }
 
@@ -24,7 +24,7 @@ export interface SecretRule {
 
 /** What a git push carrying a secret may update. */
 export interface SecretGit {
-  /** The branches a push may update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` then a branch name, `*` only at the end, and `{label.<key>}` for the machine's own label right below a fixed first segment (`refs/heads/task/{label.task}`). A tag, a delete or any other ref is refused, and so is every API write that moves a ref. Opening or editing a pull request, reviewing it, and commenting on a pull request or an issue go under any rule that allows the path. Any other API write goes only when a rule names its exact path, with no `*`. A secret with no rules makes no API write. */
+  /** The branches a push may update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` then a branch name, `*` only at the end, and `{label.<key>}` for a label of what pushes, right below a fixed first segment (`refs/heads/task/{label.task}`). A tag, a delete or any other ref is refused, and so is every API write that moves a ref. Opening or editing a pull request, reviewing it, and commenting on a pull request or an issue go under any rule that allows the path. Any other API write goes only when a rule names its exact path, with no `*`. A secret with no rules makes no API write. */
   push: string[];
 }
 
@@ -54,7 +54,7 @@ export interface SecretPolicies {
 
 /** A secret's settings: what it keeps beside its sealed value. */
 export interface SecretSettings {
-  /** The machine holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves the machine out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted. */
+  /** What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted. */
   visible?: boolean;
   /** The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Required unless visible; refused when visible. */
   hosts?: string[];
@@ -62,9 +62,9 @@ export interface SecretSettings {
   header?: string;
   /** The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only. */
   format?: string;
-  /** The environment variable that holds its placeholder (or, when visible, its value) in each machine it reaches; its name when omitted. When two secrets that reach one machine name the same variable, it holds the one first by name. */
+  /** The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name. */
   envName?: string;
-  /** The machines that may use it; every machine of the organization when omitted. */
+  /** What may use it; everything the organization runs when omitted. */
   scope?: SecretScope;
   /** How it may be used. Hidden secrets only. */
   policies?: SecretPolicies;
@@ -78,7 +78,7 @@ export interface SecretInfo extends SecretSettings {
   object: "secret" | (string & {});
   /** `active` while requests carry it; `deleted` once deleted: a delete's answer. */
   state: "active" | "deleted" | (string & {});
-  /** What a machine holds in the value's place; none when visible. */
+  /** What it reaches holds in the value's place; none when visible. */
   placeholder?: string;
   /** Raised by each change. */
   version: number;
@@ -92,7 +92,7 @@ export interface SecretInfo extends SecretSettings {
 
 /** A secret to store or replace, or, without its value, to change. */
 export interface SecretSet extends SecretSettings {
-  /** Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole, as its fields say. Without it, the set changes only the hosts, `policies.rules` and scope it names, and keeps the rest: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope, whose machines hold its value; any other field is refused 400. */
+  /** Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole, as its fields say. Without it, the set changes only the hosts, `policies.rules` and scope it names, and keeps the rest: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope, since what it reaches holds its value; any other field is refused 400. */
   value?: string;
   /** Replaced only from this version; 409 otherwise. */
   expectedVersion?: number;
@@ -112,7 +112,7 @@ export type SecretGetQuery = {
   ifState?: string;
 };
 
-/** One of secrets: A value a machine uses, sealed at rest and never answered. Hidden (the default): the machine sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: the machine holds the value, in its environment variable and in /run/secrets/<envName>. */
+/** One of secrets: A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>. */
 export class Secret {
   readonly #c: Secrets;
   /** What it was when last read. */
@@ -128,7 +128,7 @@ export class Secret {
     return this.info.name;
   }
 
-  /** The machine holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves the machine out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted. */
+  /** What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted. */
   get visible(): boolean | undefined {
     return this.info.visible;
   }
@@ -148,12 +148,12 @@ export class Secret {
     return this.info.format;
   }
 
-  /** The environment variable that holds its placeholder (or, when visible, its value) in each machine it reaches; its name when omitted. When two secrets that reach one machine name the same variable, it holds the one first by name. */
+  /** The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name. */
   get envName(): string | undefined {
     return this.info.envName;
   }
 
-  /** The machines that may use it; every machine of the organization when omitted. */
+  /** What may use it; everything the organization runs when omitted. */
   get scope(): SecretScope | undefined {
     return this.info.scope;
   }
@@ -173,7 +173,7 @@ export class Secret {
     return this.info.state;
   }
 
-  /** What a machine holds in the value's place; none when visible. */
+  /** What it reaches holds in the value's place; none when visible. */
   get placeholder(): string | undefined {
     return this.info.placeholder;
   }
@@ -204,13 +204,13 @@ export class Secret {
     return this;
   }
 
-  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; machines' new requests carry the new value within a second, and a visible secret's file holds it within a second. A running machine's processes keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since its machines hold its value, and its file is removed within a second from each machine the scope leaves out. A secret not stored yet needs its value (404). */
+  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404). */
   async set(input: SecretSet = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.set(this.name, input, options);
     return this;
   }
 
-  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from every machine within a second. Deleted again, it returns the same deleted secret. */
+  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret. */
   delete(options?: RequestOptions): Promise<SecretInfo> {
     return this.#c.delete(this.name, options);
   }
@@ -221,7 +221,7 @@ export class Secret {
   }
 }
 
-/** A value a machine uses, sealed at rest and never answered. Hidden (the default): the machine sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: the machine holds the value, in its environment variable and in /run/secrets/<envName>. */
+/** A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>. */
 export class Secrets {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -238,12 +238,12 @@ export class Secrets {
     return new Secret(this, await this.transport.request<SecretInfo>("GET", `/v2/secrets/${encodeURIComponent(name)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; machines' new requests carry the new value within a second, and a visible secret's file holds it within a second. A running machine's processes keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since its machines hold its value, and its file is removed within a second from each machine the scope leaves out. A secret not stored yet needs its value (404). */
+  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404). */
   set(name: string, input: SecretSet = {}, options?: RequestOptions): Promise<SecretInfo> {
     return this.transport.request<SecretInfo>("PUT", `/v2/secrets/${encodeURIComponent(name)}`, { body: input, options, idempotent: true });
   }
 
-  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from every machine within a second. Deleted again, it returns the same deleted secret. */
+  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret. */
   delete(name: string, options?: RequestOptions): Promise<SecretInfo> {
     return this.transport.request<SecretInfo>("DELETE", `/v2/secrets/${encodeURIComponent(name)}`, { options, idempotent: true });
   }

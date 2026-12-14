@@ -7,7 +7,7 @@ require_relative "runtime"
 module Withruntime
   # A private network to make.
   # - +name+: Its name, unique among the org's networks.
-  # - +members+: The machines in it, by ID; none for every machine of the org. A machine is in at most 8 networks.
+  # - +members+: What is in it, by ID; none for everything the org runs. Each is in at most 8 networks.
   NetworkCreate = Struct.new(:name, :members, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -27,7 +27,7 @@ module Withruntime
   end
 
   # A private network's settings, as it keeps them.
-  # - +members+: The machines in it, by ID; none for every machine of the org.
+  # - +members+: What is in it, by ID; none for everything the org runs.
   NetworkSettings = Struct.new(:members, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -45,7 +45,7 @@ module Withruntime
   end
 
   # A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP.
-  # - +members+: The machines in it, by ID; none for every machine of the org.
+  # - +members+: What is in it, by ID; none for everything the org runs.
   # - +id+: Its ID.
   # - +object+: Always `network`.
   # - +name+: Its name.
@@ -82,7 +82,7 @@ module Withruntime
 
   # A change to a private network: each field left out stays as it is.
   # - +name+: Its name, unique among the org's networks.
-  # - +members+: Its machines, by ID, in place of its own; [] for every machine of the org.
+  # - +members+: What is in it, by ID, in place of what was; [] for everything the org runs.
   NetworkUpdate = Struct.new(:name, :members, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -101,7 +101,7 @@ module Withruntime
     end
   end
 
-  # A private network: its machines reach each other by name, over TCP.
+  # A private network: its members reach each other by name, over TCP.
   class Networks
     attr_reader :transport
 
@@ -109,7 +109,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.
+    # Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.
     def create(name:, members: nil, idempotency_key: nil)
       Network.from(@transport.request("POST", "/v2/networks", body: { "name" => name, "members" => members }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
@@ -119,7 +119,7 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/networks", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Network.from(i) }
     end
 
-    # Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection.
+    # Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
     def update(id, name: nil, members: nil, idempotency_key: nil)
       Network.from(@transport.request("POST", "/v2/networks/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "members" => members }.compact, idempotency_key: idempotency_key, idempotent: true))
     end

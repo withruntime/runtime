@@ -83,7 +83,7 @@ import com.withruntime.generated.Sandboxes.MachineUpdate;
 import com.withruntime.generated.JobRuns.JobRun;
 import com.withruntime.generated.JobRuns.JobRunOutput;
 
-/** A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as any machine is, for the CPU it uses and the memory it holds. */
+/** A command run on a schedule; each run boots fresh. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds. */
 public final class CronJobs {
   private final Transport t;
 
@@ -173,7 +173,7 @@ public final class CronJobs {
     /** Only those in these states, comma-separated. */
     public String state;
 
-    /** Only the job of this name. */
+    /** Only the one of this name. */
     public String name;
 
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
@@ -223,7 +223,7 @@ public final class CronJobs {
 
   /** What read takes in its query. */
   public static final class CronJobReadQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     public CronJobReadQuery path(String v) {
@@ -240,7 +240,7 @@ public final class CronJobs {
 
   /** What write takes in its query. */
   public static final class CronJobWriteQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     /** Its mode, in octal (`644`). */
@@ -328,7 +328,7 @@ public final class CronJobs {
 
   /** What stat takes in its query. */
   public static final class CronJobStatQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
@@ -413,7 +413,7 @@ public final class CronJobs {
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime`, `root`, or any user its image holds; the job's `user` when omitted. */
+    /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
     public String user;
 
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
@@ -454,7 +454,7 @@ public final class CronJobs {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
-    /** Who unpacks it: `runtime`, `root`, or any user its image holds; the job's `user` when omitted. */
+    /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
     public String user;
 
     public CronJobUploadFolderQuery path(String v) {
@@ -631,7 +631,7 @@ public final class CronJobs {
     }
   }
 
-  /** Creates a cron job. Asked again with the same Idempotency-Key, it returns the same job. */
+  /** Creates a cron job. Asked again with the same Idempotency-Key, it returns the same one. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/cron-jobs", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
@@ -672,12 +672,12 @@ public final class CronJobs {
     return Sandbox.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Resumes a paused job where it was, its memory and processes as they were. */
+  /** Resumes a cron job that is paused where it was, its memory and processes as they were. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused job is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
+  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
     return Process.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
   }
@@ -732,17 +732,17 @@ public final class CronJobs {
     return FileList.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the job as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused job is woken first. */
+  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused one is woken first. */
   public byte[] downloadFolder(String id, CronJobDownloadFolderQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/cron-jobs/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the job as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused job is woken first. */
+  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first. */
   public FolderUnpacked uploadFolder(String id, byte[] data, CronJobUploadFolderQuery query, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.requestData("PUT", "/v2/cron-jobs/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** Begins a folder's upload in parts: tar starts in the job, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused job is woken first. */
+  /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
   public FolderUpload beginFolderUpload(String id, FolderUploadBegin input, Transport.RequestOptions opts) {
     return FolderUpload.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
@@ -772,7 +772,7 @@ public final class CronJobs {
     return FileRenamed.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its job. A paused job is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
     return FileLink.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
@@ -787,7 +787,7 @@ public final class CronJobs {
     return SandboxNetwork.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a cron job's CPU, memory, disks and pressure, as its host reads them from the job's own cgroup over a fifth of a second: never a call into the job, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Returns a cron job's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
   public SandboxMetrics metrics(String id, CronJobMetricsQuery query, Transport.RequestOptions opts) {
     return SandboxMetrics.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
@@ -802,32 +802,32 @@ public final class CronJobs {
     return Forked.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Restores a cron job's disk to a past second and boots it fresh from it, as after a power cut at that second: the same job, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
+  /** Restores a cron job's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
   public Sandbox restore(String id, RestoreRequest input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Keeps a cron job's memory and disk as they are now, a snapshot to start cron-jobs from; with `image`, its disk alone as that image's next version. The job runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a cron job's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   public Stored snapshot(String id, SnapshotRequest input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns what a cron job's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused job is resumed first. */
+  /** Returns what a cron job's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
   public byte[] screenshot(String id, CronJobScreenshotQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/cron-jobs/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cron job's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused job is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cron job's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
   public Acted act(String id, ActRequest input, Transport.RequestOptions opts) {
     return Acted.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused job is resumed first. */
+  /** Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

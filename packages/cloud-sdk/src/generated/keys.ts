@@ -42,11 +42,11 @@ export interface Key {
   lastUsedAt?: string;
   /** The most one request made with it commits, in US dollars. */
   maxCost?: string;
-  /** The most the machines made with it, with those of every key made with it, may spend over spendCapWindowSeconds, in US dollars. */
+  /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars. */
   spendCap?: string;
   /** The rolling window spendCap counts over, in seconds. */
   spendCapWindowSeconds?: number;
-  /** What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: its machines' and those of every key made with it. Listed and updated keys only. */
+  /** What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only. */
   spent?: string;
   /** When it was revoked: a delete's answer, its state `deleted`. */
   deletedAt?: string;
@@ -84,13 +84,13 @@ export interface KeyCreate {
   projectId?: string;
   /** One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted. */
   agentId?: string;
-  /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a machine or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId. */
+  /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId. */
   actions?: string[];
   /** Seconds until it stops working; never when omitted. At least 60. At most 31536000. */
   expiresInSeconds?: number;
   /** The most one request made with it may commit, in US dollars (`"5.00"`): one asking more is refused 403, and a create that names no maxCost gets this one. Made with a key that has one, at most that key's. */
   maxCost?: string;
-  /** The most the machines made with it, with those of every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, a create is refused 403 until the window passes it, and a create that names no maxCost gets what is left as its maxCost. Running machines may pass it. Made with a key that has one, at most that key's, and counted in it too. */
+  /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, a create is refused 403 until the window passes it, and a create that names no maxCost gets what is left as its maxCost. Running ones may pass it. Made with a key that has one, at most that key's, and counted in it too. */
   spendCap?: string;
   /** The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000. */
   spendCapWindowSeconds?: number;
@@ -116,7 +116,7 @@ export interface KeyUpdate {
   name?: string;
   /** The most one request made with it may commit, in US dollars (`"5.00"`). Never more than a key it was made with, nor than the key that changes it: a key never raises its own caps. */
   maxCost?: string;
-  /** The most the machines made with it, with those of every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it. */
+  /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it. */
   spendCap?: string;
   /** The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000. */
   spendCapWindowSeconds?: number;

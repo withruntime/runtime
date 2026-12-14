@@ -10,9 +10,9 @@ import (
 	"strconv"
 )
 
-// PreviewCreate A preview of the machine its path names to create, or its visibility and sites to change.
+// PreviewCreate A preview of what its path names to create, or its visibility and sites to change.
 type PreviewCreate struct {
-	// Port The port inside the machine. At least 1. At most 65535.
+	// Port The port to share. At least 1. At most 65535.
 	Port int64 `json:"port"`
 	// Visibility `private` (default): a token is needed. `public`: anyone with the address.
 	Visibility *string `json:"visibility,omitempty"`
@@ -30,9 +30,9 @@ type PreviewInfo struct {
 	Name string `json:"name"`
 	// Object Always `preview`.
 	Object string `json:"object"`
-	// SandboxID The machine whose port it shares.
+	// SandboxID What it shares a port of.
 	SandboxID string `json:"sandboxId"`
-	// Port The port inside the machine.
+	// Port The port it shares.
 	Port int64 `json:"port"`
 	// Visibility `private` or `public`.
 	Visibility string `json:"visibility"`
@@ -54,7 +54,7 @@ type PreviewInfo struct {
 
 // PreviewListQuery is what List takes in its query.
 type PreviewListQuery struct {
-	// SandboxID The machine whose previews to list.
+	// SandboxID What to list the previews of.
 	SandboxID string
 	// Cursor Where the page starts: a page's `next`.
 	Cursor *string
@@ -107,12 +107,12 @@ func (q PreviewSignQuery) values() url.Values {
 	return v
 }
 
-// Previews A port of a machine at a public HTTPS address: private with a signed token, or public.
+// Previews A port of anything you run at a public HTTPS address: private with a signed token, or public.
 type Previews struct {
 	t *Transport
 }
 
-// Create Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
+// Create Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
 func (c *Previews) Create(ctx context.Context, id string, in PreviewCreate, opts *RequestOptions) (*Preview, error) {
 	out := new(PreviewInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/previews", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -121,7 +121,7 @@ func (c *Previews) Create(ctx context.Context, id string, in PreviewCreate, opts
 	return newPreview(c, out), nil
 }
 
-// List Lists a machine's previews, lowest port first.
+// List Lists the previews of one thing you run, lowest port first.
 func (c *Previews) List(ctx context.Context, q PreviewListQuery, opts *RequestOptions) (*Page[PreviewInfo], error) {
 	out := new(Page[PreviewInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/previews", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -174,7 +174,7 @@ func (c *Previews) Delete(ctx context.Context, name string, opts *RequestOptions
 	return out, nil
 }
 
-// Preview is one of previews: A port of a machine at a public HTTPS address: private with a signed token, or public.
+// Preview is one of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public.
 type Preview struct {
 	c *Previews
 	// Info is what it was when last read.

@@ -48,7 +48,7 @@ print(result.final_output)
   machine, files, memory and running processes, which a resumed run starts
   from.
 - `pause_on_exit=True`: the sandbox pauses instead of stopping, and a resumed
-  `RunState` wakes the same machine.
+  `RunState` wakes the same sandbox.
 
 Options include `image`, `snapshot_id`, `vcpu`, `memory_mib`, `region`,
 `timeout_seconds`, `labels` and `env`. The full guide is

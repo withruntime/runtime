@@ -21,32 +21,32 @@ user to paste a key.
 ## Run work in a sandbox
 
 The machine tools act on every kind of machine: give `product` (`sandboxes`
-here) to `runtime_machines_create` and `runtime_machines_list`; the others take
+here) to `runtime_product_create` and `runtime_product_list`; the others take
 the machine's `id`.
 
 1. For one command and nothing kept, call `runtime_run` with `cmd`: it creates
    a sandbox, runs the command, returns its result and deletes the sandbox.
-2. Otherwise call `runtime_machines_create` with `product` `sandboxes` and a
+2. Otherwise call `runtime_product_create` with `product` `sandboxes` and a
    `name`.
-3. Put the code in: `runtime_machines_write` with `id`, `path` and `text` for a
-   few files, or `runtime_machines_upload_folder` with a tar archive for a
+3. Put the code in: `runtime_product_write` with `id`, `path` and `text` for a
+   few files, or `runtime_product_upload_folder` with a tar archive for a
    directory.
-4. Call `runtime_machines_exec` with the sandbox `id` and `cmd` (text runs in
+4. Call `runtime_product_exec` with the sandbox `id` and `cmd` (text runs in
    `bash -lc`). Check `exitCode`, `stdoutTruncated`
    and `stderrTruncated`, not only that the call succeeded.
-5. For a server or a long job, call `runtime_machines_exec` with
+5. For a server or a long job, call `runtime_product_exec` with
    `wait` `false`: it returns the running process at once.
-   Follow its output with `runtime_machines_process_output` through
+   Follow its output with `runtime_product_process_output` through
    `runtime_call_tool`.
 6. To show a web app, call `runtime_call_tool` with `runtime_previews_create` and
    the sandbox's `id` and `port`. A preview is private by default: give the user
    its `url` with `?runtime_preview_token=` and its
    `token`.
-7. Copy results out with `runtime_machines_read`, or a folder with
-   `runtime_machines_download_folder` through `runtime_call_tool`, then call `runtime_machines_delete`, even
+7. Copy results out with `runtime_product_read`, or a folder with
+   `runtime_product_download_folder` through `runtime_call_tool`, then call `runtime_product_delete`, even
    after a failure.
 
-`runtime_machines_pause` (through `runtime_call_tool`) instead keeps memory and
+`runtime_product_pause` (through `runtime_call_tool`) instead keeps memory and
 files for later, and a paused sandbox resumes by itself on the next command.
 Sandboxes bill for the CPU they use and the memory they hold, so delete or pause
 what you are not using.
@@ -54,7 +54,7 @@ what you are not using.
 ## Good habits
 
 - One sandbox per task. Name it so it is easy to find again.
-- Any call not listed (`runtime_machines_fork`, snapshots, images, volumes,
+- Any call not listed (`runtime_product_fork`, snapshots, images, volumes,
   secrets, jobs): find it with `runtime_search_tools` and call it with
   `runtime_call_tool`.
 - Keep secrets out of commands and files: `runtime_secrets_set` stores a secret,

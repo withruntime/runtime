@@ -74,7 +74,7 @@ export type AgentSessionGetQuery = {
 export type AgentSessionListQuery = {
   /** Only those in these states, comma-separated. */
   state?: string;
-  /** Only the agent.session of this name. */
+  /** Only the one of this name. */
   name?: string;
   /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
   label?: string[];
@@ -84,13 +84,13 @@ export type AgentSessionListQuery = {
 
 /** What read takes in its query. */
 export type AgentSessionReadQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
 };
 
 /** What write takes in its query. */
 export type AgentSessionWriteQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
   /** Its mode, in octal (`644`). */
   mode?: string;
@@ -114,7 +114,7 @@ export type AgentSessionProcessOutputQuery = {
 
 /** What stat takes in its query. */
 export type AgentSessionStatQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
   /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
   sha256?: boolean;
@@ -140,7 +140,7 @@ export type AgentSessionDownloadFolderQuery = {
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted. */
+  /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
   user?: string;
   /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
   exclude?: string;
@@ -150,7 +150,7 @@ export type AgentSessionDownloadFolderQuery = {
 export type AgentSessionUploadFolderQuery = {
   /** The folder, absolute, such as `/workspace/app`: made with its parents. */
   path: string;
-  /** Who unpacks it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted. */
+  /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
   user?: string;
 };
 
@@ -174,7 +174,7 @@ export type AgentSessionScreenshotQuery = {
   quality?: number;
 };
 
-/** A machine that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
+/** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
 export class AgentSessions {
   readonly transport: Transport;
   constructor(transport: Transport) {

@@ -6,8 +6,8 @@ require_relative "runtime"
 
 module Withruntime
   # A public TCP port to open.
-  # - +sandbox_id+: The machine to carry to.
-  # - +port+: The port inside the machine, 1 to 65535.
+  # - +sandbox_id+: What to carry to.
+  # - +port+: The port to carry to, 1 to 65535.
   # - +protocol+: `tcp`, the only one a public port carries: any other is refused, never made as TCP.
   PortCreate = Struct.new(:sandbox_id, :port, :protocol, keyword_init: true) do
     def self.from(h)
@@ -30,7 +30,7 @@ module Withruntime
   end
 
   # A public TCP port's settings, as it keeps them.
-  # - +port+: The port inside the machine. At least 1. At most 65535.
+  # - +port+: The port it carries to. At least 1. At most 65535.
   PortSettings = Struct.new(:port, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -47,14 +47,14 @@ module Withruntime
     end
   end
 
-  # A public TCP port: raw TCP from a public address and port to a port of a machine.
-  # - +port+: The port inside the machine. At least 1. At most 65535.
+  # A public TCP port: raw TCP from a public address and port to a port of anything you run.
+  # - +port+: The port it carries to. At least 1. At most 65535.
   # - +id+: Its ID.
   # - +object+: Always `port`.
-  # - +connect+: `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`<sandbox hex>.runtimehost.com`) and its public port.
+  # - +connect+: `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the name of what it carries to (`<sandbox hex>.runtimehost.com`) and its public port.
   # - +address+: The public address to connect to.
   # - +public_port+: The public port to connect to.
-  # - +sandbox_id+: The machine it carries to.
+  # - +sandbox_id+: What it carries to.
   # - +state+: Its state: `ready` once every edge carries it.
   # - +disabled+: Turned off by Runtime: no connection passes.
   # - +created_at+: When it was opened.
@@ -95,7 +95,7 @@ module Withruntime
     end
   end
 
-  # A public TCP port carried to a port of a machine: a database, a game server, anything that is not HTTP.
+  # A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP.
   class Ports
     attr_reader :transport
 
@@ -103,12 +103,12 @@ module Withruntime
       @transport = transport
     end
 
-    # Opens a public TCP port to a port of a machine: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same machine and port, it returns the same public port.
+    # Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same one and port, it returns the same public port.
     def create(sandbox_id:, port:, protocol: nil, idempotency_key: nil)
       Port.from(@transport.request("POST", "/v2/ports", body: { "sandboxId" => sandbox_id, "port" => port, "protocol" => protocol }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists the org's public TCP ports, or one machine's, by `connect`.
+    # Lists the org's public TCP ports, or those of one thing you run, by `connect`.
     def list(sandbox_id: nil, cursor: nil, limit: nil)
       Withruntime.page(@transport.request("GET", "/v2/ports", query: { "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Port.from(i) }
     end

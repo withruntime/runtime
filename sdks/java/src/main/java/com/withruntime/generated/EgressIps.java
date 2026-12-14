@@ -66,10 +66,10 @@ public final class EgressIps {
     /** The address. */
     public String address;
 
-    /** Its state: `ready` once machines send from it. */
+    /** Its state: `ready` once what you run sends from it. */
     public String state;
 
-    /** Turned off: its machines send from the shared addresses. */
+    /** Turned off: what you run sends from the shared addresses. */
     public Boolean disabled;
 
     /** When it was reserved. */

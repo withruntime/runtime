@@ -26,68 +26,6 @@ type CiNextStep struct {
 	AgainSeconds int64 `json:"againSeconds"`
 }
 
-// CiPush The `runs-on` change, for the caller's own git to commit and push.
-type CiPush struct {
-	// Branch The branch to push it as.
-	Branch string `json:"branch"`
-	// Base The default branch it is made on.
-	Base string `json:"base"`
-	// Commit The default branch's commit it applies to, the new commit's parent.
-	Commit string `json:"commit"`
-	// Message The commit's message.
-	Message string `json:"message"`
-	// Patch The change, a unified diff of the workflow files against `commit` (`git apply` takes it).
-	Patch string `json:"patch"`
-}
-
-// CiPullRequest A pull request on GitHub.
-type CiPullRequest struct {
-	// Number Its number in the repository.
-	Number int64 `json:"number"`
-	// Url Its page on GitHub.
-	Url string `json:"url"`
-}
-
-// CiCheck A check of the pull request, on GitHub.
-type CiCheck struct {
-	// Name The job's name.
-	Name string `json:"name"`
-	// Url Its page on GitHub, with its log as it runs.
-	Url string `json:"url"`
-}
-
-// CiRunsOn One `runs-on` line of a workflow.
-type CiRunsOn struct {
-	// File The workflow's file, from the repository's root.
-	File string `json:"file"`
-	// Line Its line number, from 1.
-	Line int64 `json:"line"`
-	// From Its labels as written.
-	From string `json:"from"`
-	// To Its labels in the pull request; omitted when it is left unchanged.
-	To *string `json:"to,omitempty"`
-	// Why Why it is left unchanged.
-	Why *string `json:"why,omitempty"`
-}
-
-// CiUsage The repository's GitHub Actions jobs over the last days, priced on GitHub and on Runtime.
-type CiUsage struct {
-	// Days The days read, up to today.
-	Days int64 `json:"days"`
-	// Runs The workflow runs in those days.
-	Runs int64 `json:"runs"`
-	// Read The runs whose jobs were read: the newest, when there were more than are read.
-	Read int64 `json:"read"`
-	// Minutes Minutes GitHub billed for the jobs this pull request moves (each job rounded up to a minute), counted over the runs read and scaled to every run.
-	Minutes int64 `json:"minutes"`
-	// GithubCost What those minutes cost on GitHub, at its published per-minute rates.
-	GithubCost string `json:"githubCost"`
-	// RuntimeCost What they cost on Runtime, by the second, at the price card in force, as any machine of each runner's size is billed.
-	RuntimeCost string `json:"runtimeCost"`
-	// OtherMinutes Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners).
-	OtherMinutes int64 `json:"otherMinutes"`
-}
-
 // CiConnection A connect: the page where a person approves Runtime's GitHub App, and installs it if they have not.
 type CiConnection struct {
 	// Object Always `ci_connection`.
@@ -100,30 +38,36 @@ type CiConnection struct {
 	Message string `json:"message"`
 	// Next GitHub's page to open.
 	Next *CiNextStep `json:"next,omitempty"`
-	// Push Never answered: a connect opens no pull request.
-	Push *CiPush `json:"push,omitempty"`
-	// PullRequest Never answered: a connect opens no pull request.
-	PullRequest *CiPullRequest `json:"pullRequest,omitempty"`
-	// Check Never answered: a connect opens no pull request.
-	Check *CiCheck `json:"check,omitempty"`
-	// Changed Always empty: a connect changes no workflow; a person changes `runs-on` to Runtime's label by hand.
-	Changed []CiRunsOn `json:"changed"`
-	// Unchanged Always empty.
-	Unchanged []CiRunsOn `json:"unchanged"`
-	// Usage Never answered.
-	Usage *CiUsage `json:"usage,omitempty"`
 }
 
-// CiInstallation An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI machines.
+// CiPullRequest The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none.
+type CiPullRequest struct {
+	// Repository The repository, `owner/name`.
+	Repository string `json:"repository"`
+	// Url The pull request's page on GitHub.
+	Url *string `json:"url,omitempty"`
+	// Title Its title, which says the repository's own saving.
+	Title *string `json:"title,omitempty"`
+	// Fault Why none was opened: `nothing` (no job's `runs-on` to move), `permissions` (the installation has not accepted the App's write permissions on GitHub) or `failed` (tried again).
+	Fault *string `json:"fault,omitempty"`
+	// Waiting Whether a job of it waits on GitHub for a machine (an organization with no card: add one).
+	Waiting bool `json:"waiting"`
+}
+
+// CiInstallation An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI runners.
 type CiInstallation struct {
 	// InstallationID GitHub's number for the installation.
 	InstallationID int64 `json:"installationId"`
 	// Account The GitHub account (a user or an organization) it is installed on.
 	Account string `json:"account"`
-	// KeyID The key the connect made, which its jobs' machines are made with: revoking it disconnects GitHub.
+	// KeyID The key the connect made, which its jobs' runners are made with: revoking it disconnects GitHub.
 	KeyID string `json:"keyId"`
 	// ConnectedAt When it was connected.
 	ConnectedAt string `json:"connectedAt"`
+	// PullRequests The pull request in each repository it reaches; empty while the first is being opened.
+	PullRequests []CiPullRequest `json:"pullRequests"`
+	// Fault Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub).
+	Fault *string `json:"fault,omitempty"`
 }
 
 // CiInstallationList Every installation of Runtime's GitHub App connected to this organization.
@@ -169,7 +113,7 @@ func (q CiRunnerGetQuery) values() url.Values {
 type CiRunnerListQuery struct {
 	// State Only those in these states, comma-separated.
 	State *string
-	// Name Only the ci of this name.
+	// Name Only the one of this name.
 	Name *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
@@ -201,7 +145,7 @@ func (q CiRunnerListQuery) values() url.Values {
 
 // CiRunnerReadQuery is what Read takes in its query.
 type CiRunnerReadQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 }
 
@@ -213,7 +157,7 @@ func (q CiRunnerReadQuery) values() url.Values {
 
 // CiRunnerWriteQuery is what Write takes in its query.
 type CiRunnerWriteQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Mode Its mode, in octal (`644`).
 	Mode *string
@@ -269,7 +213,7 @@ func (q CiRunnerProcessOutputQuery) values() url.Values {
 
 // CiRunnerStatQuery is what Stat takes in its query.
 type CiRunnerStatQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Sha256 Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false.
 	Sha256 *bool
@@ -324,7 +268,7 @@ type CiRunnerDownloadFolderQuery struct {
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime`, `root`, or any user its image holds; the ci's `user` when omitted.
+	// User Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
 	Exclude *string
@@ -349,7 +293,7 @@ func (q CiRunnerDownloadFolderQuery) values() url.Values {
 type CiRunnerUploadFolderQuery struct {
 	// Path The folder, absolute, such as `/workspace/app`: made with its parents.
 	Path string
-	// User Who unpacks it: `runtime`, `root`, or any user its image holds; the ci's `user` when omitted.
+	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 }
 
@@ -414,7 +358,7 @@ type CiRunners struct {
 	t *Transport
 }
 
-// Create Creates a CI runner. Asked again with the same Idempotency-Key, it returns the same ci.
+// Create Creates a CI runner. Asked again with the same Idempotency-Key, it returns the same one.
 func (c *CiRunners) Create(ctx context.Context, in SandboxCreate, opts *RequestOptions) (*CiRunner, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -493,7 +437,7 @@ func (c *CiRunners) Pause(ctx context.Context, id string, opts *RequestOptions) 
 	return out, nil
 }
 
-// Resume Resumes a paused ci where it was, its memory and processes as they were.
+// Resume Resumes a CI runner that is paused where it was, its memory and processes as they were.
 func (c *CiRunners) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -502,7 +446,7 @@ func (c *CiRunners) Resume(ctx context.Context, id string, opts *RequestOptions)
 	return out, nil
 }
 
-// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
+// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
 func (c *CiRunners) Exec(ctx context.Context, id string, in ExecRequest, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":exec", nil, in, Call{Idempotent: true, Runs: true, RunsSeconds: in.TimeoutSeconds}, opts, out); err != nil {
@@ -601,7 +545,7 @@ func (c *CiRunners) ListFiles(ctx context.Context, id string, q CiRunnerListFile
 	return out, nil
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused ci is woken first.
+// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused one is woken first.
 func (c *CiRunners) DownloadFolder(ctx context.Context, id string, q CiRunnerDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/ci-runners/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -610,7 +554,7 @@ func (c *CiRunners) DownloadFolder(ctx context.Context, id string, q CiRunnerDow
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the ci as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused ci is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
 func (c *CiRunners) UploadFolder(ctx context.Context, id string, data []byte, q CiRunnerUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/ci-runners/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -619,7 +563,7 @@ func (c *CiRunners) UploadFolder(ctx context.Context, id string, data []byte, q 
 	return out, nil
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts in the ci, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused ci is woken first.
+// BeginFolderUpload Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
 func (c *CiRunners) BeginFolderUpload(ctx context.Context, id string, in FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
 	out := new(FolderUpload)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+"/files/archive/uploads", nil, in, Call{}, opts, out); err != nil {
@@ -673,7 +617,7 @@ func (c *CiRunners) Rename(ctx context.Context, id string, in FileRename, opts *
 	return out, nil
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
+// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (c *CiRunners) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+"/files:link", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -700,7 +644,7 @@ func (c *CiRunners) GetNetwork(ctx context.Context, id string, opts *RequestOpti
 	return out, nil
 }
 
-// Metrics Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
 func (c *CiRunners) Metrics(ctx context.Context, id string, q CiRunnerMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	out := new(SandboxMetrics)
 	if err := c.t.Do(ctx, "GET", "/v2/ci-runners/"+url.PathEscape(id)+"/metrics", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -727,7 +671,7 @@ func (c *CiRunners) Fork(ctx context.Context, id string, in ForkRequest, opts *R
 	return out, nil
 }
 
-// Restore Restores a CI runner's disk to a past second and boots it fresh from it, as after a power cut at that second: the same ci, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+// Restore Restores a CI runner's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
 func (c *CiRunners) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -736,7 +680,7 @@ func (c *CiRunners) Restore(ctx context.Context, id string, in RestoreRequest, o
 	return out, nil
 }
 
-// Snapshot Keeps a CI runner's memory and disk as they are now, a snapshot to start ci-runners from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a CI runner's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *CiRunners) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -745,7 +689,7 @@ func (c *CiRunners) Snapshot(ctx context.Context, id string, in SnapshotRequest,
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (c *CiRunners) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -754,7 +698,7 @@ func (c *CiRunners) Update(ctx context.Context, id string, in MachineUpdate, opt
 	return out, nil
 }
 
-// Screenshot Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first.
+// Screenshot Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (c *CiRunners) Screenshot(ctx context.Context, id string, q CiRunnerScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/ci-runners/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -763,7 +707,7 @@ func (c *CiRunners) Screenshot(ctx context.Context, id string, q CiRunnerScreens
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (c *CiRunners) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
@@ -772,7 +716,7 @@ func (c *CiRunners) Act(ctx context.Context, id string, in ActRequest, opts *Req
 	return out, nil
 }
 
-// RunCode Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first.
+// RunCode Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.
 func (c *CiRunners) RunCode(ctx context.Context, id string, in RunCode, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":runCode", nil, in, Call{}, opts, out); err != nil {
@@ -781,7 +725,7 @@ func (c *CiRunners) RunCode(ctx context.Context, id string, in RunCode, opts *Re
 	return out, nil
 }
 
-// Connect Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization with no card connects too: its jobs wait on GitHub, where Runtime's check run on the commit says to add the card with the page that adds it, and start within 3 minutes of it.
+// Connect Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI runners of this organization, billed to it, made with a key the connect makes here that reaches only CI runners (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`): in each repository it reaches, the App opens one pull request from the branch `runtime/run-ci-on-runtime`, titled with the repository's own saving, that changes the `runs-on` line of every Linux x64 job and nothing else; merging it moves those jobs, closing it leaves them on GitHub and it is not opened again. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization with no card connects too: its jobs wait on GitHub, where Runtime's check run on the commit says to add the card with the page that adds it, and start within 3 minutes of it.
 func (c *CiRunners) Connect(ctx context.Context, in CiConnect, opts *RequestOptions) (*CiConnection, error) {
 	out := new(CiConnection)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners:connect", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -790,7 +734,7 @@ func (c *CiRunners) Connect(ctx context.Context, in CiConnect, opts *RequestOpti
 	return out, nil
 }
 
-// ListConnections Lists the installations of Runtime's GitHub App connected to this organization, newest first: its GitHub account, when it was connected and the key its jobs' machines are made with. Empty until GitHub is connected (`ciRunners.connect`). An installation whose key is revoked, or that is uninstalled on GitHub, leaves the list within a minute. Its repositories are the ones picked on GitHub; change them in the App's settings there.
+// ListConnections Lists the installations of Runtime's GitHub App connected to this organization, newest first: its GitHub account, when it was connected and the key its jobs' runners are made with. Empty until GitHub is connected (`ciRunners.connect`). An installation whose key is revoked, or that is uninstalled on GitHub, leaves the list within a minute. Its repositories are the ones picked on GitHub; change them in the App's settings there.
 func (c *CiRunners) ListConnections(ctx context.Context, opts *RequestOptions) (*CiInstallationList, error) {
 	out := new(CiInstallationList)
 	if err := c.t.Do(ctx, "GET", "/v2/ci-runners/connections", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -869,7 +813,7 @@ func (g *CiRunnerFiles) List(ctx context.Context, q *CiRunnerListFilesQuery, opt
 	return g.c.ListFiles(ctx, g.id, qb, opts)
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused ci is woken first.
+// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused one is woken first.
 func (g *CiRunnerFiles) DownloadFolder(ctx context.Context, path string, q *CiRunnerDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
 	var qb CiRunnerDownloadFolderQuery
 	if q != nil {
@@ -879,7 +823,7 @@ func (g *CiRunnerFiles) DownloadFolder(ctx context.Context, path string, q *CiRu
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the ci as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused ci is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
 func (g *CiRunnerFiles) UploadFolder(ctx context.Context, path string, data []byte, q *CiRunnerUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb CiRunnerUploadFolderQuery
 	if q != nil {
@@ -889,7 +833,7 @@ func (g *CiRunnerFiles) UploadFolder(ctx context.Context, path string, data []by
 	return g.c.UploadFolder(ctx, g.id, data, qb, opts)
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts in the ci, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused ci is woken first.
+// BeginFolderUpload Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
 func (g *CiRunnerFiles) BeginFolderUpload(ctx context.Context, path string, in *FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
 	var b FolderUploadBegin
 	if in != nil {
@@ -937,7 +881,7 @@ func (g *CiRunnerFiles) Rename(ctx context.Context, in *FileRename, opts *Reques
 	return g.c.Rename(ctx, g.id, b, opts)
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
+// Link Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
 func (g *CiRunnerFiles) Link(ctx context.Context, path string, in *FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	var b FileLinkCreate
 	if in != nil {
@@ -1066,7 +1010,7 @@ func (s *CiRunner) Pause(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Resume Resumes a paused ci where it was, its memory and processes as they were.
+// Resume Resumes a CI runner that is paused where it was, its memory and processes as they were.
 func (s *CiRunner) Resume(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Resume(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1076,7 +1020,7 @@ func (s *CiRunner) Resume(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
+// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
 func (s *CiRunner) Exec(ctx context.Context, cmd string, in *ExecRequest, opts *RequestOptions) (*Process, error) {
 	var b ExecRequest
 	if in != nil {
@@ -1088,7 +1032,7 @@ func (s *CiRunner) Exec(ctx context.Context, cmd string, in *ExecRequest, opts *
 	return s.c.Exec(ctx, s.Info.ID, b, opts)
 }
 
-// Metrics Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
 func (s *CiRunner) Metrics(ctx context.Context, q *CiRunnerMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	var qb CiRunnerMetricsQuery
 	if q != nil {
@@ -1106,7 +1050,7 @@ func (s *CiRunner) Fork(ctx context.Context, in *ForkRequest, opts *RequestOptio
 	return s.c.Fork(ctx, s.Info.ID, b, opts)
 }
 
-// Restore Restores a CI runner's disk to a past second and boots it fresh from it, as after a power cut at that second: the same ci, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
+// Restore Restores a CI runner's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.
 func (s *CiRunner) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
 	var b RestoreRequest
 	if in != nil {
@@ -1121,7 +1065,7 @@ func (s *CiRunner) Restore(ctx context.Context, at string, in *RestoreRequest, o
 	return nil
 }
 
-// Snapshot Keeps a CI runner's memory and disk as they are now, a snapshot to start ci-runners from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a CI runner's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (s *CiRunner) Snapshot(ctx context.Context, in *SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	var b SnapshotRequest
 	if in != nil {
@@ -1130,7 +1074,7 @@ func (s *CiRunner) Snapshot(ctx context.Context, in *SnapshotRequest, opts *Requ
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (s *CiRunner) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
 	var b MachineUpdate
 	if in != nil {
@@ -1144,7 +1088,7 @@ func (s *CiRunner) Update(ctx context.Context, in *MachineUpdate, opts *RequestO
 	return nil
 }
 
-// Screenshot Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first.
+// Screenshot Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (s *CiRunner) Screenshot(ctx context.Context, q *CiRunnerScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var qb CiRunnerScreenshotQuery
 	if q != nil {
@@ -1153,7 +1097,7 @@ func (s *CiRunner) Screenshot(ctx context.Context, q *CiRunnerScreenshotQuery, o
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (s *CiRunner) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
 	var b ActRequest
 	if in != nil {
@@ -1163,7 +1107,7 @@ func (s *CiRunner) Act(ctx context.Context, actions []Action, in *ActRequest, op
 	return s.c.Act(ctx, s.Info.ID, b, opts)
 }
 
-// RunCode Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first.
+// RunCode Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.
 func (s *CiRunner) RunCode(ctx context.Context, code string, in *RunCode, opts *RequestOptions) (*CodeRun, error) {
 	var b RunCode
 	if in != nil {

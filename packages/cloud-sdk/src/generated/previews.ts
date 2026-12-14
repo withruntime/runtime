@@ -4,9 +4,9 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated } from "./runtime.js";
 
-/** A preview of the machine its path names to create, or its visibility and sites to change. */
+/** A preview of what its path names to create, or its visibility and sites to change. */
 export interface PreviewCreate {
-  /** The port inside the machine. At least 1. At most 65535. */
+  /** The port to share. At least 1. At most 65535. */
   port: number;
   /** `private` (default): a token is needed. `public`: anyone with the address. */
   visibility?: "private" | "public" | (string & {});
@@ -24,9 +24,9 @@ export interface PreviewInfo {
   name: string;
   /** Always `preview`. */
   object: "preview" | (string & {});
-  /** The machine whose port it shares. */
+  /** What it shares a port of. */
   sandboxId: string;
-  /** The port inside the machine. */
+  /** The port it shares. */
   port: number;
   /** `private` or `public`. */
   visibility: "private" | "public" | (string & {});
@@ -48,7 +48,7 @@ export interface PreviewInfo {
 
 /** What list takes in its query. */
 export type PreviewListQuery = {
-  /** The machine whose previews to list. */
+  /** What to list the previews of. */
   sandboxId: string;
   /** The most items the page holds. At least 1. At most 200. Default: 50. */
   limit?: number;
@@ -68,7 +68,7 @@ export type PreviewSignQuery = {
   ttlSeconds?: number;
 };
 
-/** One of previews: A port of a machine at a public HTTPS address: private with a signed token, or public. */
+/** One of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public. */
 export class Preview {
   readonly #c: Previews;
   /** What it was when last read. */
@@ -94,12 +94,12 @@ export class Preview {
     return this.info.object;
   }
 
-  /** The machine whose port it shares. */
+  /** What it shares a port of. */
   get sandboxId(): string {
     return this.info.sandboxId;
   }
 
-  /** The port inside the machine. */
+  /** The port it shares. */
   get port(): number {
     return this.info.port;
   }
@@ -173,19 +173,19 @@ export class Preview {
   }
 }
 
-/** A port of a machine at a public HTTPS address: private with a signed token, or public. */
+/** A port of anything you run at a public HTTPS address: private with a signed token, or public. */
 export class Previews {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
+  /** Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
   async create(id: string, input: PreviewCreate, options?: RequestOptions): Promise<Preview> {
     return new Preview(this, await this.transport.request<PreviewInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/previews`, { body: input, options, idempotent: true }));
   }
 
-  /** Lists a machine's previews, lowest port first. */
+  /** Lists the previews of one thing you run, lowest port first. */
   list(query: PreviewListQuery & RequestOptions, options?: RequestOptions): Paginated<PreviewInfo> {
     return new Paginated<PreviewInfo>((cursor) => this.transport.request<Page<PreviewInfo>>("GET", `/v2/previews`, { query: { ...query, cursor }, options, idempotent: true }));
   }

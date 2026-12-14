@@ -6,7 +6,7 @@ import { Paginated } from "./runtime.js";
 
 /** A session to make. */
 export interface SessionCreate {
-  /** The machine it reaches (a sandbox, an app, a desktop, any machine), by its ID. */
+  /** What it reaches (anything you run), by its ID. */
   machineId: string;
   /** Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400. */
   expiresInSeconds?: number;
@@ -14,13 +14,13 @@ export interface SessionCreate {
   name?: string;
 }
 
-/** A session: a token for one machine, for a frontend. */
+/** A session: a token for one thing you run, for a frontend. */
 export interface Session {
   /** Its ID. */
   id: string;
   /** Always `session`. */
   object: "session" | (string & {});
-  /** The machine it reaches, alone. */
+  /** What it reaches, alone. */
   machineId: string;
   /** Its name, as its maker gave it. */
   name: string;
@@ -44,14 +44,14 @@ export interface SessionCreated extends Session {
   token: string;
 }
 
-/** A short-lived token a frontend holds to reach one machine directly: it reads the machine, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key. */
+/** A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key. */
 export class Sessions {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Makes a session for one machine the caller reaches and returns its token this once. The token reads the machine, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`. */
+  /** Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`. */
   create(input: SessionCreate, options?: RequestOptions): Promise<SessionCreated> {
     return this.transport.request<SessionCreated>("POST", `/v2/sessions`, { body: input, options, idempotent: true });
   }

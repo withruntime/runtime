@@ -27,9 +27,9 @@ type EgressIp struct {
 	Object string `json:"object"`
 	// Address The address.
 	Address string `json:"address"`
-	// State Its state: `ready` once machines send from it.
+	// State Its state: `ready` once what you run sends from it.
 	State string `json:"state"`
-	// Disabled Turned off: its machines send from the shared addresses.
+	// Disabled Turned off: what you run sends from the shared addresses.
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was reserved.
 	CreatedAt string `json:"createdAt"`

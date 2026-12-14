@@ -38,7 +38,7 @@ export interface JobSettings {
   secrets?: JobSecrets;
   /** Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32. */
   vcpu?: number;
-  /** Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0. */
+  /** Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0. */
   memoryGB?: number;
   /** Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
   diskGB?: number;
@@ -46,9 +46,9 @@ export interface JobSettings {
   image?: string;
   /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
   user?: string;
-  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
+  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item. */
   volumes?: VolumeMount[];
-  /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does. */
+  /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
   maxCost?: string;
 }
 
@@ -104,7 +104,7 @@ export type JobListQuery = {
   limit?: number;
 };
 
-/** One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
+/** One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
 export class Job {
   readonly #c: Jobs;
   /** What it was when last read. */
@@ -140,7 +140,7 @@ export class Job {
     return this.info.vcpu;
   }
 
-  /** Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0. */
+  /** Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
@@ -160,12 +160,12 @@ export class Job {
     return this.info.user;
   }
 
-  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item. */
+  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item. */
   get volumes(): VolumeMount[] | undefined {
     return this.info.volumes;
   }
 
-  /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does. */
+  /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
   }
@@ -282,7 +282,7 @@ export class Job {
   }
 }
 
-/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
+/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run. */
 export class Jobs {
   readonly transport: Transport;
   constructor(transport: Transport) {

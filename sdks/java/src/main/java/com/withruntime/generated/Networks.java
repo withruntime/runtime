@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A private network: its machines reach each other by name, over TCP. */
+/** A private network: its members reach each other by name, over TCP. */
 public final class Networks {
   private final Transport t;
 
@@ -20,7 +20,7 @@ public final class Networks {
     /** Its name, unique among the org's networks. */
     public String name;
 
-    /** The machines in it, by ID; none for every machine of the org. A machine is in at most 8 networks. */
+    /** What is in it, by ID; none for everything the org runs. Each is in at most 8 networks. */
     public List<String> members;
 
     public NetworkCreate name(String v) {
@@ -51,7 +51,7 @@ public final class Networks {
 
   /** A private network's settings, as it keeps them. */
   public static final class NetworkSettings {
-    /** The machines in it, by ID; none for every machine of the org. */
+    /** What is in it, by ID; none for everything the org runs. */
     public List<String> members;
 
     public NetworkSettings members(List<String> v) {
@@ -75,7 +75,7 @@ public final class Networks {
 
   /** A private network: its members reach each other at `&lt;id&gt;.sandbox.internal`, or by their own names (`db`), over TCP. */
   public static final class Network {
-    /** The machines in it, by ID; none for every machine of the org. */
+    /** What is in it, by ID; none for everything the org runs. */
     public List<String> members;
 
     /** Its ID. */
@@ -162,7 +162,7 @@ public final class Networks {
     /** Its name, unique among the org's networks. */
     public String name;
 
-    /** Its machines, by ID, in place of its own; [] for every machine of the org. */
+    /** What is in it, by ID, in place of what was; [] for everything the org runs. */
     public List<String> members;
 
     public NetworkUpdate name(String v) {
@@ -217,7 +217,7 @@ public final class Networks {
     }
   }
 
-  /** Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `&lt;id&gt;.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network. */
+  /** Makes a private network of what is named, or of everything the org runs: each member reaches the others at `&lt;id&gt;.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network. */
   public Network create(NetworkCreate input, Transport.RequestOptions opts) {
     return Network.of(t.request("POST", "/v2/networks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
@@ -227,7 +227,7 @@ public final class Networks {
     return Page.of(t.request("GET", "/v2/networks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Network::of);
   }
 
-  /** Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection. */
+  /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */
   public Network update(String id, NetworkUpdate input, Transport.RequestOptions opts) {
     return Network.of(t.request("POST", "/v2/networks/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

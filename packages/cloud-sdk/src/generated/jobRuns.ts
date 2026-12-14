@@ -5,7 +5,7 @@ import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated } from "./runtime.js";
 import type { OutputChunk } from "./sandboxes.js";
 
-/** One run of a job: a machine made at one of its times, deleted when its command ended. */
+/** One run of a job: a fresh copy of it made at one of its times, deleted when its command ended. */
 export interface JobRunInfo {
   /** Its ID. */
   id: string;
@@ -13,7 +13,7 @@ export interface JobRunInfo {
   object: "job.run" | (string & {});
   /** Its job's ID. */
   job: string;
-  /** Its machine's state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
+  /** Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
   state: "starting" | "running" | "paused" | "deleted" | "error" | (string & {});
   /** The time it is for: its schedule's, or when it was asked for. */
   at: string;
@@ -71,7 +71,7 @@ export type JobRunOutputQuery = {
   maxBytes?: number;
 };
 
-/** One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
+/** One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 export class JobRun {
   readonly #c: JobRuns;
   /** What it was when last read. */
@@ -97,7 +97,7 @@ export class JobRun {
     return this.info.job;
   }
 
-  /** Its machine's state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
+  /** Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | (string & {}) {
     return this.info.state;
   }
@@ -160,7 +160,7 @@ export class JobRun {
   }
 }
 
-/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
+/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 export class JobRuns {
   readonly transport: Transport;
   constructor(transport: Transport) {

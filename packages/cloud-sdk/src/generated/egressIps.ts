@@ -20,9 +20,9 @@ export interface EgressIp extends EgressIpSettings {
   object: "ip" | (string & {});
   /** The address. */
   address: string;
-  /** Its state: `ready` once machines send from it. */
+  /** Its state: `ready` once what you run sends from it. */
   state: "making" | "ready" | "deleted" | (string & {});
-  /** Turned off: its machines send from the shared addresses. */
+  /** Turned off: what you run sends from the shared addresses. */
   disabled: boolean;
   /** When it was reserved. */
   createdAt: string;

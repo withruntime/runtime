@@ -12,9 +12,9 @@ import (
 
 // PortCreate A public TCP port to open.
 type PortCreate struct {
-	// SandboxID The machine to carry to.
+	// SandboxID What to carry to.
 	SandboxID string `json:"sandboxId"`
-	// Port The port inside the machine, 1 to 65535.
+	// Port The port to carry to, 1 to 65535.
 	Port int64 `json:"port"`
 	// Protocol `tcp`, the only one a public port carries: any other is refused, never made as TCP.
 	Protocol *string `json:"protocol,omitempty"`
@@ -22,24 +22,24 @@ type PortCreate struct {
 
 // PortSettings A public TCP port's settings, as it keeps them.
 type PortSettings struct {
-	// Port The port inside the machine. At least 1. At most 65535.
+	// Port The port it carries to. At least 1. At most 65535.
 	Port int64 `json:"port"`
 }
 
-// Port A public TCP port: raw TCP from a public address and port to a port of a machine.
+// Port A public TCP port: raw TCP from a public address and port to a port of anything you run.
 type Port struct {
 	PortSettings
 	// ID Its ID.
 	ID string `json:"id"`
 	// Object Always `port`.
 	Object string `json:"object"`
-	// Connect `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the machine's own name (`<sandbox hex>.runtimehost.com`) and its public port.
+	// Connect `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the name of what it carries to (`<sandbox hex>.runtimehost.com`) and its public port.
 	Connect string `json:"connect"`
 	// Address The public address to connect to.
 	Address string `json:"address"`
 	// PublicPort The public port to connect to.
 	PublicPort int64 `json:"publicPort"`
-	// SandboxID The machine it carries to.
+	// SandboxID What it carries to.
 	SandboxID string `json:"sandboxId"`
 	// State Its state: `ready` once every edge carries it.
 	State string `json:"state"`
@@ -53,7 +53,7 @@ type Port struct {
 
 // PortListQuery is what List takes in its query.
 type PortListQuery struct {
-	// SandboxID Only this machine's ports.
+	// SandboxID Only the ports of what has this ID.
 	SandboxID *string
 	// Cursor Where the page starts: a page's `next`.
 	Cursor *string
@@ -75,12 +75,12 @@ func (q PortListQuery) values() url.Values {
 	return v
 }
 
-// Ports A public TCP port carried to a port of a machine: a database, a game server, anything that is not HTTP.
+// Ports A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP.
 type Ports struct {
 	t *Transport
 }
 
-// Create Opens a public TCP port to a port of a machine: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same machine and port, it returns the same public port.
+// Create Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same one and port, it returns the same public port.
 func (c *Ports) Create(ctx context.Context, in PortCreate, opts *RequestOptions) (*Port, error) {
 	out := new(Port)
 	if err := c.t.Do(ctx, "POST", "/v2/ports", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -89,7 +89,7 @@ func (c *Ports) Create(ctx context.Context, in PortCreate, opts *RequestOptions)
 	return out, nil
 }
 
-// List Lists the org's public TCP ports, or one machine's, by `connect`.
+// List Lists the org's public TCP ports, or those of one thing you run, by `connect`.
 func (c *Ports) List(ctx context.Context, q PortListQuery, opts *RequestOptions) (*Page[Port], error) {
 	out := new(Page[Port])
 	if err := c.t.Do(ctx, "GET", "/v2/ports", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

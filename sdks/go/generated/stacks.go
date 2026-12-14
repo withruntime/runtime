@@ -16,7 +16,7 @@ type StackApply struct {
 	Env *string `json:"env,omitempty"`
 	// Files Each other file the Compose file names (an `env_file`, a file it binds), by its path beside the Compose file. At most 64.
 	Files map[string]string `json:"files,omitempty"`
-	// Prune The services gone from the file whose data may be deleted with their machines. A service holding a volume is deleted only when named here; without it, it is kept and said `kept-with-data`. At most 64 items.
+	// Prune The services gone from the file whose data may be deleted with them. A service holding a volume is deleted only when named here; without it, it is kept and said `kept-with-data`. At most 64 items.
 	Prune []string `json:"prune,omitempty"`
 	// Preview Answer what the apply would do to each service, and make, change and delete nothing.
 	Preview *bool `json:"preview,omitempty"`
@@ -28,7 +28,7 @@ type StackStep struct {
 	Service string `json:"service"`
 	// Op `create`, `keep`, `change`, `rename`, `kept-with-data` or `delete`.
 	Op string `json:"op"`
-	// Machine The ID of its machine.
+	// Machine The ID of its container or database.
 	Machine *string `json:"machine,omitempty"`
 	// Error Why its step was not done, when it was not. The apply sent again does what is left.
 	Error *string `json:"error,omitempty"`
@@ -50,13 +50,13 @@ type StackApplied struct {
 type StackService struct {
 	// Service Its name in the Compose file.
 	Service string `json:"service"`
-	// Machine The ID of its machine.
+	// Machine The ID of its container or database.
 	Machine string `json:"machine"`
-	// State Its machine's state.
+	// State Its state.
 	State string `json:"state"`
 }
 
-// StackInfo A stack: each of its services and its machine.
+// StackInfo A stack: each of its services, its ID and its state.
 type StackInfo struct {
 	// Name Its name, Compose's project name.
 	Name string `json:"name"`
@@ -66,7 +66,7 @@ type StackInfo struct {
 	Services []StackService `json:"services"`
 }
 
-// Stacks A Docker Compose file applied in one call. Each service is a machine of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service's machine and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`.
+// Stacks A Docker Compose file applied in one call. Each service is a container of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`.
 type Stacks struct {
 	t *Transport
 }
@@ -80,7 +80,7 @@ func (c *Stacks) Apply(ctx context.Context, name string, in StackApply, opts *Re
 	return out, nil
 }
 
-// Get Returns a stack: each of its services, its machine and its machine's state.
+// Get Returns a stack: each of its services, its ID and its state.
 func (c *Stacks) Get(ctx context.Context, name string, opts *RequestOptions) (*Stack, error) {
 	out := new(StackInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/stacks/"+url.PathEscape(name), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -89,7 +89,7 @@ func (c *Stacks) Get(ctx context.Context, name string, opts *RequestOptions) (*S
 	return newStack(c, out), nil
 }
 
-// Stack is one of stacks: A Docker Compose file applied in one call. Each service is a machine of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service's machine and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`.
+// Stack is one of stacks: A Docker Compose file applied in one call. Each service is a container of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`.
 type Stack struct {
 	c *Stacks
 	// Info is what it was when last read.
@@ -113,7 +113,7 @@ func (s *Stack) Apply(ctx context.Context, file string, in *StackApply, opts *Re
 	return s.c.Apply(ctx, s.Info.Name, b, opts)
 }
 
-// Refresh Returns a stack: each of its services, its machine and its machine's state.
+// Refresh Returns a stack: each of its services, its ID and its state.
 func (s *Stack) Refresh(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Get(ctx, s.Info.Name, opts)
 	if err != nil {

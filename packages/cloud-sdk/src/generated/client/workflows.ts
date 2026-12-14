@@ -2,14 +2,14 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 /* Durable workflows (`wfengine`), the customer's side in TypeScript: a workflow is a plain async function of a `step`;
-   each `step.run`'s result is kept in the customer's workflows machine (its engine, workflows.sql, installed by the
+   each `step.run`'s result is kept in the customer's workflow engine (its engine, workflows.sql, installed by the
    first connect) before the run goes on, so a run replayed after any crash skips every step already kept. A step runs
    at least once, and again only when its worker died between running it and keeping it. The same engine and rules as
    the Python, Go, Ruby and Java clients, so workers of each share one database. Node.js 22+ and Bun, on pg, Postgres's
    own Node driver (`npm install pg`; the SDK does not bring it), each call bounded, so a cut link fails a call in
    seconds and the call is tried again, never hung on TCP's minutes of retrying.
 
-     const wf = new Workflows("my-workflows");             // the machine's name, or a postgresql:// URL
+     const wf = new Workflows("my-workflows");             // the workflow engine's name, or a postgresql:// URL
      const order = wf.workflow("order", async (step, id: string) => {
        const paid = await step.run("charge", () => charge(id)); // kept once done
        await step.sleep(3600);                                   // durable: past 5 s, set down, taken on when due
@@ -95,7 +95,7 @@ const TYPES = {
   getTypeParser: (oid: number) => (oid === 20 || oid === 1700 ? Number : pg.types.getTypeParser(oid)),
 };
 
-/** A machine's name alone is a workflows machine on this machine's private network, reached with no password; a URL is
+/** A name alone is a workflow engine on a private network of the code's own, reached with no password; a URL is
  * read as libpq reads it (its `sslmode`, `sslrootcert`, a `?host=` folder for a Unix socket). */
 function config(url: string): Record<string, unknown> {
   if (!url.includes("://")) return { host: url, port: 5432, user: "postgres", database: "postgres" };
@@ -300,7 +300,7 @@ export class Workflow<A extends unknown[], R> {
   }
 }
 
-/** The workflows of one workflows machine: its client and, with `serve`, a worker. */
+/** The workflows of one workflow engine: its client and, with `serve`, a worker. */
 export class Workflows {
   private url: string;
   private idle: Conn[] = [];
@@ -309,9 +309,9 @@ export class Workflows {
   private fns = new Map<string, Workflow<unknown[], unknown>>();
   private installed: Promise<void> | null = null;
 
-  /** `url`: the workflows machine's name, on one of this machine's private networks, or a postgresql:// URL. */
+  /** `url`: the workflow engine's name, on one of the private networks this code runs on, or a postgresql:// URL. */
   constructor(url: string = process.env.RUNTIME_WORKFLOWS_URL ?? "", opts: { connections?: number } = {}) {
-    if (!url) throw new Error("new Workflows(url): the workflows machine's name, or set RUNTIME_WORKFLOWS_URL");
+    if (!url) throw new Error("new Workflows(url): the workflow engine's name, or set RUNTIME_WORKFLOWS_URL");
     this.url = url;
     this.free = opts.connections ?? 16;
   }

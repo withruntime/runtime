@@ -47,7 +47,7 @@ func (q DevEnvironmentGetQuery) values() url.Values {
 type DevEnvironmentListQuery struct {
 	// State Only those in these states, comma-separated.
 	State *string
-	// Name Only the workspace of this name.
+	// Name Only the one of this name.
 	Name *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
@@ -79,7 +79,7 @@ func (q DevEnvironmentListQuery) values() url.Values {
 
 // DevEnvironmentReadQuery is what Read takes in its query.
 type DevEnvironmentReadQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 }
 
@@ -91,7 +91,7 @@ func (q DevEnvironmentReadQuery) values() url.Values {
 
 // DevEnvironmentWriteQuery is what Write takes in its query.
 type DevEnvironmentWriteQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Mode Its mode, in octal (`644`).
 	Mode *string
@@ -147,7 +147,7 @@ func (q DevEnvironmentProcessOutputQuery) values() url.Values {
 
 // DevEnvironmentStatQuery is what Stat takes in its query.
 type DevEnvironmentStatQuery struct {
-	// Path The file's path in the machine.
+	// Path The file's path.
 	Path string
 	// Sha256 Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false.
 	Sha256 *bool
@@ -202,7 +202,7 @@ type DevEnvironmentDownloadFolderQuery struct {
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime`, `root`, or any user its image holds; the workspace's `user` when omitted.
+	// User Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
 	Exclude *string
@@ -227,7 +227,7 @@ func (q DevEnvironmentDownloadFolderQuery) values() url.Values {
 type DevEnvironmentUploadFolderQuery struct {
 	// Path The folder, absolute, such as `/workspace/app`: made with its parents.
 	Path string
-	// User Who unpacks it: `runtime`, `root`, or any user its image holds; the workspace's `user` when omitted.
+	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string
 }
 

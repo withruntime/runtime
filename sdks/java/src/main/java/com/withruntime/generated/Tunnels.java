@@ -15,7 +15,7 @@ public final class Tunnels {
     this.t = t;
   }
 
-  /** One of the org's own machines or routers on a tunnel. */
+  /** One of the org's own computers or routers on a tunnel. */
   public static final class TunnelPeer {
     /** Its ID. */
     public String id;
@@ -29,7 +29,7 @@ public final class Tunnels {
     /** Its address in the tunnel's subnet. */
     public String address;
 
-    /** The org's own ranges behind it that machines may reach. */
+    /** The org's own ranges behind it that everything the org runs may reach. */
     public List<String> routes;
 
     /** When it was added. */
@@ -99,9 +99,9 @@ public final class Tunnels {
     }
   }
 
-  /** A machine's address in a tunnel's subnet. */
+  /** The address of one thing you run in a tunnel's subnet. */
   public static final class TunnelMember {
-    /** The machine. */
+    /** What has the address. */
     public String sandboxId;
 
     /** Its address in the subnet. */
@@ -150,10 +150,10 @@ public final class Tunnels {
     /** Its monthly price when it was made, in US dollars (`"5.00"`); it does not change. */
     public String rate;
 
-    /** The org's machines and routers on it. */
+    /** The org's own computers and routers on it. */
     public List<TunnelPeer> peers;
 
-    /** Each machine's address in the subnet. */
+    /** The addresses in the subnet of everything in it. */
     public List<TunnelMember> members;
 
     public TunnelSettings subnet(String v) {
@@ -217,7 +217,7 @@ public final class Tunnels {
     }
   }
 
-  /** A WireGuard tunnel from the org's own network into its machines. */
+  /** A WireGuard tunnel from the org's own network into everything it runs. */
   public static final class Tunnel {
     /** Its private IPv4 range, /16 to /24. */
     public String subnet;
@@ -234,10 +234,10 @@ public final class Tunnels {
     /** Its monthly price when it was made, in US dollars (`"5.00"`); it does not change. */
     public String rate;
 
-    /** The org's machines and routers on it. */
+    /** The org's own computers and routers on it. */
     public List<TunnelPeer> peers;
 
-    /** Each machine's address in the subnet. */
+    /** The addresses in the subnet of everything in it. */
     public List<TunnelMember> members;
 
     /** Its ID. */

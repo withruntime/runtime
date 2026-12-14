@@ -58,7 +58,7 @@ export interface ImageRecipe {
   env?: Record<string, string>;
   /** Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items. */
   files?: ImageFile[];
-  /** Where its commands run and its machines start: `/workspace` by default. */
+  /** Where its commands run and everything you run from it starts: `/workspace` by default. */
   workdir?: string;
 }
 
@@ -92,13 +92,13 @@ export interface ImageContext {
   files: ImageContextFile[];
 }
 
-/** What an image's build runs on: a machine of its own, deleted once the build ends. */
+/** What an image's build runs on: a server of its own, deleted once the build ends. */
 export interface ImageBuild {
-  /** Its vCPUs; a build machine's default when omitted. At least 1. At most 8. */
+  /** Its vCPUs; a build server's default when omitted. At least 1. At most 8. */
   vcpu?: number;
-  /** Its memory in GB; a build machine's default when omitted. At least 1. At most 16. */
+  /** Its memory in GB; a build server's default when omitted. At least 1. At most 16. */
   memoryGB?: number;
-  /** Its disk in GB: the base image, the earlier stages and the context. A build machine's default when omitted, at least its image's size. At least 4. At most 32. */
+  /** Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32. */
   diskGB?: number;
   /** Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800. */
   timeoutSeconds?: number;
@@ -114,7 +114,7 @@ export interface ImageCreate {
   tags?: string[];
   /** An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it. */
   image?: string;
-  /** The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no machine's requests carry it. Runtime's egress proxy signs in with it for this import's build machine alone, which never holds the login. The caller needs the `secrets:use` permission. */
+  /** The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission. */
   pullSecret?: string;
   /** A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`. */
   dockerfile?: string;
@@ -130,9 +130,9 @@ export interface ImageCreate {
   target?: string;
   /** The Dockerfile's `ARG` values. */
   buildArgs?: Record<string, string>;
-  /** Environment every machine from it starts with, over the Dockerfile's `ENV`. */
+  /** Environment everything you run from it starts with, over the Dockerfile's `ENV`. */
   env?: Record<string, string>;
-  /** What every machine from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`. */
+  /** What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`. */
   start?: MachineStart;
   /** What its build runs on. */
   build?: ImageBuild;
@@ -198,7 +198,7 @@ export type ImageLogsQuery = {
   follow?: boolean;
 };
 
-/** One of images: What a machine boots: a root filesystem, its environment and its start. */
+/** One of images: What anything you run boots: a root filesystem, its environment and its start. */
 export class Image {
   readonly #c: Images;
   /** What it was when last read. */
@@ -244,12 +244,12 @@ export class Image {
     return this.info.storedBytes;
   }
 
-  /** What it was made from (a snapshot's machine, an image's base), if anything. */
+  /** What it was made from (what a snapshot was taken of, an image's base), if anything. */
   get parentId(): string | undefined {
     return this.info.parentId;
   }
 
-  /** The machine it is attached to now, if any. */
+  /** What it is attached to now, if any. */
   get attachedTo(): string | undefined {
     return this.info.attachedTo;
   }
@@ -284,7 +284,7 @@ export class Image {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
+  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }
@@ -310,7 +310,7 @@ export class Image {
     return this;
   }
 
-  /** Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App. */
+  /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */
   delete(options?: RequestOptions): Promise<Stored> {
     return this.#c.delete(this.id, options);
   }
@@ -332,7 +332,7 @@ export class Image {
   }
 }
 
-/** What a machine boots: a root filesystem, its environment and its start. */
+/** What anything you run boots: a root filesystem, its environment and its start. */
 export class Images {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -359,12 +359,12 @@ export class Images {
     return this.transport.request<ChunkStored>("PUT", `/v2/images/context/${encodeURIComponent(digest)}`, { data: toBytes(data), options, idempotent: true });
   }
 
-  /** Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App. */
+  /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("DELETE", `/v2/images/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Builds an image from an OCI image or a Dockerfile on a machine of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
   async create(input: ImageCreate = {}, options?: RequestOptions): Promise<Image> {
     return new Image(this, await this.transport.request<Stored>("POST", `/v2/images`, { body: input, options, idempotent: true }));
   }

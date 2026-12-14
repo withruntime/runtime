@@ -66,8 +66,8 @@ module Withruntime
   # - +account_id+: The person it acts as or for.
   # - +day_spent+: What its calls committed in the last 24 hours, in US dollars, as its spend caps count it.
   # - +period_spent+: What its calls committed this month (UTC), in US dollars.
-  # - +running+: Its holder's machines running now.
-  # - +machines+: Its holder's machines, not deleted.
+  # - +running+: What its holder has running now.
+  # - +machines+: Everything its holder runs, not deleted.
   KeyUsage = Struct.new(:key_id, :name, :agent_id, :account_id, :day_spent, :period_spent, :running, :machines, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -99,7 +99,7 @@ module Withruntime
   end
 
   # The spend cap a key's creates are held to, and what is left under it.
-  # - +cap+: The most its holder's machines may spend over windowSeconds, in US dollars.
+  # - +cap+: The most everything its holder runs may spend over windowSeconds, in US dollars.
   # - +spent+: What they spent over the window, in US dollars, as the cap counts it.
   # - +remaining+: What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
   # - +window_seconds+: The rolling window the cap counts over, in seconds.
@@ -127,7 +127,7 @@ module Withruntime
 
   # One product's use in one hour, at the card's prices.
   # - +at+: The hour's first moment (UTC).
-  # - +product+: What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
+  # - +product+: What it was used by: the product that ran (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
   # - +charged+: What it costs on the price card, before any credit, in US dollars.
   # - +quantity+: With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
   UsageHour = Struct.new(:at, :product, :charged, :quantity, keyword_init: true) do
@@ -189,7 +189,7 @@ module Withruntime
   end
 
   # What one key, or what was made with no key, used this month.
-  # - +key_id+: The key the machines and storage were made with. Omitted for what was made with no key (signed in to the console), and for `others`.
+  # - +key_id+: The key everything it counts, storage included, was made with. Omitted for what was made with no key (signed in to the console), and for `others`.
   # - +name+: The key's name.
   # - +account_id+: The person the key acts for, or who made it signed in to the console.
   # - +email+: That person's email address.
@@ -239,7 +239,7 @@ module Withruntime
   # - +key_spend_cap+: The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it.
   # - +hours+: With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
   # - +lines+: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
-  # - +keys+: With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`.
+  # - +keys+: With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.
   Usage = Struct.new(:org_id, :period_start, :credited, :spent, :available, :period_spent, :meters, :plan, :limits, :spend_cap, :key, :key_spend_cap, :hours, :lines, :keys, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -284,10 +284,10 @@ module Withruntime
     end
   end
 
-  # One meter of one machine's, disk's or address's hour, as measured, at the card's price.
+  # One meter of one hour of something you run, a disk or an address, as measured, at the card's price.
   # - +id+: The line's ID: the same line has the same ID on every read.
-  # - +subject_id+: The resource it was used by: a machine, a disk or an address.
-  # - +resource_id+: The ID its product names it by (a machine's own ID).
+  # - +subject_id+: The resource it was used by: something you run, a disk or an address.
+  # - +resource_id+: The ID its product names it by (for what you run, its own ID).
   # - +project_id+: Its project.
   # - +meter+: The card's meter (`cpu`, `memory`, `standard`, `traffic-out`, ...).
   # - +starts_at+: The hour's first moment (UTC).
@@ -387,7 +387,7 @@ module Withruntime
       Usage.from(@transport.request("GET", "/v2/usage", query: { "key" => key, "by" => by, "meter" => meter, "since" => since }, idempotent: true))
     end
 
-    # Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each machine's, disk's or address's hour, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run.
+    # Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run.
     def export(since:, until:, by: nil, resource_id: nil, cursor: nil, limit: nil)
       UsageExport.from(@transport.request("GET", "/v2/usage/export", query: { "since" => since, "until" => binding.local_variable_get(:until), "by" => by, "resourceId" => resource_id, "cursor" => cursor, "limit" => limit }, idempotent: true))
     end

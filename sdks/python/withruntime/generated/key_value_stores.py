@@ -127,15 +127,15 @@ class KeyValueStoreFiles:
         return self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
 
     def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
-        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused cache is woken first."""
+        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused one is woken first."""
         return self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path)
 
     def upload_folder(self, path: str, data: Union[bytes, str], *, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the cache as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused cache is woken first."""
+        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first."""
         return self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key)
 
     def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
-        """Begins a folder's upload in parts: tar starts in the cache, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused cache is woken first."""
+        """Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first."""
         return self._c.begin_folder_upload(self._id, gzip=gzip, user=user, path=path, idempotency_key=idempotency_key)
 
     def write_folder_upload(self, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
@@ -159,7 +159,7 @@ class KeyValueStoreFiles:
         return self._c.rename(self._id, from_=from_, to=to, overwrite=overwrite, sha256=sha256, size=size, idempotency_key=idempotency_key)
 
     def link(self, path: str, *, method: Optional[Literal["GET", "PUT", "unknown"]] = None, expires_in_seconds: Optional[int] = None, filename: Optional[str] = None, max_bytes: Optional[int] = None, wake: Optional[bool] = None, archive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileLink:
-        """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its cache. A paused cache is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
+        """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
         return self._c.link(self._id, method=method, expires_in_seconds=expires_in_seconds, filename=filename, max_bytes=max_bytes, wake=wake, archive=archive, path=path, idempotency_key=idempotency_key)
 
     def revoke_links(self, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
@@ -235,7 +235,7 @@ class KeyValueStore:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
         return self.info.memory_gb
 
     @property
@@ -265,17 +265,17 @@ class KeyValueStore:
 
     @property
     def schedule(self) -> Optional["Schedule"]:
-        """When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted."""
+        """When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted."""
         return self.info.schedule
 
     @property
     def copies(self) -> Optional[int]:
-        """How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
+        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
         return self.info.copies
 
     @property
     def source(self) -> Optional["RepoSource"]:
-        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
+        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
         return self.info.source
 
     @property
@@ -375,17 +375,17 @@ class KeyValueStore:
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
-        """What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it."""
+        """What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it."""
         return self.info.refused
 
     @property
     def password(self) -> Optional[str]:
-        """A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here."""
+        """A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here."""
         return self.info.password
 
     @property
     def url(self) -> Optional[str]:
-        """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
 
     @property
@@ -400,7 +400,7 @@ class KeyValueStore:
 
     @property
     def v1_limit(self) -> Optional["V1Limit"]:
-        """The time limit a v1 call set, read-only; none on a machine no v1 call gave one."""
+        """The time limit a v1 call set, read-only; none on one no v1 call gave one."""
         return self.info.v1_limit
 
     def __repr__(self) -> str:
@@ -438,16 +438,16 @@ class KeyValueStore:
         return self
 
     def resume(self, *, idempotency_key: Optional[str] = None) -> "KeyValueStore":
-        """Resumes a paused cache where it was, its memory and processes as they were."""
+        """Resumes a key-value store that is paused where it was, its memory and processes as they were."""
         self.info = self._c.resume(self.id, idempotency_key=idempotency_key)
         return self
 
     def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
-        """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused cache is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
         return self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key)
 
     def metrics(self, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
+        """Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return self._c.metrics(self.id, range=range)
 
     def fork(self, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None) -> Forked:
@@ -455,29 +455,29 @@ class KeyValueStore:
         return self._c.fork(self.id, count=count, name=name, labels=labels, secrets=secrets, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, at=at, idempotency_key=idempotency_key)
 
     def restore(self, at: str, *, idempotency_key: Optional[str] = None) -> "KeyValueStore":
-        """Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same."""
+        """Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same."""
         self.info = self._c.restore(self.id, at=at, idempotency_key=idempotency_key)
         return self
 
     def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional["MachineStart"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps a key-value store's memory and disk as they are now, a snapshot to start key-value-stores from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps a key-value store's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return self._c.snapshot(self.id, name=name, labels=labels, image=image, start=start, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
 
     def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, start: Optional["MachineStart"] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, image: Optional[str] = None, idempotency_key: Optional[str] = None) -> "KeyValueStore":
-        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
+        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
         self.info = self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, source=source, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, idempotency_key=idempotency_key)
         return self
 
     def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> bytes:
-        """Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first."""
+        """Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return self._c.screenshot(self.id, format=format, quality=quality)
 
     def act(self, actions: List["Action"], *, idempotency_key: Optional[str] = None) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return self._c.act(self.id, actions=actions, idempotency_key=idempotency_key)
 
     def run_code(self, code: str, *, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first."""
+        """Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
         return self._c.run_code(self.id, language=language, context=context, timeout_seconds=timeout_seconds, code=code, idempotency_key=idempotency_key)
 
     def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
@@ -499,7 +499,7 @@ class KeyValueStores:
         self._transport = transport
 
     def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> KeyValueStore:
-        """Creates a key-value store. Asked again with the same Idempotency-Key, it returns the same cache."""
+        """Creates a key-value store. Asked again with the same Idempotency-Key, it returns the same one."""
         return KeyValueStore(self, SandboxInfo.from_dict(self._transport.request("POST", f"/v2/key-value-stores", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True)))
 
     def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Run:
@@ -532,11 +532,11 @@ class KeyValueStores:
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True))
 
     def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Resumes a paused cache where it was, its memory and processes as they were."""
+        """Resumes a key-value store that is paused where it was, its memory and processes as they were."""
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True))
 
     def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
-        """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused cache is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
         return Process.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     def read(self, id: str, *, path: str) -> bytes:
@@ -580,15 +580,15 @@ class KeyValueStores:
         return FileList.from_dict(self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
     def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
-        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused cache is woken first."""
+        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused one is woken first."""
         return self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
 
     def upload_folder(self, id: str, data: Union[bytes, str], *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the cache as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused cache is woken first."""
+        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first."""
         return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/key-value-stores/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
 
     def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
-        """Begins a folder's upload in parts: tar starts in the cache, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused cache is woken first."""
+        """Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first."""
         return FolderUpload.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}/files/archive/uploads", body=compact({"path": path, "gzip": gzip, "user": user}), idempotency_key=idempotency_key))
 
     def write_folder_upload(self, id: str, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
@@ -612,7 +612,7 @@ class KeyValueStores:
         return FileRenamed.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}/files:rename", body=compact({"from": from_, "to": to, "overwrite": overwrite, "sha256": sha256, "size": size}), idempotency_key=idempotency_key))
 
     def link(self, id: str, *, path: str, method: Optional[Literal["GET", "PUT", "unknown"]] = None, expires_in_seconds: Optional[int] = None, filename: Optional[str] = None, max_bytes: Optional[int] = None, wake: Optional[bool] = None, archive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileLink:
-        """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its cache. A paused cache is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
+        """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
         return FileLink.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}/files:link", body=compact({"path": path, "method": method, "expiresInSeconds": expires_in_seconds, "filename": filename, "maxBytes": max_bytes, "wake": wake, "archive": archive}), idempotency_key=idempotency_key, idempotent=True))
 
     def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
@@ -624,7 +624,7 @@ class KeyValueStores:
         return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/network", idempotent=True))
 
     def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
+        """Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
     def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
@@ -636,27 +636,27 @@ class KeyValueStores:
         return Forked.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "at": at}), idempotency_key=idempotency_key, idempotent=True))
 
     def restore(self, id: str, *, at: str, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same."""
+        """Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same."""
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:restore", body=compact({"at": at}), idempotency_key=idempotency_key, idempotent=True))
 
     def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional["MachineStart"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps a key-value store's memory and disk as they are now, a snapshot to start key-value-stores from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps a key-value store's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return Stored.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "start": start, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
     def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, start: Optional["MachineStart"] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, image: Optional[str] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
+        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "source": source, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image}), idempotency_key=idempotency_key, idempotent=True))
 
     def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> bytes:
-        """Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first."""
+        """Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, raw=True, idempotent=True)
 
     def act(self, id: str, *, actions: List["Action"], idempotency_key: Optional[str] = None) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return Acted.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
 
     def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first."""
+        """Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 
@@ -700,15 +700,15 @@ class AsyncKeyValueStoreFiles:
         return await self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
 
     async def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
-        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused cache is woken first."""
+        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused one is woken first."""
         return await self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path)
 
     async def upload_folder(self, path: str, data: Union[bytes, str], *, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the cache as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused cache is woken first."""
+        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first."""
         return await self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key)
 
     async def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
-        """Begins a folder's upload in parts: tar starts in the cache, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused cache is woken first."""
+        """Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first."""
         return await self._c.begin_folder_upload(self._id, gzip=gzip, user=user, path=path, idempotency_key=idempotency_key)
 
     async def write_folder_upload(self, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
@@ -732,7 +732,7 @@ class AsyncKeyValueStoreFiles:
         return await self._c.rename(self._id, from_=from_, to=to, overwrite=overwrite, sha256=sha256, size=size, idempotency_key=idempotency_key)
 
     async def link(self, path: str, *, method: Optional[Literal["GET", "PUT", "unknown"]] = None, expires_in_seconds: Optional[int] = None, filename: Optional[str] = None, max_bytes: Optional[int] = None, wake: Optional[bool] = None, archive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileLink:
-        """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its cache. A paused cache is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
+        """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
         return await self._c.link(self._id, method=method, expires_in_seconds=expires_in_seconds, filename=filename, max_bytes=max_bytes, wake=wake, archive=archive, path=path, idempotency_key=idempotency_key)
 
     async def revoke_links(self, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
@@ -808,7 +808,7 @@ class AsyncKeyValueStore:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
         return self.info.memory_gb
 
     @property
@@ -838,17 +838,17 @@ class AsyncKeyValueStore:
 
     @property
     def schedule(self) -> Optional["Schedule"]:
-        """When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted."""
+        """When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted."""
         return self.info.schedule
 
     @property
     def copies(self) -> Optional[int]:
-        """How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
+        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
         return self.info.copies
 
     @property
     def source(self) -> Optional["RepoSource"]:
-        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
+        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
         return self.info.source
 
     @property
@@ -948,17 +948,17 @@ class AsyncKeyValueStore:
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
-        """What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it."""
+        """What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it."""
         return self.info.refused
 
     @property
     def password(self) -> Optional[str]:
-        """A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here."""
+        """A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here."""
         return self.info.password
 
     @property
     def url(self) -> Optional[str]:
-        """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
 
     @property
@@ -973,7 +973,7 @@ class AsyncKeyValueStore:
 
     @property
     def v1_limit(self) -> Optional["V1Limit"]:
-        """The time limit a v1 call set, read-only; none on a machine no v1 call gave one."""
+        """The time limit a v1 call set, read-only; none on one no v1 call gave one."""
         return self.info.v1_limit
 
     def __repr__(self) -> str:
@@ -1011,16 +1011,16 @@ class AsyncKeyValueStore:
         return self
 
     async def resume(self, *, idempotency_key: Optional[str] = None) -> "AsyncKeyValueStore":
-        """Resumes a paused cache where it was, its memory and processes as they were."""
+        """Resumes a key-value store that is paused where it was, its memory and processes as they were."""
         self.info = await self._c.resume(self.id, idempotency_key=idempotency_key)
         return self
 
     async def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
-        """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused cache is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
         return await self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key)
 
     async def metrics(self, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
+        """Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return await self._c.metrics(self.id, range=range)
 
     async def fork(self, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None) -> Forked:
@@ -1028,29 +1028,29 @@ class AsyncKeyValueStore:
         return await self._c.fork(self.id, count=count, name=name, labels=labels, secrets=secrets, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, at=at, idempotency_key=idempotency_key)
 
     async def restore(self, at: str, *, idempotency_key: Optional[str] = None) -> "AsyncKeyValueStore":
-        """Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same."""
+        """Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same."""
         self.info = await self._c.restore(self.id, at=at, idempotency_key=idempotency_key)
         return self
 
     async def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional["MachineStart"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps a key-value store's memory and disk as they are now, a snapshot to start key-value-stores from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps a key-value store's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return await self._c.snapshot(self.id, name=name, labels=labels, image=image, start=start, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
 
     async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, start: Optional["MachineStart"] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, image: Optional[str] = None, idempotency_key: Optional[str] = None) -> "AsyncKeyValueStore":
-        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
+        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
         self.info = await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, source=source, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, idempotency_key=idempotency_key)
         return self
 
     async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> bytes:
-        """Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first."""
+        """Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return await self._c.screenshot(self.id, format=format, quality=quality)
 
     async def act(self, actions: List["Action"], *, idempotency_key: Optional[str] = None) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return await self._c.act(self.id, actions=actions, idempotency_key=idempotency_key)
 
     async def run_code(self, code: str, *, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first."""
+        """Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
         return await self._c.run_code(self.id, language=language, context=context, timeout_seconds=timeout_seconds, code=code, idempotency_key=idempotency_key)
 
     async def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
@@ -1072,7 +1072,7 @@ class AsyncKeyValueStores:
         self._transport = transport
 
     async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncKeyValueStore:
-        """Creates a key-value store. Asked again with the same Idempotency-Key, it returns the same cache."""
+        """Creates a key-value store. Asked again with the same Idempotency-Key, it returns the same one."""
         return AsyncKeyValueStore(self, SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/key-value-stores", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "source": source, "makePassword": make_password, "volumes": volumes, "run": run, "name": name, "labels": labels, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}), idempotency_key=idempotency_key, idempotent=True)))
 
     async def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional["MachineStart"] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional["Schedule"] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Run:
@@ -1105,11 +1105,11 @@ class AsyncKeyValueStores:
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True))
 
     async def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Resumes a paused cache where it was, its memory and processes as they were."""
+        """Resumes a key-value store that is paused where it was, its memory and processes as they were."""
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True))
 
     async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
-        """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused cache is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
         return Process.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     async def read(self, id: str, *, path: str) -> bytes:
@@ -1153,15 +1153,15 @@ class AsyncKeyValueStores:
         return FileList.from_dict(await self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
     async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
-        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the cache as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused cache is woken first."""
+        """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a key-value store. A paused one is woken first."""
         return await self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
 
     async def upload_folder(self, id: str, data: Union[bytes, str], *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the cache as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused cache is woken first."""
+        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first."""
         return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/key-value-stores/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
 
     async def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
-        """Begins a folder's upload in parts: tar starts in the cache, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused cache is woken first."""
+        """Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first."""
         return FolderUpload.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}/files/archive/uploads", body=compact({"path": path, "gzip": gzip, "user": user}), idempotency_key=idempotency_key))
 
     async def write_folder_upload(self, id: str, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
@@ -1185,7 +1185,7 @@ class AsyncKeyValueStores:
         return FileRenamed.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}/files:rename", body=compact({"from": from_, "to": to, "overwrite": overwrite, "sha256": sha256, "size": size}), idempotency_key=idempotency_key))
 
     async def link(self, id: str, *, path: str, method: Optional[Literal["GET", "PUT", "unknown"]] = None, expires_in_seconds: Optional[int] = None, filename: Optional[str] = None, max_bytes: Optional[int] = None, wake: Optional[bool] = None, archive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileLink:
-        """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its cache. A paused cache is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
+        """Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link."""
         return FileLink.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}/files:link", body=compact({"path": path, "method": method, "expiresInSeconds": expires_in_seconds, "filename": filename, "maxBytes": max_bytes, "wake": wake, "archive": archive}), idempotency_key=idempotency_key, idempotent=True))
 
     async def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
@@ -1197,7 +1197,7 @@ class AsyncKeyValueStores:
         return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/network", idempotent=True))
 
     async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
-        """Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from the cache's own cgroup over a fifth of a second: never a call into the cache, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
+        """Returns a key-value store's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
     async def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
@@ -1209,27 +1209,27 @@ class AsyncKeyValueStores:
         return Forked.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "at": at}), idempotency_key=idempotency_key, idempotent=True))
 
     async def restore(self, id: str, *, at: str, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same cache, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same."""
+        """Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same."""
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:restore", body=compact({"at": at}), idempotency_key=idempotency_key, idempotent=True))
 
     async def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional["MachineStart"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps a key-value store's memory and disk as they are now, a snapshot to start key-value-stores from; with `image`, its disk alone as that image's next version. The cache runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps a key-value store's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return Stored.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "start": start, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
     async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, start: Optional["MachineStart"] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, image: Optional[str] = None, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
+        """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
         return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "source": source, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image}), idempotency_key=idempotency_key, idempotent=True))
 
     async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> bytes:
-        """Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused cache is resumed first."""
+        """Returns what a key-value store's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return await self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, raw=True, idempotent=True)
 
     async def act(self, id: str, *, actions: List["Action"], idempotency_key: Optional[str] = None) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused cache is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a key-value store's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return Acted.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
 
     async def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused cache is resumed first."""
+        """Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 

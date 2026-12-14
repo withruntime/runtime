@@ -31,7 +31,7 @@ module Withruntime
   # - +labels+: Labels to find it by.
   # - +size_mib+: Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600.
   # - +from+: A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
-  # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached to a machine is deleted once that machine ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
   VolumeCreate = Struct.new(:snapshot_schedule, :name, :labels, :size_mib, :from, :delete_after_seconds, :delete_protection, keyword_init: true) do
     def self.from(h)
@@ -85,7 +85,7 @@ module Withruntime
     end
   end
 
-  # One of volumes: A disk that outlives the machines it is attached to.
+  # One of volumes: A disk that outlives what it is attached to.
   class Volume
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -130,12 +130,12 @@ module Withruntime
       @info.stored_bytes
     end
 
-    # What it was made from (a snapshot's machine, an image's base), if anything.
+    # What it was made from (what a snapshot was taken of, an image's base), if anything.
     def parent_id
       @info.parent_id
     end
 
-    # The machine it is attached to now, if any.
+    # What it is attached to now, if any.
     def attached_to
       @info.attached_to
     end
@@ -170,7 +170,7 @@ module Withruntime
       @info.delete_at
     end
 
-    # Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
+    # Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
     def delete_waits_for
       @info.delete_waits_for
     end
@@ -195,12 +195,12 @@ module Withruntime
       self
     end
 
-    # Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted.
+    # Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(idempotency_key: nil)
       @info = @c.snapshot(@info.id, idempotency_key: idempotency_key)
       self
@@ -213,7 +213,7 @@ module Withruntime
     end
   end
 
-  # A disk that outlives the machines it is attached to.
+  # A disk that outlives what it is attached to.
   class Volumes
     attr_reader :transport
 
@@ -236,12 +236,12 @@ module Withruntime
       Volume.new(self, Stored.from(@transport.request("GET", "/v2/volumes/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
-    # Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted.
+    # Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/volumes/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(id, idempotency_key: nil)
       Stored.from(@transport.request("POST", "/v2/volumes/#{URI.encode_www_form_component(id)}:snapshot", idempotency_key: idempotency_key, idempotent: true))
     end

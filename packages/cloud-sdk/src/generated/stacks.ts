@@ -12,7 +12,7 @@ export interface StackApply {
   env?: string;
   /** Each other file the Compose file names (an `env_file`, a file it binds), by its path beside the Compose file. At most 64. */
   files?: Record<string, string>;
-  /** The services gone from the file whose data may be deleted with their machines. A service holding a volume is deleted only when named here; without it, it is kept and said `kept-with-data`. At most 64 items. */
+  /** The services gone from the file whose data may be deleted with them. A service holding a volume is deleted only when named here; without it, it is kept and said `kept-with-data`. At most 64 items. */
   prune?: string[];
   /** Answer what the apply would do to each service, and make, change and delete nothing. */
   preview?: boolean;
@@ -24,7 +24,7 @@ export interface StackStep {
   service: string;
   /** `create`, `keep`, `change`, `rename`, `kept-with-data` or `delete`. */
   op: "create" | "keep" | "change" | "rename" | "kept-with-data" | "delete" | (string & {});
-  /** The ID of its machine. */
+  /** The ID of its container or database. */
   machine?: string;
   /** Why its step was not done, when it was not. The apply sent again does what is left. */
   error?: string;
@@ -46,13 +46,13 @@ export interface StackApplied {
 export interface StackService {
   /** Its name in the Compose file. */
   service: string;
-  /** The ID of its machine. */
+  /** The ID of its container or database. */
   machine: string;
-  /** Its machine's state. */
+  /** Its state. */
   state: string;
 }
 
-/** A stack: each of its services and its machine. */
+/** A stack: each of its services, its ID and its state. */
 export interface StackInfo {
   /** Its name, Compose's project name. */
   name: string;
@@ -62,7 +62,7 @@ export interface StackInfo {
   services: StackService[];
 }
 
-/** One of stacks: A Docker Compose file applied in one call. Each service is a machine of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service's machine and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`. */
+/** One of stacks: A Docker Compose file applied in one call. Each service is a container of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`. */
 export class Stack {
   readonly #c: Stacks;
   /** What it was when last read. */
@@ -93,14 +93,14 @@ export class Stack {
     return this.#c.apply(this.name, { ...input, file: file } as StackApply, options);
   }
 
-  /** Returns a stack: each of its services, its machine and its machine's state. */
+  /** Returns a stack: each of its services, its ID and its state. */
   async refresh(options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.name, options)).info;
     return this;
   }
 }
 
-/** A Docker Compose file applied in one call. Each service is a machine of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service's machine and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`. */
+/** A Docker Compose file applied in one call. Each service is a container of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`. */
 export class Stacks {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -112,7 +112,7 @@ export class Stacks {
     return this.transport.request<StackApplied>("POST", `/v2/stacks/${encodeURIComponent(name)}:apply`, { body: input, options, idempotent: true });
   }
 
-  /** Returns a stack: each of its services, its machine and its machine's state. */
+  /** Returns a stack: each of its services, its ID and its state. */
   async get(name: string, options?: RequestOptions): Promise<Stack> {
     return new Stack(this, await this.transport.request<StackInfo>("GET", `/v2/stacks/${encodeURIComponent(name)}`, { options, idempotent: true }));
   }

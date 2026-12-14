@@ -115,7 +115,7 @@ public final class DevEnvironments {
     /** Only those in these states, comma-separated. */
     public String state;
 
-    /** Only the workspace of this name. */
+    /** Only the one of this name. */
     public String name;
 
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
@@ -165,7 +165,7 @@ public final class DevEnvironments {
 
   /** What read takes in its query. */
   public static final class DevEnvironmentReadQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     public DevEnvironmentReadQuery path(String v) {
@@ -182,7 +182,7 @@ public final class DevEnvironments {
 
   /** What write takes in its query. */
   public static final class DevEnvironmentWriteQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     /** Its mode, in octal (`644`). */
@@ -270,7 +270,7 @@ public final class DevEnvironments {
 
   /** What stat takes in its query. */
   public static final class DevEnvironmentStatQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
@@ -355,7 +355,7 @@ public final class DevEnvironments {
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime`, `root`, or any user its image holds; the workspace's `user` when omitted. */
+    /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
     public String user;
 
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
@@ -396,7 +396,7 @@ public final class DevEnvironments {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
-    /** Who unpacks it: `runtime`, `root`, or any user its image holds; the workspace's `user` when omitted. */
+    /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
     public String user;
 
     public DevEnvironmentUploadFolderQuery path(String v) {

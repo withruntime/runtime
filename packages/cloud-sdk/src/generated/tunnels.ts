@@ -4,7 +4,7 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated } from "./runtime.js";
 
-/** One of the org's own machines or routers on a tunnel. */
+/** One of the org's own computers or routers on a tunnel. */
 export interface TunnelPeer {
   /** Its ID. */
   id: string;
@@ -14,7 +14,7 @@ export interface TunnelPeer {
   publicKey: string;
   /** Its address in the tunnel's subnet. */
   address: string;
-  /** The org's own ranges behind it that machines may reach. */
+  /** The org's own ranges behind it that everything the org runs may reach. */
   routes: string[];
   /** When it was added. */
   createdAt: string;
@@ -22,9 +22,9 @@ export interface TunnelPeer {
   rotatedAt?: string;
 }
 
-/** A machine's address in a tunnel's subnet. */
+/** The address of one thing you run in a tunnel's subnet. */
 export interface TunnelMember {
-  /** The machine. */
+  /** What has the address. */
   sandboxId: string;
   /** Its address in the subnet. */
   address: string;
@@ -42,13 +42,13 @@ export interface TunnelSettings {
   gatewayPublicKey?: string;
   /** Its monthly price when it was made, in US dollars (`"5.00"`); it does not change. */
   rate: string;
-  /** The org's machines and routers on it. */
+  /** The org's own computers and routers on it. */
   peers: TunnelPeer[];
-  /** Each machine's address in the subnet. */
+  /** The addresses in the subnet of everything in it. */
   members: TunnelMember[];
 }
 
-/** A WireGuard tunnel from the org's own network into its machines. */
+/** A WireGuard tunnel from the org's own network into everything it runs. */
 export interface Tunnel extends TunnelSettings {
   /** Its ID. */
   id: string;

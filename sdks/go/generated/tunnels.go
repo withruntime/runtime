@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-// TunnelPeer One of the org's own machines or routers on a tunnel.
+// TunnelPeer One of the org's own computers or routers on a tunnel.
 type TunnelPeer struct {
 	// ID Its ID.
 	ID string `json:"id"`
@@ -20,7 +20,7 @@ type TunnelPeer struct {
 	PublicKey string `json:"publicKey"`
 	// Address Its address in the tunnel's subnet.
 	Address string `json:"address"`
-	// Routes The org's own ranges behind it that machines may reach.
+	// Routes The org's own ranges behind it that everything the org runs may reach.
 	Routes []string `json:"routes"`
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
@@ -28,9 +28,9 @@ type TunnelPeer struct {
 	RotatedAt *string `json:"rotatedAt,omitempty"`
 }
 
-// TunnelMember A machine's address in a tunnel's subnet.
+// TunnelMember The address of one thing you run in a tunnel's subnet.
 type TunnelMember struct {
-	// SandboxID The machine.
+	// SandboxID What has the address.
 	SandboxID string `json:"sandboxId"`
 	// Address Its address in the subnet.
 	Address string `json:"address"`
@@ -48,13 +48,13 @@ type TunnelSettings struct {
 	GatewayPublicKey *string `json:"gatewayPublicKey,omitempty"`
 	// Rate Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
 	Rate string `json:"rate"`
-	// Peers The org's machines and routers on it.
+	// Peers The org's own computers and routers on it.
 	Peers []TunnelPeer `json:"peers"`
-	// Members Each machine's address in the subnet.
+	// Members The addresses in the subnet of everything in it.
 	Members []TunnelMember `json:"members"`
 }
 
-// Tunnel A WireGuard tunnel from the org's own network into its machines.
+// Tunnel A WireGuard tunnel from the org's own network into everything it runs.
 type Tunnel struct {
 	TunnelSettings
 	// ID Its ID.

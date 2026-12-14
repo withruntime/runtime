@@ -143,10 +143,10 @@ public final class UsageClient {
     /** What its calls committed this month (UTC), in US dollars. */
     public String periodSpent;
 
-    /** Its holder's machines running now. */
+    /** What its holder has running now. */
     public Long running;
 
-    /** Its holder's machines, not deleted. */
+    /** Everything its holder runs, not deleted. */
     public Long machines;
 
     public KeyUsage keyId(String v) {
@@ -219,7 +219,7 @@ public final class UsageClient {
 
   /** The spend cap a key's creates are held to, and what is left under it. */
   public static final class KeySpendCap {
-    /** The most its holder's machines may spend over windowSeconds, in US dollars. */
+    /** The most everything its holder runs may spend over windowSeconds, in US dollars. */
     public String cap;
 
     /** What they spent over the window, in US dollars, as the cap counts it. */
@@ -276,7 +276,7 @@ public final class UsageClient {
     /** The hour's first moment (UTC). */
     public String at;
 
-    /** What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out. */
+    /** What it was used by: the product that ran (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out. */
     public String product;
 
     /** What it costs on the price card, before any credit, in US dollars. */
@@ -411,7 +411,7 @@ public final class UsageClient {
 
   /** What one key, or what was made with no key, used this month. */
   public static final class KeySpend {
-    /** The key the machines and storage were made with. Omitted for what was made with no key (signed in to the console), and for `others`. */
+    /** The key everything it counts, storage included, was made with. Omitted for what was made with no key (signed in to the console), and for `others`. */
     public String keyId;
 
     /** The key's name. */
@@ -537,7 +537,7 @@ public final class UsageClient {
     /** With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later). */
     public List<ProductLine> lines;
 
-    /** With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`. */
+    /** With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`. */
     public List<KeySpend> keys;
 
     public Usage orgId(String v) {
@@ -657,15 +657,15 @@ public final class UsageClient {
     }
   }
 
-  /** One meter of one machine's, disk's or address's hour, as measured, at the card's price. */
+  /** One meter of one hour of something you run, a disk or an address, as measured, at the card's price. */
   public static final class UsageLine {
     /** The line's ID: the same line has the same ID on every read. */
     public String id;
 
-    /** The resource it was used by: a machine, a disk or an address. */
+    /** The resource it was used by: something you run, a disk or an address. */
     public String subjectId;
 
-    /** The ID its product names it by (a machine's own ID). */
+    /** The ID its product names it by (for what you run, its own ID). */
     public String resourceId;
 
     /** Its project. */
@@ -940,13 +940,13 @@ public final class UsageClient {
     /** What the range selects lines by: `hour`, each line's hour's start, or `settled`, its settledAt (its hour's end), of hours that have ended. Ranges by `settled`, each from the last one's end to no later than `finalThrough`, read every line once, final. Default: "hour". */
     public String by;
 
-    /** Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a machine's ID. */
+    /** Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID. */
     public List<String> resourceId;
 
     /** Where the page starts: a page's `next`. */
     public String cursor;
 
-    /** At most this many machine-hours. At least 1. At most 500. Default: 100. */
+    /** At most this many resource-hours. At least 1. At most 500. Default: 100. */
     public Long limit;
 
     public UsageExportQuery since(String v) {
@@ -996,7 +996,7 @@ public final class UsageClient {
     return Usage.of(t.request("GET", "/v2/usage", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each machine's, disk's or address's hour, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. */
+  /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. */
   public UsageExport export(UsageExportQuery query, Transport.RequestOptions opts) {
     return UsageExport.of(t.request("GET", "/v2/usage/export", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }

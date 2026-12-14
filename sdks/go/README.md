@@ -91,12 +91,12 @@ rt := runtime.New(runtime.Options{
 | `AnalyticsDatabase` | `rt.AnalyticsDatabases.Create(ctx, …, nil)` | A ClickHouse analytics database, every insert on disk before it is answered. |
 | `WorkflowsMachine` | `rt.Workflows.Create(ctx, …, nil)` | A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. |
 | `AuthMachine` | `rt.Auth.Create(ctx, …, nil)` | Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. |
-| `Image` | `rt.Images.Create(ctx, …, nil)` | What a machine boots: a root filesystem, its environment and its start. |
-| `Volume` | `rt.Volumes.Create(ctx, …, nil)` | A disk that outlives the machines it is attached to. |
-| `Project` | `rt.Projects.Create(ctx, …, nil)` | A project: where machines, storage, addresses and keys sit, each in one. |
-| `Domain` | `rt.Domains.Create(ctx, …, nil)` | Your own hostname serving a machine's port, with HTTPS. |
+| `Image` | `rt.Images.Create(ctx, …, nil)` | What anything you run boots: a root filesystem, its environment and its start. |
+| `Volume` | `rt.Volumes.Create(ctx, …, nil)` | A disk that outlives what it is attached to. |
+| `Project` | `rt.Projects.Create(ctx, …, nil)` | A project: where everything you run, its storage, addresses and keys sit, each in one. |
+| `Domain` | `rt.Domains.Create(ctx, …, nil)` | Your own hostname serving a port of anything you run, with HTTPS. |
 
-Every machine (each class above with `files`) has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec`, `Metrics`, `Fork`, `Restore`, `Snapshot`, `Update`, `Screenshot`, `Act`, `RunCode`, `Run.Get`, `Files.Read`, `Files.Write`, `Files.Remove`, `Files.Stat`, `Files.List`, `Files.DownloadFolder`, `Files.UploadFolder`, `Files.BeginFolderUpload`, `Files.WriteFolderUpload`, `Files.CommitFolderUpload`, `Files.AbortFolderUpload`, `Files.Mkdir`, `Files.Rename`, `Files.Link`, `Files.RevokeLinks`, `Processes.Output`, `Processes.Write`, `Processes.Signal`, `Processes.Resize`, `Processes.List`, `Network.Get`, `Network.Set`.
+Every class above with `files` has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec`, `Metrics`, `Fork`, `Restore`, `Snapshot`, `Update`, `Screenshot`, `Act`, `RunCode`, `Run.Get`, `Files.Read`, `Files.Write`, `Files.Remove`, `Files.Stat`, `Files.List`, `Files.DownloadFolder`, `Files.UploadFolder`, `Files.BeginFolderUpload`, `Files.WriteFolderUpload`, `Files.CommitFolderUpload`, `Files.AbortFolderUpload`, `Files.Mkdir`, `Files.Rename`, `Files.Link`, `Files.RevokeLinks`, `Processes.Output`, `Processes.Write`, `Processes.Signal`, `Processes.Resize`, `Processes.List`, `Network.Get`, `Network.Set`.
 
 - `Sandbox` also has `ExecStream`, `Previews.Create`.
 - `Job` also has `Run`.

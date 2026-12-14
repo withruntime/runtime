@@ -6,19 +6,19 @@ import { Paginated, Transport } from "./runtime.js";
 
 /** A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's. */
 export interface ProjectLimits {
-  /** The most vCPUs its machines run at once. At least 0. */
+  /** The most vCPUs everything in it runs at once. At least 0. */
   runningVcpu?: number;
-  /** The most memory its machines hold at once, in GiB. At least 0. */
+  /** The most memory everything in it holds at once, in GiB. At least 0. */
   runningMemoryGib?: number;
-  /** The most vCPUs one of its machines has. At least 0. */
+  /** The most vCPUs any one thing in it has. At least 0. */
   machineVcpu?: number;
-  /** The most memory one of its machines has, in GiB. At least 0. */
+  /** The most memory any one thing in it has, in GiB. At least 0. */
   machineMemoryGib?: number;
-  /** The most machines it starts a second. At least 0. */
+  /** The most it starts a second. At least 0. */
   newMachinesPerSecond?: number;
 }
 
-/** A project: where machines, storage, addresses and keys sit. */
+/** A project: where everything you run, its storage, addresses and keys sit. */
 export interface ProjectInfo {
   /** Its ID. */
   id: string;
@@ -72,7 +72,7 @@ export type ProjectGetQuery = {
   ifState?: string;
 };
 
-/** One of projects: A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
+/** One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
 export class Project {
   readonly #c: Projects;
   /** What it was when last read. */
@@ -141,7 +141,7 @@ export class Project {
     return this;
   }
 
-  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
   delete(options?: RequestOptions): Promise<ProjectInfo> {
     return this.#c.delete(this.id, options);
   }
@@ -152,7 +152,7 @@ export class Project {
   }
 }
 
-/** A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
+/** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
 export class Projects {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -184,7 +184,7 @@ export class Projects {
     return this.transport.request<ProjectInfo>("POST", `/v2/projects/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
   delete(id: string, options?: RequestOptions): Promise<ProjectInfo> {
     return this.transport.request<ProjectInfo>("DELETE", `/v2/projects/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

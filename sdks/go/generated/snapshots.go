@@ -26,7 +26,7 @@ type SnapshotListQuery struct {
 	State *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
-	// Sandbox Only those taken of this machine, by its ID; a deleted one's snapshots too.
+	// Sandbox Only those taken of what has this ID; a deleted one's snapshots too.
 	Sandbox *string
 	// Volume Only those taken of this volume, by its ID; a deleted one's snapshots too.
 	Volume *string
@@ -81,7 +81,7 @@ func (q SnapshotGetQuery) values() url.Values {
 	return v
 }
 
-// Snapshots A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
+// Snapshots The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
 type Snapshots struct {
 	t *Transport
 }
@@ -130,7 +130,7 @@ func (c *Snapshots) Update(ctx context.Context, id string, in StoredUpdate, opts
 	return out, nil
 }
 
-// Snapshot is one of snapshots: A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume.
+// Snapshot is one of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
 type Snapshot struct {
 	c *Snapshots
 	// Info is what it was when last read.

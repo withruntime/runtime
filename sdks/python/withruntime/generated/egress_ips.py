@@ -50,9 +50,9 @@ class EgressIp:
     object: Literal["ip", "unknown"]
     #: The address.
     address: str
-    #: Its state: `ready` once machines send from it.
+    #: Its state: `ready` once what you run sends from it.
     state: Literal["making", "ready", "deleted", "unknown"]
-    #: Turned off: its machines send from the shared addresses.
+    #: Turned off: what you run sends from the shared addresses.
     disabled: bool
     #: When it was reserved.
     created_at: str

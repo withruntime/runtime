@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-// JobRunInfo One run of a job: a machine made at one of its times, deleted when its command ended.
+// JobRunInfo One run of a job: a fresh copy of it made at one of its times, deleted when its command ended.
 type JobRunInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
@@ -18,7 +18,7 @@ type JobRunInfo struct {
 	Object string `json:"object"`
 	// Job Its job's ID.
 	Job string `json:"job"`
-	// State Its machine's state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
+	// State Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
 	State string `json:"state"`
 	// At The time it is for: its schedule's, or when it was asked for.
 	At string `json:"at"`
@@ -115,7 +115,7 @@ func (q JobRunOutputQuery) values() url.Values {
 	return v
 }
 
-// JobRuns Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+// JobRuns Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
 type JobRuns struct {
 	t *Transport
 }
@@ -161,7 +161,7 @@ func (c *JobRuns) Output(ctx context.Context, id string, q JobRunOutputQuery, op
 	return out, nil
 }
 
-// JobRun is one of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+// JobRun is one of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
 type JobRun struct {
 	c *JobRuns
 	// Info is what it was when last read.

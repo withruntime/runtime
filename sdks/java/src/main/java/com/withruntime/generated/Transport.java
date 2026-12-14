@@ -45,7 +45,7 @@ public final class Transport {
   /** The reason a run's answer was cut while the run goes on: followed on under the same key. */
   static final String RUN_GOES_ON = "run_goes_on";
 
-  /** A sign-up's first machine refused for a card: its person adds it as the error's message says (its link in it),
+  /** A sign-up's first create refused for a card: its person adds it as the error's message says (its link in it),
    * read from {@code GET /v2/me} every CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more. */
   static final String CARD_REQUIRED = "card_required";
   static final long CARD_POLL_MS = 3000L;

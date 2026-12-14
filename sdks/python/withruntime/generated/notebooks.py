@@ -282,7 +282,7 @@ class Notebook:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
         return self.info.memory_gb
 
     @property
@@ -312,17 +312,17 @@ class Notebook:
 
     @property
     def schedule(self) -> Optional["Schedule"]:
-        """When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted."""
+        """When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted."""
         return self.info.schedule
 
     @property
     def copies(self) -> Optional[int]:
-        """How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
+        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
         return self.info.copies
 
     @property
     def source(self) -> Optional["RepoSource"]:
-        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
+        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
         return self.info.source
 
     @property
@@ -422,17 +422,17 @@ class Notebook:
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
-        """What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it."""
+        """What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it."""
         return self.info.refused
 
     @property
     def password(self) -> Optional[str]:
-        """A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here."""
+        """A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here."""
         return self.info.password
 
     @property
     def url(self) -> Optional[str]:
-        """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
 
     @property
@@ -447,7 +447,7 @@ class Notebook:
 
     @property
     def v1_limit(self) -> Optional["V1Limit"]:
-        """The time limit a v1 call set, read-only; none on a machine no v1 call gave one."""
+        """The time limit a v1 call set, read-only; none on one no v1 call gave one."""
         return self.info.v1_limit
 
     def __repr__(self) -> str:
@@ -1121,7 +1121,7 @@ class AsyncNotebook:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default."""
         return self.info.memory_gb
 
     @property
@@ -1151,17 +1151,17 @@ class AsyncNotebook:
 
     @property
     def schedule(self) -> Optional["Schedule"]:
-        """When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; the machine itself is left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted."""
+        """When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, a missed time runs once when it can, never twice, and a failed run is run again as its `retry` says. Never when omitted."""
         return self.info.schedule
 
     @property
     def copies(self) -> Optional[int]:
-        """How many copies of it run behind its one URL and doors, 1 to 16, each its own machine made from it, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
+        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
         return self.info.copies
 
     @property
     def source(self) -> Optional["RepoSource"]:
-        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and the machine moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
+        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
         return self.info.source
 
     @property
@@ -1261,17 +1261,17 @@ class AsyncNotebook:
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
-        """What it was asked and does not hold, each field to why its server said so: a size past the room its machine was made with, files it could not write. The change was made and is kept: send another to change it."""
+        """What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it."""
         return self.info.refused
 
     @property
     def password(self) -> Optional[str]:
-        """A create's answer alone, for a machine that makes its password (`makePassword`): the password, shown only here."""
+        """A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here."""
         return self.info.password
 
     @property
     def url(self) -> Optional[str]:
-        """For a machine that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is the machine itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
 
     @property
@@ -1286,7 +1286,7 @@ class AsyncNotebook:
 
     @property
     def v1_limit(self) -> Optional["V1Limit"]:
-        """The time limit a v1 call set, read-only; none on a machine no v1 call gave one."""
+        """The time limit a v1 call set, read-only; none on one no v1 call gave one."""
         return self.info.v1_limit
 
     def __repr__(self) -> str:

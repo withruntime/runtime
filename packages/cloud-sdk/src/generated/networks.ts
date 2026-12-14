@@ -8,13 +8,13 @@ import { Paginated } from "./runtime.js";
 export interface NetworkCreate {
   /** Its name, unique among the org's networks. */
   name: string;
-  /** The machines in it, by ID; none for every machine of the org. A machine is in at most 8 networks. */
+  /** What is in it, by ID; none for everything the org runs. Each is in at most 8 networks. */
   members?: string[];
 }
 
 /** A private network's settings, as it keeps them. */
 export interface NetworkSettings {
-  /** The machines in it, by ID; none for every machine of the org. */
+  /** What is in it, by ID; none for everything the org runs. */
   members?: string[];
 }
 
@@ -38,7 +38,7 @@ export interface Network extends NetworkSettings {
 export interface NetworkUpdate {
   /** Its name, unique among the org's networks. */
   name?: string;
-  /** Its machines, by ID, in place of its own; [] for every machine of the org. */
+  /** What is in it, by ID, in place of what was; [] for everything the org runs. */
   members?: string[];
 }
 
@@ -48,14 +48,14 @@ export type NetworkListQuery = {
   limit?: number;
 };
 
-/** A private network: its machines reach each other by name, over TCP. */
+/** A private network: its members reach each other by name, over TCP. */
 export class Networks {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Makes a private network of the machines named, or of every machine of the org: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only machines it reaches, and its network is its project's; a network of every machine is the whole org's. Asked again with the same Idempotency-Key, it returns the same network. */
+  /** Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network. */
   create(input: NetworkCreate, options?: RequestOptions): Promise<Network> {
     return this.transport.request<Network>("POST", `/v2/networks`, { body: input, options, idempotent: true });
   }
@@ -65,7 +65,7 @@ export class Networks {
     return new Paginated<Network>((cursor) => this.transport.request<Page<Network>>("GET", `/v2/networks`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Renames a private network or replaces its members; a machine taken out reaches none of it from its next connection. */
+  /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */
   update(id: string, input: NetworkUpdate = {}, options?: RequestOptions): Promise<Network> {
     return this.transport.request<Network>("POST", `/v2/networks/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }

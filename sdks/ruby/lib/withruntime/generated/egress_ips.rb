@@ -32,8 +32,8 @@ module Withruntime
   # - +id+: Its ID.
   # - +object+: Always `ip`.
   # - +address+: The address.
-  # - +state+: Its state: `ready` once machines send from it.
-  # - +disabled+: Turned off: its machines send from the shared addresses.
+  # - +state+: Its state: `ready` once what you run sends from it.
+  # - +disabled+: Turned off: what you run sends from the shared addresses.
   # - +created_at+: When it was reserved.
   EgressIp = Struct.new(:family, :rate, :id, :object, :address, :state, :disabled, :created_at, keyword_init: true) do
     def self.from(h)

@@ -72,12 +72,12 @@ sandbox = runtime.sandboxes.create(vcpu: 4, memory_gb: 8)
 | `AnalyticsDatabase` | `runtime.analytics_databases.create` | A ClickHouse analytics database, every insert on disk before it is answered. |
 | `WorkflowsMachine` | `runtime.workflows.create` | A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. |
 | `AuthMachine` | `runtime.auth.create` | Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. |
-| `Image` | `runtime.images.create` | What a machine boots: a root filesystem, its environment and its start. |
-| `Volume` | `runtime.volumes.create` | A disk that outlives the machines it is attached to. |
-| `Project` | `runtime.projects.create` | A project: where machines, storage, addresses and keys sit, each in one. |
-| `Domain` | `runtime.domains.create` | Your own hostname serving a machine's port, with HTTPS. |
+| `Image` | `runtime.images.create` | What anything you run boots: a root filesystem, its environment and its start. |
+| `Volume` | `runtime.volumes.create` | A disk that outlives what it is attached to. |
+| `Project` | `runtime.projects.create` | A project: where everything you run, its storage, addresses and keys sit, each in one. |
+| `Domain` | `runtime.domains.create` | Your own hostname serving a port of anything you run, with HTTPS. |
 
-Every machine (each class above with `files`) has `refresh`, `delete`, `pause`, `resume`, `exec`, `metrics`, `fork`, `restore`, `snapshot`, `update`, `screenshot`, `act`, `run_code`, `run.get`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.download_folder`, `files.upload_folder`, `files.begin_folder_upload`, `files.write_folder_upload`, `files.commit_folder_upload`, `files.abort_folder_upload`, `files.mkdir`, `files.rename`, `files.link`, `files.revoke_links`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `network.get`, `network.set`.
+Every class above with `files` has `refresh`, `delete`, `pause`, `resume`, `exec`, `metrics`, `fork`, `restore`, `snapshot`, `update`, `screenshot`, `act`, `run_code`, `run.get`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.download_folder`, `files.upload_folder`, `files.begin_folder_upload`, `files.write_folder_upload`, `files.commit_folder_upload`, `files.abort_folder_upload`, `files.mkdir`, `files.rename`, `files.link`, `files.revoke_links`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `network.get`, `network.set`.
 
 - `Sandbox` also has `exec_stream`, `previews.create`.
 - `Job` also has `run`.

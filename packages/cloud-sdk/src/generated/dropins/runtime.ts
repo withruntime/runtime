@@ -44,7 +44,7 @@ export function client(o: RuntimeOptions = {}): Runtime {
   return new Runtime({ ...(o.apiKey ? { apiKey: o.apiKey } : {}), ...(o.baseUrl ? { baseUrl: o.baseUrl } : {}) });
 }
 
-/** What a machine starts from for a rival's image: its `imageId` when Runtime made it (an image or a snapshot), else
+/** What a sandbox starts from for a rival's image: its `imageId` when Runtime made it (an image or a snapshot), else
  * its `tag`, a Runtime image of that name as it is, or an OCI reference (`alpine:3.21`) made once into the image
  * `oci-<ref>` (images.create's `image`, about 11 s) and kept, so a second sandbox from it starts at once. Waits for it
  * to be ready. */
@@ -77,7 +77,7 @@ export async function registryImage(k: Runtime, image: string | { imageId?: stri
   throw new Error(`The image ${ref} is not ready on Runtime.`);
 }
 
-/** A URL that opens a machine's port, as a rival's tunnel or host link is used (a plain fetch): its preview, shared
+/** A URL that opens a sandbox's port, as a rival's tunnel or host link is used (a plain fetch): its preview, shared
  * when it is not (previews.create, asked again, answers the same preview), with its token in the query when it is
  * private. */
 export async function portUrl(k: Runtime, sandbox: string, port: number): Promise<string> {

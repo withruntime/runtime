@@ -15,7 +15,7 @@ public final class MeClient {
     this.t = t;
   }
 
-  /** How far the organization's start has come, as its start page follows it: an agent signed in, and its first machine asked for a card. */
+  /** How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card. */
   public static final class Start {
     /** The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none. */
     public String agent;
@@ -23,7 +23,7 @@ public final class MeClient {
     /** An agent signed in: a key its sign-in made is live. */
     public Boolean connected;
 
-    /** A machine was refused 402 `card_required` for the organization at least once. */
+    /** Something you run was refused 402 `card_required` for the organization at least once. */
     public Boolean asked;
 
     /** The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first. */
@@ -101,7 +101,7 @@ public final class MeClient {
     /** What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone). */
     public String scope;
 
-    /** How the organization pays: `test` (no card yet: every call that creates or changes a machine, volume or address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted). */
+    /** How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted). */
     public String billing;
 
     /** How far its start has come. */

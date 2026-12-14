@@ -106,7 +106,7 @@ export type CronJobGetQuery = {
 export type CronJobListQuery = {
   /** Only those in these states, comma-separated. */
   state?: string;
-  /** Only the job of this name. */
+  /** Only the one of this name. */
   name?: string;
   /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
   label?: string[];
@@ -116,13 +116,13 @@ export type CronJobListQuery = {
 
 /** What read takes in its query. */
 export type CronJobReadQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
 };
 
 /** What write takes in its query. */
 export type CronJobWriteQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
   /** Its mode, in octal (`644`). */
   mode?: string;
@@ -146,7 +146,7 @@ export type CronJobProcessOutputQuery = {
 
 /** What stat takes in its query. */
 export type CronJobStatQuery = {
-  /** The file's path in the machine. */
+  /** The file's path. */
   path: string;
   /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
   sha256?: boolean;
@@ -172,7 +172,7 @@ export type CronJobDownloadFolderQuery = {
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime`, `root`, or any user its image holds; the job's `user` when omitted. */
+  /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
   user?: string;
   /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
   exclude?: string;
@@ -182,7 +182,7 @@ export type CronJobDownloadFolderQuery = {
 export type CronJobUploadFolderQuery = {
   /** The folder, absolute, such as `/workspace/app`: made with its parents. */
   path: string;
-  /** Who unpacks it: `runtime`, `root`, or any user its image holds; the job's `user` when omitted. */
+  /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
   user?: string;
 };
 
@@ -234,14 +234,14 @@ export type CronJobGetJobRunOutputQuery = {
   maxBytes?: number;
 };
 
-/** A command run on a schedule, each run in a fresh machine. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as any machine is, for the CPU it uses and the memory it holds. */
+/** A command run on a schedule; each run boots fresh. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds. */
 export class CronJobs {
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
   }
 
-  /** Creates a cron job. Asked again with the same Idempotency-Key, it returns the same job. */
+  /** Creates a cron job. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input: SandboxCreate = {}, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs`, { body: input, options, idempotent: true });
   }
@@ -285,12 +285,12 @@ export class CronJobs {
     return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
 
-  /** Resumes a paused job where it was, its memory and processes as they were. */
+  /** Resumes a cron job that is paused where it was, its memory and processes as they were. */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused job is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
+  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   exec(id: string, input: ExecRequest, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds });
   }
@@ -345,17 +345,17 @@ export class CronJobs {
     return this.transport.request<FileList>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the job as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused job is woken first. */
+  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused one is woken first. */
   downloadFolder(id: string, query: CronJobDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
     return this.transport.request<Uint8Array>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the job as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused job is woken first. */
+  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first. */
   uploadFolder(id: string, data: Uint8Array | string, query: CronJobUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/files/archive`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
   }
 
-  /** Begins a folder's upload in parts: tar starts in the job, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused job is woken first. */
+  /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
   beginFolderUpload(id: string, input: FolderUploadBegin, options?: RequestOptions): Promise<FolderUpload> {
     return this.transport.request<FolderUpload>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}/files/archive/uploads`, { body: input, options });
   }
@@ -385,7 +385,7 @@ export class CronJobs {
     return this.transport.request<FileRenamed>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}/files:rename`, { body: input, options });
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its job. A paused job is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
     return this.transport.request<FileLink>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}/files:link`, { body: input, options, idempotent: true });
   }
@@ -400,7 +400,7 @@ export class CronJobs {
     return this.transport.request<SandboxNetwork>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Returns a cron job's CPU, memory, disks and pressure, as its host reads them from the job's own cgroup over a fifth of a second: never a call into the job, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Returns a cron job's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
   metrics(id: string, query: CronJobMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.transport.request<SandboxMetrics>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/metrics`, { query: { ...query }, options, idempotent: true });
   }
@@ -415,32 +415,32 @@ export class CronJobs {
     return this.transport.request<Forked>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true });
   }
 
-  /** Restores a cron job's disk to a past second and boots it fresh from it, as after a power cut at that second: the same job, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
+  /** Restores a cron job's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
   restore(id: string, input: RestoreRequest, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true });
   }
 
-  /** Keeps a cron job's memory and disk as they are now, a snapshot to start cron-jobs from; with `image`, its disk alone as that image's next version. The job runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a cron job's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdate = {}, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Returns what a cron job's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused job is resumed first. */
+  /** Returns what a cron job's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
   screenshot(id: string, query: CronJobScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     return this.transport.request<Uint8Array>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cron job's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused job is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cron job's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
   act(id: string, input: ActRequest, options?: RequestOptions): Promise<Acted> {
     return this.transport.request<Acted>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:act`, { body: input, options });
   }
 
-  /** Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused job is resumed first. */
+  /** Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:runCode`, { body: input, options });
   }

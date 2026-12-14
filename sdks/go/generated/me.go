@@ -7,13 +7,13 @@ import (
 	"context"
 )
 
-// Start How far the organization's start has come, as its start page follows it: an agent signed in, and its first machine asked for a card.
+// Start How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card.
 type Start struct {
 	// Agent The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
 	Agent *string `json:"agent,omitempty"`
 	// Connected An agent signed in: a key its sign-in made is live.
 	Connected bool `json:"connected"`
-	// Asked A machine was refused 402 `card_required` for the organization at least once.
+	// Asked Something you run was refused 402 `card_required` for the organization at least once.
 	Asked bool `json:"asked"`
 	// Landing The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first.
 	Landing *string `json:"landing,omitempty"`
@@ -41,7 +41,7 @@ type Me struct {
 	Role *string `json:"role,omitempty"`
 	// Scope What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
 	Scope string `json:"scope"`
-	// Billing How the organization pays: `test` (no card yet: every call that creates or changes a machine, volume or address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
+	// Billing How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
 	Billing *string `json:"billing,omitempty"`
 	// Start How far its start has come.
 	Start *Start `json:"start,omitempty"`

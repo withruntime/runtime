@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A Docker Compose file applied in one call. Each service is a machine of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service's machine and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`. */
+/** A Docker Compose file applied in one call. Each service is a container of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`. */
 public final class Stacks {
   private final Transport t;
 
@@ -26,7 +26,7 @@ public final class Stacks {
     /** Each other file the Compose file names (an `env_file`, a file it binds), by its path beside the Compose file. At most 64. */
     public Map<String, String> files;
 
-    /** The services gone from the file whose data may be deleted with their machines. A service holding a volume is deleted only when named here; without it, it is kept and said `kept-with-data`. At most 64 items. */
+    /** The services gone from the file whose data may be deleted with them. A service holding a volume is deleted only when named here; without it, it is kept and said `kept-with-data`. At most 64 items. */
     public List<String> prune;
 
     /** Answer what the apply would do to each service, and make, change and delete nothing. */
@@ -87,7 +87,7 @@ public final class Stacks {
     /** `create`, `keep`, `change`, `rename`, `kept-with-data` or `delete`. */
     public String op;
 
-    /** The ID of its machine. */
+    /** The ID of its container or database. */
     public String machine;
 
     /** Why its step was not done, when it was not. The apply sent again does what is left. */
@@ -192,10 +192,10 @@ public final class Stacks {
     /** Its name in the Compose file. */
     public String service;
 
-    /** The ID of its machine. */
+    /** The ID of its container or database. */
     public String machine;
 
-    /** Its machine's state. */
+    /** Its state. */
     public String state;
 
     public StackService service(String v) {
@@ -231,7 +231,7 @@ public final class Stacks {
     }
   }
 
-  /** A stack: each of its services and its machine. */
+  /** A stack: each of its services, its ID and its state. */
   public static final class Stack {
     /** Its name, Compose's project name. */
     public String name;
@@ -280,7 +280,7 @@ public final class Stacks {
     return StackApplied.of(t.request("POST", "/v2/stacks/" + Transport.path(name) + ":apply", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns a stack: each of its services, its machine and its machine's state. */
+  /** Returns a stack: each of its services, its ID and its state. */
   public Stack get(String name, Transport.RequestOptions opts) {
     return Stack.of(t.request("GET", "/v2/stacks/" + Transport.path(name), null, null, new Transport.Call(true, null), opts));
   }

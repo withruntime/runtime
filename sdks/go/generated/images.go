@@ -60,7 +60,7 @@ type ImageRecipe struct {
 	Env map[string]string `json:"env,omitempty"`
 	// Files Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items.
 	Files []ImageFile `json:"files,omitempty"`
-	// Workdir Where its commands run and its machines start: `/workspace` by default.
+	// Workdir Where its commands run and everything you run from it starts: `/workspace` by default.
 	Workdir *string `json:"workdir,omitempty"`
 }
 
@@ -94,13 +94,13 @@ type ImageContext struct {
 	Files []ImageContextFile `json:"files"`
 }
 
-// ImageBuild What an image's build runs on: a machine of its own, deleted once the build ends.
+// ImageBuild What an image's build runs on: a server of its own, deleted once the build ends.
 type ImageBuild struct {
-	// Vcpu Its vCPUs; a build machine's default when omitted. At least 1. At most 8.
+	// Vcpu Its vCPUs; a build server's default when omitted. At least 1. At most 8.
 	Vcpu *int64 `json:"vcpu,omitempty"`
-	// MemoryGb Its memory in GB; a build machine's default when omitted. At least 1. At most 16.
+	// MemoryGb Its memory in GB; a build server's default when omitted. At least 1. At most 16.
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
-	// DiskGb Its disk in GB: the base image, the earlier stages and the context. A build machine's default when omitted, at least its image's size. At least 4. At most 32.
+	// DiskGb Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32.
 	DiskGb *float64 `json:"diskGB,omitempty"`
 	// TimeoutSeconds Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
@@ -116,7 +116,7 @@ type ImageCreate struct {
 	Tags []string `json:"tags,omitempty"`
 	// Image An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
 	Image *string `json:"image,omitempty"`
-	// PullSecret The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no machine's requests carry it. Runtime's egress proxy signs in with it for this import's build machine alone, which never holds the login. The caller needs the `secrets:use` permission.
+	// PullSecret The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
 	PullSecret *string `json:"pullSecret,omitempty"`
 	// Dockerfile A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
 	Dockerfile *string `json:"dockerfile,omitempty"`
@@ -132,9 +132,9 @@ type ImageCreate struct {
 	Target *string `json:"target,omitempty"`
 	// BuildArgs The Dockerfile's `ARG` values.
 	BuildArgs map[string]string `json:"buildArgs,omitempty"`
-	// Env Environment every machine from it starts with, over the Dockerfile's `ENV`.
+	// Env Environment everything you run from it starts with, over the Dockerfile's `ENV`.
 	Env map[string]string `json:"env,omitempty"`
-	// Start What every machine from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
+	// Start What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
 	Start *MachineStart `json:"start,omitempty"`
 	// Build What its build runs on.
 	Build *ImageBuild `json:"build,omitempty"`
@@ -247,7 +247,7 @@ func (q ImageLogsQuery) values() url.Values {
 	return v
 }
 
-// Images What a machine boots: a root filesystem, its environment and its start.
+// Images What anything you run boots: a root filesystem, its environment and its start.
 type Images struct {
 	t *Transport
 }
@@ -296,7 +296,7 @@ func (c *Images) Put(ctx context.Context, digest string, data []byte, opts *Requ
 	return out, nil
 }
 
-// Delete Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App.
+// Delete Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
 func (c *Images) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "DELETE", "/v2/images/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -305,7 +305,7 @@ func (c *Images) Delete(ctx context.Context, id string, opts *RequestOptions) (*
 	return out, nil
 }
 
-// Create Builds an image from an OCI image or a Dockerfile on a machine of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
 func (c *Images) Create(ctx context.Context, in ImageCreate, opts *RequestOptions) (*Image, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/images", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -332,7 +332,7 @@ func (c *Images) Update(ctx context.Context, id string, in StoredUpdate, opts *R
 	return out, nil
 }
 
-// Image is one of images: What a machine boots: a root filesystem, its environment and its start.
+// Image is one of images: What anything you run boots: a root filesystem, its environment and its start.
 type Image struct {
 	c *Images
 	// Info is what it was when last read.
@@ -360,7 +360,7 @@ func (s *Image) Refresh(ctx context.Context, q *ImageGetQuery, opts *RequestOpti
 	return nil
 }
 
-// Delete Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App.
+// Delete Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
 func (s *Image) Delete(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

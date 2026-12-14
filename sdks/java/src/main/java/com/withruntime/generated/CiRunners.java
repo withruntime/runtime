@@ -157,286 +157,6 @@ public final class CiRunners {
     }
   }
 
-  /** The `runs-on` change, for the caller's own git to commit and push. */
-  public static final class CiPush {
-    /** The branch to push it as. */
-    public String branch;
-
-    /** The default branch it is made on. */
-    public String base;
-
-    /** The default branch's commit it applies to, the new commit's parent. */
-    public String commit;
-
-    /** The commit's message. */
-    public String message;
-
-    /** The change, a unified diff of the workflow files against `commit` (`git apply` takes it). */
-    public String patch;
-
-    public CiPush branch(String v) {
-      this.branch = v;
-      return this;
-    }
-
-    public CiPush base(String v) {
-      this.base = v;
-      return this;
-    }
-
-    public CiPush commit(String v) {
-      this.commit = v;
-      return this;
-    }
-
-    public CiPush message(String v) {
-      this.message = v;
-      return this;
-    }
-
-    public CiPush patch(String v) {
-      this.patch = v;
-      return this;
-    }
-
-    static CiPush of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      CiPush o = new CiPush();
-      o.branch = KitJson.asString(m.get("branch"));
-      o.base = KitJson.asString(m.get("base"));
-      o.commit = KitJson.asString(m.get("commit"));
-      o.message = KitJson.asString(m.get("message"));
-      o.patch = KitJson.asString(m.get("patch"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (branch != null) m.put("branch", branch);
-      if (base != null) m.put("base", base);
-      if (commit != null) m.put("commit", commit);
-      if (message != null) m.put("message", message);
-      if (patch != null) m.put("patch", patch);
-      return m;
-    }
-  }
-
-  /** A pull request on GitHub. */
-  public static final class CiPullRequest {
-    /** Its number in the repository. */
-    public Long number;
-
-    /** Its page on GitHub. */
-    public String url;
-
-    public CiPullRequest number(Long v) {
-      this.number = v;
-      return this;
-    }
-
-    public CiPullRequest url(String v) {
-      this.url = v;
-      return this;
-    }
-
-    static CiPullRequest of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      CiPullRequest o = new CiPullRequest();
-      o.number = KitJson.asLong(m.get("number"));
-      o.url = KitJson.asString(m.get("url"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (number != null) m.put("number", number);
-      if (url != null) m.put("url", url);
-      return m;
-    }
-  }
-
-  /** A check of the pull request, on GitHub. */
-  public static final class CiCheck {
-    /** The job's name. */
-    public String name;
-
-    /** Its page on GitHub, with its log as it runs. */
-    public String url;
-
-    public CiCheck name(String v) {
-      this.name = v;
-      return this;
-    }
-
-    public CiCheck url(String v) {
-      this.url = v;
-      return this;
-    }
-
-    static CiCheck of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      CiCheck o = new CiCheck();
-      o.name = KitJson.asString(m.get("name"));
-      o.url = KitJson.asString(m.get("url"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (name != null) m.put("name", name);
-      if (url != null) m.put("url", url);
-      return m;
-    }
-  }
-
-  /** One `runs-on` line of a workflow. */
-  public static final class CiRunsOn {
-    /** The workflow's file, from the repository's root. */
-    public String file;
-
-    /** Its line number, from 1. */
-    public Long line;
-
-    /** Its labels as written. */
-    public String from;
-
-    /** Its labels in the pull request; omitted when it is left unchanged. */
-    public String to;
-
-    /** Why it is left unchanged. */
-    public String why;
-
-    public CiRunsOn file(String v) {
-      this.file = v;
-      return this;
-    }
-
-    public CiRunsOn line(Long v) {
-      this.line = v;
-      return this;
-    }
-
-    public CiRunsOn from(String v) {
-      this.from = v;
-      return this;
-    }
-
-    public CiRunsOn to(String v) {
-      this.to = v;
-      return this;
-    }
-
-    public CiRunsOn why(String v) {
-      this.why = v;
-      return this;
-    }
-
-    static CiRunsOn of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      CiRunsOn o = new CiRunsOn();
-      o.file = KitJson.asString(m.get("file"));
-      o.line = KitJson.asLong(m.get("line"));
-      o.from = KitJson.asString(m.get("from"));
-      o.to = KitJson.asString(m.get("to"));
-      o.why = KitJson.asString(m.get("why"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (file != null) m.put("file", file);
-      if (line != null) m.put("line", line);
-      if (from != null) m.put("from", from);
-      if (to != null) m.put("to", to);
-      if (why != null) m.put("why", why);
-      return m;
-    }
-  }
-
-  /** The repository's GitHub Actions jobs over the last days, priced on GitHub and on Runtime. */
-  public static final class CiUsage {
-    /** The days read, up to today. */
-    public Long days;
-
-    /** The workflow runs in those days. */
-    public Long runs;
-
-    /** The runs whose jobs were read: the newest, when there were more than are read. */
-    public Long read;
-
-    /** Minutes GitHub billed for the jobs this pull request moves (each job rounded up to a minute), counted over the runs read and scaled to every run. */
-    public Long minutes;
-
-    /** What those minutes cost on GitHub, at its published per-minute rates. */
-    public String githubCost;
-
-    /** What they cost on Runtime, by the second, at the price card in force, as any machine of each runner's size is billed. */
-    public String runtimeCost;
-
-    /** Minutes of jobs that stay where they run (macOS, Windows, ARM, other runners). */
-    public Long otherMinutes;
-
-    public CiUsage days(Long v) {
-      this.days = v;
-      return this;
-    }
-
-    public CiUsage runs(Long v) {
-      this.runs = v;
-      return this;
-    }
-
-    public CiUsage read(Long v) {
-      this.read = v;
-      return this;
-    }
-
-    public CiUsage minutes(Long v) {
-      this.minutes = v;
-      return this;
-    }
-
-    public CiUsage githubCost(String v) {
-      this.githubCost = v;
-      return this;
-    }
-
-    public CiUsage runtimeCost(String v) {
-      this.runtimeCost = v;
-      return this;
-    }
-
-    public CiUsage otherMinutes(Long v) {
-      this.otherMinutes = v;
-      return this;
-    }
-
-    static CiUsage of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      CiUsage o = new CiUsage();
-      o.days = KitJson.asLong(m.get("days"));
-      o.runs = KitJson.asLong(m.get("runs"));
-      o.read = KitJson.asLong(m.get("read"));
-      o.minutes = KitJson.asLong(m.get("minutes"));
-      o.githubCost = KitJson.asString(m.get("githubCost"));
-      o.runtimeCost = KitJson.asString(m.get("runtimeCost"));
-      o.otherMinutes = KitJson.asLong(m.get("otherMinutes"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (days != null) m.put("days", days);
-      if (runs != null) m.put("runs", runs);
-      if (read != null) m.put("read", read);
-      if (minutes != null) m.put("minutes", minutes);
-      if (githubCost != null) m.put("githubCost", githubCost);
-      if (runtimeCost != null) m.put("runtimeCost", runtimeCost);
-      if (otherMinutes != null) m.put("otherMinutes", otherMinutes);
-      return m;
-    }
-  }
-
   /** A connect: the page where a person approves Runtime's GitHub App, and installs it if they have not. */
   public static final class CiConnection {
     /** Always `ci_connection`. */
@@ -453,24 +173,6 @@ public final class CiRunners {
 
     /** GitHub's page to open. */
     public CiNextStep next;
-
-    /** Never answered: a connect opens no pull request. */
-    public CiPush push;
-
-    /** Never answered: a connect opens no pull request. */
-    public CiPullRequest pullRequest;
-
-    /** Never answered: a connect opens no pull request. */
-    public CiCheck check;
-
-    /** Always empty: a connect changes no workflow; a person changes `runs-on` to Runtime's label by hand. */
-    public List<CiRunsOn> changed;
-
-    /** Always empty. */
-    public List<CiRunsOn> unchanged;
-
-    /** Never answered. */
-    public CiUsage usage;
 
     public CiConnection object(String v) {
       this.object = v;
@@ -497,36 +199,6 @@ public final class CiRunners {
       return this;
     }
 
-    public CiConnection push(CiPush v) {
-      this.push = v;
-      return this;
-    }
-
-    public CiConnection pullRequest(CiPullRequest v) {
-      this.pullRequest = v;
-      return this;
-    }
-
-    public CiConnection check(CiCheck v) {
-      this.check = v;
-      return this;
-    }
-
-    public CiConnection changed(List<CiRunsOn> v) {
-      this.changed = v;
-      return this;
-    }
-
-    public CiConnection unchanged(List<CiRunsOn> v) {
-      this.unchanged = v;
-      return this;
-    }
-
-    public CiConnection usage(CiUsage v) {
-      this.usage = v;
-      return this;
-    }
-
     static CiConnection of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       CiConnection o = new CiConnection();
@@ -535,12 +207,6 @@ public final class CiRunners {
       o.status = KitJson.asString(m.get("status"));
       o.message = KitJson.asString(m.get("message"));
       o.next = (m.get("next") == null ? null : CiNextStep.of(m.get("next")));
-      o.push = (m.get("push") == null ? null : CiPush.of(m.get("push")));
-      o.pullRequest = (m.get("pullRequest") == null ? null : CiPullRequest.of(m.get("pullRequest")));
-      o.check = (m.get("check") == null ? null : CiCheck.of(m.get("check")));
-      o.changed = (m.get("changed") == null ? null : KitJson.array(m.get("changed")).stream().map(CiRunsOn::of).toList());
-      o.unchanged = (m.get("unchanged") == null ? null : KitJson.array(m.get("unchanged")).stream().map(CiRunsOn::of).toList());
-      o.usage = (m.get("usage") == null ? null : CiUsage.of(m.get("usage")));
       return o;
     }
 
@@ -551,17 +217,75 @@ public final class CiRunners {
       if (status != null) m.put("status", status);
       if (message != null) m.put("message", message);
       if (next != null) m.put("next", next.toMap());
-      if (push != null) m.put("push", push.toMap());
-      if (pullRequest != null) m.put("pullRequest", pullRequest.toMap());
-      if (check != null) m.put("check", check.toMap());
-      if (changed != null) m.put("changed", changed.stream().map(i -> i.toMap()).toList());
-      if (unchanged != null) m.put("unchanged", unchanged.stream().map(i -> i.toMap()).toList());
-      if (usage != null) m.put("usage", usage.toMap());
       return m;
     }
   }
 
-  /** An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI machines. */
+  /** The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none. */
+  public static final class CiPullRequest {
+    /** The repository, `owner/name`. */
+    public String repository;
+
+    /** The pull request's page on GitHub. */
+    public String url;
+
+    /** Its title, which says the repository's own saving. */
+    public String title;
+
+    /** Why none was opened: `nothing` (no job's `runs-on` to move), `permissions` (the installation has not accepted the App's write permissions on GitHub) or `failed` (tried again). */
+    public String fault;
+
+    /** Whether a job of it waits on GitHub for a machine (an organization with no card: add one). */
+    public Boolean waiting;
+
+    public CiPullRequest repository(String v) {
+      this.repository = v;
+      return this;
+    }
+
+    public CiPullRequest url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    public CiPullRequest title(String v) {
+      this.title = v;
+      return this;
+    }
+
+    public CiPullRequest fault(String v) {
+      this.fault = v;
+      return this;
+    }
+
+    public CiPullRequest waiting(Boolean v) {
+      this.waiting = v;
+      return this;
+    }
+
+    static CiPullRequest of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiPullRequest o = new CiPullRequest();
+      o.repository = KitJson.asString(m.get("repository"));
+      o.url = KitJson.asString(m.get("url"));
+      o.title = KitJson.asString(m.get("title"));
+      o.fault = KitJson.asString(m.get("fault"));
+      o.waiting = (m.get("waiting") instanceof Boolean b ? b : null);
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (repository != null) m.put("repository", repository);
+      if (url != null) m.put("url", url);
+      if (title != null) m.put("title", title);
+      if (fault != null) m.put("fault", fault);
+      if (waiting != null) m.put("waiting", waiting);
+      return m;
+    }
+  }
+
+  /** An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI runners. */
   public static final class CiInstallation {
     /** GitHub's number for the installation. */
     public Long installationId;
@@ -569,11 +293,17 @@ public final class CiRunners {
     /** The GitHub account (a user or an organization) it is installed on. */
     public String account;
 
-    /** The key the connect made, which its jobs' machines are made with: revoking it disconnects GitHub. */
+    /** The key the connect made, which its jobs' runners are made with: revoking it disconnects GitHub. */
     public String keyId;
 
     /** When it was connected. */
     public String connectedAt;
+
+    /** The pull request in each repository it reaches; empty while the first is being opened. */
+    public List<CiPullRequest> pullRequests;
+
+    /** Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub). */
+    public String fault;
 
     public CiInstallation installationId(Long v) {
       this.installationId = v;
@@ -595,6 +325,16 @@ public final class CiRunners {
       return this;
     }
 
+    public CiInstallation pullRequests(List<CiPullRequest> v) {
+      this.pullRequests = v;
+      return this;
+    }
+
+    public CiInstallation fault(String v) {
+      this.fault = v;
+      return this;
+    }
+
     static CiInstallation of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       CiInstallation o = new CiInstallation();
@@ -602,6 +342,8 @@ public final class CiRunners {
       o.account = KitJson.asString(m.get("account"));
       o.keyId = KitJson.asString(m.get("keyId"));
       o.connectedAt = KitJson.asString(m.get("connectedAt"));
+      o.pullRequests = (m.get("pullRequests") == null ? null : KitJson.array(m.get("pullRequests")).stream().map(CiPullRequest::of).toList());
+      o.fault = KitJson.asString(m.get("fault"));
       return o;
     }
 
@@ -611,6 +353,8 @@ public final class CiRunners {
       if (account != null) m.put("account", account);
       if (keyId != null) m.put("keyId", keyId);
       if (connectedAt != null) m.put("connectedAt", connectedAt);
+      if (pullRequests != null) m.put("pullRequests", pullRequests.stream().map(i -> i.toMap()).toList());
+      if (fault != null) m.put("fault", fault);
       return m;
     }
   }
@@ -687,7 +431,7 @@ public final class CiRunners {
     /** Only those in these states, comma-separated. */
     public String state;
 
-    /** Only the ci of this name. */
+    /** Only the one of this name. */
     public String name;
 
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
@@ -737,7 +481,7 @@ public final class CiRunners {
 
   /** What read takes in its query. */
   public static final class CiRunnerReadQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     public CiRunnerReadQuery path(String v) {
@@ -754,7 +498,7 @@ public final class CiRunners {
 
   /** What write takes in its query. */
   public static final class CiRunnerWriteQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     /** Its mode, in octal (`644`). */
@@ -842,7 +586,7 @@ public final class CiRunners {
 
   /** What stat takes in its query. */
   public static final class CiRunnerStatQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
@@ -927,7 +671,7 @@ public final class CiRunners {
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime`, `root`, or any user its image holds; the ci's `user` when omitted. */
+    /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
     public String user;
 
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
@@ -968,7 +712,7 @@ public final class CiRunners {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
-    /** Who unpacks it: `runtime`, `root`, or any user its image holds; the ci's `user` when omitted. */
+    /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
     public String user;
 
     public CiRunnerUploadFolderQuery path(String v) {
@@ -1049,7 +793,7 @@ public final class CiRunners {
     }
   }
 
-  /** Creates a CI runner. Asked again with the same Idempotency-Key, it returns the same ci. */
+  /** Creates a CI runner. Asked again with the same Idempotency-Key, it returns the same one. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/ci-runners", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
@@ -1090,12 +834,12 @@ public final class CiRunners {
     return Sandbox.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Resumes a paused ci where it was, its memory and processes as they were. */
+  /** Resumes a CI runner that is paused where it was, its memory and processes as they were. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused ci is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
+  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
     return Process.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
   }
@@ -1150,17 +894,17 @@ public final class CiRunners {
     return FileList.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar in the ci as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused ci is woken first. */
+  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused one is woken first. */
   public byte[] downloadFolder(String id, CiRunnerDownloadFolderQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/ci-runners/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar in the ci as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused ci is woken first. */
+  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first. */
   public FolderUnpacked uploadFolder(String id, byte[] data, CiRunnerUploadFolderQuery query, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.requestData("PUT", "/v2/ci-runners/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** Begins a folder's upload in parts: tar starts in the ci, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused ci is woken first. */
+  /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
   public FolderUpload beginFolderUpload(String id, FolderUploadBegin input, Transport.RequestOptions opts) {
     return FolderUpload.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
@@ -1190,7 +934,7 @@ public final class CiRunners {
     return FileRenamed.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with its ci. A paused ci is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
+  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
     return FileLink.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
@@ -1205,7 +949,7 @@ public final class CiRunners {
     return SandboxNetwork.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from the ci's own cgroup over a fifth of a second: never a call into the ci, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
   public SandboxMetrics metrics(String id, CiRunnerMetricsQuery query, Transport.RequestOptions opts) {
     return SandboxMetrics.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
@@ -1220,42 +964,42 @@ public final class CiRunners {
     return Forked.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Restores a CI runner's disk to a past second and boots it fresh from it, as after a power cut at that second: the same ci, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
+  /** Restores a CI runner's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same. */
   public Sandbox restore(String id, RestoreRequest input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Keeps a CI runner's memory and disk as they are now, a snapshot to start ci-runners from; with `image`, its disk alone as that image's next version. The ci runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a CI runner's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   public Stored snapshot(String id, SnapshotRequest input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or a machine starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes or doors; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused ci is resumed first. */
+  /** Returns what a CI runner's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
   public byte[] screenshot(String id, CiRunnerScreenshotQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/ci-runners/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused ci is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a CI runner's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
   public Acted act(String id, ActRequest input, Transport.RequestOptions opts) {
     return Acted.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused ci is resumed first. */
+  /** Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/ci-runners/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI machines of this organization, billed to it, made with a key the connect makes here that reaches only CI machines (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`); nothing else changes, and no workflow is written. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization with no card connects too: its jobs wait on GitHub, where Runtime's check run on the commit says to add the card with the page that adds it, and start within 3 minutes of it. */
+  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI runners of this organization, billed to it, made with a key the connect makes here that reaches only CI runners (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`): in each repository it reaches, the App opens one pull request from the branch `runtime/run-ci-on-runtime`, titled with the repository's own saving, that changes the `runs-on` line of every Linux x64 job and nothing else; merging it moves those jobs, closing it leaves them on GitHub and it is not opened again. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization with no card connects too: its jobs wait on GitHub, where Runtime's check run on the commit says to add the card with the page that adds it, and start within 3 minutes of it. */
   public CiConnection connect(CiConnect input, Transport.RequestOptions opts) {
     return CiConnection.of(t.request("POST", "/v2/ci-runners:connect", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists the installations of Runtime's GitHub App connected to this organization, newest first: its GitHub account, when it was connected and the key its jobs' machines are made with. Empty until GitHub is connected (`ciRunners.connect`). An installation whose key is revoked, or that is uninstalled on GitHub, leaves the list within a minute. Its repositories are the ones picked on GitHub; change them in the App's settings there. */
+  /** Lists the installations of Runtime's GitHub App connected to this organization, newest first: its GitHub account, when it was connected and the key its jobs' runners are made with. Empty until GitHub is connected (`ciRunners.connect`). An installation whose key is revoked, or that is uninstalled on GitHub, leaves the list within a minute. Its repositories are the ones picked on GitHub; change them in the App's settings there. */
   public CiInstallationList listConnections(Transport.RequestOptions opts) {
     return CiInstallationList.of(t.request("GET", "/v2/ci-runners/connections", null, null, new Transport.Call(true, null), opts));
   }

@@ -58,11 +58,11 @@ module Withruntime
   # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
   # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
   # - +vcpu+: Each session's vCPUs. At least 1. At most 32. Default: 2.
-  # - +memory_gb+: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4.
+  # - +memory_gb+: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4.
   # - +disk_gb+: Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
-  # - +network+: Where each session may connect out; the open internet behind every machine's walls when omitted.
+  # - +network+: Where each session may connect out; the open internet behind its walls when omitted.
   # - +idle_pause_seconds+: Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300.
-  # - +max_cost+: The most one session may cost in machine time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
+  # - +max_cost+: The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
   # - +max_concurrent+: The most sessions open at once; a start past it is refused 429. At least 1. At most 10000.
   AgentSettings = Struct.new(:harness, :image, :model, :accounts, :instructions, :tools, :mcp_servers, :secrets, :vcpu, :memory_gb, :disk_gb, :network, :idle_pause_seconds, :max_cost, :max_concurrent, keyword_init: true) do
     def self.from(h)
@@ -118,11 +118,11 @@ module Withruntime
   # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
   # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
   # - +vcpu+: Each session's vCPUs. At least 1. At most 32. Default: 2.
-  # - +memory_gb+: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4.
+  # - +memory_gb+: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4.
   # - +disk_gb+: Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
-  # - +network+: Where each session may connect out; the open internet behind every machine's walls when omitted.
+  # - +network+: Where each session may connect out; the open internet behind its walls when omitted.
   # - +idle_pause_seconds+: Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300.
-  # - +max_cost+: The most one session may cost in machine time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
+  # - +max_cost+: The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
   # - +max_concurrent+: The most sessions open at once; a start past it is refused 429. At least 1. At most 10000.
   # - +id+: Its ID.
   # - +object+: Always `agent`.
@@ -195,7 +195,7 @@ module Withruntime
     end
   end
 
-  # One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and machine. Each start makes a session, a machine of its own that runs the harness, billed as any machine is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
+  # One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
   class Agent
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -255,7 +255,7 @@ module Withruntime
       @info.vcpu
     end
 
-    # Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card.
+    # Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells.
     def memory_gb
       @info.memory_gb
     end
@@ -265,7 +265,7 @@ module Withruntime
       @info.disk_gb
     end
 
-    # Where each session may connect out; the open internet behind every machine's walls when omitted.
+    # Where each session may connect out; the open internet behind its walls when omitted.
     def network
       @info.network
     end
@@ -275,7 +275,7 @@ module Withruntime
       @info.idle_pause_seconds
     end
 
-    # The most one session may cost in machine time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
+    # The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
     def max_cost
       @info.max_cost
     end
@@ -360,7 +360,7 @@ module Withruntime
     end
   end
 
-  # A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and machine. Each start makes a session, a machine of its own that runs the harness, billed as any machine is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
+  # A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
   class Agents
     attr_reader :transport
 

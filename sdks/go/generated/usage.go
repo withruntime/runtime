@@ -47,15 +47,15 @@ type KeyUsage struct {
 	DaySpent string `json:"daySpent"`
 	// PeriodSpent What its calls committed this month (UTC), in US dollars.
 	PeriodSpent string `json:"periodSpent"`
-	// Running Its holder's machines running now.
+	// Running What its holder has running now.
 	Running int64 `json:"running"`
-	// Machines Its holder's machines, not deleted.
+	// Machines Everything its holder runs, not deleted.
 	Machines int64 `json:"machines"`
 }
 
 // KeySpendCap The spend cap a key's creates are held to, and what is left under it.
 type KeySpendCap struct {
-	// Cap The most its holder's machines may spend over windowSeconds, in US dollars.
+	// Cap The most everything its holder runs may spend over windowSeconds, in US dollars.
 	Cap string `json:"cap"`
 	// Spent What they spent over the window, in US dollars, as the cap counts it.
 	Spent string `json:"spent"`
@@ -69,7 +69,7 @@ type KeySpendCap struct {
 type UsageHour struct {
 	// At The hour's first moment (UTC).
 	At string `json:"at"`
-	// Product What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
+	// Product What it was used by: the product that ran (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
 	Product string `json:"product"`
 	// Charged What it costs on the price card, before any credit, in US dollars.
 	Charged string `json:"charged"`
@@ -97,7 +97,7 @@ type ProductLine struct {
 
 // KeySpend What one key, or what was made with no key, used this month.
 type KeySpend struct {
-	// KeyID The key the machines and storage were made with. Omitted for what was made with no key (signed in to the console), and for `others`.
+	// KeyID The key everything it counts, storage included, was made with. Omitted for what was made with no key (signed in to the console), and for `others`.
 	KeyID *string `json:"keyId,omitempty"`
 	// Name The key's name.
 	Name *string `json:"name,omitempty"`
@@ -143,17 +143,17 @@ type Usage struct {
 	Hours []UsageHour `json:"hours,omitempty"`
 	// Lines With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
 	Lines []ProductLine `json:"lines,omitempty"`
-	// Keys With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`.
+	// Keys With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.
 	Keys []KeySpend `json:"keys,omitempty"`
 }
 
-// UsageLine One meter of one machine's, disk's or address's hour, as measured, at the card's price.
+// UsageLine One meter of one hour of something you run, a disk or an address, as measured, at the card's price.
 type UsageLine struct {
 	// ID The line's ID: the same line has the same ID on every read.
 	ID string `json:"id"`
-	// SubjectID The resource it was used by: a machine, a disk or an address.
+	// SubjectID The resource it was used by: something you run, a disk or an address.
 	SubjectID string `json:"subjectId"`
-	// ResourceID The ID its product names it by (a machine's own ID).
+	// ResourceID The ID its product names it by (for what you run, its own ID).
 	ResourceID string `json:"resourceId"`
 	// ProjectID Its project.
 	ProjectID string `json:"projectId"`
@@ -232,11 +232,11 @@ type UsageExportQuery struct {
 	Until string
 	// By What the range selects lines by: `hour`, each line's hour's start, or `settled`, its settledAt (its hour's end), of hours that have ended. Ranges by `settled`, each from the last one's end to no later than `finalThrough`, read every line once, final. Default: "hour".
 	By *string
-	// ResourceID Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a machine's ID.
+	// ResourceID Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID.
 	ResourceID []string
 	// Cursor Where the page starts: a page's `next`.
 	Cursor *string
-	// Limit At most this many machine-hours. At least 1. At most 500. Default: 100.
+	// Limit At most this many resource-hours. At least 1. At most 500. Default: 100.
 	Limit *int64
 }
 
@@ -273,7 +273,7 @@ func (c *UsageClient) Get(ctx context.Context, q UsageGetQuery, opts *RequestOpt
 	return out, nil
 }
 
-// Export Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each machine's, disk's or address's hour, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run.
+// Export Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run.
 func (c *UsageClient) Export(ctx context.Context, q UsageExportQuery, opts *RequestOptions) (*UsageExport, error) {
 	out := new(UsageExport)
 	if err := c.t.Do(ctx, "GET", "/v2/usage/export", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

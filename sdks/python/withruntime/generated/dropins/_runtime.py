@@ -79,7 +79,7 @@ def _image_ref(image: Any) -> Tuple[Optional[str], str]:
 
 
 def registry_image(image: Any) -> str:
-    """What a machine starts from for a rival's image: its `image_id` when Runtime made it (an image or a snapshot),
+    """What a sandbox starts from for a rival's image: its `image_id` when Runtime made it (an image or a snapshot),
     else its `tag`, a Runtime image of that name as it is, or an OCI reference made once into the image `oci-<ref>`
     and kept. Waits for it to be ready."""
     made, ref = _image_ref(image)
@@ -141,7 +141,7 @@ def _signed(info: Any) -> str:
 
 
 def port_url(sandbox: str, port: int) -> str:
-    """A URL that opens a machine's port: its preview, shared when it is not, signed when private."""
+    """A URL that opens a sandbox's port: its preview, shared when it is not, signed when private."""
     return _signed(rt().previews.create(sandbox, port=port).info)
 
 

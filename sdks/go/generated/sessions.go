@@ -10,7 +10,7 @@ import (
 
 // SessionCreate A session to make.
 type SessionCreate struct {
-	// MachineID The machine it reaches (a sandbox, an app, a desktop, any machine), by its ID.
+	// MachineID What it reaches (anything you run), by its ID.
 	MachineID string `json:"machineId"`
 	// ExpiresInSeconds Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400.
 	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitempty"`
@@ -18,13 +18,13 @@ type SessionCreate struct {
 	Name *string `json:"name,omitempty"`
 }
 
-// Session A session: a token for one machine, for a frontend.
+// Session A session: a token for one thing you run, for a frontend.
 type Session struct {
 	// ID Its ID.
 	ID string `json:"id"`
 	// Object Always `session`.
 	Object string `json:"object"`
-	// MachineID The machine it reaches, alone.
+	// MachineID What it reaches, alone.
 	MachineID string `json:"machineId"`
 	// Name Its name, as its maker gave it.
 	Name string `json:"name"`
@@ -49,12 +49,12 @@ type SessionCreated struct {
 	Token string `json:"token"`
 }
 
-// Sessions A short-lived token a frontend holds to reach one machine directly: it reads the machine, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key.
+// Sessions A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key.
 type Sessions struct {
 	t *Transport
 }
 
-// Create Makes a session for one machine the caller reaches and returns its token this once. The token reads the machine, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`.
+// Create Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`.
 func (c *Sessions) Create(ctx context.Context, in SessionCreate, opts *RequestOptions) (*SessionCreated, error) {
 	out := new(SessionCreated)
 	if err := c.t.Do(ctx, "POST", "/v2/sessions", nil, in, Call{Idempotent: true}, opts, out); err != nil {

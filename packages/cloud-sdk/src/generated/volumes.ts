@@ -23,7 +23,7 @@ export interface VolumeCreate extends VolumeSettings {
   sizeMiB?: number;
   /** A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
   from?: string;
-  /** Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached to a machine is deleted once that machine ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
@@ -55,7 +55,7 @@ export type VolumeGetQuery = {
   ifState?: string;
 };
 
-/** One of volumes: A disk that outlives the machines it is attached to. */
+/** One of volumes: A disk that outlives what it is attached to. */
 export class Volume {
   readonly #c: Volumes;
   /** What it was when last read. */
@@ -101,12 +101,12 @@ export class Volume {
     return this.info.storedBytes;
   }
 
-  /** What it was made from (a snapshot's machine, an image's base), if anything. */
+  /** What it was made from (what a snapshot was taken of, an image's base), if anything. */
   get parentId(): string | undefined {
     return this.info.parentId;
   }
 
-  /** The machine it is attached to now, if any. */
+  /** What it is attached to now, if any. */
   get attachedTo(): string | undefined {
     return this.info.attachedTo;
   }
@@ -141,7 +141,7 @@ export class Volume {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
+  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }
@@ -167,12 +167,12 @@ export class Volume {
     return this;
   }
 
-  /** Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted. */
   delete(options?: RequestOptions): Promise<Stored> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
   async snapshot(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.snapshot(this.id, options);
     return this;
@@ -190,7 +190,7 @@ export class Volume {
   }
 }
 
-/** A disk that outlives the machines it is attached to. */
+/** A disk that outlives what it is attached to. */
 export class Volumes {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -212,12 +212,12 @@ export class Volumes {
     return new Volume(this, await this.transport.request<Stored>("GET", `/v2/volumes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("DELETE", `/v2/volumes/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true });
   }

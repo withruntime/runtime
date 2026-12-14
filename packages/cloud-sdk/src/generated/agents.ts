@@ -54,15 +54,15 @@ export interface AgentSettings {
   secrets?: string[];
   /** Each session's vCPUs. At least 1. At most 32. Default: 2. */
   vcpu?: number;
-  /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4. */
+  /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4. */
   memoryGB?: number;
   /** Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16. */
   diskGB?: number;
-  /** Where each session may connect out; the open internet behind every machine's walls when omitted. */
+  /** Where each session may connect out; the open internet behind its walls when omitted. */
   network?: NetworkRules;
   /** Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300. */
   idlePauseSeconds?: number;
-  /** The most one session may cost in machine time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider. */
+  /** The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider. */
   maxCost?: string;
   /** The most sessions open at once; a start past it is refused 429. At least 1. At most 10000. */
   maxConcurrent?: number;
@@ -106,7 +106,7 @@ export type AgentListQuery = {
   limit?: number;
 };
 
-/** One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and machine. Each start makes a session, a machine of its own that runs the harness, billed as any machine is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
+/** One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
 export class Agent {
   readonly #c: Agents;
   /** What it was when last read. */
@@ -167,7 +167,7 @@ export class Agent {
     return this.info.vcpu;
   }
 
-  /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card. At least 0. Default: 4. */
+  /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
@@ -177,7 +177,7 @@ export class Agent {
     return this.info.diskGB;
   }
 
-  /** Where each session may connect out; the open internet behind every machine's walls when omitted. */
+  /** Where each session may connect out; the open internet behind its walls when omitted. */
   get network(): NetworkRules | undefined {
     return this.info.network;
   }
@@ -187,7 +187,7 @@ export class Agent {
     return this.info.idlePauseSeconds;
   }
 
-  /** The most one session may cost in machine time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider. */
+  /** The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
   }
@@ -285,7 +285,7 @@ export class Agent {
   }
 }
 
-/** A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and machine. Each start makes a session, a machine of its own that runs the harness, billed as any machine is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
+/** A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
 export class Agents {
   readonly transport: Transport;
   constructor(transport: Transport) {

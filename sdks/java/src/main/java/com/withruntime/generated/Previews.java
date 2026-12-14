@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A port of a machine at a public HTTPS address: private with a signed token, or public. */
+/** A port of anything you run at a public HTTPS address: private with a signed token, or public. */
 public final class Previews {
   private final Transport t;
 
@@ -15,9 +15,9 @@ public final class Previews {
     this.t = t;
   }
 
-  /** A preview of the machine its path names to create, or its visibility and sites to change. */
+  /** A preview of what its path names to create, or its visibility and sites to change. */
   public static final class PreviewCreate {
-    /** The port inside the machine. At least 1. At most 65535. */
+    /** The port to share. At least 1. At most 65535. */
     public Long port;
 
     /** `private` (default): a token is needed. `public`: anyone with the address. */
@@ -80,10 +80,10 @@ public final class Previews {
     /** Always `preview`. */
     public String object;
 
-    /** The machine whose port it shares. */
+    /** What it shares a port of. */
     public String sandboxId;
 
-    /** The port inside the machine. */
+    /** The port it shares. */
     public Long port;
 
     /** `private` or `public`. */
@@ -215,7 +215,7 @@ public final class Previews {
 
   /** What list takes in its query. */
   public static final class PreviewListQuery {
-    /** The machine whose previews to list. */
+    /** What to list the previews of. */
     public String sandboxId;
 
     /** Where the page starts: a page's `next`. */
@@ -291,12 +291,12 @@ public final class Previews {
     }
   }
 
-  /** Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
+  /** Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
   public Preview create(String id, PreviewCreate input, Transport.RequestOptions opts) {
     return Preview.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/previews", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists a machine's previews, lowest port first. */
+  /** Lists the previews of one thing you run, lowest port first. */
   public Page<Preview> list(PreviewListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/previews", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Preview::of);
   }

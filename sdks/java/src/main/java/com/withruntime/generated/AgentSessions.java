@@ -59,7 +59,7 @@ import com.withruntime.generated.Sandboxes.Forked;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 
-/** A machine that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
+/** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
 public final class AgentSessions {
   private final Transport t;
 
@@ -115,7 +115,7 @@ public final class AgentSessions {
     /** Only those in these states, comma-separated. */
     public String state;
 
-    /** Only the agent.session of this name. */
+    /** Only the one of this name. */
     public String name;
 
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
@@ -165,7 +165,7 @@ public final class AgentSessions {
 
   /** What read takes in its query. */
   public static final class AgentSessionReadQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     public AgentSessionReadQuery path(String v) {
@@ -182,7 +182,7 @@ public final class AgentSessions {
 
   /** What write takes in its query. */
   public static final class AgentSessionWriteQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     /** Its mode, in octal (`644`). */
@@ -270,7 +270,7 @@ public final class AgentSessions {
 
   /** What stat takes in its query. */
   public static final class AgentSessionStatQuery {
-    /** The file's path in the machine. */
+    /** The file's path. */
     public String path;
 
     /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
@@ -355,7 +355,7 @@ public final class AgentSessions {
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted. */
+    /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
     public String user;
 
     /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
@@ -396,7 +396,7 @@ public final class AgentSessions {
     /** The folder, absolute, such as `/workspace/app`: made with its parents. */
     public String path;
 
-    /** Who unpacks it: `runtime`, `root`, or any user its image holds; the agent.session's `user` when omitted. */
+    /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
     public String user;
 
     public AgentSessionUploadFolderQuery path(String v) {

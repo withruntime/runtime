@@ -87,9 +87,9 @@ class KeyUsage:
     day_spent: str
     #: What its calls committed this month (UTC), in US dollars.
     period_spent: str
-    #: Its holder's machines running now.
+    #: What its holder has running now.
     running: int
-    #: Its holder's machines, not deleted.
+    #: Everything its holder runs, not deleted.
     machines: int
     #: The agent or CI pipeline it acts as.
     agent_id: Optional[str] = None
@@ -126,7 +126,7 @@ class KeyUsage:
 class KeySpendCap:
     """The spend cap a key's creates are held to, and what is left under it."""
 
-    #: The most its holder's machines may spend over windowSeconds, in US dollars.
+    #: The most everything its holder runs may spend over windowSeconds, in US dollars.
     cap: str
     #: What they spent over the window, in US dollars, as the cap counts it.
     spent: str
@@ -159,7 +159,7 @@ class UsageHour:
 
     #: The hour's first moment (UTC).
     at: str
-    #: What it was used by: the machine's kind (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
+    #: What it was used by: the product that ran (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
     product: str
     #: What it costs on the price card, before any credit, in US dollars.
     charged: str
@@ -235,7 +235,7 @@ class KeySpend:
     source: str
     #: Charged this month at the card's rates, in US dollars.
     charged: str
-    #: The key the machines and storage were made with. Omitted for what was made with no key (signed in to the console), and for `others`.
+    #: The key everything it counts, storage included, was made with. Omitted for what was made with no key (signed in to the console), and for `others`.
     key_id: Optional[str] = None
     #: The key's name.
     name: Optional[str] = None
@@ -302,7 +302,7 @@ class Usage:
     hours: Optional[List["UsageHour"]] = None
     #: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
     lines: Optional[List["ProductLine"]] = None
-    #: With `by=key`: what each key's machines and storage used this month, most first. A key the caller may not see is counted under `others`.
+    #: With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.
     keys: Optional[List["KeySpend"]] = None
 
     @classmethod
@@ -347,13 +347,13 @@ class Usage:
 
 @dataclass
 class UsageLine:
-    """One meter of one machine's, disk's or address's hour, as measured, at the card's price."""
+    """One meter of one hour of something you run, a disk or an address, as measured, at the card's price."""
 
     #: The line's ID: the same line has the same ID on every read.
     id: str
-    #: The resource it was used by: a machine, a disk or an address.
+    #: The resource it was used by: something you run, a disk or an address.
     subject_id: str
-    #: The ID its product names it by (a machine's own ID).
+    #: The ID its product names it by (for what you run, its own ID).
     resource_id: str
     #: Its project.
     project_id: str
@@ -466,7 +466,7 @@ class UsageClient:
         return Usage.from_dict(self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
 
     def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
-        """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each machine's, disk's or address's hour, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run."""
+        """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run."""
         return UsageExport.from_dict(self._transport.request("GET", f"/v2/usage/export", query={"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, idempotent=True))
 
 
@@ -481,7 +481,7 @@ class AsyncUsageClient:
         return Usage.from_dict(await self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
 
     async def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
-        """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each machine's, disk's or address's hour, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run."""
+        """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run."""
         return UsageExport.from_dict(await self._transport.request("GET", f"/v2/usage/export", query={"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, idempotent=True))
 
 

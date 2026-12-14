@@ -27,7 +27,7 @@ type VolumeCreate struct {
 	SizeMib *int64 `json:"sizeMiB,omitempty"`
 	// From A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
 	From *string `json:"from,omitempty"`
-	// DeleteAfterSeconds Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached to a machine is deleted once that machine ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+	// DeleteAfterSeconds Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
@@ -93,7 +93,7 @@ func (q VolumeGetQuery) values() url.Values {
 	return v
 }
 
-// Volumes A disk that outlives the machines it is attached to.
+// Volumes A disk that outlives what it is attached to.
 type Volumes struct {
 	t *Transport
 }
@@ -133,7 +133,7 @@ func (c *Volumes) Get(ctx context.Context, id string, q VolumeGetQuery, opts *Re
 	return newVolume(c, out), nil
 }
 
-// Delete Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted.
+// Delete Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted.
 func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "DELETE", "/v2/volumes/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -142,7 +142,7 @@ func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (
 	return out, nil
 }
 
-// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Volumes) Snapshot(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":snapshot", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -160,7 +160,7 @@ func (c *Volumes) Update(ctx context.Context, id string, in VolumeUpdate, opts *
 	return out, nil
 }
 
-// Volume is one of volumes: A disk that outlives the machines it is attached to.
+// Volume is one of volumes: A disk that outlives what it is attached to.
 type Volume struct {
 	c *Volumes
 	// Info is what it was when last read.
@@ -188,12 +188,12 @@ func (s *Volume) Refresh(ctx context.Context, q *VolumeGetQuery, opts *RequestOp
 	return nil
 }
 
-// Delete Deletes a volume and what it holds. One attached to a machine is refused: delete the machine first. Its snapshots are kept until each is deleted.
+// Delete Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted.
 func (s *Volume) Delete(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to a running machine is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (s *Volume) Snapshot(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Snapshot(ctx, s.Info.ID, opts)
 	if err != nil {

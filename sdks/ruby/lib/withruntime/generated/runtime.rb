@@ -34,7 +34,7 @@ module Withruntime
   # under the same key.
   RUN_GOES_ON = "run_goes_on"
 
-  # A sign-up's first machine refused for a card: its person adds it as the
+  # A sign-up's first create refused for a card: its person adds it as the
   # error's message says (its words and link), read from GET /v2/me every
   # CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more.
   CARD_REQUIRED = "card_required"
@@ -173,7 +173,7 @@ module Withruntime
       self
     end
 
-    # Reads it to its end, and returns its answer (a run: its machine, each step's answer and its error).
+    # Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error).
     def wait
       each { |_| nil }
       @decode.call(@answer)

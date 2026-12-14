@@ -102,7 +102,7 @@ module Withruntime
   # - +commands+: Shell commands, each run by `/bin/sh` in `workdir` after the packages and files. At most 500 items.
   # - +env+: Environment set before the packages; `$NAME` names its base's.
   # - +files+: Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items.
-  # - +workdir+: Where its commands run and its machines start: `/workspace` by default.
+  # - +workdir+: Where its commands run and everything you run from it starts: `/workspace` by default.
   ImageRecipe = Struct.new(:base, :apt, :pip, :npm, :commands, :env, :files, :workdir, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -205,10 +205,10 @@ module Withruntime
     end
   end
 
-  # What an image's build runs on: a machine of its own, deleted once the build ends.
-  # - +vcpu+: Its vCPUs; a build machine's default when omitted. At least 1. At most 8.
-  # - +memory_gb+: Its memory in GB; a build machine's default when omitted. At least 1. At most 16.
-  # - +disk_gb+: Its disk in GB: the base image, the earlier stages and the context. A build machine's default when omitted, at least its image's size. At least 4. At most 32.
+  # What an image's build runs on: a server of its own, deleted once the build ends.
+  # - +vcpu+: Its vCPUs; a build server's default when omitted. At least 1. At most 8.
+  # - +memory_gb+: Its memory in GB; a build server's default when omitted. At least 1. At most 16.
+  # - +disk_gb+: Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32.
   # - +timeout_seconds+: Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800.
   ImageBuild = Struct.new(:vcpu, :memory_gb, :disk_gb, :timeout_seconds, keyword_init: true) do
     def self.from(h)
@@ -237,7 +237,7 @@ module Withruntime
   # - +labels+: Labels to find it by.
   # - +tags+: Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items.
   # - +image+: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
-  # - +pull_secret+: The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no machine's requests carry it. Runtime's egress proxy signs in with it for this import's build machine alone, which never holds the login. The caller needs the `secrets:use` permission.
+  # - +pull_secret+: The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
   # - +dockerfile+: A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
   # - +recipe+: Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
   # - +files+: The Dockerfile's build context, inline: at most 1 MiB in all. Not with `context`. At most 256 items.
@@ -245,8 +245,8 @@ module Withruntime
   # - +dockerignore+: The context's `.dockerignore`: what it names is never copied.
   # - +target+: The stage to build instead of the last.
   # - +build_args+: The Dockerfile's `ARG` values.
-  # - +env+: Environment every machine from it starts with, over the Dockerfile's `ENV`.
-  # - +start+: What every machine from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
+  # - +env+: Environment everything you run from it starts with, over the Dockerfile's `ENV`.
+  # - +start+: What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
   # - +build+: What its build runs on.
   # - +delete_after_seconds+: Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone; one an App boots is deleted once none does. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
@@ -355,7 +355,7 @@ module Withruntime
     end
   end
 
-  # One of images: What a machine boots: a root filesystem, its environment and its start.
+  # One of images: What anything you run boots: a root filesystem, its environment and its start.
   class Image
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -400,12 +400,12 @@ module Withruntime
       @info.stored_bytes
     end
 
-    # What it was made from (a snapshot's machine, an image's base), if anything.
+    # What it was made from (what a snapshot was taken of, an image's base), if anything.
     def parent_id
       @info.parent_id
     end
 
-    # The machine it is attached to now, if any.
+    # What it is attached to now, if any.
     def attached_to
       @info.attached_to
     end
@@ -440,7 +440,7 @@ module Withruntime
       @info.delete_at
     end
 
-    # Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or the machine this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
+    # Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
     def delete_waits_for
       @info.delete_waits_for
     end
@@ -465,7 +465,7 @@ module Withruntime
       self
     end
 
-    # Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App.
+    # Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
@@ -482,7 +482,7 @@ module Withruntime
     end
   end
 
-  # What a machine boots: a root filesystem, its environment and its start.
+  # What anything you run boots: a root filesystem, its environment and its start.
   class Images
     attr_reader :transport
 
@@ -510,12 +510,12 @@ module Withruntime
       ChunkStored.from(@transport.request("PUT", "/v2/images/context/#{URI.encode_www_form_component(digest)}", data: data, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deletes an image version. Machines already started from it keep running. One an App boots from is refused with image_in_use (409) naming the App.
+    # Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/images/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Builds an image from an OCI image or a Dockerfile on a machine of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
+    # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
     def create(name: nil, labels: nil, tags: nil, image: nil, pull_secret: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerignore: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
       Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: { "name" => name, "labels" => labels, "tags" => tags, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerignore" => dockerignore, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end

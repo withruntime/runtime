@@ -47,9 +47,9 @@ module Withruntime
   # - +expires_at+: When it stops working; never when omitted.
   # - +last_used_at+: When it was last used.
   # - +max_cost+: The most one request made with it commits, in US dollars.
-  # - +spend_cap+: The most the machines made with it, with those of every key made with it, may spend over spendCapWindowSeconds, in US dollars.
+  # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds.
-  # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: its machines' and those of every key made with it. Listed and updated keys only.
+  # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :deleted_at, :github, keyword_init: true) do
@@ -153,10 +153,10 @@ module Withruntime
   # - +name+: Its name. At least 1 character. At most 64 characters.
   # - +project_id+: Held to this one project; every project its holder reaches when omitted.
   # - +agent_id+: One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted.
-  # - +actions+: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a machine or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId.
+  # - +actions+: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId.
   # - +expires_in_seconds+: Seconds until it stops working; never when omitted. At least 60. At most 31536000.
   # - +max_cost+: The most one request made with it may commit, in US dollars (`"5.00"`): one asking more is refused 403, and a create that names no maxCost gets this one. Made with a key that has one, at most that key's.
-  # - +spend_cap+: The most the machines made with it, with those of every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, a create is refused 403 until the window passes it, and a create that names no maxCost gets what is left as its maxCost. Running machines may pass it. Made with a key that has one, at most that key's, and counted in it too.
+  # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, a create is refused 403 until the window passes it, and a create that names no maxCost gets what is left as its maxCost. Running ones may pass it. Made with a key that has one, at most that key's, and counted in it too.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000.
   # - +user_code+: The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer.
   # - +authorization+: An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
@@ -209,9 +209,9 @@ module Withruntime
   # - +expires_at+: When it stops working; never when omitted.
   # - +last_used_at+: When it was last used.
   # - +max_cost+: The most one request made with it commits, in US dollars.
-  # - +spend_cap+: The most the machines made with it, with those of every key made with it, may spend over spendCapWindowSeconds, in US dollars.
+  # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds.
-  # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: its machines' and those of every key made with it. Listed and updated keys only.
+  # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   # - +secret+: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
@@ -269,7 +269,7 @@ module Withruntime
   # A change to a key: each field left out stays as it is.
   # - +name+: Its name. At least 1 character. At most 64 characters.
   # - +max_cost+: The most one request made with it may commit, in US dollars (`"5.00"`). Never more than a key it was made with, nor than the key that changes it: a key never raises its own caps.
-  # - +spend_cap+: The most the machines made with it, with those of every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it.
+  # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
   # - +remove+: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with and of its holder's grants.
   KeyUpdate = Struct.new(:name, :max_cost, :spend_cap, :spend_cap_window_seconds, :remove, keyword_init: true) do

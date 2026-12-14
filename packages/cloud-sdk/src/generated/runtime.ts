@@ -18,7 +18,7 @@ export interface ClientOptions {
    * safe to send again. Default 3. */
   maxRetries?: number;
   /** What each call is sent with. Defaults, in Node.js and Bun, to one kept HTTP/2 connection to the API and one to
-   * each machine's server, shared by every client in the process; elsewhere to `fetch`. */
+   * each server of what you run, shared by every client in the process; elsewhere to `fetch`. */
   fetch?: Fetch;
 }
 
@@ -247,7 +247,7 @@ export class EventStream<E, A> implements AsyncIterable<E> {
     return e;
   }
 
-  /** Reads it to its end, and returns its answer (a run: its machine, each step's answer and its error). */
+  /** Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error). */
   async wait(): Promise<A> {
     for await (const _ of this) void _;
     return this.#answer as A;
@@ -493,7 +493,7 @@ const WAIT_MARGIN_MS = 10000;
 /** The reason a run's answer was cut while the run goes on: followed on under the same key. */
 const RUN_GOES_ON = "run_goes_on";
 
-/** A sign-up's first machine refused for a card: its person adds it as the error's message says (its words and link),
+/** A sign-up's first create refused for a card: its person adds it as the error's message says (its words and link),
  * read from `GET /v2/me` every CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more. */
 const CARD_REQUIRED = "card_required";
 const CARD_POLL_MS = 3000;

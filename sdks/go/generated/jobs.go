@@ -40,7 +40,7 @@ type JobSettings struct {
 	Secrets *JobSecrets `json:"secrets,omitempty"`
 	// Vcpu Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
 	Vcpu *int64 `json:"vcpu,omitempty"`
-	// MemoryGb Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least machine's memory on the price card: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
+	// MemoryGb Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
 	// DiskGb Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1.
 	DiskGb *float64 `json:"diskGB,omitempty"`
@@ -48,9 +48,9 @@ type JobSettings struct {
 	Image *string `json:"image,omitempty"`
 	// User Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
 	User *string `json:"user,omitempty"`
-	// Volumes Volumes each run attaches and mounts, at most one, in the job's project; a run waits while another machine holds it. At most 1 item.
+	// Volumes Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitempty"`
-	// MaxCost The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as a machine at its maxCost does.
+	// MaxCost The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
 	MaxCost *string `json:"maxCost,omitempty"`
 }
 
@@ -135,7 +135,7 @@ func (q JobListQuery) values() url.Values {
 	return v
 }
 
-// Jobs Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
+// Jobs Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
 type Jobs struct {
 	t *Transport
 }
@@ -236,7 +236,7 @@ func (c *Jobs) Run(ctx context.Context, id string, opts *RequestOptions) (*JobIn
 	return out, nil
 }
 
-// Job is one of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run in a fresh machine, once or on a cron schedule in a timezone. Each run is a machine made at its time, deleted when its command ends, and billed as any machine is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
+// Job is one of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
 type Job struct {
 	c *Jobs
 	// Info is what it was when last read.

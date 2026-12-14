@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
+/** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
 public final class Projects {
   private final Transport t;
 
@@ -17,19 +17,19 @@ public final class Projects {
 
   /** A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's. */
   public static final class ProjectLimits {
-    /** The most vCPUs its machines run at once. At least 0. */
+    /** The most vCPUs everything in it runs at once. At least 0. */
     public Long runningVcpu;
 
-    /** The most memory its machines hold at once, in GiB. At least 0. */
+    /** The most memory everything in it holds at once, in GiB. At least 0. */
     public Long runningMemoryGib;
 
-    /** The most vCPUs one of its machines has. At least 0. */
+    /** The most vCPUs any one thing in it has. At least 0. */
     public Long machineVcpu;
 
-    /** The most memory one of its machines has, in GiB. At least 0. */
+    /** The most memory any one thing in it has, in GiB. At least 0. */
     public Long machineMemoryGib;
 
-    /** The most machines it starts a second. At least 0. */
+    /** The most it starts a second. At least 0. */
     public Long newMachinesPerSecond;
 
     public ProjectLimits runningVcpu(Long v) {
@@ -79,7 +79,7 @@ public final class Projects {
     }
   }
 
-  /** A project: where machines, storage, addresses and keys sit. */
+  /** A project: where everything you run, its storage, addresses and keys sit. */
   public static final class Project {
     /** Its ID. */
     public String id;
@@ -332,7 +332,7 @@ public final class Projects {
     return Project.of(t.request("POST", "/v2/projects/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
   public Project delete(String id, Transport.RequestOptions opts) {
     return Project.of(t.request("DELETE", "/v2/projects/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

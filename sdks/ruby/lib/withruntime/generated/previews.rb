@@ -5,8 +5,8 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A preview of the machine its path names to create, or its visibility and sites to change.
-  # - +port+: The port inside the machine. At least 1. At most 65535.
+  # A preview of what its path names to create, or its visibility and sites to change.
+  # - +port+: The port to share. At least 1. At most 65535.
   # - +visibility+: `private` (default): a token is needed. `public`: anyone with the address.
   # - +embed_origins+: The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site.
   # - +ttl_seconds+: The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400.
@@ -36,8 +36,8 @@ module Withruntime
   # - +id+: Its ID.
   # - +name+: Its hostname, `<port>-<sandbox hex>.<domain>`: its own calls (`/v2/previews/{name}`) take it or its ID.
   # - +object+: Always `preview`.
-  # - +sandbox_id+: The machine whose port it shares.
-  # - +port+: The port inside the machine.
+  # - +sandbox_id+: What it shares a port of.
+  # - +port+: The port it shares.
   # - +visibility+: `private` or `public`.
   # - +url+: Its address. A private one also needs the token.
   # - +state+: Where it is: `ready` once every serving host routes it.
@@ -86,7 +86,7 @@ module Withruntime
     end
   end
 
-  # One of previews: A port of a machine at a public HTTPS address: private with a signed token, or public.
+  # One of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public.
   class Preview
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -111,12 +111,12 @@ module Withruntime
       @info.object
     end
 
-    # The machine whose port it shares.
+    # What it shares a port of.
     def sandbox_id
       @info.sandbox_id
     end
 
-    # The port inside the machine.
+    # The port it shares.
     def port
       @info.port
     end
@@ -189,7 +189,7 @@ module Withruntime
     end
   end
 
-  # A port of a machine at a public HTTPS address: private with a signed token, or public.
+  # A port of anything you run at a public HTTPS address: private with a signed token, or public.
   class Previews
     attr_reader :transport
 
@@ -197,12 +197,12 @@ module Withruntime
       @transport = transport
     end
 
-    # Shares a port of a machine at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
+    # Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
     def create(id, port:, visibility: nil, embed_origins: nil, ttl_seconds: nil, idempotency_key: nil)
       Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/previews", body: { "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "ttlSeconds" => ttl_seconds }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Lists a machine's previews, lowest port first.
+    # Lists the previews of one thing you run, lowest port first.
     def list(sandbox_id:, cursor: nil, limit: nil)
       Withruntime.page(@transport.request("GET", "/v2/previews", query: { "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| PreviewInfo.from(i) }
     end

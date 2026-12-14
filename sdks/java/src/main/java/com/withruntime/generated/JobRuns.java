@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import com.withruntime.generated.Sandboxes.OutputChunk;
 
-/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: a machine made at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
+/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 public final class JobRuns {
   private final Transport t;
 
@@ -16,7 +16,7 @@ public final class JobRuns {
     this.t = t;
   }
 
-  /** One run of a job: a machine made at one of its times, deleted when its command ended. */
+  /** One run of a job: a fresh copy of it made at one of its times, deleted when its command ended. */
   public static final class JobRun {
     /** Its ID. */
     public String id;
@@ -27,7 +27,7 @@ public final class JobRuns {
     /** Its job's ID. */
     public String job;
 
-    /** Its machine's state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
+    /** Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
     public String state;
 
     /** The time it is for: its schedule's, or when it was asked for. */

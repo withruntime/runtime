@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Your own hostname serving a machine's port, with HTTPS. */
+/** Your own hostname serving a port of anything you run, with HTTPS. */
 public final class Domains {
   private final Transport t;
 
@@ -15,15 +15,15 @@ public final class Domains {
     this.t = t;
   }
 
-  /** A custom domain to add, or to point at another machine or port. */
+  /** A custom domain to add, or to point at something else you run or another port. */
   public static final class DomainCreate {
     /** The hostname, at most 253 characters. */
     public String hostname;
 
-    /** The machine to serve. */
+    /** What to serve. */
     public String sandboxId;
 
-    /** The port inside the machine, 1 to 65535. */
+    /** The port to serve, 1 to 65535. */
     public Long port;
 
     public DomainCreate hostname(String v) {
@@ -61,7 +61,7 @@ public final class Domains {
 
   /** A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts. */
   public static final class DomainSettings {
-    /** The port inside the machine. At least 1. At most 65535. */
+    /** The port it serves. At least 1. At most 65535. */
     public Long port;
 
     /** The token the TXT record at `_runtime-challenge.&lt;hostname&gt;` holds as `runtime-verify=&lt;token&gt;`. */
@@ -123,9 +123,9 @@ public final class Domains {
     }
   }
 
-  /** A custom domain: your own hostname serving a machine's port. */
+  /** A custom domain: your own hostname serving a port of anything you run. */
   public static final class Domain {
-    /** The port inside the machine. At least 1. At most 65535. */
+    /** The port it serves. At least 1. At most 65535. */
     public Long port;
 
     /** The token the TXT record at `_runtime-challenge.&lt;hostname&gt;` holds as `runtime-verify=&lt;token&gt;`. */
@@ -149,7 +149,7 @@ public final class Domains {
     /** The hostname, lower case. */
     public String hostname;
 
-    /** The machine it serves. */
+    /** What it serves. */
     public String sandboxId;
 
     /** Its state: `ready` once every serving host routes it. */
@@ -161,7 +161,7 @@ public final class Domains {
     /** When it was added. */
     public String createdAt;
 
-    /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the machine's own name (`&lt;sandbox hex&gt;.runtimehost.com`), which follows the machine wherever it runs. */
+    /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`&lt;sandbox hex&gt;.runtimehost.com`), which follows it wherever it runs. */
     public List<Map<String, String>> records;
 
     /** When it was deleted: a delete's answer, its state `deleted`. */
@@ -329,7 +329,7 @@ public final class Domains {
     }
   }
 
-  /** Adds a hostname to serve a machine's port, checks its TXT record, and returns the DNS records to set. Asked again with another machine or port, it points the name there. */
+  /** Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there. */
   public Domain create(DomainCreate input, Transport.RequestOptions opts) {
     return Domain.of(t.request("POST", "/v2/domains", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

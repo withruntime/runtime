@@ -15,7 +15,7 @@ from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport,
 
 @dataclass
 class TunnelPeer:
-    """One of the org's own machines or routers on a tunnel."""
+    """One of the org's own computers or routers on a tunnel."""
 
     #: Its ID.
     id: str
@@ -25,7 +25,7 @@ class TunnelPeer:
     public_key: str
     #: Its address in the tunnel's subnet.
     address: str
-    #: The org's own ranges behind it that machines may reach.
+    #: The org's own ranges behind it that everything the org runs may reach.
     routes: List[str]
     #: When it was added.
     created_at: str
@@ -58,9 +58,9 @@ class TunnelPeer:
 
 @dataclass
 class TunnelMember:
-    """A machine's address in a tunnel's subnet."""
+    """The address of one thing you run in a tunnel's subnet."""
 
-    #: The machine.
+    #: What has the address.
     sandbox_id: str
     #: Its address in the subnet.
     address: str
@@ -91,9 +91,9 @@ class TunnelSettings:
     endpoint: str
     #: Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
     rate: str
-    #: The org's machines and routers on it.
+    #: The org's own computers and routers on it.
     peers: List["TunnelPeer"]
-    #: Each machine's address in the subnet.
+    #: The addresses in the subnet of everything in it.
     members: List["TunnelMember"]
     #: The gateway's WireGuard public key; none until the gateway has made its pair.
     gateway_public_key: Optional[str] = None
@@ -124,7 +124,7 @@ class TunnelSettings:
 
 @dataclass
 class Tunnel:
-    """A WireGuard tunnel from the org's own network into its machines."""
+    """A WireGuard tunnel from the org's own network into everything it runs."""
 
     #: Its private IPv4 range, /16 to /24.
     subnet: str
@@ -134,9 +134,9 @@ class Tunnel:
     endpoint: str
     #: Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
     rate: str
-    #: The org's machines and routers on it.
+    #: The org's own computers and routers on it.
     peers: List["TunnelPeer"]
-    #: Each machine's address in the subnet.
+    #: The addresses in the subnet of everything in it.
     members: List["TunnelMember"]
     #: Its ID.
     id: str

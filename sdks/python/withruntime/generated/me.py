@@ -15,11 +15,11 @@ from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport,
 
 @dataclass
 class Start:
-    """How far the organization's start has come, as its start page follows it: an agent signed in, and its first machine asked for a card."""
+    """How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card."""
 
     #: An agent signed in: a key its sign-in made is live.
     connected: bool
-    #: A machine was refused 402 `card_required` for the organization at least once.
+    #: Something you run was refused 402 `card_required` for the organization at least once.
     asked: bool
     #: The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
     agent: Optional[str] = None
@@ -68,7 +68,7 @@ class Me:
     project_name: Optional[str] = None
     #: The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role.
     role: Optional[str] = None
-    #: How the organization pays: `test` (no card yet: every call that creates or changes a machine, volume or address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
+    #: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
     billing: Optional[Literal["test", "trial", "live", "grace", "paused", "unknown"]] = None
     #: How far its start has come.
     start: Optional["Start"] = None

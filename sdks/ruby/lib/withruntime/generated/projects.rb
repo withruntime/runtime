@@ -6,11 +6,11 @@ require_relative "runtime"
 
 module Withruntime
   # A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's.
-  # - +running_vcpu+: The most vCPUs its machines run at once. At least 0.
-  # - +running_memory_gib+: The most memory its machines hold at once, in GiB. At least 0.
-  # - +machine_vcpu+: The most vCPUs one of its machines has. At least 0.
-  # - +machine_memory_gib+: The most memory one of its machines has, in GiB. At least 0.
-  # - +new_machines_per_second+: The most machines it starts a second. At least 0.
+  # - +running_vcpu+: The most vCPUs everything in it runs at once. At least 0.
+  # - +running_memory_gib+: The most memory everything in it holds at once, in GiB. At least 0.
+  # - +machine_vcpu+: The most vCPUs any one thing in it has. At least 0.
+  # - +machine_memory_gib+: The most memory any one thing in it has, in GiB. At least 0.
+  # - +new_machines_per_second+: The most it starts a second. At least 0.
   ProjectLimits = Struct.new(:running_vcpu, :running_memory_gib, :machine_vcpu, :machine_memory_gib, :new_machines_per_second, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -35,7 +35,7 @@ module Withruntime
     end
   end
 
-  # A project: where machines, storage, addresses and keys sit.
+  # A project: where everything you run, its storage, addresses and keys sit.
   # - +id+: Its ID.
   # - +object+: Always `project`.
   # - +name+: Its name, unique in the organization.
@@ -131,7 +131,7 @@ module Withruntime
     end
   end
 
-  # One of projects: A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+  # One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
   class Project
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -198,13 +198,13 @@ module Withruntime
       self
     end
 
-    # Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
   end
 
-  # A project: where machines, storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+  # A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
   class Projects
     attr_reader :transport
 
@@ -237,7 +237,7 @@ module Withruntime
       ProjectInfo.from(@transport.request("POST", "/v2/projects/#{URI.encode_www_form_component(id)}:update", body: { "name" => name }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds a machine, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
     def delete(id, idempotency_key: nil)
       ProjectInfo.from(@transport.request("DELETE", "/v2/projects/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

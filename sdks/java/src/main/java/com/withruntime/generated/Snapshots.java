@@ -9,7 +9,7 @@ import java.util.Map;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 
-/** A machine's memory and disk as they were, kept to start new machines from; or a volume's disk as it was, kept to restore as a new volume. */
+/** The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
 public final class Snapshots {
   private final Transport t;
 
@@ -62,7 +62,7 @@ public final class Snapshots {
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
     public List<String> label;
 
-    /** Only those taken of this machine, by its ID; a deleted one's snapshots too. */
+    /** Only those taken of what has this ID; a deleted one's snapshots too. */
     public String sandbox;
 
     /** Only those taken of this volume, by its ID; a deleted one's snapshots too. */

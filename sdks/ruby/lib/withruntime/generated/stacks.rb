@@ -9,7 +9,7 @@ module Withruntime
   # - +file+: The Compose file's text (`compose.yaml`), read by Docker Compose's own reader. At least 1 character. At most 1048576 characters.
   # - +env+: Its `.env` file's text, which Compose reads for the file's `${...}` values. At most 1048576 characters.
   # - +files+: Each other file the Compose file names (an `env_file`, a file it binds), by its path beside the Compose file. At most 64.
-  # - +prune+: The services gone from the file whose data may be deleted with their machines. A service holding a volume is deleted only when named here; without it, it is kept and said `kept-with-data`. At most 64 items.
+  # - +prune+: The services gone from the file whose data may be deleted with them. A service holding a volume is deleted only when named here; without it, it is kept and said `kept-with-data`. At most 64 items.
   # - +preview+: Answer what the apply would do to each service, and make, change and delete nothing.
   StackApply = Struct.new(:file, :env, :files, :prune, :preview, keyword_init: true) do
     def self.from(h)
@@ -38,7 +38,7 @@ module Withruntime
   # What an apply did to one service.
   # - +service+: Its name in the Compose file.
   # - +op+: `create`, `keep`, `change`, `rename`, `kept-with-data` or `delete`.
-  # - +machine+: The ID of its machine.
+  # - +machine+: The ID of its container or database.
   # - +error+: Why its step was not done, when it was not. The apply sent again does what is left.
   StackStep = Struct.new(:service, :op, :machine, :error, keyword_init: true) do
     def self.from(h)
@@ -91,8 +91,8 @@ module Withruntime
 
   # One service of a stack, as it runs now.
   # - +service+: Its name in the Compose file.
-  # - +machine+: The ID of its machine.
-  # - +state+: Its machine's state.
+  # - +machine+: The ID of its container or database.
+  # - +state+: Its state.
   StackService = Struct.new(:service, :machine, :state, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -113,7 +113,7 @@ module Withruntime
     end
   end
 
-  # A stack: each of its services and its machine.
+  # A stack: each of its services, its ID and its state.
   # - +name+: Its name, Compose's project name.
   # - +object+: Always `stack`.
   # - +services+: Each of its services.
@@ -137,7 +137,7 @@ module Withruntime
     end
   end
 
-  # One of stacks: A Docker Compose file applied in one call. Each service is a machine of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service's machine and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`.
+  # One of stacks: A Docker Compose file applied in one call. Each service is a container of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`.
   class Stack
     # What it was when last read, and what is under it.
     attr_reader :info
@@ -171,14 +171,14 @@ module Withruntime
       @c.apply(@info.name, file: file, env: env, files: files, prune: prune, preview: preview, idempotency_key: idempotency_key)
     end
 
-    # Returns a stack: each of its services, its machine and its machine's state.
+    # Returns a stack: each of its services, its ID and its state.
     def refresh()
       @info = @c.get(@info.name).info
       self
     end
   end
 
-  # A Docker Compose file applied in one call. Each service is a machine of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service's machine and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`.
+  # A Docker Compose file applied in one call. Each service is a container of its own, and a database's image is its data product; services reach each other by name. Applying a file again keeps each service and its data: a database service renamed keeps its disk, and a service holding data is deleted only when the apply names it in `prune`.
   class Stacks
     attr_reader :transport
 
@@ -191,7 +191,7 @@ module Withruntime
       StackApplied.from(@transport.request("POST", "/v2/stacks/#{URI.encode_www_form_component(name)}:apply", body: { "file" => file, "env" => env, "files" => files, "prune" => prune, "preview" => preview }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns a stack: each of its services, its machine and its machine's state.
+    # Returns a stack: each of its services, its ID and its state.
     def get(name)
       Stack.new(self, StackInfo.from(@transport.request("GET", "/v2/stacks/#{URI.encode_www_form_component(name)}", idempotent: true)))
     end
