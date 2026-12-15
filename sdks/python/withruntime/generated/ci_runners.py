@@ -176,7 +176,7 @@ class CiLastJob:
     result: str
     #: When its runner's run ended.
     ended_at: str
-    #: The runner size it ran on, its `runs-on` label (`runtime-2cpu`).
+    #: Its runner size by its machine's whole shape: its `runs-on` label, else that shape (`1 vCPU, 4 GB`).
     size: str
     #: Its seconds, from GitHub's runner's start of the job to its end.
     seconds: Optional[int] = None

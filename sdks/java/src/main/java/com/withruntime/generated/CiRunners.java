@@ -232,7 +232,7 @@ public final class CiRunners {
     /** Its seconds, from GitHub's runner's start of the job to its end. */
     public Long seconds;
 
-    /** The runner size it ran on, its `runs-on` label (`runtime-2cpu`). */
+    /** Its runner size by its machine's whole shape: its `runs-on` label, else that shape (`1 vCPU, 4 GB`). */
     public String size;
 
     /** The step that failed, by its name on GitHub. */

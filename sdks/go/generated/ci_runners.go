@@ -48,7 +48,7 @@ type CiLastJob struct {
 	EndedAt string `json:"endedAt"`
 	// Seconds Its seconds, from GitHub's runner's start of the job to its end.
 	Seconds *int64 `json:"seconds,omitempty"`
-	// Size The runner size it ran on, its `runs-on` label (`runtime-2cpu`).
+	// Size Its runner size by its machine's whole shape: its `runs-on` label, else that shape (`1 vCPU, 4 GB`).
 	Size string `json:"size"`
 	// Step The step that failed, by its name on GitHub.
 	Step *string `json:"step,omitempty"`

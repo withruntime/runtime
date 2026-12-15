@@ -82,7 +82,7 @@ module Withruntime
   # - +result+: `succeeded`, `failed` or `canceled`, as GitHub's runner said it.
   # - +ended_at+: When its runner's run ended.
   # - +seconds+: Its seconds, from GitHub's runner's start of the job to its end.
-  # - +size+: The runner size it ran on, its `runs-on` label (`runtime-2cpu`).
+  # - +size+: Its runner size by its machine's whole shape: its `runs-on` label, else that shape (`1 vCPU, 4 GB`).
   # - +step+: The step that failed, by its name on GitHub.
   CiLastJob = Struct.new(:result, :ended_at, :seconds, :size, :step, keyword_init: true) do
     def self.from(h)
