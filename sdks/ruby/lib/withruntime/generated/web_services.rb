@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
   class WebService
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
   class WebServices
     attr_reader :transport
 

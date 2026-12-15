@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it bills only its disk, and the next request is answered where it left off. */
+/** A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off. */
 public final class Functions {
   private final Transport t;
 

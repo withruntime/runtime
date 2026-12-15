@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 public final class AnalyticsDatabases {
   private final Transport t;
 

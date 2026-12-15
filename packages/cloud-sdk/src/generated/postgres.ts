@@ -351,7 +351,7 @@ export class PostgresMachineNetwork {
   }
 }
 
-/** One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class PostgresMachine {
   readonly #c: Postgres;
   /** What it was when last read. */
@@ -646,7 +646,7 @@ export class PostgresMachine {
   }
 }
 
-/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class Postgres {
   readonly transport: Transport;
   constructor(transport: Transport) {

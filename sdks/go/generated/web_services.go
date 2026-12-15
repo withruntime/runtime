@@ -287,7 +287,7 @@ func (q WebServiceScreenshotQuery) values() url.Values {
 	return v
 }
 
-// WebServices A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
+// WebServices A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
 type WebServices struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *WebServiceNetwork) Set(ctx context.Context, in *NetworkRules, opts *Req
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// WebService is one of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
+// WebService is one of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
 type WebService struct {
 	c *WebServices
 	// Info is what it was when last read.

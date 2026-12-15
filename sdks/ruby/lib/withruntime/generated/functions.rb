@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it bills only its disk, and the next request is answered where it left off.
+  # One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
   class FunctionMachine
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it bills only its disk, and the next request is answered where it left off.
+  # A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
   class Functions
     attr_reader :transport
 

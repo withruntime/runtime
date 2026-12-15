@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it bills only its disk, and the next visit is answered. */
+/** A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it sleeps, and the next visit is answered. */
 public final class Sites {
   private final Transport t;
 

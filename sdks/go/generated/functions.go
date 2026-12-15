@@ -287,7 +287,7 @@ func (q FunctionScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Functions A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it bills only its disk, and the next request is answered where it left off.
+// Functions A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
 type Functions struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *FunctionMachineNetwork) Set(ctx context.Context, in *NetworkRules, opts
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// FunctionMachine is one of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it bills only its disk, and the next request is answered where it left off.
+// FunctionMachine is one of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
 type FunctionMachine struct {
 	c *Functions
 	// Info is what it was when last read.
