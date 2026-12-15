@@ -539,7 +539,7 @@ public final class Sandboxes {
     /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -673,7 +673,7 @@ public final class Sandboxes {
     /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -721,7 +721,7 @@ public final class Sandboxes {
     /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
     public String maxCost;
 
-    /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (300 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
+    /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
     public Long idlePauseSeconds;
 
     /** What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
@@ -1139,7 +1139,7 @@ public final class Sandboxes {
     /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -1193,7 +1193,7 @@ public final class Sandboxes {
     /** Its revision, changed by every change to it: what an update's If-Match names. */
     public Long revision;
 
-    /** Seconds with nothing happening before it pauses; 0 never. Default: 300. */
+    /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
     public Long idlePauseSeconds;
 
     /** Days of its disk's history kept off-site; 0 none. Default: 0. */
@@ -2079,7 +2079,7 @@ public final class Sandboxes {
     /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -2121,7 +2121,7 @@ public final class Sandboxes {
     /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
     public String maxCost;
 
-    /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (300 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
+    /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
     public Long idlePauseSeconds;
 
     /** What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
@@ -5150,7 +5150,7 @@ public final class Sandboxes {
     /** The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses, as a create's maxCost. When omitted, the least of its key's caps and its source's maxCost. */
     public String maxCost;
 
-    /** Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 300 for a sandbox. At least 0. At most 86400. */
+    /** Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 60 for a sandbox. At least 0. At most 86400. */
     public Long idlePauseSeconds;
 
     /** The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's, and a number naming one with under 1 or over 8 GB of it per vCPU is refused, naming the numbers that fit. A copy naming none is its source as it is. At least 1. At most 32. */

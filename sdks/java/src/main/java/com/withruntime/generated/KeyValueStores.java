@@ -81,7 +81,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 
-/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 public final class KeyValueStores {
   private final Transport t;
 

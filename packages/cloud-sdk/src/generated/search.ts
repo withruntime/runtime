@@ -351,7 +351,7 @@ export class SearchMachineNetwork {
   }
 }
 
-/** One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. An app sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. An app sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class SearchMachine {
   readonly #c: Search;
   /** What it was when last read. */
@@ -385,7 +385,7 @@ export class SearchMachine {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
@@ -465,7 +465,7 @@ export class SearchMachine {
     return this.info.revision;
   }
 
-  /** Seconds with nothing happening before it pauses; 0 never. Default: 300. */
+  /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
   get idlePauseSeconds(): number | undefined {
     return this.info.idlePauseSeconds;
   }
@@ -646,7 +646,7 @@ export class SearchMachine {
   }
 }
 
-/** A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. An app sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. An app sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class Search {
   readonly transport: Transport;
   constructor(transport: Transport) {

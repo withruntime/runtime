@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
   class AnalyticsDatabase
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -182,7 +182,7 @@ module Withruntime
       @info.memory_gb
     end
 
-    # Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.
+    # Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.
     def disk_gb
       @info.disk_gb
     end
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
   class AnalyticsDatabases
     attr_reader :transport
 

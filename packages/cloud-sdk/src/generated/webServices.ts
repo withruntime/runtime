@@ -351,7 +351,7 @@ export class WebServiceNetwork {
   }
 }
 
-/** One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class WebService {
   readonly #c: WebServices;
   /** What it was when last read. */
@@ -385,7 +385,7 @@ export class WebService {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
@@ -465,7 +465,7 @@ export class WebService {
     return this.info.revision;
   }
 
-  /** Seconds with nothing happening before it pauses; 0 never. Default: 300. */
+  /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
   get idlePauseSeconds(): number | undefined {
     return this.info.idlePauseSeconds;
   }
@@ -646,7 +646,7 @@ export class WebService {
   }
 }
 
-/** A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class WebServices {
   readonly transport: Transport;
   constructor(transport: Transport) {

@@ -153482,7 +153482,7 @@
           },
           "diskGB": {
             "type": "number",
-            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
+            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -153547,7 +153547,7 @@
           },
           "diskGB": {
             "type": "number",
-            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
+            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -153628,7 +153628,7 @@
           },
           "idlePauseSeconds": {
             "type": "integer",
-            "description": "Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (300 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks.",
+            "description": "Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks.",
             "minimum": 0,
             "maximum": 86400
           },
@@ -153812,7 +153812,7 @@
           },
           "diskGB": {
             "type": "number",
-            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
+            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -153928,7 +153928,7 @@
           "idlePauseSeconds": {
             "type": "integer",
             "description": "Seconds with nothing happening before it pauses; 0 never.",
-            "default": 300
+            "default": 60
           },
           "restoreHistoryDays": {
             "type": "integer",
@@ -154372,7 +154372,7 @@
           },
           "diskGB": {
             "type": "number",
-            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
+            "description": "Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -154445,7 +154445,7 @@
           },
           "idlePauseSeconds": {
             "type": "integer",
-            "description": "Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (300 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks.",
+            "description": "Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks.",
             "minimum": 0,
             "maximum": 86400
           },
@@ -155981,7 +155981,7 @@
           },
           "idlePauseSeconds": {
             "type": "integer",
-            "description": "Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 300 for a sandbox.",
+            "description": "Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 60 for a sandbox.",
             "minimum": 0,
             "maximum": 86400
           },
@@ -156861,7 +156861,7 @@
           },
           "diskGB": {
             "type": "number",
-            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
+            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -156911,7 +156911,7 @@
           },
           "diskGB": {
             "type": "number",
-            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
+            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {
@@ -156988,7 +156988,7 @@
           },
           "diskGB": {
             "type": "number",
-            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.",
+            "description": "Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.",
             "minimum": 1
           },
           "image": {

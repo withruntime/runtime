@@ -287,7 +287,7 @@ func (q AnalyticsDatabaseScreenshotQuery) values() url.Values {
 	return v
 }
 
-// AnalyticsDatabases A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// AnalyticsDatabases A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
 type AnalyticsDatabases struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *AnalyticsDatabaseNetwork) Set(ctx context.Context, in *NetworkRules, op
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// AnalyticsDatabase is one of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// AnalyticsDatabase is one of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
 type AnalyticsDatabase struct {
 	c *AnalyticsDatabases
 	// Info is what it was when last read.

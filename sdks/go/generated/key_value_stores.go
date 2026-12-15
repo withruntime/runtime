@@ -287,7 +287,7 @@ func (q KeyValueStoreScreenshotQuery) values() url.Values {
 	return v
 }
 
-// KeyValueStores A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// KeyValueStores A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
 type KeyValueStores struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *KeyValueStoreNetwork) Set(ctx context.Context, in *NetworkRules, opts *
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// KeyValueStore is one of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// KeyValueStore is one of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
 type KeyValueStore struct {
 	c *KeyValueStores
 	// Info is what it was when last read.

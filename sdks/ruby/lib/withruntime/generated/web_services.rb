@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks.
+  # One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
   class WebService
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -182,7 +182,7 @@ module Withruntime
       @info.memory_gb
     end
 
-    # Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger.
+    # Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.
     def disk_gb
       @info.disk_gb
     end
@@ -422,7 +422,7 @@ module Withruntime
     end
   end
 
-  # A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. It does not pause for being idle unless its `idlePauseSeconds` asks.
+  # A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
   class WebServices
     attr_reader :transport
 

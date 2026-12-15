@@ -351,7 +351,7 @@ export class MySQLNetwork {
   }
 }
 
-/** One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class MySQL {
   readonly #c: Mysql;
   /** What it was when last read. */
@@ -385,7 +385,7 @@ export class MySQL {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
@@ -465,7 +465,7 @@ export class MySQL {
     return this.info.revision;
   }
 
-  /** Seconds with nothing happening before it pauses; 0 never. Default: 300. */
+  /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
   get idlePauseSeconds(): number | undefined {
     return this.info.idlePauseSeconds;
   }
@@ -646,7 +646,7 @@ export class MySQL {
   }
 }
 
-/** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class Mysql {
   readonly transport: Transport;
   constructor(transport: Transport) {

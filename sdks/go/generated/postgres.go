@@ -287,7 +287,7 @@ func (q PostgresScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Postgres A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// Postgres A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
 type Postgres struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *PostgresMachineNetwork) Set(ctx context.Context, in *NetworkRules, opts
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// PostgresMachine is one of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// PostgresMachine is one of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
 type PostgresMachine struct {
 	c *Postgres
 	// Info is what it was when last read.

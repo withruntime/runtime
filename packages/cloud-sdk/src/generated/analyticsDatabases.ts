@@ -351,7 +351,7 @@ export class AnalyticsDatabaseNetwork {
   }
 }
 
-/** One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class AnalyticsDatabase {
   readonly #c: AnalyticsDatabases;
   /** What it was when last read. */
@@ -385,7 +385,7 @@ export class AnalyticsDatabase {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
@@ -465,7 +465,7 @@ export class AnalyticsDatabase {
     return this.info.revision;
   }
 
-  /** Seconds with nothing happening before it pauses; 0 never. Default: 300. */
+  /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
   get idlePauseSeconds(): number | undefined {
     return this.info.idlePauseSeconds;
   }
@@ -646,7 +646,7 @@ export class AnalyticsDatabase {
   }
 }
 
-/** A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class AnalyticsDatabases {
   readonly transport: Transport;
   constructor(transport: Transport) {

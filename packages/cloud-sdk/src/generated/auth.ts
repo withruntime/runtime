@@ -351,7 +351,7 @@ export class AuthMachineNetwork {
   }
 }
 
-/** One of auth: Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** One of auth: Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class AuthMachine {
   readonly #c: Auth;
   /** What it was when last read. */
@@ -385,7 +385,7 @@ export class AuthMachine {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
@@ -465,7 +465,7 @@ export class AuthMachine {
     return this.info.revision;
   }
 
-  /** Seconds with nothing happening before it pauses; 0 never. Default: 300. */
+  /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
   get idlePauseSeconds(): number | undefined {
     return this.info.idlePauseSeconds;
   }
@@ -646,7 +646,7 @@ export class AuthMachine {
   }
 }
 
-/** Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it bills only its disk, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class Auth {
   readonly transport: Transport;
   constructor(transport: Transport) {
