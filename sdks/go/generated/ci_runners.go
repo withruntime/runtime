@@ -40,6 +40,20 @@ type CiConnection struct {
 	Next *CiNextStep `json:"next,omitempty"`
 }
 
+// CiLastJob How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days.
+type CiLastJob struct {
+	// Result `succeeded`, `failed` or `canceled`, as GitHub's runner said it.
+	Result string `json:"result"`
+	// EndedAt When its runner's run ended.
+	EndedAt string `json:"endedAt"`
+	// Seconds Its seconds, from GitHub's runner's start of the job to its end.
+	Seconds *int64 `json:"seconds,omitempty"`
+	// Size The runner size it ran on, its `runs-on` label (`runtime-2cpu`).
+	Size string `json:"size"`
+	// Step The step that failed, by its name on GitHub.
+	Step *string `json:"step,omitempty"`
+}
+
 // CiPullRequest The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none.
 type CiPullRequest struct {
 	// Repository The repository, `owner/name`.
@@ -52,6 +66,8 @@ type CiPullRequest struct {
 	Fault *string `json:"fault,omitempty"`
 	// Waiting Whether a job of it waits on GitHub for a machine (an organization with no card: add one).
 	Waiting bool `json:"waiting"`
+	// LastJob How its last job on Runtime ended; none before its first.
+	LastJob *CiLastJob `json:"lastJob,omitempty"`
 }
 
 // CiInstallation An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI runners.

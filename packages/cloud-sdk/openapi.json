@@ -156670,6 +156670,38 @@
           "message"
         ]
       },
+      "CiLastJob": {
+        "type": "object",
+        "description": "How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days.",
+        "properties": {
+          "result": {
+            "type": "string",
+            "description": "`succeeded`, `failed` or `canceled`, as GitHub's runner said it."
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When its runner's run ended."
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "Its seconds, from GitHub's runner's start of the job to its end."
+          },
+          "size": {
+            "type": "string",
+            "description": "The runner size it ran on, its `runs-on` label (`runtime-2cpu`)."
+          },
+          "step": {
+            "type": "string",
+            "description": "The step that failed, by its name on GitHub."
+          }
+        },
+        "required": [
+          "result",
+          "endedAt",
+          "size"
+        ]
+      },
       "CiPullRequest": {
         "type": "object",
         "description": "The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none.",
@@ -156693,6 +156725,9 @@
           "waiting": {
             "type": "boolean",
             "description": "Whether a job of it waits on GitHub for a machine (an organization with no card: add one)."
+          },
+          "lastJob": {
+            "$ref": "#/components/schemas/CiLastJob"
           }
         },
         "required": [

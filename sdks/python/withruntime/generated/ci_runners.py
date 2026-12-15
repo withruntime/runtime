@@ -169,6 +169,41 @@ class CiConnection:
 
 
 @dataclass
+class CiLastJob:
+    """How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days."""
+
+    #: `succeeded`, `failed` or `canceled`, as GitHub's runner said it.
+    result: str
+    #: When its runner's run ended.
+    ended_at: str
+    #: The runner size it ran on, its `runs-on` label (`runtime-2cpu`).
+    size: str
+    #: Its seconds, from GitHub's runner's start of the job to its end.
+    seconds: Optional[int] = None
+    #: The step that failed, by its name on GitHub.
+    step: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "CiLastJob":
+        return cls(
+            result=d["result"],
+            ended_at=d["endedAt"],
+            size=d["size"],
+            seconds=d.get("seconds"),
+            step=d.get("step"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "result": self.result,
+            "endedAt": self.ended_at,
+            "size": self.size,
+            "seconds": self.seconds,
+            "step": self.step,
+        })
+
+
+@dataclass
 class CiPullRequest:
     """The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none."""
 
@@ -182,6 +217,8 @@ class CiPullRequest:
     title: Optional[str] = None
     #: Why none was opened: `nothing` (no job's `runs-on` to move), `permissions` (the installation has not accepted the App's write permissions on GitHub) or `failed` (tried again).
     fault: Optional[str] = None
+    #: How its last job on Runtime ended; none before its first.
+    last_job: Optional["CiLastJob"] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiPullRequest":
@@ -191,6 +228,7 @@ class CiPullRequest:
             url=d.get("url"),
             title=d.get("title"),
             fault=d.get("fault"),
+            last_job=CiLastJob.from_dict(d["lastJob"]) if d.get("lastJob") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -200,6 +238,7 @@ class CiPullRequest:
             "url": self.url,
             "title": self.title,
             "fault": self.fault,
+            "lastJob": self.last_job,
         })
 
 
@@ -1423,4 +1462,4 @@ class AsyncCiRunners:
         return CiInstallationList.from_dict(await self._transport.request("GET", f"/v2/ci-runners/connections", idempotent=True))
 
 
-__all__ = ["CiConnect", "CiNextStep", "CiConnection", "CiPullRequest", "CiInstallation", "CiInstallationList", "CiRunners", "CiRunner", "CiRunnerRun", "CiRunnerFiles", "CiRunnerProcesses", "CiRunnerNetwork", "AsyncCiRunners", "AsyncCiRunner", "AsyncCiRunnerRun", "AsyncCiRunnerFiles", "AsyncCiRunnerProcesses", "AsyncCiRunnerNetwork"]
+__all__ = ["CiConnect", "CiNextStep", "CiConnection", "CiLastJob", "CiPullRequest", "CiInstallation", "CiInstallationList", "CiRunners", "CiRunner", "CiRunnerRun", "CiRunnerFiles", "CiRunnerProcesses", "CiRunnerNetwork", "AsyncCiRunners", "AsyncCiRunner", "AsyncCiRunnerRun", "AsyncCiRunnerFiles", "AsyncCiRunnerProcesses", "AsyncCiRunnerNetwork"]

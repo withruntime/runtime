@@ -108,6 +108,20 @@ export interface CiConnection {
   next?: CiNextStep;
 }
 
+/** How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days. */
+export interface CiLastJob {
+  /** `succeeded`, `failed` or `canceled`, as GitHub's runner said it. */
+  result: string;
+  /** When its runner's run ended. */
+  endedAt: string;
+  /** Its seconds, from GitHub's runner's start of the job to its end. */
+  seconds?: number;
+  /** The runner size it ran on, its `runs-on` label (`runtime-2cpu`). */
+  size: string;
+  /** The step that failed, by its name on GitHub. */
+  step?: string;
+}
+
 /** The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none. */
 export interface CiPullRequest {
   /** The repository, `owner/name`. */
@@ -120,6 +134,8 @@ export interface CiPullRequest {
   fault?: string;
   /** Whether a job of it waits on GitHub for a machine (an organization with no card: add one). */
   waiting: boolean;
+  /** How its last job on Runtime ended; none before its first. */
+  lastJob?: CiLastJob;
 }
 
 /** An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI runners. */

@@ -78,13 +78,44 @@ module Withruntime
     end
   end
 
+  # How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days.
+  # - +result+: `succeeded`, `failed` or `canceled`, as GitHub's runner said it.
+  # - +ended_at+: When its runner's run ended.
+  # - +seconds+: Its seconds, from GitHub's runner's start of the job to its end.
+  # - +size+: The runner size it ran on, its `runs-on` label (`runtime-2cpu`).
+  # - +step+: The step that failed, by its name on GitHub.
+  CiLastJob = Struct.new(:result, :ended_at, :seconds, :size, :step, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        result: h["result"],
+        ended_at: h["endedAt"],
+        seconds: h["seconds"],
+        size: h["size"],
+        step: h["step"],
+      )
+    end
+
+    def to_wire
+      {
+        "result" => self.result,
+        "endedAt" => self.ended_at,
+        "seconds" => self.seconds,
+        "size" => self.size,
+        "step" => self.step,
+      }.compact
+    end
+  end
+
   # The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none.
   # - +repository+: The repository, `owner/name`.
   # - +url+: The pull request's page on GitHub.
   # - +title+: Its title, which says the repository's own saving.
   # - +fault+: Why none was opened: `nothing` (no job's `runs-on` to move), `permissions` (the installation has not accepted the App's write permissions on GitHub) or `failed` (tried again).
   # - +waiting+: Whether a job of it waits on GitHub for a machine (an organization with no card: add one).
-  CiPullRequest = Struct.new(:repository, :url, :title, :fault, :waiting, keyword_init: true) do
+  # - +last_job+: How its last job on Runtime ended; none before its first.
+  CiPullRequest = Struct.new(:repository, :url, :title, :fault, :waiting, :last_job, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -94,6 +125,7 @@ module Withruntime
         title: h["title"],
         fault: h["fault"],
         waiting: h["waiting"],
+        last_job: CiLastJob.from(h["lastJob"]),
       )
     end
 
@@ -104,6 +136,7 @@ module Withruntime
         "title" => self.title,
         "fault" => self.fault,
         "waiting" => self.waiting,
+        "lastJob" => self.last_job&.to_wire,
       }.compact
     end
   end

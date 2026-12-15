@@ -221,6 +221,70 @@ public final class CiRunners {
     }
   }
 
+  /** How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days. */
+  public static final class CiLastJob {
+    /** `succeeded`, `failed` or `canceled`, as GitHub's runner said it. */
+    public String result;
+
+    /** When its runner's run ended. */
+    public String endedAt;
+
+    /** Its seconds, from GitHub's runner's start of the job to its end. */
+    public Long seconds;
+
+    /** The runner size it ran on, its `runs-on` label (`runtime-2cpu`). */
+    public String size;
+
+    /** The step that failed, by its name on GitHub. */
+    public String step;
+
+    public CiLastJob result(String v) {
+      this.result = v;
+      return this;
+    }
+
+    public CiLastJob endedAt(String v) {
+      this.endedAt = v;
+      return this;
+    }
+
+    public CiLastJob seconds(Long v) {
+      this.seconds = v;
+      return this;
+    }
+
+    public CiLastJob size(String v) {
+      this.size = v;
+      return this;
+    }
+
+    public CiLastJob step(String v) {
+      this.step = v;
+      return this;
+    }
+
+    static CiLastJob of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CiLastJob o = new CiLastJob();
+      o.result = KitJson.asString(m.get("result"));
+      o.endedAt = KitJson.asString(m.get("endedAt"));
+      o.seconds = KitJson.asLong(m.get("seconds"));
+      o.size = KitJson.asString(m.get("size"));
+      o.step = KitJson.asString(m.get("step"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (result != null) m.put("result", result);
+      if (endedAt != null) m.put("endedAt", endedAt);
+      if (seconds != null) m.put("seconds", seconds);
+      if (size != null) m.put("size", size);
+      if (step != null) m.put("step", step);
+      return m;
+    }
+  }
+
   /** The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none. */
   public static final class CiPullRequest {
     /** The repository, `owner/name`. */
@@ -237,6 +301,9 @@ public final class CiRunners {
 
     /** Whether a job of it waits on GitHub for a machine (an organization with no card: add one). */
     public Boolean waiting;
+
+    /** How its last job on Runtime ended; none before its first. */
+    public CiLastJob lastJob;
 
     public CiPullRequest repository(String v) {
       this.repository = v;
@@ -263,6 +330,11 @@ public final class CiRunners {
       return this;
     }
 
+    public CiPullRequest lastJob(CiLastJob v) {
+      this.lastJob = v;
+      return this;
+    }
+
     static CiPullRequest of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       CiPullRequest o = new CiPullRequest();
@@ -271,6 +343,7 @@ public final class CiRunners {
       o.title = KitJson.asString(m.get("title"));
       o.fault = KitJson.asString(m.get("fault"));
       o.waiting = (m.get("waiting") instanceof Boolean b ? b : null);
+      o.lastJob = (m.get("lastJob") == null ? null : CiLastJob.of(m.get("lastJob")));
       return o;
     }
 
@@ -281,6 +354,7 @@ public final class CiRunners {
       if (title != null) m.put("title", title);
       if (fault != null) m.put("fault", fault);
       if (waiting != null) m.put("waiting", waiting);
+      if (lastJob != null) m.put("lastJob", lastJob.toMap());
       return m;
     }
   }
