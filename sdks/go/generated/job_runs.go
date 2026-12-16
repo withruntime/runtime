@@ -28,6 +28,10 @@ type JobRunInfo struct {
 	Manual bool `json:"manual"`
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
+	// StartedAt When its command started, as its server said it; none until then, nor when its end was the first word of it.
+	StartedAt *string `json:"startedAt,omitempty"`
+	// LateMs How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
+	LateMs *int64 `json:"lateMs,omitempty"`
 	// EndedAt When its command ended.
 	EndedAt *string `json:"endedAt,omitempty"`
 	// ExitCode Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.

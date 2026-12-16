@@ -42,6 +42,12 @@ public final class JobRuns {
     /** When it was made. */
     public String createdAt;
 
+    /** When its command started, as its server said it; none until then, nor when its end was the first word of it. */
+    public String startedAt;
+
+    /** How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness. */
+    public Long lateMs;
+
     /** When its command ended. */
     public String endedAt;
 
@@ -94,6 +100,16 @@ public final class JobRuns {
       return this;
     }
 
+    public JobRun startedAt(String v) {
+      this.startedAt = v;
+      return this;
+    }
+
+    public JobRun lateMs(Long v) {
+      this.lateMs = v;
+      return this;
+    }
+
     public JobRun endedAt(String v) {
       this.endedAt = v;
       return this;
@@ -125,6 +141,8 @@ public final class JobRuns {
       o.attempt = KitJson.asLong(m.get("attempt"));
       o.manual = (m.get("manual") instanceof Boolean b ? b : null);
       o.createdAt = KitJson.asString(m.get("createdAt"));
+      o.startedAt = KitJson.asString(m.get("startedAt"));
+      o.lateMs = KitJson.asLong(m.get("lateMs"));
       o.endedAt = KitJson.asString(m.get("endedAt"));
       o.exitCode = KitJson.asLong(m.get("exitCode"));
       o.succeeded = (m.get("succeeded") instanceof Boolean b ? b : null);
@@ -142,6 +160,8 @@ public final class JobRuns {
       if (attempt != null) m.put("attempt", attempt);
       if (manual != null) m.put("manual", manual);
       if (createdAt != null) m.put("createdAt", createdAt);
+      if (startedAt != null) m.put("startedAt", startedAt);
+      if (lateMs != null) m.put("lateMs", lateMs);
       if (endedAt != null) m.put("endedAt", endedAt);
       if (exitCode != null) m.put("exitCode", exitCode);
       if (succeeded != null) m.put("succeeded", succeeded);

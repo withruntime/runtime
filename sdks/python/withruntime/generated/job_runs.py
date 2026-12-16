@@ -36,6 +36,10 @@ class JobRunInfo:
     created_at: str
     #: It ended with exit code 0.
     succeeded: bool
+    #: When its command started, as its server said it; none until then, nor when its end was the first word of it.
+    started_at: Optional[str] = None
+    #: How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
+    late_ms: Optional[int] = None
     #: When its command ended.
     ended_at: Optional[str] = None
     #: Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
@@ -55,6 +59,8 @@ class JobRunInfo:
             manual=d["manual"],
             created_at=d["createdAt"],
             succeeded=d["succeeded"],
+            started_at=d.get("startedAt"),
+            late_ms=d.get("lateMs"),
             ended_at=d.get("endedAt"),
             exit_code=d.get("exitCode"),
             output_bytes=d.get("outputBytes"),
@@ -71,6 +77,8 @@ class JobRunInfo:
             "manual": self.manual,
             "createdAt": self.created_at,
             "succeeded": self.succeeded,
+            "startedAt": self.started_at,
+            "lateMs": self.late_ms,
             "endedAt": self.ended_at,
             "exitCode": self.exit_code,
             "outputBytes": self.output_bytes,
@@ -155,6 +163,16 @@ class JobRun:
     def created_at(self) -> str:
         """When it was made."""
         return self.info.created_at
+
+    @property
+    def started_at(self) -> Optional[str]:
+        """When its command started, as its server said it; none until then, nor when its end was the first word of it."""
+        return self.info.started_at
+
+    @property
+    def late_ms(self) -> Optional[int]:
+        """How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness."""
+        return self.info.late_ms
 
     @property
     def ended_at(self) -> Optional[str]:
@@ -273,6 +291,16 @@ class AsyncJobRun:
     def created_at(self) -> str:
         """When it was made."""
         return self.info.created_at
+
+    @property
+    def started_at(self) -> Optional[str]:
+        """When its command started, as its server said it; none until then, nor when its end was the first word of it."""
+        return self.info.started_at
+
+    @property
+    def late_ms(self) -> Optional[int]:
+        """How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness."""
+        return self.info.late_ms
 
     @property
     def ended_at(self) -> Optional[str]:

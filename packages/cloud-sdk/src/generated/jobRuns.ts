@@ -23,6 +23,10 @@ export interface JobRunInfo {
   manual: boolean;
   /** When it was made. */
   createdAt: string;
+  /** When its command started, as its server said it; none until then, nor when its end was the first word of it. */
+  startedAt?: string;
+  /** How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness. */
+  lateMs?: number;
   /** When its command ended. */
   endedAt?: string;
   /** Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end. */
@@ -120,6 +124,16 @@ export class JobRun {
   /** When it was made. */
   get createdAt(): string {
     return this.info.createdAt;
+  }
+
+  /** When its command started, as its server said it; none until then, nor when its end was the first word of it. */
+  get startedAt(): string | undefined {
+    return this.info.startedAt;
+  }
+
+  /** How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness. */
+  get lateMs(): number | undefined {
+    return this.info.lateMs;
   }
 
   /** When its command ended. */

@@ -157123,6 +157123,15 @@
             "format": "date-time",
             "description": "When it was made."
           },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When its command started, as its server said it; none until then, nor when its end was the first word of it."
+          },
+          "lateMs": {
+            "type": "integer",
+            "description": "How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness."
+          },
           "endedAt": {
             "type": "string",
             "format": "date-time",
@@ -160516,7 +160525,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why, when it says why: a stop's, a failure's, a pause Runtime made (one that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`)."
+            "description": "Why, when it says why: a stop's, a failure's, a pause Runtime made (one that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`); on a cron job (`job.run_failed`, `job.run_missed`), which run failed and its last lines, or which of its times made no run and why."
           },
           "exitCode": {
             "type": "integer",

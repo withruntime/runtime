@@ -15,11 +15,13 @@ module Withruntime
   # - +attempt+: Its attempt at that time, from 1.
   # - +manual+: Someone asked for it (`run`), rather than its schedule.
   # - +created_at+: When it was made.
+  # - +started_at+: When its command started, as its server said it; none until then, nor when its end was the first word of it.
+  # - +late_ms+: How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
   # - +ended_at+: When its command ended.
   # - +exit_code+: Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
   # - +succeeded+: It ended with exit code 0.
   # - +output_bytes+: How many bytes its command wrote, stdout and stderr together.
-  JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :manual, :created_at, :ended_at, :exit_code, :succeeded, :output_bytes, keyword_init: true) do
+  JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :manual, :created_at, :started_at, :late_ms, :ended_at, :exit_code, :succeeded, :output_bytes, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -32,6 +34,8 @@ module Withruntime
         attempt: h["attempt"],
         manual: h["manual"],
         created_at: h["createdAt"],
+        started_at: h["startedAt"],
+        late_ms: h["lateMs"],
         ended_at: h["endedAt"],
         exit_code: h["exitCode"],
         succeeded: h["succeeded"],
@@ -49,6 +53,8 @@ module Withruntime
         "attempt" => self.attempt,
         "manual" => self.manual,
         "createdAt" => self.created_at,
+        "startedAt" => self.started_at,
+        "lateMs" => self.late_ms,
         "endedAt" => self.ended_at,
         "exitCode" => self.exit_code,
         "succeeded" => self.succeeded,
@@ -132,6 +138,16 @@ module Withruntime
     # When it was made.
     def created_at
       @info.created_at
+    end
+
+    # When its command started, as its server said it; none until then, nor when its end was the first word of it.
+    def started_at
+      @info.started_at
+    end
+
+    # How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
+    def late_ms
+      @info.late_ms
     end
 
     # When its command ended.
