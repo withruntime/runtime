@@ -110,10 +110,12 @@ type Row = unknown[];
  * seconds, never hung on TCP's minutes of retrying. */
 class Conn {
   private dead: Error | null = null;
-  onNotify: ((channel: string, payload: string) => void) | null = null;
+  /** A notification kept as it lands, so one amid a query ends the next wait at once (16 Dec: dropped, 1 s or 5 s). */
+  private pinged = false;
+  private waiter: (() => void) | null = null;
 
   private constructor(private c: PgClient) {
-    c.on("notification", (m) => this.onNotify?.(m.channel, m.payload ?? ""));
+    c.on("notification", () => this.ping());
     c.on("error", (e) => (this.dead ??= new Unreached(String(e?.message ?? "connection lost"))));
     c.on("end", () => (this.dead ??= new Unreached("connection closed")));
   }
@@ -129,6 +131,16 @@ class Conn {
     return new Conn(c);
   }
 
+  ping() {
+    this.pinged = true;
+    this.waiter?.();
+  }
+  /** Until a notification or `ping` comes, `ms` at most: at once if one came since the last wait. */
+  async wait(ms: number): Promise<void> {
+    if (!this.pinged && ms > 0) await new Promise<void>((ok) => setTimeout((this.waiter = ok), ms));
+    this.waiter = null;
+    this.pinged = false;
+  }
   get closed(): boolean {
     return this.dead !== null;
   }
@@ -453,25 +465,18 @@ export class Workflows {
     const out = new Map<string, { result: unknown } | { error: WorkflowFailed }>();
     const until = Date.now() + seconds * 1000;
     let c: Conn | null = null;
-    let wake: (() => void) | null = null;
     try {
       while (out.size < ids.length && Date.now() < until) {
         try {
           if (!c || c.closed) {
             c = await Conn.open(this.url);
-            c.onNotify = () => wake?.();
             await c.query("listen wf_done");
           }
           const left = ids.filter((i) => !out.has(i));
           for (const [i, res, err] of await c.query("select id, result, error from wf.runs where done and id = any($1)", [arr(left)])) {
             out.set(i as string, err !== null ? { error: new WorkflowFailed(i as string, err as { name?: string; message?: string }) } : { result: res });
           }
-          if (out.size < ids.length) {
-            await new Promise<void>((ok) => {
-              wake = ok;
-              setTimeout(ok, Math.min(1000, Math.max(0, until - Date.now())));
-            });
-          }
+          if (out.size < ids.length) await c.wait(Math.min(1000, until - Date.now()));
         } catch (e) {
           if (e instanceof PgError && !retried(e.code)) throw e;
           c = null;
@@ -511,8 +516,7 @@ export class Workflows {
     }, (LEASE / 3) * 1000);
     // A listener for runs started, its own connection; when it is gone, the next run due is looked for every 5 s.
     let listener: Conn | null = null;
-    let wake: (() => void) | null = null;
-    const abort = () => wake?.();
+    const abort = () => listener?.ping();
     opts.signal?.addEventListener("abort", abort);
     try {
       // This machine's own runs from before its restart are free at once, not after their leases.
@@ -540,15 +544,11 @@ export class Workflows {
         try {
           if (!listener || listener.closed) {
             listener = await Conn.open(this.url);
-            listener.onNotify = () => wake?.();
             await listener.query("listen wf");
           }
           const [nxt] = await this.q("select wf.next_due($1)", [arr([...this.fns.keys()])]);
           const t = nxt?.[0] == null ? PARK_S : Math.max(0, Math.min(PARK_S, Number(nxt[0])));
-          if (t > 0) await new Promise<void>((ok) => {
-            wake = ok;
-            setTimeout(ok, t * 1000);
-          });
+          await listener.wait(t * 1000);
         } catch {
           listener = null;
           await sleep(500);
