@@ -287,7 +287,7 @@ func (q StreamScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Streams Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, which the broker advertises to it; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// Streams Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type Streams struct {
 	t *Transport
 }
@@ -879,7 +879,7 @@ func (g *StreamMachineNetwork) Set(ctx context.Context, in *NetworkRules, opts *
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// StreamMachine is one of streams: Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, which the broker advertises to it; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks.
+// StreamMachine is one of streams: Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks.
 type StreamMachine struct {
 	c *Streams
 	// Info is what it was when last read.
