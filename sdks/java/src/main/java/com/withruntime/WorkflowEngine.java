@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.Phaser;
 import java.util.concurrent.Semaphore;
 
 /**
@@ -699,44 +700,60 @@ end $$;
   public Map<String, Object> results(List<String> runs, Duration wait) {
     var out = new HashMap<String, Object>();
     long until = System.currentTimeMillis() + wait.toMillis();
-    Connection c = null;
-    try {
-      while (out.size() < runs.size() && System.currentTimeMillis() < until) {
-        try {
-          if (c == null || c.isClosed()) {
-            c = connect();
-            try (Statement s = c.createStatement()) {
-              s.execute("listen wf_done");
-            }
-          }
-          var left = new ArrayList<String>();
-          for (var r : runs) if (!out.containsKey(r)) left.add(r);
-          try (var p = c.prepareStatement("select id, result::text, error::text from wf.runs where done and id = any(?::text[])")) {
-            p.setObject(1, textArray(left));
-            try (var r = p.executeQuery()) {
-              while (r.next()) {
-                var err = r.getString(3);
-                out.put(r.getString(1), err != null ? new Failed(r.getString(1), KitJson.object(KitJson.parse(err))) : plain(KitJson.parse(r.getString(2))));
-              }
-            }
-          }
-          if (out.size() < runs.size()) notifications(c, 1000);
-        } catch (SQLException e) {
-          try {
-            if (c != null) c.close();
-          } catch (SQLException ignored) {
-          }
-          c = null;
-          pause(300);
-        }
-      }
-    } finally {
+    while (out.size() < runs.size() && System.currentTimeMillis() < until && !Thread.currentThread().isInterrupted()) {
       try {
-        if (c != null) c.close();
-      } catch (SQLException ignored) {
+        int seen = listening("wf_done");
+        for (var r : q("select id, result::text, error::text from wf.runs where done and id = any(?::text[])", false, textArray(runs.stream().filter(id -> !out.containsKey(id)).toList()))) {
+          var id = (String) r.get(0);
+          out.put(id, r.get(2) != null ? new Failed(id, KitJson.object(KitJson.parse((String) r.get(2)))) : plain(KitJson.parse((String) r.get(1))));
+        }
+        // 1 s at most: a run's end heard by no listener while it was opened again is read then.
+        if (out.size() < runs.size()) await("wf_done", seen, Math.min(1000, until - System.currentTimeMillis()));
+      } catch (SQLException | RuntimeException e) {
+        pause(300);
       }
     }
     return out;
+  }
+
+  /** The one listener of runs started and ended, kept: {@link #results} and {@link #serve} read through the pool and wait on it. */
+  private volatile Connection listener;
+  /** Each channel's notifications heard by it, its phase moved at each and at the listener's end. */
+  private final Map<String, Phaser> heard = Map.of("wf", new Phaser(1), "wf_done", new Phaser(1));
+
+  /** Notifications heard on {@code ch} so far, the listener opened first if it is not: a thread of its own hears each. */
+  private synchronized int listening(String ch) throws SQLException {
+    if (listener == null) {
+      var c = connect();
+      try (Statement s = c.createStatement()) {
+        s.execute("listen wf_done; listen wf");
+      } catch (SQLException e) {
+        c.close();
+        throw e;
+      }
+      var t = new Thread(() -> {
+        try (c) {
+          while (listener == c) for (var n : notifications(c, 1000)) heard.get(n).arrive();
+        } catch (SQLException ignored) {
+        }
+        listener = listener == c ? null : listener;
+        heard.values().forEach(Phaser::arrive);
+      });
+      listener = c;
+      t.setDaemon(true);
+      t.start();
+    }
+    return heard.get(ch).getPhase();
+  }
+
+  /** Until a notification on {@code ch} past phase {@code seen} is heard, {@code ms} at most. */
+  private void await(String ch, int seen, long ms) {
+    try {
+      heard.get(ch).awaitAdvanceInterruptibly(seen, ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+    } catch (java.util.concurrent.TimeoutException ignored) {
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   /** The run's result, waited for {@code wait} at most (null if it has not ended); {@link Failed} thrown if it failed. */
@@ -746,17 +763,19 @@ end $$;
     return r;
   }
 
-  /** Waits up to {@code ms} for a notification on {@code c}, by pgjdbc's own call, which JDBC itself lacks. */
-  private static void notifications(Connection c, int ms) throws SQLException {
+  /** The channels of the notifications {@code c} hears within {@code ms}, by pgjdbc's own call, which JDBC itself lacks. */
+  private static List<String> notifications(Connection c, int ms) throws SQLException {
+    var out = new ArrayList<String>();
     try {
       Class<?> pg = Class.forName("org.postgresql.PGConnection", true, c.getClass().getClassLoader());
-      Method m = pg.getMethod("getNotifications", int.class);
-      Object got = m.invoke(c.unwrap(pg), ms);
-      if (got != null && Array.getLength(got) > 0) return;
+      Object got = pg.getMethod("getNotifications", int.class).invoke(c.unwrap(pg), ms);
+      Method name = Class.forName("org.postgresql.PGNotification", true, pg.getClassLoader()).getMethod("getName");
+      for (int i = 0; got != null && i < Array.getLength(got); i++) out.add((String) name.invoke(Array.get(got, i)));
     } catch (ReflectiveOperationException e) {
       if (e.getCause() instanceof SQLException s) throw s;
       pause(ms);
     }
+    return out;
   }
 
   /** A worker: runs every run due of its workflows, {@code slots} at once, until its thread is interrupted. */
@@ -781,7 +800,6 @@ end $$;
     }, (long) (LEASE / 3), (long) (LEASE / 3), java.util.concurrent.TimeUnit.SECONDS);
     // This machine's own runs from before its restart are free at once, not after their leases.
     q("update wf.runs set lease = null where owner like ? and not done", false, host + ":%");
-    Connection listener = null;
     try {
       while (!Thread.currentThread().isInterrupted()) {
         free.acquireUninterruptibly();
@@ -817,37 +835,24 @@ end $$;
         free.release();
         // Until a run is started or the next one falls due, 5 s at most.
         try {
-          if (listener == null || listener.isClosed()) {
-            listener = connect();
-            try (Statement s = listener.createStatement()) {
-              s.execute("listen wf");
-            }
-          }
+          int seen = listening("wf");
           var nxt = q("select wf.next_due(?::text[])", false, textArray(new ArrayList<>(fns.keySet()))).get(0).get(0);
           double t = nxt == null ? PARK_S : Math.max(0, Math.min(PARK_S, ((Number) nxt).doubleValue()));
-          if (t > 0) notifications(listener, (int) (t * 1000));
+          await("wf", seen, (long) (t * 1000));
         } catch (SQLException | RuntimeException e) {
-          try {
-            if (listener != null) listener.close();
-          } catch (SQLException ignored) {
-          }
-          listener = null;
           pause(500);
         }
       }
     } finally {
       beat.shutdownNow();
       pool.shutdown();
-      try {
-        if (listener != null) listener.close();
-      } catch (SQLException ignored) {
-      }
     }
   }
 
   /** Every connection closed. */
   @Override
   public void close() {
+    listener = null; // its thread closes it within 1 s
     for (Connection c; (c = idle.pollFirst()) != null; ) {
       try {
         c.close();

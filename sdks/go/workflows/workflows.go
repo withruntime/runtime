@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -116,6 +117,11 @@ type Client struct {
 	pool *pgxpool.Pool
 	mu   sync.Mutex
 	fns  map[string]func(*Step, json.RawMessage) (any, error)
+	// One listener of runs started and ended, kept (listening): Results and Serve read through the pool and wait on it.
+	lmu   sync.Mutex
+	heard map[string]chan struct{} // by channel: closed at its next notification, or the listener's end (then nil)
+	done  context.Context          // ended by Close, and the listener with it
+	stop  context.CancelFunc
 }
 
 // Open connects to a workflows machine by its name (on one of this machine's private networks, reached with no
@@ -142,7 +148,8 @@ func Open(ctx context.Context, url string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{pool: pool, fns: map[string]func(*Step, json.RawMessage) (any, error){}}
+	done, stop := context.WithCancel(context.Background())
+	c := &Client{pool: pool, fns: map[string]func(*Step, json.RawMessage) (any, error){}, done: done, stop: stop}
 	// The engine installed in one transaction, one install at a time; no arguments, so its statements go as one.
 	if err := c.call(ctx, false, func(ctx context.Context) error {
 		_, err := pool.Exec(ctx, "select pg_advisory_xact_lock(7233);\n"+engine)
@@ -155,7 +162,48 @@ func Open(ctx context.Context, url string) (*Client, error) {
 }
 
 // Close closes every connection.
-func (c *Client) Close() { c.pool.Close() }
+func (c *Client) Close() {
+	c.stop()
+	c.pool.Close()
+}
+
+// listening is the channel closed at the next notification on ch ("wf": a run started, "wf_done": one ended) heard by
+// the client's one listener, opened first if it is not: nil if it cannot be.
+func (c *Client) listening(ctx context.Context, ch string) <-chan struct{} {
+	c.lmu.Lock()
+	defer c.lmu.Unlock()
+	if c.heard != nil || c.done.Err() != nil {
+		return c.heard[ch]
+	}
+	conn, err := pgx.ConnectConfig(ctx, c.pool.Config().ConnConfig)
+	if err != nil {
+		return nil
+	}
+	if _, err := conn.Exec(ctx, "listen wf_done; listen wf"); err != nil {
+		conn.Close(context.Background())
+		return nil
+	}
+	c.heard = map[string]chan struct{}{"wf": make(chan struct{}), "wf_done": make(chan struct{})}
+	go func() {
+		defer conn.Close(context.Background())
+		for err := error(nil); err == nil; {
+			var n *pgconn.Notification
+			n, err = conn.WaitForNotification(c.done)
+			c.lmu.Lock()
+			for k, h := range c.heard {
+				if err != nil || n.Channel == k {
+					close(h)
+					c.heard[k] = make(chan struct{})
+				}
+			}
+			if err != nil {
+				c.heard = nil
+			}
+			c.lmu.Unlock()
+		}
+	}()
+	return c.heard[ch]
+}
 
 // call runs fn, each try bounded, tried again while the database is unreached: for as long as a lease lasts, or with
 // keep until it answers (what a worker that lives must not drop: a step's result, a run's end).
@@ -373,67 +421,29 @@ func (c *Client) Runs(ctx context.Context, q RunsQuery) ([]RunInfo, error) {
 func (c *Client) Results(ctx context.Context, ids []string, wait time.Duration) (map[string]any, error) {
 	out := map[string]any{}
 	until := time.Now().Add(wait)
-	var listen *pgxpool.Conn
-	defer func() {
-		if listen != nil {
-			listen.Release()
-		}
-	}()
 	for len(out) < len(ids) && time.Now().Before(until) && ctx.Err() == nil {
-		if listen == nil {
-			conn, err := c.pool.Acquire(ctx)
-			if err == nil {
-				if _, err = conn.Exec(ctx, "listen wf_done"); err != nil {
-					conn.Release()
-				} else {
-					listen = conn
+		heard := c.listening(ctx, "wf_done") // nil: its 1 s is the wait
+		left := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { _, ok := out[id]; return ok })
+		_ = c.call(ctx, false, func(ctx context.Context) error {
+			var id string
+			var res, fail []byte
+			rows, _ := c.pool.Query(ctx, "select id, result, error from wf.runs where done and id = any($1)", left)
+			_, err := pgx.ForEachRow(rows, []any{&id, &res, &fail}, func() error {
+				if out[id] = json.RawMessage(res); fail != nil {
+					var f failure
+					_ = json.Unmarshal(fail, &f)
+					out[id] = &Failed{id, f.Name, f.Message}
 				}
-			}
-			if listen == nil {
-				time.Sleep(300 * time.Millisecond)
-				continue
-			}
-		}
-		left := make([]string, 0, len(ids))
-		for _, id := range ids {
-			if _, ok := out[id]; !ok {
-				left = append(left, id)
-			}
-		}
-		qctx, cancel := context.WithTimeout(ctx, callTimeout)
-		rows, err := listen.Query(qctx, "select id, result, error from wf.runs where done and id = any($1)", left)
-		if err == nil {
-			for rows.Next() {
-				var id string
-				var res, fail []byte
-				if rows.Scan(&id, &res, &fail) == nil {
-					if fail != nil {
-						var f failure
-						_ = json.Unmarshal(fail, &f)
-						out[id] = &Failed{id, f.Name, f.Message}
-					} else {
-						out[id] = json.RawMessage(res)
-					}
-				}
-			}
-			rows.Close()
-			err = rows.Err()
-		}
-		cancel()
-		if err != nil {
-			listen.Conn().Close(context.Background())
-			listen.Release()
-			listen = nil
-			continue
-		}
+				return nil
+			})
+			return err
+		})
 		if len(out) < len(ids) {
-			wctx, cancel := context.WithTimeout(ctx, time.Second)
-			_, err := listen.Conn().WaitForNotification(wctx)
-			cancel()
-			if err != nil && !errors.Is(err, context.DeadlineExceeded) && !pgconn.Timeout(err) {
-				listen.Conn().Close(context.Background())
-				listen.Release()
-				listen = nil
+			// 1 s at most: a run's end heard by no listener while it was opened again is read then.
+			select {
+			case <-heard:
+			case <-ctx.Done():
+			case <-time.After(min(time.Second, time.Until(until))):
 			}
 		}
 	}
@@ -787,13 +797,7 @@ func (c *Client) Serve(ctx context.Context, slots int) error {
 		_, err := c.pool.Exec(ctx, "update wf.runs set lease = null where owner like $1 and not done", host+":%")
 		return err
 	})
-	var listen *pgxpool.Conn
-	defer func() {
-		if listen != nil {
-			listen.Release()
-		}
-		running.Wait()
-	}()
+	defer running.Wait()
 	for ctx.Err() == nil {
 		select {
 		case free <- struct{}{}:
@@ -824,38 +828,16 @@ func (c *Client) Serve(ctx context.Context, slots int) error {
 		}
 		<-free
 		// Until a run is started or the next one falls due, 5 s at most.
-		if listen == nil {
-			conn, err := c.pool.Acquire(ctx)
-			if err == nil {
-				if _, err = conn.Exec(ctx, "listen wf"); err != nil {
-					conn.Release()
-				} else {
-					listen = conn
-				}
-			}
-		}
+		heard := c.listening(ctx, "wf")
 		wait := parkAfter
 		var next *float64
 		if c.row(ctx, false, "select wf.next_due($1)", []any{names()}, &next) == nil && next != nil {
 			wait = min(parkAfter, max(0, time.Duration(*next*float64(time.Second))))
 		}
-		if wait <= 0 {
-			continue
-		}
-		if listen == nil {
-			select {
-			case <-ctx.Done():
-			case <-time.After(500 * time.Millisecond):
-			}
-			continue
-		}
-		wctx, cancel := context.WithTimeout(ctx, wait)
-		_, err = listen.Conn().WaitForNotification(wctx)
-		cancel()
-		if err != nil && ctx.Err() == nil && !errors.Is(err, context.DeadlineExceeded) && !pgconn.Timeout(err) {
-			listen.Conn().Close(context.Background())
-			listen.Release()
-			listen = nil
+		select {
+		case <-heard:
+		case <-ctx.Done():
+		case <-time.After(wait):
 		}
 	}
 	return nil

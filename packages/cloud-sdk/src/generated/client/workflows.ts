@@ -110,12 +110,13 @@ type Row = unknown[];
  * seconds, never hung on TCP's minutes of retrying. */
 class Conn {
   private dead: Error | null = null;
-  /** A notification kept as it lands, so one amid a query ends the next wait at once (16 Dec: dropped, 1 s or 5 s). */
-  private pinged = false;
-  private waiter: (() => void) | null = null;
+  /** Notifications heard so far by channel, so one amid a query ends the wait after it at once (16 Dec: dropped, 1 s
+   * or 5 s), and the waits on them: many on one kept listener, each woken by its own channel alone. */
+  readonly heard = new Map<string, number>();
+  private waiters = new Set<{ ch: string; w: () => void }>();
 
   private constructor(private c: PgClient) {
-    c.on("notification", () => this.ping());
+    c.on("notification", (m) => this.ping(m.channel));
     c.on("error", (e) => (this.dead ??= new Unreached(String(e?.message ?? "connection lost"))));
     c.on("end", () => (this.dead ??= new Unreached("connection closed")));
   }
@@ -131,15 +132,17 @@ class Conn {
     return new Conn(c);
   }
 
-  ping() {
-    this.pinged = true;
-    this.waiter?.();
+  ping(ch: string) {
+    this.heard.set(ch, (this.heard.get(ch) ?? 0) + 1);
+    for (const x of this.waiters) if (x.ch === ch) x.w();
   }
-  /** Until a notification or `ping` comes, `ms` at most: at once if one came since the last wait. */
-  async wait(ms: number): Promise<void> {
-    if (!this.pinged && ms > 0) await new Promise<void>((ok) => setTimeout((this.waiter = ok), ms));
-    this.waiter = null;
-    this.pinged = false;
+  /** Until a notification on `ch` past its `seen`th (or its `ping`) comes, `ms` at most: at once if one came already. */
+  async wait(ms: number, ch: string, seen?: number): Promise<void> {
+    if (this.heard.get(ch) === seen && ms > 0) await new Promise<void>((ok) => {
+      const x = { ch, w: () => (clearTimeout(t), this.waiters.delete(x), ok()) };
+      const t = setTimeout(x.w, ms);
+      this.waiters.add(x);
+    });
   }
   get closed(): boolean {
     return this.dead !== null;
@@ -464,29 +467,31 @@ export class Workflows {
     await this.ready();
     const out = new Map<string, { result: unknown } | { error: WorkflowFailed }>();
     const until = Date.now() + seconds * 1000;
-    let c: Conn | null = null;
-    try {
-      while (out.size < ids.length && Date.now() < until) {
-        try {
-          if (!c || c.closed) {
-            c = await Conn.open(this.url);
-            await c.query("listen wf_done");
-          }
-          const left = ids.filter((i) => !out.has(i));
-          for (const [i, res, err] of await c.query("select id, result, error from wf.runs where done and id = any($1)", [arr(left)])) {
-            out.set(i as string, err !== null ? { error: new WorkflowFailed(i as string, err as { name?: string; message?: string }) } : { result: res });
-          }
-          if (out.size < ids.length) await c.wait(Math.min(1000, until - Date.now()));
-        } catch (e) {
-          if (e instanceof PgError && !retried(e.code)) throw e;
-          c = null;
-          await sleep(300);
+    while (out.size < ids.length && Date.now() < until) {
+      try {
+        const c = await this.listening();
+        const seen = c.heard.get("wf_done");
+        for (const [i, res, err] of await this.q("select id, result, error from wf.runs where done and id = any($1)", [arr(ids.filter((i) => !out.has(i)))])) {
+          out.set(i as string, err !== null ? { error: new WorkflowFailed(i as string, err as { name?: string; message?: string }) } : { result: res });
         }
+        // 1 s at most: a run's end heard by no listener while it was opened again is read then.
+        if (out.size < ids.length) await c.wait(Math.min(1000, until - Date.now()), "wf_done", seen);
+      } catch (e) {
+        if (e instanceof PgError && !retried(e.code)) throw e;
+        await sleep(300);
       }
-    } finally {
-      c?.close();
     }
     return out;
+  }
+
+  /** The one listener of runs started and ended, kept: results() and serve() read through the pool and wait on it. */
+  private listener: Promise<Conn> | null = null;
+  private async listening(): Promise<Conn> {
+    const p = (this.listener ??= Conn.open(this.url).then(async (c) => (await c.query("listen wf_done; listen wf"), c)));
+    const c = await p.catch(() => null);
+    if (c && !c.closed) return c;
+    if (this.listener === p) this.listener = null;
+    return p.then(() => this.listening()); // its error, or one opened again
   }
 
   /** A worker: runs every run due of this client's workflows, `slots` (64) at once, until `signal` aborts it; then
@@ -514,9 +519,8 @@ export class Workflows {
       const whos = [...active.values()];
       if (whos.length) this.q("update wf.runs set lease = now() + make_interval(secs => $1) where owner = any($2) and not done", [String(LEASE), arr(whos)]).catch(() => {});
     }, (LEASE / 3) * 1000);
-    // A listener for runs started, its own connection; when it is gone, the next run due is looked for every 5 s.
-    let listener: Conn | null = null;
-    const abort = () => listener?.ping();
+    // Runs started are heard by the client's listener; when it is gone, the next run due is looked for every 5 s.
+    const abort = () => void this.listener?.then((c) => c.ping("wf"), () => {});
     opts.signal?.addEventListener("abort", abort);
     try {
       // This machine's own runs from before its restart are free at once, not after their leases.
@@ -542,15 +546,12 @@ export class Workflows {
         }
         // Until a run is started or the next one falls due, 5 s at most.
         try {
-          if (!listener || listener.closed) {
-            listener = await Conn.open(this.url);
-            await listener.query("listen wf");
-          }
+          const listener = await this.listening();
+          const seen = listener.heard.get("wf");
           const [nxt] = await this.q("select wf.next_due($1)", [arr([...this.fns.keys()])]);
           const t = nxt?.[0] == null ? PARK_S : Math.max(0, Math.min(PARK_S, Number(nxt[0])));
-          await listener.wait(t * 1000);
+          await listener.wait(t * 1000, "wf", seen);
         } catch {
-          listener = null;
           await sleep(500);
         }
       }
@@ -558,12 +559,13 @@ export class Workflows {
     } finally {
       clearInterval(beat);
       opts.signal?.removeEventListener("abort", abort);
-      listener?.close();
     }
   }
 
   /** Every connection closed. */
   close() {
     for (const c of this.idle.splice(0)) c.close();
+    void this.listener?.then((c) => c.close(), () => {});
+    this.listener = null;
   }
 }

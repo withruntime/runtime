@@ -20,7 +20,7 @@
 #   wf.schedule("nightly", order, "0 3 * * *", "all", timezone="America/Denver")  # a run each night at 3
 #   wf.result("order-42", 60)              # its result, waited for; Failed raised if it failed
 #   wf.serve()                             # a worker: runs every run due of its workflows, 64 at once
-import json, os, queue, socket, threading, time, uuid
+import contextlib, json, os, queue, socket, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 try:
@@ -185,7 +185,7 @@ class Workflows:
         self.url = url if "://" in url or "=" in url else f"postgresql://postgres@{url}:5432/postgres"
         self.fns = {}
         self.idle, self.conns = queue.LifoQueue(), threading.Semaphore(connections)
-        self.listener = None
+        self.listener, self.heard, self.woken = None, {"wf": 0, "wf_done": 0}, threading.Condition()
         # The engine installed in one transaction, one install at a time, tried again as every call is.
         self.q("select pg_advisory_xact_lock(7233);\n" + open(ENGINE).read())
 
@@ -255,22 +255,41 @@ class Workflows:
 
     def results(self, runs, seconds):
         """Each run's result once ended, waited for `seconds` at most: {run: result}, a failed run's a Failed."""
-        out, c, until = {}, None, time.time() + seconds
+        out, until = {}, time.time() + seconds
         while len(out) < len(runs) and time.time() < until:
             try:
-                if c is None or c.closed:
-                    c = self.connect()
-                    c.execute("listen wf_done")
-                left = [r for r in runs if r not in out]
-                for i, res, err in c.execute("select id, result, error from wf.runs where done and id = any(%s)", (left,)).fetchall():
+                seen = self.listening("wf_done")
+                for i, res, err in self.q("select id, result, error from wf.runs where done and id = any(%s)", [r for r in runs if r not in out]):
                     out[i] = Failed(i, err) if err is not None else res
-                if len(out) < len(runs):
-                    for _ in c.notifies(timeout=1.0, stop_after=1):
-                        pass
-            except psycopg.OperationalError:
-                c = None
+                # 1 s at most: a run's end heard by no listener while it was opened again is read then.
+                with self.woken:
+                    self.woken.wait_for(lambda: self.heard["wf_done"] != seen or len(out) == len(runs), min(1.0, until - time.time()))
+            except (psycopg.OperationalError, ConnectionError):
                 time.sleep(0.3)
         return out
+
+    def listening(self, ch):
+        """Notifications on `ch` heard so far by the one listener results() and wait() wait on, opened if it is not."""
+        with self.woken:
+            if self.listener is None or self.listener.closed:
+                c = self.connect()
+                c.execute("listen wf_done; listen wf")
+                self.listener = c
+                threading.Thread(target=self.hear, args=(c,), daemon=True).start()
+            return self.heard[ch]
+
+    def hear(self, c):
+        with contextlib.suppress(psycopg.Error), c:
+            while self.listener is c:
+                for n in c.notifies(timeout=1.0):
+                    with self.woken:
+                        self.heard[n.channel] += 1
+                        self.woken.notify_all()
+
+    def close(self):
+        self.listener = None  # its thread closes it within 1 s
+        while not self.idle.empty():
+            self.idle.get_nowait().close()
 
     def result(self, run, seconds):
         """The run's result, waited for `seconds` at most (None if it has not ended); Failed raised if it failed."""
@@ -334,14 +353,9 @@ class Workflows:
     def wait(self):
         """Until a run is started or the next one falls due, 5 s at most."""
         try:
-            if self.listener is None or self.listener.closed:
-                self.listener = self.connect()
-                self.listener.execute("listen wf")
+            seen = self.listening("wf")
             nxt = self.q("select wf.next_due(%s)", list(self.fns))[0][0]
-            t = 5.0 if nxt is None else max(0.0, min(5.0, float(nxt)))
-            if t > 0:
-                for _ in self.listener.notifies(timeout=t, stop_after=1):
-                    pass
+            with self.woken:
+                self.woken.wait_for(lambda: self.heard["wf"] != seen, 5.0 if nxt is None else max(0.0, min(5.0, float(nxt))))
         except Exception:
-            self.listener = None
             time.sleep(0.5)

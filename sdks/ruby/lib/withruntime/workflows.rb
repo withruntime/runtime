@@ -174,6 +174,7 @@ module Withruntime
       @idle = Queue.new
       @slots = SizedQueue.new(connections)
       connections.times { @slots << true }
+      @lock, @woken, @heard = Mutex.new, ConditionVariable.new, { "wf" => 0, "wf_done" => 0 } # the listener's (`listening`)
       # The engine installed in one transaction, one install at a time, tried again as every call is.
       q("select pg_advisory_xact_lock(7233);\n#{ENGINE}")
     end
@@ -266,28 +267,44 @@ module Withruntime
     # Each run's result once ended, waited for `seconds` at most: {run => result}, a failed run's a Failed.
     def results(runs, seconds)
       out = {}
-      c = nil
       deadline = Time.now.to_f + seconds
       while out.size < runs.size && Time.now.to_f < deadline
         begin
-          if c.nil? || c.finished?
-            c = connect
-            c.exec("listen wf_done")
-          end
-          left = runs.reject { |r| out.key?(r) }
-          c.exec_params("select id, result, error from wf.runs where done and id = any($1::text[])", [PG::TextEncoder::Array.new.encode(left)]).each_row do |id, res, err|
+          seen = listening("wf_done")
+          q("select id, result, error from wf.runs where done and id = any($1::text[])", [PG::TextEncoder::Array.new.encode(runs - out.keys)]).each do |id, res, err|
             out[id] = err ? Failed.new(id, JSON.parse(err)) : JSON.parse(res)
           end
-          c.wait_for_notify(1.0) if out.size < runs.size
+          # 1 s at most: a run's end heard by no listener while it was opened again is read then.
+          at = [deadline, Time.now.to_f + 1].min
+          @lock.synchronize { @woken.wait(@lock, at - Time.now.to_f) while @heard["wf_done"] == seen && at > Time.now.to_f && out.size < runs.size }
         rescue PG::Error
-          c&.close rescue nil
-          c = nil
           Kernel.sleep(0.3)
         end
       end
-      c&.close rescue nil
       out
     end
+
+    # Notifications on `ch` heard so far by the one listener of runs started and ended, kept, opened first if it is not:
+    # `results` and `serve` read through the pool and wait on it, a thread of its own hearing each.
+    def listening(ch)
+      @lock.synchronize do
+        unless @listener
+          c = @listener = connect
+          (c.exec("listen wf_done; listen wf") rescue (@listener = nil; c.close; raise))
+          Thread.new do
+            while @listener.equal?(c) && (got = (c.wait_for_notify(1.0) rescue :gone)) != :gone
+              @lock.synchronize { (@heard[got] += 1; @woken.broadcast) } if got
+            end
+            @lock.synchronize { (@listener = nil if @listener.equal?(c); @heard.transform_values!(&:succ); @woken.broadcast) }
+            c.close rescue nil
+          end
+        end
+        @heard[ch]
+      end
+    end
+
+    # Every connection closed, the listener's by its thread within 1 s.
+    def close = (@lock.synchronize { @listener = nil }; @idle.size.times { @idle.pop.close })
 
     # The run's result, waited for `seconds` at most (nil if it has not ended); Failed raised if it failed.
     def result(run, seconds = 60)
@@ -314,7 +331,6 @@ module Withruntime
       end
       # This machine's own runs from before its restart are free at once, not after their leases.
       q("update wf.runs set lease = null where owner like $1 and not done", ["#{host}:%"])
-      listener = nil
       loop do
         free.pop
         who = "#{host}:#{SecureRandom.hex(6)}" # each claim its own owner: a run claimed again fences the last
@@ -346,16 +362,11 @@ module Withruntime
         free << true
         # Until a run is started or the next one falls due, 5 s at most.
         begin
-          if listener.nil? || listener.finished?
-            listener = connect
-            listener.exec("listen wf")
-          end
+          seen = listening("wf")
           nxt = q("select wf.next_due($1::text[])", [arr.encode(@fns.keys)])[0][0]
-          t = nxt.nil? ? PARK_S : nxt.to_f.clamp(0.0, PARK_S)
-          listener.wait_for_notify(t) if t.positive?
+          at = Time.now.to_f + (nxt.nil? ? PARK_S : nxt.to_f.clamp(0.0, PARK_S))
+          @lock.synchronize { @woken.wait(@lock, at - Time.now.to_f) while @heard["wf"] == seen && at > Time.now.to_f }
         rescue PG::Error
-          listener&.close rescue nil
-          listener = nil
           Kernel.sleep(0.5)
         end
       end
