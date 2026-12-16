@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pydantic-ai-withruntime"
-version = "0.2.1"
-description = "Runtime sandboxes as a Pydantic AI toolset: shell, files and listings in an isolated sandbox, deleted when the run ends"
+version = "0.2.2"
+description = "Runtime Cloud (withruntime.com) sandboxes as a Pydantic AI toolset, on a cheaper, faster, and better cloud: shell, files and listings in an isolated sandbox, deleted when the run ends"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]

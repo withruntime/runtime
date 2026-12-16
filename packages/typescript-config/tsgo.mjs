@@ -8,7 +8,7 @@
 // It runs only the pinned package's own command (root package.json's
 // "typescript7": "npm:typescript@7.0.2"), refuses any other version, hands
 // it the arguments unchanged and exits as it did: a type error fails the
-// check (scripts/tsgo.test.ts).
+// check.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";

@@ -15,11 +15,11 @@
 
   <groupId>com.withruntime</groupId>
   <artifactId>withruntime</artifactId>
-  <version>1.21.6</version>
+  <version>1.21.7</version>
   <packaging>jar</packaging>
 
   <name>Runtime Cloud</name>
-  <description>Runtime Cloud: one client for every Runtime product. Sandboxes first. No dependencies beyond the JDK.</description>
+  <description>Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud for everything your code and your AI agents run. One client for every product, no dependencies beyond the JDK.</description>
   <url>https://withruntime.com/docs/java</url>
 
   <licenses>

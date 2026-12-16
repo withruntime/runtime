@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "runtime",
   "version": "1.0.0",
-  "description": "Linux sandboxes for AI agents: run code, install packages, serve previews and move a project's sandbox work to Runtime Cloud. The remote MCP server signs in with OAuth.",
+  "description": "Runtime Cloud (withruntime.com), a cheaper, faster, and better cloud: run code in its sandboxes, install packages, serve previews and move a project's sandbox work to Runtime. The remote MCP server signs in with OAuth.",
   "author": { "name": "Runtime", "url": "https://withruntime.com" },
   "homepage": "https://withruntime.com/docs/mcp",
   "repository": "https://github.com/withruntime/runtime",

@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "smolagents-withruntime"
-version = "0.2.1"
-description = "Runtime Cloud sandboxes as a smolagents code executor: a CodeAgent's Python runs in an isolated sandbox"
+version = "0.2.2"
+description = "Runtime Cloud (withruntime.com) sandboxes as a smolagents code executor, on a cheaper, faster, and better cloud: a CodeAgent's Python runs in an isolated sandbox"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]

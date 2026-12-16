@@ -46,7 +46,7 @@ from ._sandbox import (
 )
 
 __all__ = ["RuntimeCodeExecutor", "RuntimeToolset"]
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 _TIMEOUT_EXIT_CODE = 124
 

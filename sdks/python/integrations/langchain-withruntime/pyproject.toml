@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-withruntime"
-version = "0.2.1"
-description = "Runtime sandbox integration for Deep Agents: a sandbox backend, and a provider that deletes the sandboxes it made"
+version = "0.2.2"
+description = "Runtime Cloud (withruntime.com) sandboxes for Deep Agents, on a cheaper, faster, and better cloud: a sandbox backend, and a provider that deletes the sandboxes it made"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]

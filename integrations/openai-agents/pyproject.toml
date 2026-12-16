@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "openai-agents-withruntime"
 version = "0.1.0"
-description = "Runtime Cloud sandboxes for the OpenAI Agents SDK: run a SandboxAgent in an isolated sandbox"
+description = "Runtime Cloud (withruntime.com) sandboxes for the OpenAI Agents SDK, on a cheaper, faster, and better cloud: run a SandboxAgent in an isolated sandbox"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Runtime LLC" }]
