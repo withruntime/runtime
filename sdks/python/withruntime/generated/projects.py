@@ -19,11 +19,11 @@ class ProjectLimits:
 
     #: The most vCPUs everything in it runs at once. At least 0.
     running_vcpu: Optional[int] = None
-    #: The most memory everything in it holds at once, in GiB. At least 0.
+    #: The most memory everything in it holds at once, in GB (10^9 bytes). At least 0.
     running_memory_gib: Optional[int] = None
     #: The most vCPUs any one thing in it has. At least 0.
     machine_vcpu: Optional[int] = None
-    #: The most memory any one thing in it has, in GiB. At least 0.
+    #: The most memory any one thing in it has, in GB (10^9 bytes). At least 0.
     machine_memory_gib: Optional[int] = None
     #: The most it starts a second. At least 0.
     new_machines_per_second: Optional[int] = None

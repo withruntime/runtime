@@ -20,13 +20,13 @@ public final class Projects {
     /** The most vCPUs everything in it runs at once. At least 0. */
     public Long runningVcpu;
 
-    /** The most memory everything in it holds at once, in GiB. At least 0. */
+    /** The most memory everything in it holds at once, in GB (10^9 bytes). At least 0. */
     public Long runningMemoryGib;
 
     /** The most vCPUs any one thing in it has. At least 0. */
     public Long machineVcpu;
 
-    /** The most memory any one thing in it has, in GiB. At least 0. */
+    /** The most memory any one thing in it has, in GB (10^9 bytes). At least 0. */
     public Long machineMemoryGib;
 
     /** The most it starts a second. At least 0. */

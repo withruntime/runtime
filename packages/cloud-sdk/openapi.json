@@ -158294,7 +158294,7 @@
           },
           "runningMemoryGib": {
             "type": "integer",
-            "description": "The most memory everything in it holds at once, in GiB.",
+            "description": "The most memory everything in it holds at once, in GB (10^9 bytes).",
             "minimum": 0
           },
           "machineVcpu": {
@@ -158304,7 +158304,7 @@
           },
           "machineMemoryGib": {
             "type": "integer",
-            "description": "The most memory any one thing in it has, in GiB.",
+            "description": "The most memory any one thing in it has, in GB (10^9 bytes).",
             "minimum": 0
           },
           "newMachinesPerSecond": {

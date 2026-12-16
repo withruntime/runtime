@@ -14,11 +14,11 @@ import (
 type ProjectLimits struct {
 	// RunningVcpu The most vCPUs everything in it runs at once. At least 0.
 	RunningVcpu *int64 `json:"runningVcpu,omitempty"`
-	// RunningMemoryGib The most memory everything in it holds at once, in GiB. At least 0.
+	// RunningMemoryGib The most memory everything in it holds at once, in GB (10^9 bytes). At least 0.
 	RunningMemoryGib *int64 `json:"runningMemoryGib,omitempty"`
 	// MachineVcpu The most vCPUs any one thing in it has. At least 0.
 	MachineVcpu *int64 `json:"machineVcpu,omitempty"`
-	// MachineMemoryGib The most memory any one thing in it has, in GiB. At least 0.
+	// MachineMemoryGib The most memory any one thing in it has, in GB (10^9 bytes). At least 0.
 	MachineMemoryGib *int64 `json:"machineMemoryGib,omitempty"`
 	// NewMachinesPerSecond The most it starts a second. At least 0.
 	NewMachinesPerSecond *int64 `json:"newMachinesPerSecond,omitempty"`

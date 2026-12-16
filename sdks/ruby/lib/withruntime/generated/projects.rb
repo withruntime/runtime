@@ -7,9 +7,9 @@ require_relative "runtime"
 module Withruntime
   # A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's.
   # - +running_vcpu+: The most vCPUs everything in it runs at once. At least 0.
-  # - +running_memory_gib+: The most memory everything in it holds at once, in GiB. At least 0.
+  # - +running_memory_gib+: The most memory everything in it holds at once, in GB (10^9 bytes). At least 0.
   # - +machine_vcpu+: The most vCPUs any one thing in it has. At least 0.
-  # - +machine_memory_gib+: The most memory any one thing in it has, in GiB. At least 0.
+  # - +machine_memory_gib+: The most memory any one thing in it has, in GB (10^9 bytes). At least 0.
   # - +new_machines_per_second+: The most it starts a second. At least 0.
   ProjectLimits = Struct.new(:running_vcpu, :running_memory_gib, :machine_vcpu, :machine_memory_gib, :new_machines_per_second, keyword_init: true) do
     def self.from(h)
