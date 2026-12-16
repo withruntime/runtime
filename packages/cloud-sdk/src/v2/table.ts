@@ -1,11 +1,9 @@
-/* The CLI's commands, read from the API's own description (GET
-   /v2/openapi.json, which the server makes from the spec it serves), so a
-   verb is a command the moment it is live, with no new release. The
-   document is kept on disk with its ETag, checked in one round trip on each
-   start, and the copy shipped in the package is used when neither answers. */
+/* The CLI's commands, read from the API's description shipped in the package (the spec it was built from, as every
+   SDK ships its own): no command reads the network for it. Before (16 Dec 2026), each command first fetched GET
+   /v2/openapi.json, which the API serves whole (4,638,381 bytes, no ETag): a second connection and 0.84-1.0 s from
+   Denver before its own call, `runtime sandboxes list` 1.37-1.93 s end to end. */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Json, arr, num, obj, str, strs } from "./json.js";
@@ -179,8 +177,8 @@ function shortcutOf(s: Json): Shortcut | undefined {
   return { name, description: str(s["description"]) ?? "", steps, answer };
 }
 
-/** The copy of the document shipped in the package: beside this file once built, at the package's root from source. */
-function shipped(): Json {
+/** The API's description shipped in the package: beside this file once built, at the package's root from source. */
+export function document(): Json {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const p of [
     join(here, "openapi.json"),
@@ -193,43 +191,4 @@ function shipped(): Json {
     }
   }
   return {};
-}
-
-/** The API's document: the server's when it answers (a 304 keeps the copy
- * on disk), else the last one kept, else the shipped one. */
-export async function document(
-  baseUrl: string,
-  fetcher: typeof fetch = fetch,
-): Promise<{ doc: Json; from: "server" | "cache" | "shipped" }> {
-  const dir =
-    process.env["RUNTIME_CACHE_DIR"] ??
-    join(process.env["XDG_CACHE_HOME"] ?? join(homedir(), ".cache"), "runtime");
-  const file = join(dir, `openapi-${encodeURIComponent(new URL(baseUrl).host)}.json`);
-  let kept: { etag?: string; doc: Json } | undefined;
-  try {
-    const k = obj(JSON.parse(readFileSync(file, "utf8")));
-    kept = { etag: str(k["etag"]), doc: obj(k["doc"]) };
-  } catch {
-    kept = undefined;
-  }
-  try {
-    const res = await fetcher(`${baseUrl}/v2/openapi.json`, {
-      headers: kept?.etag ? { "if-none-match": kept.etag } : {},
-      signal: AbortSignal.timeout(3000),
-    });
-    if (res.status === 304 && kept) return { doc: kept.doc, from: "server" };
-    if (res.ok) {
-      const doc = obj(await res.json());
-      try {
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(file, JSON.stringify({ etag: res.headers.get("etag") ?? undefined, doc }));
-      } catch {
-        // an unwritable cache: read again next time
-      }
-      return { doc, from: "server" };
-    }
-  } catch {
-    // offline: the copy kept, or the shipped one
-  }
-  return kept ? { doc: kept.doc, from: "cache" } : { doc: shipped(), from: "shipped" };
 }

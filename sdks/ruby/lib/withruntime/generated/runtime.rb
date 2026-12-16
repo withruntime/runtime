@@ -227,8 +227,6 @@ module Withruntime
     # Keys assumed in this process, by API and key ID: each [secret, end] used until ASSUMED_MARGIN_MS before its end.
     ASSUMED = {}
     ASSUMING = Mutex.new
-    # The machine a call's path names (/v2/<kind>/<id or name>), whose server its answer names (reach#0).
-    MACHINE = %r{\A/v2/[^/]+/[^/:?]+}
     # Kept connections (`kept`), each origin's idle ones, shared by every client in the process: a call takes one and
     # gives it back, so calls one after another ride one connection and calls side by side each their own. Before
     # (10 Dec 2026), each call opened a new TCP and TLS connection (Net::HTTP.start), ~130 ms from Denver.
@@ -249,8 +247,6 @@ module Withruntime
       @key_id = given ? nil : Transport.job_key_id
       @api_key = given || (@key_id ? nil : Transport.saved_key(@base_url))
       @max_retries = max_retries
-      @servers = {}
-      @opened = {}
     end
 
     # In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
@@ -303,11 +299,11 @@ module Withruntime
       nil
     end
 
-    # A kept connection to +uri+'s origin (+KEPT+), or with +server+ to that address under the origin's name, opened
-    # when none is idle, given to the block and kept after it; one a call failed on is closed.
-    def self.kept(uri, timeout, server = nil)
-      key = "#{uri.scheme}://#{uri.host}:#{uri.port}#{" at #{server}" if server}"
-      http = KEEPING.synchronize { KEPT[key].pop } || connect(uri, timeout, server)
+    # A kept connection to +uri+'s origin (+KEPT+), opened when none is idle, given to the block and kept after it; one
+    # a call failed on is closed.
+    def self.kept(uri, timeout)
+      key = "#{uri.scheme}://#{uri.host}:#{uri.port}"
+      http = KEEPING.synchronize { KEPT[key].pop } || connect(uri, timeout)
       http.read_timeout = http.write_timeout = timeout
       res = yield http
       KEEPING.synchronize { KEPT[key].push(http) }
@@ -338,50 +334,24 @@ module Withruntime
       [nil]
     end
 
-    def self.connect(uri, timeout, server)
-      ips = server ? [server] : addresses(uri)
+    def self.connect(uri, timeout)
+      ips = addresses(uri)
       ips.each_with_index do |at, i|
-        host, port = server ? server.match(/\A\[?(.+?)\]?(?::(\d+))?\z/).captures : [at, nil]
-        http = Net::HTTP.new(uri.host, port ? port.to_i : uri.port)
-        http.ipaddr = host if host
+        http = Net::HTTP.new(uri.host, uri.port)
+        http.ipaddr = at if at
         http.use_ssl = uri.scheme == "https"
         http.keep_alive_timeout = KEPT_IDLE
-        http.open_timeout = server || i < ips.length - 1 ? NEXT_ADDRESS_MS / 1000.0 : timeout
+        http.open_timeout = i < ips.length - 1 ? NEXT_ADDRESS_MS / 1000.0 : timeout
         http.read_timeout = http.write_timeout = timeout
         begin
           http.start
-          http.open_timeout = timeout unless server
+          http.open_timeout = timeout
           return http
         rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError
           raise if i == ips.length - 1
         end
       end
     end
-
-    # The Host a call to +base+ names: its host, and its port where that is not https's.
-    def self.named(base)
-      u = URI(base)
-      u.port == u.default_port ? u.host : "#{u.host}:#{u.port}"
-    end
-
-    def forget(machine, server)
-      @servers.delete(machine) if @servers[machine] == server
-      @opened.delete(server)
-    end
-
-    def open_server(machine, server)
-      @opened[server] = false
-      Thread.new do
-        Thread.current.report_on_exception = false
-        begin
-          Transport.kept(URI(@base_url), CALL_TIMEOUT_MS / 1000.0, server) { nil }
-          @opened[server] = true
-        rescue StandardError
-          forget(machine, server)
-        end
-      end
-    end
-    private :forget, :open_server
 
     # Never its key: inspecting a client, a group or a handle (irb, p, a logger) shows no secret.
     def inspect
@@ -404,7 +374,6 @@ module Withruntime
       target = URI(path)
       q = (query || {}).reject { |_, v| v.nil? }
       target.query = URI.encode_www_form(q) unless q.empty?
-      machine = path[MACHINE] if @base_url.start_with?("https://")
       accept = raw ? "application/octet-stream" : events ? "application/x-ndjson" : "application/json"
       headers = { "accept" => accept, "runtime-version" => API_VERSION, "x-runtime-client" => "ruby" }
       @api_key = job_key if @key_id
@@ -423,28 +392,23 @@ module Withruntime
       carded = false
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
-        server = machine && @servers[machine]
-        server = nil unless server && @opened[server] == true
+        # Every call, a machine's too, goes by the API's name: the router that takes it carries it to its server.
         uri = URI(@base_url + target.to_s)
         sent = false
         begin
           live = false
-          sent_headers = server ? headers.merge("host" => Transport.named(@base_url)) : headers
-          res = Transport.kept(uri, timeout, server) do |http|
+          res = Transport.kept(uri, timeout) do |http|
             sent = true
-            next http.send_request(method, uri.request_uri, data, sent_headers) unless events
+            next http.send_request(method, uri.request_uri, data, headers) unless events
 
-            req = Net::HTTPGenericRequest.new(method, !data.nil?, true, uri.request_uri, sent_headers)
+            req = Net::HTTPGenericRequest.new(method, !data.nil?, true, uri.request_uri, headers)
             http.request(req, data) do |r|
               live = r.code.to_i < 300 && r["content-type"].to_s.include?("ndjson")
               Transport.lines(r, events) if live
             end
           end
         rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError => e
-          if server
-            forget(machine, server)
-            next if !sent || e.is_a?(Errno::ECONNREFUSED) || e.is_a?(Net::OpenTimeout) || e.is_a?(OpenSSL::SSL::SSLError)
-          elsif !sent
+          if !sent
             raise if attempt >= @max_retries
             sleep(backoff)
             attempt += 1
@@ -455,11 +419,6 @@ module Withruntime
           sleep(backoff)
           attempt += 1
           next
-        end
-        named = res["runtime-server"].to_s
-        if machine && !named.empty? && Transport.direct?(@base_url)
-          @servers[machine] = named
-          open_server(machine, named) unless @opened.key?(named)
         end
         return LIVE if live
 

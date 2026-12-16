@@ -1,5 +1,7 @@
 # Runtime
 
+[![withruntime/runtime MCP server](https://glama.ai/mcp/servers/withruntime/runtime/badges/score.svg)](https://glama.ai/mcp/servers/withruntime/runtime)
+
 The SDKs, CLI, MCP server and agent integrations for [Runtime Cloud](https://withruntime.com),
 a cheaper, faster, and better cloud for everything your code and your AI agents run: sandboxes, web services,
 cron jobs, functions, sites, containers, CI runners, browsers and desktops, all on one API, each billed for the

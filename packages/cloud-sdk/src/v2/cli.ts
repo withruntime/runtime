@@ -31,7 +31,7 @@ function version(): string {
   return "unknown";
 }
 
-function usage(commands: Command[], from: string): string {
+function usage(commands: Command[]): string {
   const products = new Map<string, Command[]>();
   for (const c of commands) products.set(c.product, [...(products.get(c.product) ?? []), c]);
   const lines = [
@@ -59,7 +59,7 @@ function usage(commands: Command[], from: string): string {
   lines.push("  ssh <id>                     Opens a shell in a sandbox in this terminal.");
   lines.push(
     "",
-    `Commands are read from the API (${from}). RUNTIME_API_KEY holds the key (runtime login's when unset); RUNTIME_API_URL the API.`,
+    `RUNTIME_API_KEY holds the key (runtime login's when unset); RUNTIME_API_URL the API.`,
   );
   return lines.join("\n");
 }
@@ -447,11 +447,11 @@ export async function main(argv: string[]): Promise<number> {
   }
   const mine = Object.hasOwn(own, argv[0] ?? "") ? own[argv[0]!] : undefined;
   if (mine) return mine(baseUrl, argv.slice(1));
-  const { doc, from } = await document(baseUrl);
+  const doc = document();
   const commands = commandsOf(doc);
   const first = argv[0];
   if (!first || first === "--help" || first === "-h" || first === "help") {
-    process.stdout.write(`${usage(commands, from)}\n`);
+    process.stdout.write(`${usage(commands)}\n`);
     return first ? 0 : 2;
   }
   let found: { c: Command; rest: string[] };

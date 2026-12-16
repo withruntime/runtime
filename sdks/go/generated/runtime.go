@@ -24,7 +24,6 @@ import (
 	"net/url"
 	"os"
 	"reflect"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -497,76 +496,7 @@ type Transport struct {
 	baseURL    string
 	maxRetries int
 	http       *http.Client
-	direct     *http.Client
-	apiHost    string
-	servers    sync.Map
-	opened     sync.Map
 }
-
-func (t *Transport) directClient() *http.Client {
-	own, ok := t.http.Transport.(*http.Transport)
-	if t.http.Transport == nil {
-		own, ok = http.DefaultTransport.(*http.Transport), true
-	}
-	api, err := url.Parse(t.baseURL)
-	if !ok || err != nil || api.Scheme != "https" {
-		return nil
-	}
-	if own.Proxy != nil {
-		if p, _ := own.Proxy(&http.Request{URL: api}); p != nil {
-			return nil
-		}
-	}
-	t.apiHost = api.Host
-	cfg := &tls.Config{}
-	if own.TLSClientConfig != nil {
-		cfg = own.TLSClientConfig.Clone()
-	}
-	cfg.ServerName = api.Hostname()
-	cfg.NextProtos = []string{"h2", "http/1.1"}
-	tr := own.Clone()
-	tr.Proxy = nil
-	tr.TLSClientConfig = cfg
-	tr.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		return dialServer(ctx, network, addr, cfg)
-	}
-	return &http.Client{Transport: tr, CheckRedirect: t.http.CheckRedirect, Jar: t.http.Jar, Timeout: t.http.Timeout}
-}
-
-func dialServer(ctx context.Context, network, addr string, cfg *tls.Config) (net.Conn, error) {
-	ctx, cancel := context.WithTimeout(ctx, nextAddress)
-	defer cancel()
-	raw, err := (&net.Dialer{}).DialContext(ctx, network, addr)
-	if err != nil {
-		return nil, err
-	}
-	c := tls.Client(raw, cfg)
-	if err := c.HandshakeContext(ctx); err != nil {
-		raw.Close()
-		return nil, &net.OpError{Op: "dial", Net: network, Err: err}
-	}
-	return c, nil
-}
-
-func (t *Transport) open(machine, server string) {
-	if _, was := t.opened.LoadOrStore(server, false); was {
-		return
-	}
-	go func() {
-		cfg := t.direct.Transport.(*http.Transport).TLSClientConfig
-		c, err := dialServer(context.Background(), "tcp", server, cfg)
-		if err != nil {
-			t.opened.Delete(server)
-			t.servers.CompareAndDelete(machine, server)
-			return
-		}
-		c.Close()
-		t.opened.Store(server, true)
-	}()
-}
-
-// machinePath is the machine a call's path names (/v2/<kind>/<id or name>), whose server its answer names.
-var machinePath = regexp.MustCompile(`^/v2/[^/]+/[^/:?]+`)
 
 // savedKey is the key `npx withruntime login` saved for the API at baseURL
 // ($XDG_CONFIG_HOME/runtime/key-<origin>, ~/.config when unset), only for an
@@ -701,7 +631,6 @@ func NewTransport(o Options) *Transport {
 	if t.http == nil {
 		t.http = defaultClient
 	}
-	t.direct = t.directClient()
 	return t
 }
 
@@ -816,10 +745,6 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 	if len(query) > 0 {
 		u += "?" + query.Encode()
 	}
-	machine := ""
-	if strings.HasPrefix(t.baseURL, "https://") {
-		machine = machinePath.FindString(path)
-	}
 	// Raw bytes go and come as they are: a body of []byte, an out of *[]byte.
 	payload, raw := body.([]byte)
 	if body != nil && !raw {
@@ -859,18 +784,12 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		} else {
 			actx, cancel = context.WithCancel(ctx)
 		}
-		server, client, base := "", t.http, t.baseURL
-		if s, ok := t.servers.Load(machine); ok && machine != "" {
-			if up, _ := t.opened.Load(s); up == true {
-				server, client, base = s.(string), t.direct, "https://"+s.(string)
-			}
-		}
-		req, err := http.NewRequestWithContext(actx, method, base+u, bytes.NewReader(payload))
+		// Every call, a machine's too, goes by the API's name: the router that takes it carries it to its server.
+		req, err := http.NewRequestWithContext(actx, method, t.baseURL+u, bytes.NewReader(payload))
 		if err != nil {
 			cancel()
 			return err
 		}
-		req.Host = t.apiHost
 		if wantsRaw {
 			req.Header.Set("accept", "application/octet-stream")
 		} else if call.Events {
@@ -893,20 +812,12 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		gotConn := false
 		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { gotConn = true }}))
-		res, err := client.Do(req)
+		res, err := t.http.Do(req)
 		if err != nil {
 			if quiet != nil {
 				quiet.Stop()
 			}
 			cancel()
-			if server != "" {
-				t.servers.CompareAndDelete(machine, server)
-				t.opened.Delete(server)
-				if notSent(err, false) {
-					attempt--
-					continue
-				}
-			}
 			// A lost connection or a timeout may have run the call: sent
 			// again only when the verb is safe to (it reads, or dedupes), or
 			// when none of it was sent.
@@ -914,10 +825,6 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 				continue
 			}
 			return err
-		}
-		if named := res.Header.Get("runtime-server"); machine != "" && named != "" && t.direct != nil {
-			t.servers.Store(machine, named)
-			t.open(machine, named)
 		}
 		if liveOut != nil && quiet != nil && res.StatusCode < 300 && strings.Contains(res.Header.Get("content-type"), "ndjson") {
 			// Read by its caller as it comes, its silence still bounding it.

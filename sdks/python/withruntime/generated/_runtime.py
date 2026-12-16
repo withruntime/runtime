@@ -10,10 +10,8 @@ import dataclasses
 import datetime
 import json
 import os
-import re
 import socket
 import sys
-import threading
 import time
 import urllib.parse
 import urllib.request
@@ -313,10 +311,6 @@ def compact(pairs: Dict[str, Any]) -> Dict[str, Any]:
     return {k: wire(v) for k, v in pairs.items() if v is not None}
 
 
-# The machine a call's path names (``/v2/<kind>/<id or name>``), whose server its answer names (reach#0).
-_MACHINE = re.compile(r"^/v2/[^/]+/[^/:?]+")
-
-
 class _Request:
     """One request's parts, shared by both transports."""
 
@@ -336,8 +330,8 @@ class _Request:
         q = {k: (str(v).lower() if isinstance(v, bool) else v) for k, v in (query or {}).items() if v is not None}
         # A list's parameter, once for each item.
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
-        machine = _MACHINE.match(path) if t.base_url.startswith("https://") else None
-        self.machine = machine.group(0) if machine else None
+        # Every call, a machine's too, goes by the API's name: the router that takes it carries it to its server.
+        self.url = t.base_url + self.target
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
                         "runtime-version": API_VERSION, "x-runtime-client": "python"}
         # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
@@ -360,27 +354,6 @@ class _Request:
         if not self.t.api_key:
             return self.headers
         return {**self.headers, "authorization": "Bearer " + self.t.api_key}
-
-    def at(self) -> Tuple[Optional[str], str, Dict[str, str], Dict[str, Any], Any]:
-        server = self.t.servers.get(self.machine) if self.machine else None
-        if server is None or self.t.opened.get(server) is not True:
-            return None, self.t.base_url + self.target, {}, {}, self.timeout
-        return (server, f"https://{server}{self.target}", {"host": self.t.api_netloc},
-                {"sni_hostname": self.t.api_host}, httpx.Timeout(self.timeout, connect=NEXT_ADDRESS_MS / 1000))
-
-    def lost(self, server: Optional[str], e: httpx.TransportError) -> bool:
-        if server is None or self.machine is None:
-            return False
-        self.t._forget(self.machine, server)
-        return _not_sent(e)
-
-    def heard(self, res: httpx.Response) -> None:
-        named = res.headers.get("runtime-server")
-        if self.machine and named and self.t.api_host:
-            self.t.servers[self.machine] = named
-            if named not in self.t.opened:
-                self.t.opened[named] = False
-                self.t._open(self.machine, named)
 
     def live(self, res: httpx.Response) -> bool:
         """Whether ``res`` is its events, to be read as they come."""
@@ -482,27 +455,6 @@ class _Base:
         self.key_id = None if given else _job_key_id()
         self.api_key = given or (None if self.key_id else _saved_key(self.base_url))
         self.max_retries = max_retries
-        self.servers: Dict[str, str] = {}
-        self.opened: Dict[str, bool] = {}
-        api = urllib.parse.urlsplit(self.base_url)
-        self.api_host = api.hostname if api.scheme == "https" and not _proxied() else None
-        self.api_netloc = api.netloc
-        self._ssl: Any = None
-
-    def _forget(self, machine: str, server: str) -> None:
-        if self.servers.get(machine) == server:
-            del self.servers[machine]
-        self.opened.pop(server, None)
-
-    def _reach(self, machine: str, server: str) -> None:
-        u = urllib.parse.urlsplit("//" + server)
-        try:
-            self._ssl = self._ssl or httpx.create_ssl_context()
-            with socket.create_connection((u.hostname, u.port or 443), NEXT_ADDRESS_MS / 1000) as s:
-                self._ssl.wrap_socket(s, server_hostname=self.api_host).close()
-            self.opened[server] = True
-        except (OSError, ValueError):
-            self._forget(machine, server)
 
     def _held(self) -> bool:
         """Whether the key it sends needs no assuming now: there is none to assume, or the one assumed is not near
@@ -678,9 +630,6 @@ class Transport(_Base):
     def close(self) -> None:
         self.http.close()
 
-    def _open(self, machine: str, server: str) -> None:
-        threading.Thread(target=self._reach, args=(machine, server), daemon=True).start()
-
     def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                 idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
                 idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
@@ -694,20 +643,16 @@ class Transport(_Base):
         attempt = 0
         carded = False
         while True:
-            server, at, host, ext, timeout = r.at()
             try:
                 if events:
                     # Its head alone, its body read as it comes when it is its events.
-                    res = self.http.send(self.http.build_request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
-                                                                 timeout=timeout, extensions=ext), stream=True)
+                    res = self.http.send(self.http.build_request(method, r.url, content=r.data, headers=r.attempt_headers(),
+                                                                 timeout=r.timeout), stream=True)
                     if not r.live(res):
                         res.read()
                 else:
-                    res = self.http.request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
-                                            timeout=timeout, extensions=ext)
+                    res = self.http.request(method, r.url, content=r.data, headers=r.attempt_headers(), timeout=r.timeout)
             except httpx.TransportError as e:
-                if r.lost(server, e):
-                    continue
                 # A lost connection or a timeout may have run the call: sent
                 # again only when the verb is safe to (it reads, or dedupes),
                 # or when none of it was sent.
@@ -716,7 +661,6 @@ class Transport(_Base):
                     attempt += 1
                     continue
                 raise
-            r.heard(res)
             if r.live(res):
                 return _Live(res)
             error = r.error(res)
@@ -760,9 +704,6 @@ class AsyncTransport(_Base):
     async def close(self) -> None:
         await self.http.aclose()
 
-    def _open(self, machine: str, server: str) -> None:
-        asyncio.get_running_loop().run_in_executor(None, self._reach, machine, server)
-
     async def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                       idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
                       idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
@@ -776,27 +717,22 @@ class AsyncTransport(_Base):
         attempt = 0
         carded = False
         while True:
-            server, at, host, ext, timeout = r.at()
             try:
                 if events:
-                    res = await self.http.send(self.http.build_request(method, at, content=r.data,
-                                                                       headers={**r.attempt_headers(), **host},
-                                                                       timeout=timeout, extensions=ext),
+                    res = await self.http.send(self.http.build_request(method, r.url, content=r.data,
+                                                                       headers=r.attempt_headers(), timeout=r.timeout),
                                                stream=True)
                     if not r.live(res):
                         await res.aread()
                 else:
-                    res = await self.http.request(method, at, content=r.data, headers={**r.attempt_headers(), **host},
-                                                  timeout=timeout, extensions=ext)
+                    res = await self.http.request(method, r.url, content=r.data, headers=r.attempt_headers(),
+                                                  timeout=r.timeout)
             except httpx.TransportError as e:
-                if r.lost(server, e):
-                    continue
                 if (idempotent or _not_sent(e)) and attempt < self.max_retries:
                     await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
                     attempt += 1
                     continue
                 raise
-            r.heard(res)
             if r.live(res):
                 return _AsyncLive(res)
             error = r.error(res)
