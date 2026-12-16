@@ -1032,3 +1032,29 @@ func (s *Site) RunCode(ctx context.Context, code string, in *RunCode, opts *Requ
 	b.Code = code
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
 }
+
+// ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code.
+func (s *Site) ExecStream(cmd string, in *ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	c, id := s.c, s.Info.ID
+	return newStream(
+		func(ctx context.Context) (*Process, error) {
+			var b ExecRequest
+			if in != nil {
+				b = *in
+			}
+			if cmd != "" {
+				b.Cmd = cmd
+			}
+			b.Wait = Ptr(false)
+			return c.Exec(ctx, id, b, opts)
+		},
+		func(ctx context.Context, t *Process, cursor int64) ([]OutputChunk, int64, *Process, error) {
+			a, err := c.ProcessOutput(ctx, id, t.ID, SiteProcessOutputQuery{Cursor: Ptr(cursor), WaitSeconds: Ptr(float64(8))}, opts)
+			if err != nil {
+				return nil, 0, nil, err
+			}
+			return a.Chunks, a.NextCursor, a.Process, nil
+		},
+		func(t *Process, cursor int64) bool { return t.State != "running" && cursor >= t.OutputBytes },
+	)
+}

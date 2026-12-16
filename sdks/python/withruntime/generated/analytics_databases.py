@@ -484,6 +484,19 @@ class AnalyticsDatabase:
         """Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`."""
         return self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key)
 
+    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> Stream["OutputChunk", Process]:
+        """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code."""
+        c, id = self._c, self.id
+
+        def start() -> Process:
+            return c.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False)
+
+        def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process]]:
+            a = c.process_output(id, t.id, cursor=cursor, wait_seconds=8)
+            return a.chunks, a.next_cursor, a.process
+
+        return Stream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes)
+
     def __enter__(self) -> "AnalyticsDatabase":
         return self
 
@@ -1056,6 +1069,19 @@ class AsyncAnalyticsDatabase:
     async def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`."""
         return await self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key)
+
+    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> AsyncStream["OutputChunk", Process]:
+        """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code."""
+        c, id = self._c, self.id
+
+        async def start() -> Process:
+            return await c.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False)
+
+        async def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process]]:
+            a = await c.process_output(id, t.id, cursor=cursor, wait_seconds=8)
+            return a.chunks, a.next_cursor, a.process
+
+        return AsyncStream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes)
 
     async def __aenter__(self) -> "AsyncAnalyticsDatabase":
         return self

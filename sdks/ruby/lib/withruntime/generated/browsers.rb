@@ -420,6 +420,18 @@ module Withruntime
     def run_code(code, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
       @c.run_code(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key)
     end
+
+    # Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code.
+    def exec_stream(cmd, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil)
+      c = @c
+      id = @info.id
+      start = -> { c.exec(id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, wait: false) }
+      read = lambda do |t, cursor|
+        a = c.process_output(id, t.id, cursor: cursor, wait_seconds: 8)
+        [a.chunks, a.next_cursor, a.process]
+      end
+      Stream.new(start, read, ->(t, cursor) { t.state != "running" && cursor >= t.output_bytes })
+    end
   end
 
   # A headless Chromium browser, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it.

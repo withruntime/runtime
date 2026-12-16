@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, toBytes, EventStream } from "./runtime.js";
+import { Paginated, Transport, toBytes, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -638,6 +638,20 @@ export class FunctionMachine {
   /** Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`. */
   spawn(cmd: string | string[], input: Omit<ExecRequest, "cmd" | "wait"> = {}, options?: RequestOptions): Promise<Process> {
     return this.exec(cmd, { ...input, wait: false }, options);
+  }
+
+  /** Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. */
+  execStream(cmd: string | string[], input: Omit<ExecRequest, "cmd"> = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+    const c = this.#c;
+    const id = this.id;
+    return new Stream<OutputChunk, Process>(
+      () => c.exec(id, { ...input, cmd: cmd , wait: false } as ExecRequest, options),
+      async (t, cursor) => {
+        const a = await c.processOutput(id, t.id, { cursor: cursor, waitSeconds: 8 }, options);
+        return { items: a.chunks, next: a.nextCursor, thing: a.process };
+      },
+      (t, cursor) => t.state !== "running" && cursor >= t.outputBytes,
+    );
   }
 
   /** Deletes it when the `await using` block that holds it ends. */

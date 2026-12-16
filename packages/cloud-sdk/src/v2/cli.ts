@@ -11,8 +11,8 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { Runtime } from "../generated/index.js";
-import { Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
+import { STREAMS } from "../generated/routes.js";
+import { Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
@@ -327,7 +327,7 @@ async function shortcut(
     const route = routes[step.verb];
     if (!route) throw new Error(`${s.name}: the API serves no ${step.verb}.`);
     try {
-      answers.push(await callRoute(t, route, a));
+      answers.push(await called(t, routes, step.verb, a));
     } catch (e) {
       failure ??= e instanceof Error ? e : new Error(String(e));
       answers.push(undefined);
@@ -337,33 +337,57 @@ async function shortcut(
   return answers[s.answer];
 }
 
+/** A thing a stream printed as it ran ([`streamOf`]): its answer is its exit code, its output already written. */
+const printed = new WeakSet<object>();
+
+/** A call of `name` (`product.verb`): run as its product's stream when it is one's start ([`STREAMS`]) and names none
+ * of the fields the stream sets (`--wait false` answers the process at once), its output written as it comes; else the
+ * verb's own call. 15 Dec: `runtime sandboxes exec` waited whole and printed nothing until its end, so an agent ran a
+ * 10-minute build with wait false into a log and read the log's tail 44 times. */
+async function called(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const run = streamOf(t, routes, name, args);
+  return run ? written(run) : callRoute(t, routes[name]!, args);
+}
+
+type Thing = Record<string, unknown>;
+type Chunk = { stream?: string; text?: string; base64?: string };
+
+/** `name`'s stream over `routes`, from the one definition every SDK's handle writes in ([`STREAMS`]); none when it
+ * starts none here. */
+function streamOf(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>): Stream<Chunk, Thing> | undefined {
+  const [product, verb] = name.split(".");
+  const s = STREAMS.find((x) => x.start === verb);
+  const [start, read] = [routes[name], routes[`${product}.${s?.read}`]];
+  if (!s || !start || !read || Object.keys(s.startWith).some((f) => args[f] !== undefined)) return undefined;
+  const at = Object.fromEntries(start.params.map((p) => [p, args[p]]));
+  return new Stream<Chunk, Thing>(
+    async () => (await callRoute(t, start, { ...args, ...s.startWith })) as Thing,
+    async (thing, cursor) => {
+      const q = { ...at, [s.of.part]: thing[s.of.field], [s.cursor]: cursor, [s.wait]: s.waitMost };
+      const a = (await callRoute(t, read, q)) as Thing;
+      return { items: (a[s.items] as Chunk[] | undefined) ?? [], next: Number(a[s.next]), thing: a[s.thing] as Thing | undefined };
+    },
+    (thing, cursor) => thing[s.running.field] !== s.running.value && cursor >= Number(thing[s.end]),
+  );
+}
+
+/** Each chunk of `run` written as it comes, to standard error when it is its, and the thing as it ended ([`printed`]). */
+async function written(run: Stream<Chunk, Thing>): Promise<Thing> {
+  for await (const c of run) (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
+  const thing = await run.wait();
+  printed.add(thing);
+  return thing;
+}
+
+/** A command's exit code: a streamed thing's own (124 when it has none, as `timeout` says it), else 0. */
 function print(answer: unknown): number {
   if (answer instanceof Uint8Array) {
     process.stdout.write(answer);
     return 0;
   }
-  // A command's result (a process that ended, with its output): its own output and exit code, as a shell's. 18 Nov
-  // 2026: this read 1.0's `timedOut`, which v2's process has not, so `runtime sandboxes exec` printed the process's
-  // JSON instead.
-  const r = answer as
-    | {
-        object?: unknown;
-        state?: unknown;
-        stdout?: unknown;
-        stderr?: unknown;
-        exitCode?: unknown;
-        timedOut?: unknown;
-      }
-    | undefined;
-  if (
-    r &&
-    typeof r.stdout === "string" &&
-    typeof r.stderr === "string" &&
-    ((r.object === "process" && r.state !== "running") || "timedOut" in r)
-  ) {
-    process.stdout.write(r.stdout);
-    process.stderr.write(r.stderr);
-    return typeof r.exitCode === "number" ? r.exitCode : 124;
+  if (answer && typeof answer === "object" && printed.has(answer)) {
+    const code = (answer as Thing)["exitCode"];
+    return typeof code === "number" ? code : 124;
   }
   // An object's sentence for a person goes to them; the object itself to standard output.
   const said = answer as { object?: unknown; message?: unknown } | null | undefined;
@@ -374,37 +398,31 @@ function print(answer: unknown): number {
 }
 
 /** `runtime ssh <id>`: this terminal attached to a shell in the sandbox, a
- * process on a pty through the generated core (no SSH server or key in it):
- * its output streamed as it is written, each keystroke sent as its input. */
+ * process on a pty followed as every exec is ([`streamOf`]; no SSH server or key in it): its output written as it
+ * comes, each keystroke sent as its input. */
 async function ssh(baseUrl: string, id: string | undefined): Promise<number> {
   if (!id) {
     process.stderr.write("Usage: runtime ssh <sandbox-id>\n");
     return 2;
   }
-  const sbx = await new Runtime({ baseUrl }).sandboxes.get(id);
-  const tty = process.stdin.isTTY;
-  const run = sbx.execStream(["bash", "-l"], {
-    pty: { cols: process.stdout.columns ?? 80, rows: process.stdout.rows ?? 24 },
-    stdinOpen: true,
-    outputEncoding: "base64",
-  });
+  const [t, routes] = [new Transport({ baseUrl }), routesOf(document())];
+  const pty = { cols: process.stdout.columns ?? 80, rows: process.stdout.rows ?? 24 };
+  const run = streamOf(t, routes, "sandboxes.exec", { id, cmd: ["bash", "-l"], pty, stdinOpen: true, outputEncoding: "base64" })!;
   const shell = await run.started();
+  const tty = process.stdin.isTTY;
   // Input in order: each write after the last, at the offset the shell has taken.
   let offset = 0;
   let sent: Promise<unknown> = Promise.resolve();
   const send = (d: Buffer) => {
     const at = offset;
     offset += d.length;
-    sent = sent
-      .then(() => sbx.processes.write(shell.id, { data: d.toString("base64"), offset: at }))
-      .catch(() => undefined);
+    const input = { id, process: shell["id"], data: d.toString("base64"), offset: at };
+    sent = sent.then(() => callRoute(t, routes["sandboxes.writeProcess"]!, input)).catch(() => undefined);
   };
   if (tty) process.stdin.setRawMode(true);
   process.stdin.on("data", send);
   try {
-    for await (const chunk of run)
-      process.stdout.write(chunk.base64 ? Buffer.from(chunk.base64, "base64") : chunk.text);
-    return (await run.wait()).exitCode ?? 0;
+    return print(await written(run));
   } finally {
     if (tty) process.stdin.setRawMode(false);
     process.stdin.pause();
@@ -474,7 +492,7 @@ export async function main(argv: string[]): Promise<number> {
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
     const once = () => {
       const t = new Transport({ baseUrl });
-      return c.shortcut ? shortcut(t, routes, c, args) : callRoute(t, routes[c.name]!, args);
+      return c.shortcut ? shortcut(t, routes, c, args) : called(t, routes, c.name, args);
     };
     let answer: unknown;
     try {
