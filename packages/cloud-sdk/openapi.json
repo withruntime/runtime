@@ -2824,10 +2824,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -3017,7 +3017,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -3192,7 +3192,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -8873,10 +8873,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -9066,7 +9066,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -9241,7 +9241,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -15492,10 +15492,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -15685,7 +15685,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -15860,7 +15860,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -21541,10 +21541,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -21734,7 +21734,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -21909,7 +21909,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -27590,10 +27590,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -27783,7 +27783,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -27958,7 +27958,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -33639,10 +33639,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -33832,7 +33832,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -34007,7 +34007,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -39930,10 +39930,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -40123,7 +40123,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -40298,7 +40298,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -45979,10 +45979,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -46172,7 +46172,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -46347,7 +46347,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -51908,10 +51908,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -52102,7 +52102,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -52265,7 +52265,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -57678,10 +57678,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -57872,7 +57872,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -58035,7 +58035,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -63568,10 +63568,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -63761,7 +63761,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -63936,7 +63936,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -69617,10 +69617,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -69810,7 +69810,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -69985,7 +69985,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -77276,10 +77276,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -77469,7 +77469,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -77644,7 +77644,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -84109,10 +84109,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -84302,7 +84302,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -84477,7 +84477,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -90158,10 +90158,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -90351,7 +90351,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -90526,7 +90526,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -96207,10 +96207,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -96400,7 +96400,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -96575,7 +96575,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -102256,10 +102256,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -102449,7 +102449,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -102624,7 +102624,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -108305,10 +108305,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -108498,7 +108498,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -108673,7 +108673,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -114354,10 +114354,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -114547,7 +114547,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -114722,7 +114722,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -120403,10 +120403,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -120596,7 +120596,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -120771,7 +120771,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -126452,10 +126452,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -126645,7 +126645,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -126820,7 +126820,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -132501,10 +132501,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -132694,7 +132694,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -132869,7 +132869,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -138550,10 +138550,10 @@
             "name": "path",
             "in": "query",
             "required": false,
-            "description": "The directory.",
+            "description": "The directory; a relative one is from its user's home.",
             "schema": {
               "type": "string",
-              "default": "/workspace"
+              "default": "."
             }
           },
           {
@@ -138743,7 +138743,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`.",
+            "description": "The folder, such as `/workspace/app`; a relative one is from its user's home.",
             "schema": {
               "type": "string"
             }
@@ -138918,7 +138918,7 @@
             "name": "path",
             "in": "query",
             "required": true,
-            "description": "The folder, absolute, such as `/workspace/app`: made with its parents.",
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.",
             "schema": {
               "type": "string"
             }
@@ -153665,7 +153665,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder.",
             "maxProperties": 256
           },
           "deleteProtection": {
@@ -154482,7 +154482,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder.",
             "maxProperties": 256
           },
           "deleteProtection": {
@@ -155416,7 +155416,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "The folder, absolute and plain, such as `/workspace/app`: made with its parents."
+            "description": "The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents."
           },
           "gzip": {
             "type": "boolean",
@@ -156274,7 +156274,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, `/workspace` for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder.",
             "maxProperties": 256
           },
           "deleteProtection": {

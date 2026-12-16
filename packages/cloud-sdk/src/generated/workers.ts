@@ -144,7 +144,7 @@ export type WorkerStatQuery = {
 
 /** What listFiles takes in its query. */
 export type WorkerListFilesQuery = {
-  /** The directory. Default: "/workspace". */
+  /** The directory; a relative one is from its user's home. Default: ".". */
   path?: string;
   /** How deep to list. At least 1. At most 10. Default: 1. */
   depth?: number;
@@ -158,7 +158,7 @@ export type WorkerListFilesQuery = {
 
 /** What downloadFolder takes in its query. */
 export type WorkerDownloadFolderQuery = {
-  /** The folder, absolute, such as `/workspace/app`. */
+  /** The folder, such as `/workspace/app`; a relative one is from its user's home. */
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
@@ -170,7 +170,7 @@ export type WorkerDownloadFolderQuery = {
 
 /** What uploadFolder takes in its query. */
 export type WorkerUploadFolderQuery = {
-  /** The folder, absolute, such as `/workspace/app`: made with its parents. */
+  /** The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents. */
   path: string;
   /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
   user?: string;
