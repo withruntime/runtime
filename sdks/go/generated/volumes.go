@@ -133,7 +133,7 @@ func (c *Volumes) Get(ctx context.Context, id string, q VolumeGetQuery, opts *Re
 	return newVolume(c, out), nil
 }
 
-// Delete Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted.
+// Delete Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted.
 func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "DELETE", "/v2/volumes/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -188,7 +188,7 @@ func (s *Volume) Refresh(ctx context.Context, q *VolumeGetQuery, opts *RequestOp
 	return nil
 }
 
-// Delete Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted.
+// Delete Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted.
 func (s *Volume) Delete(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

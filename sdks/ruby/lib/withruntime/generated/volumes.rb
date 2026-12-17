@@ -195,7 +195,7 @@ module Withruntime
       self
     end
 
-    # Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted.
+    # Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
@@ -236,7 +236,7 @@ module Withruntime
       Volume.new(self, Stored.from(@transport.request("GET", "/v2/volumes/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
     end
 
-    # Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted.
+    # Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/volumes/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

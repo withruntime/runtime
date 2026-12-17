@@ -264,7 +264,7 @@ public final class Volumes {
     return Stored.of(t.request("GET", "/v2/volumes/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted. */
   public Stored delete(String id, Transport.RequestOptions opts) {
     return Stored.of(t.request("DELETE", "/v2/volumes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

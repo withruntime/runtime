@@ -218,7 +218,7 @@ class Volume:
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> Stored:
-        """Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted."""
+        """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def snapshot(self, *, idempotency_key: Optional[str] = None) -> "Volume":
@@ -258,7 +258,7 @@ class Volumes:
         return Volume(self, Stored.from_dict(self._transport.request("GET", f"/v2/volumes/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
-        """Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted."""
+        """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return Stored.from_dict(self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
@@ -383,7 +383,7 @@ class AsyncVolume:
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> Stored:
-        """Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted."""
+        """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def snapshot(self, *, idempotency_key: Optional[str] = None) -> "AsyncVolume":
@@ -423,7 +423,7 @@ class AsyncVolumes:
         return AsyncVolume(self, Stored.from_dict(await self._transport.request("GET", f"/v2/volumes/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
-        """Deletes a volume and what it holds. One attached is refused: delete what it is attached to first. Its snapshots are kept until each is deleted."""
+        """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return Stored.from_dict(await self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
