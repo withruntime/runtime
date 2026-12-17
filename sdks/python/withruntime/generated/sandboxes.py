@@ -671,6 +671,8 @@ class SandboxInfo:
     password: Optional[str] = None
     #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
     url: Optional[str] = None
+    #: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
+    cdp_url: Optional[str] = None
     #: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
     delete_at: Optional[str] = None
     #: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
@@ -715,6 +717,7 @@ class SandboxInfo:
             refused=d.get("refused"),
             password=d.get("password"),
             url=d.get("url"),
+            cdp_url=d.get("cdpUrl"),
             delete_at=d.get("deleteAt"),
             delete_protection=d.get("deleteProtection"),
             v1_limit=V1Limit.from_dict(d["v1Limit"]) if d.get("v1Limit") is not None else None,
@@ -756,6 +759,7 @@ class SandboxInfo:
             "refused": self.refused,
             "password": self.password,
             "url": self.url,
+            "cdpUrl": self.cdp_url,
             "deleteAt": self.delete_at,
             "deleteProtection": self.delete_protection,
             "v1Limit": self.v1_limit,
@@ -3367,6 +3371,11 @@ class Sandbox:
         return self.info.url
 
     @property
+    def cdp_url(self) -> Optional[str]:
+        """A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`."""
+        return self.info.cdp_url
+
+    @property
     def delete_at(self) -> Optional[str]:
         """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
         return self.info.delete_at
@@ -3965,6 +3974,11 @@ class AsyncSandbox:
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
+
+    @property
+    def cdp_url(self) -> Optional[str]:
+        """A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`."""
+        return self.info.cdp_url
 
     @property
     def delete_at(self) -> Optional[str]:

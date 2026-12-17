@@ -535,6 +535,11 @@ export class AuthMachine {
     return this.info.url;
   }
 
+  /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
+  get cdpUrl(): string | undefined {
+    return this.info.cdpUrl;
+  }
+
   /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;

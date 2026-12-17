@@ -332,6 +332,11 @@ module Withruntime
       @info.url
     end
 
+    # A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
+    def cdp_url
+      @info.cdp_url
+    end
+
     # When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
     def delete_at
       @info.delete_at

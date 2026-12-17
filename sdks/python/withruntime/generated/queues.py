@@ -389,6 +389,11 @@ class Queue:
         return self.info.url
 
     @property
+    def cdp_url(self) -> Optional[str]:
+        """A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`."""
+        return self.info.cdp_url
+
+    @property
     def delete_at(self) -> Optional[str]:
         """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
         return self.info.delete_at
@@ -973,6 +978,11 @@ class AsyncQueue:
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
+
+    @property
+    def cdp_url(self) -> Optional[str]:
+        """A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`."""
+        return self.info.cdp_url
 
     @property
     def delete_at(self) -> Optional[str]:

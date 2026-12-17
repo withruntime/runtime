@@ -1245,6 +1245,9 @@ public final class Sandboxes {
     /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
     public String url;
 
+    /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
+    public String cdpUrl;
+
     /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
     public String deleteAt;
 
@@ -1424,6 +1427,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox cdpUrl(String v) {
+      this.cdpUrl = v;
+      return this;
+    }
+
     public Sandbox deleteAt(String v) {
       this.deleteAt = v;
       return this;
@@ -1476,6 +1484,7 @@ public final class Sandboxes {
       o.refused = KitJson.asStringMap(m.get("refused"));
       o.password = KitJson.asString(m.get("password"));
       o.url = KitJson.asString(m.get("url"));
+      o.cdpUrl = KitJson.asString(m.get("cdpUrl"));
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       o.v1Limit = (m.get("v1Limit") == null ? null : V1Limit.of(m.get("v1Limit")));
@@ -1518,6 +1527,7 @@ public final class Sandboxes {
       if (refused != null) m.put("refused", refused);
       if (password != null) m.put("password", password);
       if (url != null) m.put("url", url);
+      if (cdpUrl != null) m.put("cdpUrl", cdpUrl);
       if (deleteAt != null) m.put("deleteAt", deleteAt);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
       if (v1Limit != null) m.put("v1Limit", v1Limit.toMap());
