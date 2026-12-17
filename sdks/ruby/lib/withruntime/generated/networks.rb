@@ -7,7 +7,7 @@ require_relative "runtime"
 module Withruntime
   # A private network to make.
   # - +name+: Its name, unique among the org's networks.
-  # - +members+: What is in it, by ID; none for everything the org runs. Each is in at most 8 networks.
+  # - +members+: What is in it, by ID; none when omitted. Each is in at most 8 networks.
   NetworkCreate = Struct.new(:name, :members, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -27,7 +27,7 @@ module Withruntime
   end
 
   # A private network's settings, as it keeps them.
-  # - +members+: What is in it, by ID; none for everything the org runs.
+  # - +members+: What is in it, by ID.
   NetworkSettings = Struct.new(:members, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -45,7 +45,7 @@ module Withruntime
   end
 
   # A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP.
-  # - +members+: What is in it, by ID; none for everything the org runs.
+  # - +members+: What is in it, by ID.
   # - +id+: Its ID.
   # - +object+: Always `network`.
   # - +name+: Its name.
@@ -82,7 +82,7 @@ module Withruntime
 
   # A change to a private network: each field left out stays as it is.
   # - +name+: Its name, unique among the org's networks.
-  # - +members+: What is in it, by ID, in place of what was; [] for everything the org runs.
+  # - +members+: What is in it, by ID, in place of what was.
   NetworkUpdate = Struct.new(:name, :members, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -109,7 +109,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.
+    # Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network.
     def create(name:, members: nil, idempotency_key: nil)
       Network.from(@transport.request("POST", "/v2/networks", body: { "name" => name, "members" => members }.compact, idempotency_key: idempotency_key, idempotent: true))
     end

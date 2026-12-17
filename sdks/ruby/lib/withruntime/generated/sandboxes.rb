@@ -322,6 +322,7 @@ module Withruntime
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
   # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+  # - +networks+: The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +run+: A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. Needs the `exec` permission too.
   # - +name+: Its name, unique in its project.
@@ -338,7 +339,7 @@ module Withruntime
   # - +files+: Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
-  SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :volumes, :run, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, keyword_init: true) do
+  SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :networks, :volumes, :run, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -355,6 +356,7 @@ module Withruntime
         copies: h["copies"],
         source: RepoSource.from(h["source"]),
         make_password: h["makePassword"],
+        networks: h["networks"],
         volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
         run: SandboxRun.from(h["run"]),
         name: h["name"],
@@ -388,6 +390,7 @@ module Withruntime
         "copies" => self.copies,
         "source" => self.source&.to_wire,
         "makePassword" => self.make_password,
+        "networks" => self.networks,
         "volumes" => self.volumes&.map { |i| i&.to_wire },
         "run" => self.run&.to_wire,
         "name" => self.name,
@@ -895,6 +898,7 @@ module Withruntime
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
   # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+  # - +networks+: The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by.
@@ -912,7 +916,7 @@ module Withruntime
   # - +steps+: The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
   # - +keep+: Keep it once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
   # - +preview+: Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false.
-  RunRequest = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :volumes, :name, :labels, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, :steps, :keep, :preview, keyword_init: true) do
+  RunRequest = Struct.new(:vcpu, :memory_gb, :disk_gb, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :networks, :volumes, :name, :labels, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, :steps, :keep, :preview, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -929,6 +933,7 @@ module Withruntime
         copies: h["copies"],
         source: RepoSource.from(h["source"]),
         make_password: h["makePassword"],
+        networks: h["networks"],
         volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
         name: h["name"],
         labels: h["labels"],
@@ -963,6 +968,7 @@ module Withruntime
         "copies" => self.copies,
         "source" => self.source&.to_wire,
         "makePassword" => self.make_password,
+        "networks" => self.networks,
         "volumes" => self.volumes&.map { |i| i&.to_wire },
         "name" => self.name,
         "labels" => self.labels,
@@ -3004,18 +3010,18 @@ module Withruntime
     end
 
     # Creates a sandbox. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil)
-      Sandbox.new(self, SandboxInfo.from(@transport.request("POST", "/v2/sandboxes", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil)
+      Sandbox.new(self, SandboxInfo.from(@transport.request("POST", "/v2/sandboxes", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
-    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
-      Run.from(@transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true))
+    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
+      Run.from(@transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true))
     end
 
     # Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
-    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
-      sent = ->(key, events) { @transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: key, idempotent: true, events: events) }
+    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
+      sent = ->(key, events) { @transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: key, idempotent: true, events: events) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
     end
 

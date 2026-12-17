@@ -703,6 +703,9 @@ public final class Sandboxes {
     /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
     public Boolean makePassword;
 
+    /** The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items. */
+    public List<String> networks;
+
     /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
     public List<VolumeMount> volumes;
 
@@ -811,6 +814,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate networks(List<String> v) {
+      this.networks = v;
+      return this;
+    }
+
     public SandboxCreate volumes(List<VolumeMount> v) {
       this.volumes = v;
       return this;
@@ -906,6 +914,7 @@ public final class Sandboxes {
       o.copies = KitJson.asLong(m.get("copies"));
       o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
+      o.networks = KitJson.asStringList(m.get("networks"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.name = KitJson.asString(m.get("name"));
@@ -939,6 +948,7 @@ public final class Sandboxes {
       if (copies != null) m.put("copies", copies);
       if (source != null) m.put("source", source.toMap());
       if (makePassword != null) m.put("makePassword", makePassword);
+      if (networks != null) m.put("networks", networks);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       if (run != null) m.put("run", run.toMap());
       if (name != null) m.put("name", name);
@@ -2109,6 +2119,9 @@ public final class Sandboxes {
     /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
     public Boolean makePassword;
 
+    /** The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items. */
+    public List<String> networks;
+
     /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
     public List<VolumeMount> volumes;
 
@@ -2220,6 +2233,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public RunRequest networks(List<String> v) {
+      this.networks = v;
+      return this;
+    }
+
     public RunRequest volumes(List<VolumeMount> v) {
       this.volumes = v;
       return this;
@@ -2320,6 +2338,7 @@ public final class Sandboxes {
       o.copies = KitJson.asLong(m.get("copies"));
       o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
+      o.networks = KitJson.asStringList(m.get("networks"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       o.name = KitJson.asString(m.get("name"));
       o.labels = KitJson.asStringMap(m.get("labels"));
@@ -2354,6 +2373,7 @@ public final class Sandboxes {
       if (copies != null) m.put("copies", copies);
       if (source != null) m.put("source", source.toMap());
       if (makePassword != null) m.put("makePassword", makePassword);
+      if (networks != null) m.put("networks", networks);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       if (name != null) m.put("name", name);
       if (labels != null) m.put("labels", labels);

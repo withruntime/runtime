@@ -155,6 +155,8 @@ type SandboxSettings struct {
 // SandboxCreate What to create.
 type SandboxCreate struct {
 	SandboxSettings
+	// Networks The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
+	Networks []string `json:"networks,omitempty"`
 	// Volumes Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitempty"`
 	// Run A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. Needs the `exec` permission too.

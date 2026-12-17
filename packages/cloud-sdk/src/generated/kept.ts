@@ -26,15 +26,15 @@ const REFUSED = 7;
  * next call (ENHANCE_YOUR_CALM). */
 const WINDOW = 4 << 20;
 const CONNECTION_WINDOW = 8 << 20;
-/** A body is handed to its connection this much at a time, the next once the last is sent: one handed over whole
- * counts against that same 10 MB, so a 100 MB upload had its connection refuse every other call until it was sent
- * (each sent again by the API's name, 290 ms where 65 ms). */
-const PIECE = 64 << 10;
+/** What a connection may hold of the bodies it is sending before Node.js and Bun refuse its next call
+ * (ENHANCE_YOUR_CALM), MB: a credit of refusals, never a guard of memory, since every body is in memory already. At
+ * their 10 MB, a 100 MB upload had its connection refuse every other call until it was sent (10 Dec); fed 64 KiB at a
+ * time to stay under it, an upload across a shaped link ran at 38-40 MB/s where the line is 98 (17 Dec). */
+const BODIES_MB = 2 ** 30;
 
 interface H2Stream {
   on(e: string, f: (...a: never[]) => void): void;
   once(e: string, f: (...a: never[]) => void): void;
-  write(data: Uint8Array): boolean;
   end(data?: Uint8Array): void;
   close(code?: number): void;
   pause(): void;
@@ -61,7 +61,7 @@ interface Socket {
   readonly alpnProtocol: string | false | null;
 }
 interface Modules {
-  http2: { connect(authority: string, o: { createConnection(): Socket; settings: { initialWindowSize: number } }): Session };
+  http2: { connect(authority: string, o: { createConnection(): Socket; settings: { initialWindowSize: number }; maxSessionMemory: number }): Session };
   tls: { connect(o: { host: string; port: number; servername?: string; ALPNProtocols: string[] }): Socket };
   dns: { promises: { lookup(host: string, o: { all: true }): Promise<{ address: string }[]> } };
   net: { isIP(s: string): number };
@@ -155,7 +155,7 @@ function keptOn(m: Modules): Kept {
           socket.destroy();
           return "plain";
         }
-        const session = m.http2.connect(url.origin, { createConnection: () => socket, settings: { initialWindowSize: WINDOW } });
+        const session = m.http2.connect(url.origin, { createConnection: () => socket, settings: { initialWindowSize: WINDOW }, maxSessionMemory: BODIES_MB });
         session.setLocalWindowSize?.(CONNECTION_WINDOW);
         const h: Held = { session, calls: 0, last: Date.now(), gone: false };
         const gone = () => {
@@ -294,17 +294,7 @@ function keptOn(m: Modules): Kept {
         if (empty) stream.resume();
         ok(new Response(readable, { status, headers: out }));
       });
-      if (body !== undefined) {
-        let at = 0;
-        const more = () => {
-          while (at < body.byteLength) {
-            const piece = body.subarray(at, (at += PIECE));
-            if (!stream.write(piece)) return stream.once("drain", more);
-          }
-          stream.end();
-        };
-        more();
-      }
+      if (body !== undefined) stream.end(body);
     });
   }
 

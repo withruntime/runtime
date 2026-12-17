@@ -20,7 +20,7 @@ public final class Networks {
     /** Its name, unique among the org's networks. */
     public String name;
 
-    /** What is in it, by ID; none for everything the org runs. Each is in at most 8 networks. */
+    /** What is in it, by ID; none when omitted. Each is in at most 8 networks. */
     public List<String> members;
 
     public NetworkCreate name(String v) {
@@ -51,7 +51,7 @@ public final class Networks {
 
   /** A private network's settings, as it keeps them. */
   public static final class NetworkSettings {
-    /** What is in it, by ID; none for everything the org runs. */
+    /** What is in it, by ID. */
     public List<String> members;
 
     public NetworkSettings members(List<String> v) {
@@ -75,7 +75,7 @@ public final class Networks {
 
   /** A private network: its members reach each other at `&lt;id&gt;.sandbox.internal`, or by their own names (`db`), over TCP. */
   public static final class Network {
-    /** What is in it, by ID; none for everything the org runs. */
+    /** What is in it, by ID. */
     public List<String> members;
 
     /** Its ID. */
@@ -162,7 +162,7 @@ public final class Networks {
     /** Its name, unique among the org's networks. */
     public String name;
 
-    /** What is in it, by ID, in place of what was; [] for everything the org runs. */
+    /** What is in it, by ID, in place of what was. */
     public List<String> members;
 
     public NetworkUpdate name(String v) {
@@ -217,7 +217,7 @@ public final class Networks {
     }
   }
 
-  /** Makes a private network of what is named, or of everything the org runs: each member reaches the others at `&lt;id&gt;.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network. */
+  /** Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `&lt;id&gt;.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network. */
   public Network create(NetworkCreate input, Transport.RequestOptions opts) {
     return Network.of(t.request("POST", "/v2/networks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

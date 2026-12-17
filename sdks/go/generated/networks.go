@@ -14,13 +14,13 @@ import (
 type NetworkCreate struct {
 	// Name Its name, unique among the org's networks.
 	Name string `json:"name"`
-	// Members What is in it, by ID; none for everything the org runs. Each is in at most 8 networks.
+	// Members What is in it, by ID; none when omitted. Each is in at most 8 networks.
 	Members []string `json:"members,omitempty"`
 }
 
 // NetworkSettings A private network's settings, as it keeps them.
 type NetworkSettings struct {
-	// Members What is in it, by ID; none for everything the org runs.
+	// Members What is in it, by ID.
 	Members []string `json:"members,omitempty"`
 }
 
@@ -45,7 +45,7 @@ type Network struct {
 type NetworkUpdate struct {
 	// Name Its name, unique among the org's networks.
 	Name *string `json:"name,omitempty"`
-	// Members What is in it, by ID, in place of what was; [] for everything the org runs.
+	// Members What is in it, by ID, in place of what was.
 	Members []string `json:"members,omitempty"`
 }
 
@@ -73,7 +73,7 @@ type Networks struct {
 	t *Transport
 }
 
-// Create Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.
+// Create Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network.
 func (c *Networks) Create(ctx context.Context, in NetworkCreate, opts *RequestOptions) (*Network, error) {
 	out := new(Network)
 	if err := c.t.Do(ctx, "POST", "/v2/networks", nil, in, Call{Idempotent: true}, opts, out); err != nil {

@@ -19,7 +19,7 @@ class NetworkCreate:
 
     #: Its name, unique among the org's networks.
     name: str
-    #: What is in it, by ID; none for everything the org runs. Each is in at most 8 networks.
+    #: What is in it, by ID; none when omitted. Each is in at most 8 networks.
     members: Optional[List[str]] = None
 
     @classmethod
@@ -40,7 +40,7 @@ class NetworkCreate:
 class NetworkSettings:
     """A private network's settings, as it keeps them."""
 
-    #: What is in it, by ID; none for everything the org runs.
+    #: What is in it, by ID.
     members: Optional[List[str]] = None
 
     @classmethod
@@ -69,7 +69,7 @@ class Network:
     state: Literal["making", "ready", "deleted", "unknown"]
     #: When it was made.
     created_at: str
-    #: What is in it, by ID; none for everything the org runs.
+    #: What is in it, by ID.
     members: Optional[List[str]] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
@@ -104,7 +104,7 @@ class NetworkUpdate:
 
     #: Its name, unique among the org's networks.
     name: Optional[str] = None
-    #: What is in it, by ID, in place of what was; [] for everything the org runs.
+    #: What is in it, by ID, in place of what was.
     members: Optional[List[str]] = None
 
     @classmethod
@@ -128,7 +128,7 @@ class Networks:
         self._transport = transport
 
     def create(self, *, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
-        """Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network."""
+        """Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network."""
         return Network.from_dict(self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key, idempotent=True))
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Network]:
@@ -151,7 +151,7 @@ class AsyncNetworks:
         self._transport = transport
 
     async def create(self, *, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
-        """Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network."""
+        """Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network."""
         return Network.from_dict(await self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key, idempotent=True))
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Network]:

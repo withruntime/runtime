@@ -151498,7 +151498,7 @@
     "/v2/networks": {
       "post": {
         "operationId": "networks.create",
-        "summary": "Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network.",
+        "summary": "Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network.",
         "tags": [
           "networks"
         ],
@@ -153594,6 +153594,14 @@
             "type": "boolean",
             "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."
           },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed.",
+            "maxItems": 8
+          },
           "volumes": {
             "type": "array",
             "items": {
@@ -154417,6 +154425,14 @@
           "makePassword": {
             "type": "boolean",
             "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed.",
+            "maxItems": 8
           },
           "volumes": {
             "type": "array",
@@ -160335,7 +160351,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What is in it, by ID; none for everything the org runs. Each is in at most 8 networks."
+            "description": "What is in it, by ID; none when omitted. Each is in at most 8 networks."
           }
         },
         "required": [
@@ -160351,7 +160367,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What is in it, by ID; none for everything the org runs."
+            "description": "What is in it, by ID."
           }
         }
       },
@@ -160364,7 +160380,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What is in it, by ID; none for everything the org runs."
+            "description": "What is in it, by ID."
           },
           "id": {
             "type": "string",
@@ -160422,7 +160438,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What is in it, by ID, in place of what was; [] for everything the org runs."
+            "description": "What is in it, by ID, in place of what was."
           }
         }
       },

@@ -8,13 +8,13 @@ import { Paginated } from "./runtime.js";
 export interface NetworkCreate {
   /** Its name, unique among the org's networks. */
   name: string;
-  /** What is in it, by ID; none for everything the org runs. Each is in at most 8 networks. */
+  /** What is in it, by ID; none when omitted. Each is in at most 8 networks. */
   members?: string[];
 }
 
 /** A private network's settings, as it keeps them. */
 export interface NetworkSettings {
-  /** What is in it, by ID; none for everything the org runs. */
+  /** What is in it, by ID. */
   members?: string[];
 }
 
@@ -38,7 +38,7 @@ export interface Network extends NetworkSettings {
 export interface NetworkUpdate {
   /** Its name, unique among the org's networks. */
   name?: string;
-  /** What is in it, by ID, in place of what was; [] for everything the org runs. */
+  /** What is in it, by ID, in place of what was. */
   members?: string[];
 }
 
@@ -55,7 +55,7 @@ export class Networks {
     this.transport = transport;
   }
 
-  /** Makes a private network of what is named, or of everything the org runs: each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's; a network of all of them is the whole org's. Asked again with the same Idempotency-Key, it returns the same network. */
+  /** Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network. */
   create(input: NetworkCreate, options?: RequestOptions): Promise<Network> {
     return this.transport.request<Network>("POST", `/v2/networks`, { body: input, options, idempotent: true });
   }
