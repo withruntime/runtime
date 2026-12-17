@@ -135,7 +135,7 @@ func (q JobListQuery) values() url.Values {
 	return v
 }
 
-// Jobs Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
+// Jobs Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept.
 type Jobs struct {
 	t *Transport
 }
@@ -236,7 +236,7 @@ func (c *Jobs) Run(ctx context.Context, id string, opts *RequestOptions) (*JobIn
 	return out, nil
 }
 
-// Job is one of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. Runs of one job never overlap: a time that comes while one runs is made once it ends, and times missed make one run.
+// Job is one of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept.
 type Job struct {
 	c *Jobs
 	// Info is what it was when last read.

@@ -28,7 +28,7 @@ module Withruntime
     end
   end
 
-  # A command run on a schedule; each run boots fresh. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Runs never overlap, times missed make one run, and a failed run is run again as its schedule's `retry` says. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds.
+  # A command run on a schedule; each run boots fresh. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds.
   class CronJobs
     attr_reader :transport
 
