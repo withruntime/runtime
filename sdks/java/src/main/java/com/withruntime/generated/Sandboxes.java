@@ -5695,7 +5695,7 @@ public final class Sandboxes {
     /** The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused 400 on anything but a cron job. */
     public String image;
 
-    /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one wakes from its disk. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */
+    /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */
     public List<VolumeMount> volumes;
 
     public MachineUpdate name(String v) {
