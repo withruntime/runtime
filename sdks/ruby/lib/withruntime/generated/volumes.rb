@@ -61,6 +61,27 @@ module Withruntime
     end
   end
 
+  # A volume's snapshot to keep.
+  # - +name+: Its name, unique among the project's snapshots.
+  # - +labels+: Labels to find it by.
+  VolumeSnapshot = Struct.new(:name, :labels, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        name: h["name"],
+        labels: h["labels"],
+      )
+    end
+
+    def to_wire
+      {
+        "name" => self.name,
+        "labels" => self.labels,
+      }.compact
+    end
+  end
+
   # A change to a volume: each field left out stays as it is.
   # - +delete_after_seconds+: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
   # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
@@ -201,8 +222,8 @@ module Withruntime
     end
 
     # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
-    def snapshot(idempotency_key: nil)
-      @info = @c.snapshot(@info.id, idempotency_key: idempotency_key)
+    def snapshot(name: nil, labels: nil, idempotency_key: nil)
+      @info = @c.snapshot(@info.id, name: name, labels: labels, idempotency_key: idempotency_key)
       self
     end
 
@@ -242,8 +263,8 @@ module Withruntime
     end
 
     # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
-    def snapshot(id, idempotency_key: nil)
-      Stored.from(@transport.request("POST", "/v2/volumes/#{URI.encode_www_form_component(id)}:snapshot", idempotency_key: idempotency_key, idempotent: true))
+    def snapshot(id, name: nil, labels: nil, idempotency_key: nil)
+      Stored.from(@transport.request("POST", "/v2/volumes/#{URI.encode_www_form_component(id)}:snapshot", body: { "name" => name, "labels" => labels }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.

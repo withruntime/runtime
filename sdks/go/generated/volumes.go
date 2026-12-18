@@ -33,6 +33,14 @@ type VolumeCreate struct {
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
 }
 
+// VolumeSnapshot A volume's snapshot to keep.
+type VolumeSnapshot struct {
+	// Name Its name, unique among the project's snapshots.
+	Name *string `json:"name,omitempty"`
+	// Labels Labels to find it by.
+	Labels map[string]string `json:"labels,omitempty"`
+}
+
 // VolumeUpdate A change to a volume: each field left out stays as it is.
 type VolumeUpdate struct {
 	StoredUpdate
@@ -143,9 +151,9 @@ func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (
 }
 
 // Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
-func (c *Volumes) Snapshot(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
+func (c *Volumes) Snapshot(ctx context.Context, id string, in VolumeSnapshot, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
-	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":snapshot", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -194,8 +202,12 @@ func (s *Volume) Delete(ctx context.Context, opts *RequestOptions) (*Stored, err
 }
 
 // Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
-func (s *Volume) Snapshot(ctx context.Context, opts *RequestOptions) error {
-	got, err := s.c.Snapshot(ctx, s.Info.ID, opts)
+func (s *Volume) Snapshot(ctx context.Context, in *VolumeSnapshot, opts *RequestOptions) error {
+	var b VolumeSnapshot
+	if in != nil {
+		b = *in
+	}
+	got, err := s.c.Snapshot(ctx, s.Info.ID, b, opts)
 	if err != nil {
 		return err
 	}

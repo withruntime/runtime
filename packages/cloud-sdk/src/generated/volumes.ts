@@ -29,6 +29,14 @@ export interface VolumeCreate extends VolumeSettings {
   deleteProtection?: boolean;
 }
 
+/** A volume's snapshot to keep. */
+export interface VolumeSnapshot {
+  /** Its name, unique among the project's snapshots. */
+  name?: string;
+  /** Labels to find it by. */
+  labels?: Record<string, string>;
+}
+
 /** A change to a volume: each field left out stays as it is. */
 export interface VolumeUpdate extends StoredUpdate {
   /** Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off. */
@@ -173,8 +181,8 @@ export class Volume {
   }
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  async snapshot(options?: RequestOptions): Promise<this> {
-    this.info = await this.#c.snapshot(this.id, options);
+  async snapshot(input: VolumeSnapshot = {}, options?: RequestOptions): Promise<this> {
+    this.info = await this.#c.snapshot(this.id, input, options);
     return this;
   }
 
@@ -218,8 +226,8 @@ export class Volumes {
   }
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  snapshot(id: string, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true });
+  snapshot(id: string, input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Stored> {
+    return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
   /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */

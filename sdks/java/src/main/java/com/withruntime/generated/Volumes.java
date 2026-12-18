@@ -126,6 +126,40 @@ public final class Volumes {
     }
   }
 
+  /** A volume's snapshot to keep. */
+  public static final class VolumeSnapshot {
+    /** Its name, unique among the project's snapshots. */
+    public String name;
+
+    /** Labels to find it by. */
+    public Map<String, String> labels;
+
+    public VolumeSnapshot name(String v) {
+      this.name = v;
+      return this;
+    }
+
+    public VolumeSnapshot labels(Map<String, String> v) {
+      this.labels = v;
+      return this;
+    }
+
+    static VolumeSnapshot of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      VolumeSnapshot o = new VolumeSnapshot();
+      o.name = KitJson.asString(m.get("name"));
+      o.labels = KitJson.asStringMap(m.get("labels"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (name != null) m.put("name", name);
+      if (labels != null) m.put("labels", labels);
+      return m;
+    }
+  }
+
   /** A change to a volume: each field left out stays as it is. */
   public static final class VolumeUpdate {
     /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
@@ -270,8 +304,8 @@ public final class Volumes {
   }
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  public Stored snapshot(String id, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, null, new Transport.Call(true, null), opts));
+  public Stored snapshot(String id, VolumeSnapshot input, Transport.RequestOptions opts) {
+    return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */

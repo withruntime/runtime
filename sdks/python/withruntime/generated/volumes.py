@@ -79,6 +79,29 @@ class VolumeCreate:
 
 
 @dataclass
+class VolumeSnapshot:
+    """A volume's snapshot to keep."""
+
+    #: Its name, unique among the project's snapshots.
+    name: Optional[str] = None
+    #: Labels to find it by.
+    labels: Optional[Dict[str, str]] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "VolumeSnapshot":
+        return cls(
+            name=d.get("name"),
+            labels=d.get("labels"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "name": self.name,
+            "labels": self.labels,
+        })
+
+
+@dataclass
 class VolumeUpdate:
     """A change to a volume: each field left out stays as it is."""
 
@@ -221,9 +244,9 @@ class Volume:
         """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    def snapshot(self, *, idempotency_key: Optional[str] = None) -> "Volume":
+    def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "Volume":
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        self.info = self._c.snapshot(self.id, idempotency_key=idempotency_key)
+        self.info = self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key)
         return self
 
     def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> "Volume":
@@ -261,9 +284,9 @@ class Volumes:
         """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return Stored.from_dict(self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
-    def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
+    def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Stored:
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True))
+        return Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels}), idempotency_key=idempotency_key, idempotent=True))
 
     def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> Stored:
         """Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is."""
@@ -386,9 +409,9 @@ class AsyncVolume:
         """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    async def snapshot(self, *, idempotency_key: Optional[str] = None) -> "AsyncVolume":
+    async def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "AsyncVolume":
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        self.info = await self._c.snapshot(self.id, idempotency_key=idempotency_key)
+        self.info = await self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key)
         return self
 
     async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> "AsyncVolume":
@@ -426,13 +449,13 @@ class AsyncVolumes:
         """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return Stored.from_dict(await self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
-    async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
+    async def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Stored:
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True))
+        return Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels}), idempotency_key=idempotency_key, idempotent=True))
 
     async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> Stored:
         """Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is."""
         return Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "snapshotSchedule": snapshot_schedule}), idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["VolumeSettings", "VolumeCreate", "VolumeUpdate", "Volumes", "Volume", "AsyncVolumes", "AsyncVolume"]
+__all__ = ["VolumeSettings", "VolumeCreate", "VolumeSnapshot", "VolumeUpdate", "Volumes", "Volume", "AsyncVolumes", "AsyncVolume"]
