@@ -173,9 +173,9 @@ type UsageLine struct {
 	RateMicros string `json:"rateMicros"`
 	// SettledAt When the line settles: its hour's end (UTC). A line can change only until the page's `finalThrough` reaches it.
 	SettledAt string `json:"settledAt"`
-	// Final Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
+	// Final Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
 	Final bool `json:"final"`
-	// ResourceFinal Whether its resource is deleted and every line it will ever have is final.
+	// ResourceFinal Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final.
 	ResourceFinal bool `json:"resourceFinal"`
 }
 
@@ -185,7 +185,7 @@ type UsageExport struct {
 	Since string `json:"since"`
 	// Until The range's end, exclusive (UTC).
 	Until string `json:"until"`
-	// FinalThrough Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
+	// FinalThrough Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
 	FinalThrough *string `json:"finalThrough,omitempty"`
 	// Items Each meter of each resource's hour.
 	Items []UsageLine `json:"items"`
@@ -193,6 +193,44 @@ type UsageExport struct {
 	Next *string `json:"next,omitempty"`
 	// Cursor The cursor this page was asked from; none on the first page.
 	Cursor *string `json:"cursor,omitempty"`
+}
+
+// UsageFollow Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start.
+type UsageFollow struct {
+	// State What the last follow answered as its state, as it answered it; none on the first follow.
+	State *string `json:"state,omitempty"`
+	// Since On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted.
+	Since *string `json:"since,omitempty"`
+	// Limit At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100.
+	Limit *int64 `json:"limit,omitempty"`
+}
+
+// UsageIncrease What one line of usage cost since the last follow.
+type UsageIncrease struct {
+	// ID The line's ID, as the usage export names it.
+	ID string `json:"id"`
+	// ResourceID The ID its product names the resource by (for what you run, its own ID).
+	ResourceID string `json:"resourceId"`
+	// ProjectID Its project.
+	ProjectID string `json:"projectId"`
+	// Meter The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...).
+	Meter string `json:"meter"`
+	// StartsAt The hour's first moment (UTC).
+	StartsAt string `json:"startsAt"`
+	// Micros What it cost since the last follow, in integer microdollars as text: charge it once.
+	Micros string `json:"micros"`
+	// ChargedMicros What the line has cost in all so far, in integer microdollars as text.
+	ChargedMicros string `json:"chargedMicros"`
+}
+
+// UsageFollowed The organization's usage since the last follow: each line's increase, once, and the state to follow from next.
+type UsageFollowed struct {
+	// Items Each line that cost more since the last follow, and by how much.
+	Items []UsageIncrease `json:"items"`
+	// State Save it in the same transaction as what you charge for `items`, and send it on the next follow.
+	State string `json:"state"`
+	// More Whether more is ready to read now: follow again at once; else, follow again when you next want to charge.
+	More bool `json:"more"`
 }
 
 // UsageGetQuery is what Get takes in its query.
@@ -273,10 +311,19 @@ func (c *UsageClient) Get(ctx context.Context, q UsageGetQuery, opts *RequestOpt
 	return out, nil
 }
 
-// Export Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run.
+// Export Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`.
 func (c *UsageClient) Export(ctx context.Context, q UsageExportQuery, opts *RequestOptions) (*UsageExport, error) {
 	out := new(UsageExport)
 	if err := c.t.Do(ctx, "GET", "/v2/usage/export", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Follow Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too.
+func (c *UsageClient) Follow(ctx context.Context, in UsageFollow, opts *RequestOptions) (*UsageFollowed, error) {
+	out := new(UsageFollowed)
+	if err := c.t.Do(ctx, "POST", "/v2/usage:follow", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

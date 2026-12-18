@@ -373,9 +373,9 @@ class UsageLine:
     rate_micros: str
     #: When the line settles: its hour's end (UTC). A line can change only until the page's `finalThrough` reaches it.
     settled_at: str
-    #: Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
+    #: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
     final: bool
-    #: Whether its resource is deleted and every line it will ever have is final.
+    #: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final.
     resource_final: bool
 
     @classmethod
@@ -426,7 +426,7 @@ class UsageExport:
     until: str
     #: Each meter of each resource's hour.
     items: List["UsageLine"]
-    #: Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
+    #: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
     final_through: Optional[str] = None
     #: Pass as cursor, with the same range, for the next page; none on the last.
     next: Optional[str] = None
@@ -455,6 +455,103 @@ class UsageExport:
         })
 
 
+@dataclass
+class UsageFollow:
+    """Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start."""
+
+    #: What the last follow answered as its state, as it answered it; none on the first follow.
+    state: Optional[str] = None
+    #: On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted.
+    since: Optional[str] = None
+    #: At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100.
+    limit: Optional[int] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "UsageFollow":
+        return cls(
+            state=d.get("state"),
+            since=d.get("since"),
+            limit=d.get("limit"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "state": self.state,
+            "since": self.since,
+            "limit": self.limit,
+        })
+
+
+@dataclass
+class UsageIncrease:
+    """What one line of usage cost since the last follow."""
+
+    #: The line's ID, as the usage export names it.
+    id: str
+    #: The ID its product names the resource by (for what you run, its own ID).
+    resource_id: str
+    #: Its project.
+    project_id: str
+    #: The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...).
+    meter: str
+    #: The hour's first moment (UTC).
+    starts_at: str
+    #: What it cost since the last follow, in integer microdollars as text: charge it once.
+    micros: str
+    #: What the line has cost in all so far, in integer microdollars as text.
+    charged_micros: str
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "UsageIncrease":
+        return cls(
+            id=d["id"],
+            resource_id=d["resourceId"],
+            project_id=d["projectId"],
+            meter=d["meter"],
+            starts_at=d["startsAt"],
+            micros=d["micros"],
+            charged_micros=d["chargedMicros"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "id": self.id,
+            "resourceId": self.resource_id,
+            "projectId": self.project_id,
+            "meter": self.meter,
+            "startsAt": self.starts_at,
+            "micros": self.micros,
+            "chargedMicros": self.charged_micros,
+        })
+
+
+@dataclass
+class UsageFollowed:
+    """The organization's usage since the last follow: each line's increase, once, and the state to follow from next."""
+
+    #: Each line that cost more since the last follow, and by how much.
+    items: List["UsageIncrease"]
+    #: Save it in the same transaction as what you charge for `items`, and send it on the next follow.
+    state: str
+    #: Whether more is ready to read now: follow again at once; else, follow again when you next want to charge.
+    more: bool
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "UsageFollowed":
+        return cls(
+            items=[UsageIncrease.from_dict(i) for i in d["items"]],
+            state=d["state"],
+            more=d["more"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "items": self.items,
+            "state": self.state,
+            "more": self.more,
+        })
+
+
 class UsageClient:
     """What the organization has used and has left at the price card's rates, and its plan's limits."""
 
@@ -466,8 +563,12 @@ class UsageClient:
         return Usage.from_dict(self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
 
     def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
-        """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run."""
+        """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`."""
         return UsageExport.from_dict(self._transport.request("GET", f"/v2/usage/export", query={"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, idempotent=True))
+
+    def follow(self, *, state: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None, idempotency_key: Optional[str] = None) -> UsageFollowed:
+        """Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too."""
+        return UsageFollowed.from_dict(self._transport.request("POST", f"/v2/usage:follow", body=compact({"state": state, "since": since, "limit": limit}), idempotency_key=idempotency_key, idempotent=True))
 
 
 class AsyncUsageClient:
@@ -481,8 +582,12 @@ class AsyncUsageClient:
         return Usage.from_dict(await self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
 
     async def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
-        """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run."""
+        """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`."""
         return UsageExport.from_dict(await self._transport.request("GET", f"/v2/usage/export", query={"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, idempotent=True))
 
+    async def follow(self, *, state: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None, idempotency_key: Optional[str] = None) -> UsageFollowed:
+        """Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too."""
+        return UsageFollowed.from_dict(await self._transport.request("POST", f"/v2/usage:follow", body=compact({"state": state, "since": since, "limit": limit}), idempotency_key=idempotency_key, idempotent=True))
 
-__all__ = ["MeterUse", "Limit", "KeyUsage", "KeySpendCap", "UsageHour", "ProductLine", "KeySpend", "Usage", "UsageLine", "UsageExport", "UsageClient", "AsyncUsageClient"]
+
+__all__ = ["MeterUse", "Limit", "KeyUsage", "KeySpendCap", "UsageHour", "ProductLine", "KeySpend", "Usage", "UsageLine", "UsageExport", "UsageFollow", "UsageIncrease", "UsageFollowed", "UsageClient", "AsyncUsageClient"]

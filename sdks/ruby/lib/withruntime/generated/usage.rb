@@ -297,8 +297,8 @@ module Withruntime
   # - +charged_micros+: The hour alone at the card's rate, rounded down, in integer microdollars as text.
   # - +rate_micros+: The card's rate, in microdollars per priced unit, as an integer in text.
   # - +settled_at+: When the line settles: its hour's end (UTC). A line can change only until the page's `finalThrough` reaches it.
-  # - +final+: Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
-  # - +resource_final+: Whether its resource is deleted and every line it will ever have is final.
+  # - +final+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
+  # - +resource_final+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final.
   UsageLine = Struct.new(:id, :subject_id, :resource_id, :project_id, :meter, :starts_at, :ends_at, :quantity, :unit, :charged_micros, :rate_micros, :settled_at, :final, :resource_final, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -344,7 +344,7 @@ module Withruntime
   # The organization's measured usage in a time range, oldest hour first.
   # - +since+: The range's first moment, inclusive (UTC).
   # - +until+: The range's end, exclusive (UTC).
-  # - +final_through+: Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
+  # - +final_through+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
   # - +items+: Each meter of each resource's hour.
   # - +next+: Pass as cursor, with the same range, for the next page; none on the last.
   # - +cursor+: The cursor this page was asked from; none on the first page.
@@ -374,6 +374,90 @@ module Withruntime
     end
   end
 
+  # Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start.
+  # - +state+: What the last follow answered as its state, as it answered it; none on the first follow.
+  # - +since+: On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted.
+  # - +limit+: At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100.
+  UsageFollow = Struct.new(:state, :since, :limit, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        state: h["state"],
+        since: h["since"],
+        limit: h["limit"],
+      )
+    end
+
+    def to_wire
+      {
+        "state" => self.state,
+        "since" => self.since,
+        "limit" => self.limit,
+      }.compact
+    end
+  end
+
+  # What one line of usage cost since the last follow.
+  # - +id+: The line's ID, as the usage export names it.
+  # - +resource_id+: The ID its product names the resource by (for what you run, its own ID).
+  # - +project_id+: Its project.
+  # - +meter+: The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...).
+  # - +starts_at+: The hour's first moment (UTC).
+  # - +micros+: What it cost since the last follow, in integer microdollars as text: charge it once.
+  # - +charged_micros+: What the line has cost in all so far, in integer microdollars as text.
+  UsageIncrease = Struct.new(:id, :resource_id, :project_id, :meter, :starts_at, :micros, :charged_micros, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        id: h["id"],
+        resource_id: h["resourceId"],
+        project_id: h["projectId"],
+        meter: h["meter"],
+        starts_at: h["startsAt"],
+        micros: h["micros"],
+        charged_micros: h["chargedMicros"],
+      )
+    end
+
+    def to_wire
+      {
+        "id" => self.id,
+        "resourceId" => self.resource_id,
+        "projectId" => self.project_id,
+        "meter" => self.meter,
+        "startsAt" => self.starts_at,
+        "micros" => self.micros,
+        "chargedMicros" => self.charged_micros,
+      }.compact
+    end
+  end
+
+  # The organization's usage since the last follow: each line's increase, once, and the state to follow from next.
+  # - +items+: Each line that cost more since the last follow, and by how much.
+  # - +state+: Save it in the same transaction as what you charge for `items`, and send it on the next follow.
+  # - +more+: Whether more is ready to read now: follow again at once; else, follow again when you next want to charge.
+  UsageFollowed = Struct.new(:items, :state, :more, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        items: h["items"]&.map { |i| UsageIncrease.from(i) },
+        state: h["state"],
+        more: h["more"],
+      )
+    end
+
+    def to_wire
+      {
+        "items" => self.items&.map { |i| i&.to_wire },
+        "state" => self.state,
+        "more" => self.more,
+      }.compact
+    end
+  end
+
   # What the organization has used and has left at the price card's rates, and its plan's limits.
   class UsageClient
     attr_reader :transport
@@ -387,9 +471,14 @@ module Withruntime
       Usage.from(@transport.request("GET", "/v2/usage", query: { "key" => key, "by" => by, "meter" => meter, "since" => since }, idempotent: true))
     end
 
-    # Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run.
+    # Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`.
     def export(since:, until:, by: nil, resource_id: nil, cursor: nil, limit: nil)
       UsageExport.from(@transport.request("GET", "/v2/usage/export", query: { "since" => since, "until" => binding.local_variable_get(:until), "by" => by, "resourceId" => resource_id, "cursor" => cursor, "limit" => limit }, idempotent: true))
+    end
+
+    # Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too.
+    def follow(state: nil, since: nil, limit: nil, idempotency_key: nil)
+      UsageFollowed.from(@transport.request("POST", "/v2/usage:follow", body: { "state" => state, "since" => since, "limit" => limit }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

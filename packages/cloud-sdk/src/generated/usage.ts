@@ -168,9 +168,9 @@ export interface UsageLine {
   rateMicros: string;
   /** When the line settles: its hour's end (UTC). A line can change only until the page's `finalThrough` reaches it. */
   settledAt: string;
-  /** Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again. */
+  /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again. */
   final: boolean;
-  /** Whether its resource is deleted and every line it will ever have is final. */
+  /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final. */
   resourceFinal: boolean;
 }
 
@@ -180,7 +180,7 @@ export interface UsageExport {
   since: string;
   /** The range's end, exclusive (UTC). */
   until: string;
-  /** Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet. */
+  /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet. */
   finalThrough?: string;
   /** Each meter of each resource's hour. */
   items: UsageLine[];
@@ -188,6 +188,44 @@ export interface UsageExport {
   next?: string;
   /** The cursor this page was asked from; none on the first page. */
   cursor?: string;
+}
+
+/** Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start. */
+export interface UsageFollow {
+  /** What the last follow answered as its state, as it answered it; none on the first follow. */
+  state?: string;
+  /** On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted. */
+  since?: string;
+  /** At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100. */
+  limit?: number;
+}
+
+/** What one line of usage cost since the last follow. */
+export interface UsageIncrease {
+  /** The line's ID, as the usage export names it. */
+  id: string;
+  /** The ID its product names the resource by (for what you run, its own ID). */
+  resourceId: string;
+  /** Its project. */
+  projectId: string;
+  /** The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...). */
+  meter: string;
+  /** The hour's first moment (UTC). */
+  startsAt: string;
+  /** What it cost since the last follow, in integer microdollars as text: charge it once. */
+  micros: string;
+  /** What the line has cost in all so far, in integer microdollars as text. */
+  chargedMicros: string;
+}
+
+/** The organization's usage since the last follow: each line's increase, once, and the state to follow from next. */
+export interface UsageFollowed {
+  /** Each line that cost more since the last follow, and by how much. */
+  items: UsageIncrease[];
+  /** Save it in the same transaction as what you charge for `items`, and send it on the next follow. */
+  state: string;
+  /** Whether more is ready to read now: follow again at once; else, follow again when you next want to charge. */
+  more: boolean;
 }
 
 /** What get takes in its query. */
@@ -230,8 +268,13 @@ export class UsageClient {
     return this.transport.request<Usage>("GET", `/v2/usage`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. */
+  /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`. */
   export(query: UsageExportQuery & RequestOptions, options?: RequestOptions): Promise<UsageExport> {
     return this.transport.request<UsageExport>("GET", `/v2/usage/export`, { query: { ...query }, options, idempotent: true });
+  }
+
+  /** Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too. */
+  follow(input: UsageFollow = {}, options?: RequestOptions): Promise<UsageFollowed> {
+    return this.transport.request<UsageFollowed>("POST", `/v2/usage:follow`, { body: input, options, idempotent: true });
   }
 }

@@ -149068,7 +149068,7 @@
     "/v2/usage/export": {
       "get": {
         "operationId": "usage.export",
-        "summary": "Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run.",
+        "summary": "Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`.",
         "tags": [
           "usage"
         ],
@@ -149243,6 +149243,132 @@
         },
         "x-mcp-tool": "runtime_usage_export",
         "x-idempotent": true
+      }
+    },
+    "/v2/usage:follow": {
+      "post": {
+        "operationId": "usage.follow",
+        "summary": "Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too.",
+        "tags": [
+          "usage"
+        ],
+        "x-action": "usage:follow",
+        "parameters": [],
+        "responses": {
+          "400": {
+            "description": "An error: invalid_request.",
+            "x-error-codes": [
+              "invalid_request"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An error: unauthorized.",
+            "x-error-codes": [
+              "unauthorized"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An error: forbidden.",
+            "x-error-codes": [
+              "forbidden"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An error: conflict.",
+            "x-error-codes": [
+              "conflict"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "An error: rate_limited.",
+            "x-error-codes": [
+              "rate_limited"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error: internal.",
+            "x-error-codes": [
+              "internal"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "An error: unavailable.",
+            "x-error-codes": [
+              "unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The organization's usage since the last follow: each line's increase, once, and the state to follow from next.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageFollowed"
+                }
+              }
+            }
+          }
+        },
+        "x-mcp-tool": "runtime_usage_follow",
+        "x-idempotent": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageFollow"
+              }
+            }
+          }
+        }
       }
     },
     "/v2/sandboxes/{id}/previews": {
@@ -159638,11 +159764,11 @@
           },
           "final": {
             "type": "boolean",
-            "description": "Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again."
+            "description": "Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again."
           },
           "resourceFinal": {
             "type": "boolean",
-            "description": "Whether its resource is deleted and every line it will ever have is final."
+            "description": "Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final."
           }
         },
         "required": [
@@ -159679,7 +159805,7 @@
           "finalThrough": {
             "type": "string",
             "format": "date-time",
-            "description": "Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet."
+            "description": "Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet."
           },
           "items": {
             "type": "array",
@@ -159701,6 +159827,98 @@
           "since",
           "until",
           "items"
+        ]
+      },
+      "UsageFollow": {
+        "type": "object",
+        "description": "Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start.",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "What the last follow answered as its state, as it answered it; none on the first follow."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "At most this many resource-hours read in one follow; `more` says when there is more to read now.",
+            "minimum": 1,
+            "maximum": 500,
+            "default": 100
+          }
+        }
+      },
+      "UsageIncrease": {
+        "type": "object",
+        "description": "What one line of usage cost since the last follow.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The line's ID, as the usage export names it."
+          },
+          "resourceId": {
+            "type": "string",
+            "description": "The ID its product names the resource by (for what you run, its own ID)."
+          },
+          "projectId": {
+            "type": "string",
+            "description": "Its project."
+          },
+          "meter": {
+            "type": "string",
+            "description": "The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...)."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The hour's first moment (UTC)."
+          },
+          "micros": {
+            "type": "string",
+            "description": "What it cost since the last follow, in integer microdollars as text: charge it once."
+          },
+          "chargedMicros": {
+            "type": "string",
+            "description": "What the line has cost in all so far, in integer microdollars as text."
+          }
+        },
+        "required": [
+          "id",
+          "resourceId",
+          "projectId",
+          "meter",
+          "startsAt",
+          "micros",
+          "chargedMicros"
+        ]
+      },
+      "UsageFollowed": {
+        "type": "object",
+        "description": "The organization's usage since the last follow: each line's increase, once, and the state to follow from next.",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageIncrease"
+            },
+            "description": "Each line that cost more since the last follow, and by how much."
+          },
+          "state": {
+            "type": "string",
+            "description": "Save it in the same transaction as what you charge for `items`, and send it on the next follow."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Whether more is ready to read now: follow again at once; else, follow again when you next want to charge."
+          }
+        },
+        "required": [
+          "items",
+          "state",
+          "more"
         ]
       },
       "PreviewCreate": {

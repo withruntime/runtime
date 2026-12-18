@@ -695,10 +695,10 @@ public final class UsageClient {
     /** When the line settles: its hour's end (UTC). A line can change only until the page's `finalThrough` reaches it. */
     public String settledAt;
 
-    /** Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again. */
+    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again. */
     public Boolean final_;
 
-    /** Whether its resource is deleted and every line it will ever have is final. */
+    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final. */
     public Boolean resourceFinal;
 
     public UsageLine id(String v) {
@@ -819,7 +819,7 @@ public final class UsageClient {
     /** The range's end, exclusive (UTC). */
     public String until;
 
-    /** Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet. */
+    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet. */
     public String finalThrough;
 
     /** Each meter of each resource's hour. */
@@ -881,6 +881,178 @@ public final class UsageClient {
       if (items != null) m.put("items", items.stream().map(i -> i.toMap()).toList());
       if (next != null) m.put("next", next);
       if (cursor != null) m.put("cursor", cursor);
+      return m;
+    }
+  }
+
+  /** Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start. */
+  public static final class UsageFollow {
+    /** What the last follow answered as its state, as it answered it; none on the first follow. */
+    public String state;
+
+    /** On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted. */
+    public String since;
+
+    /** At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100. */
+    public Long limit;
+
+    public UsageFollow state(String v) {
+      this.state = v;
+      return this;
+    }
+
+    public UsageFollow since(String v) {
+      this.since = v;
+      return this;
+    }
+
+    public UsageFollow limit(Long v) {
+      this.limit = v;
+      return this;
+    }
+
+    static UsageFollow of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      UsageFollow o = new UsageFollow();
+      o.state = KitJson.asString(m.get("state"));
+      o.since = KitJson.asString(m.get("since"));
+      o.limit = KitJson.asLong(m.get("limit"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (state != null) m.put("state", state);
+      if (since != null) m.put("since", since);
+      if (limit != null) m.put("limit", limit);
+      return m;
+    }
+  }
+
+  /** What one line of usage cost since the last follow. */
+  public static final class UsageIncrease {
+    /** The line's ID, as the usage export names it. */
+    public String id;
+
+    /** The ID its product names the resource by (for what you run, its own ID). */
+    public String resourceId;
+
+    /** Its project. */
+    public String projectId;
+
+    /** The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...). */
+    public String meter;
+
+    /** The hour's first moment (UTC). */
+    public String startsAt;
+
+    /** What it cost since the last follow, in integer microdollars as text: charge it once. */
+    public String micros;
+
+    /** What the line has cost in all so far, in integer microdollars as text. */
+    public String chargedMicros;
+
+    public UsageIncrease id(String v) {
+      this.id = v;
+      return this;
+    }
+
+    public UsageIncrease resourceId(String v) {
+      this.resourceId = v;
+      return this;
+    }
+
+    public UsageIncrease projectId(String v) {
+      this.projectId = v;
+      return this;
+    }
+
+    public UsageIncrease meter(String v) {
+      this.meter = v;
+      return this;
+    }
+
+    public UsageIncrease startsAt(String v) {
+      this.startsAt = v;
+      return this;
+    }
+
+    public UsageIncrease micros(String v) {
+      this.micros = v;
+      return this;
+    }
+
+    public UsageIncrease chargedMicros(String v) {
+      this.chargedMicros = v;
+      return this;
+    }
+
+    static UsageIncrease of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      UsageIncrease o = new UsageIncrease();
+      o.id = KitJson.asString(m.get("id"));
+      o.resourceId = KitJson.asString(m.get("resourceId"));
+      o.projectId = KitJson.asString(m.get("projectId"));
+      o.meter = KitJson.asString(m.get("meter"));
+      o.startsAt = KitJson.asString(m.get("startsAt"));
+      o.micros = KitJson.asString(m.get("micros"));
+      o.chargedMicros = KitJson.asString(m.get("chargedMicros"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (id != null) m.put("id", id);
+      if (resourceId != null) m.put("resourceId", resourceId);
+      if (projectId != null) m.put("projectId", projectId);
+      if (meter != null) m.put("meter", meter);
+      if (startsAt != null) m.put("startsAt", startsAt);
+      if (micros != null) m.put("micros", micros);
+      if (chargedMicros != null) m.put("chargedMicros", chargedMicros);
+      return m;
+    }
+  }
+
+  /** The organization's usage since the last follow: each line's increase, once, and the state to follow from next. */
+  public static final class UsageFollowed {
+    /** Each line that cost more since the last follow, and by how much. */
+    public List<UsageIncrease> items;
+
+    /** Save it in the same transaction as what you charge for `items`, and send it on the next follow. */
+    public String state;
+
+    /** Whether more is ready to read now: follow again at once; else, follow again when you next want to charge. */
+    public Boolean more;
+
+    public UsageFollowed items(List<UsageIncrease> v) {
+      this.items = v;
+      return this;
+    }
+
+    public UsageFollowed state(String v) {
+      this.state = v;
+      return this;
+    }
+
+    public UsageFollowed more(Boolean v) {
+      this.more = v;
+      return this;
+    }
+
+    static UsageFollowed of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      UsageFollowed o = new UsageFollowed();
+      o.items = (m.get("items") == null ? null : KitJson.array(m.get("items")).stream().map(UsageIncrease::of).toList());
+      o.state = KitJson.asString(m.get("state"));
+      o.more = (m.get("more") instanceof Boolean b ? b : null);
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (items != null) m.put("items", items.stream().map(i -> i.toMap()).toList());
+      if (state != null) m.put("state", state);
+      if (more != null) m.put("more", more);
       return m;
     }
   }
@@ -996,9 +1168,14 @@ public final class UsageClient {
     return Usage.of(t.request("GET", "/v2/usage", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. */
+  /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`. */
   public UsageExport export(UsageExportQuery query, Transport.RequestOptions opts) {
     return UsageExport.of(t.request("GET", "/v2/usage/export", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too. */
+  public UsageFollowed follow(UsageFollow input, Transport.RequestOptions opts) {
+    return UsageFollowed.of(t.request("POST", "/v2/usage:follow", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
 }
