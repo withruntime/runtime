@@ -158172,7 +158172,7 @@
             "type": "string",
             "format": "decimal",
             "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,9})?$",
-            "description": "The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, a create is refused 403 until the window passes it, and a create that names no maxCost gets what is left as its maxCost. Running ones may pass it. Made with a key that has one, at most that key's, and counted in it too."
+            "description": "The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, everything it counts that runs is paused within 2 seconds, and a create or resume is refused 403 until the window has room again. Made with a key that has one, at most that key's, and counted in it too."
           },
           "spendCapWindowSeconds": {
             "type": "integer",

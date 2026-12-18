@@ -371,7 +371,7 @@ public final class Keys {
     /** The most one request made with it may commit, in US dollars (`"5.00"`): one asking more is refused 403, and a create that names no maxCost gets this one. Made with a key that has one, at most that key's. */
     public String maxCost;
 
-    /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, a create is refused 403 until the window passes it, and a create that names no maxCost gets what is left as its maxCost. Running ones may pass it. Made with a key that has one, at most that key's, and counted in it too. */
+    /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, everything it counts that runs is paused within 2 seconds, and a create or resume is refused 403 until the window has room again. Made with a key that has one, at most that key's, and counted in it too. */
     public String spendCap;
 
     /** The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000. */
