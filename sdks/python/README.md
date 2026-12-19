@@ -52,7 +52,7 @@ sbx = runtime.sandboxes.create(vcpu=4, memory_gb=8)
 
 | Class | Create one | What it is |
 | --- | --- | --- |
-| `Sandbox` | `Sandbox.create()` | A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. |
+| `Sandbox` | `Sandbox.create()` | A Linux sandbox with its own kernel, memory and disk, nothing shared with another customer; idle, it is paused with its memory kept and resumed where it was. |
 | `FunctionMachine` | `FunctionMachine.create()` | A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. |
 | `WebService` | `WebService.create()` | A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. |
 | `Worker` | `Worker.create()` | A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). |
