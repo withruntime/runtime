@@ -53,6 +53,8 @@ class VolumeCreate:
     delete_after_seconds: Optional[int] = None
     #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
     delete_protection: Optional[bool] = None
+    #: Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
+    scratch: Optional[bool] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "VolumeCreate":
@@ -64,6 +66,7 @@ class VolumeCreate:
             from_=d.get("from"),
             delete_after_seconds=d.get("deleteAfterSeconds"),
             delete_protection=d.get("deleteProtection"),
+            scratch=d.get("scratch"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -75,6 +78,7 @@ class VolumeCreate:
             "from": self.from_,
             "deleteAfterSeconds": self.delete_after_seconds,
             "deleteProtection": self.delete_protection,
+            "scratch": self.scratch,
         })
 
 
@@ -230,10 +234,10 @@ class Volume:
         return f"Volume({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Volume":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Volume":
         """Makes one and returns it, as ``Runtime().volumes.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return Volumes(Transport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        return Volumes(Transport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, scratch=scratch, idempotency_key=idempotency_key)
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Volume":
         """Returns a volume."""
@@ -268,9 +272,9 @@ class Volumes:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Volume:
+    def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Volume:
         """Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one."""
-        return Volume(self, Stored.from_dict(self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
+        return Volume(self, Stored.from_dict(self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "scratch": scratch}), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Stored]:
         """Lists the project's volumes, newest first."""
@@ -395,10 +399,10 @@ class AsyncVolume:
         return f"AsyncVolume({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncVolume":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncVolume":
         """Makes one and returns it, as ``Runtime().volumes.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return await AsyncVolumes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        return await AsyncVolumes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, scratch=scratch, idempotency_key=idempotency_key)
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncVolume":
         """Returns a volume."""
@@ -433,9 +437,9 @@ class AsyncVolumes:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncVolume:
+    async def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncVolume:
         """Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one."""
-        return AsyncVolume(self, Stored.from_dict(await self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncVolume(self, Stored.from_dict(await self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "scratch": scratch}), idempotency_key=idempotency_key, idempotent=True)))
 
     async def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Stored]:
         """Lists the project's volumes, newest first."""

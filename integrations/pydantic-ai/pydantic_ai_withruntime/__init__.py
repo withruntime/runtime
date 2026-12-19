@@ -35,7 +35,7 @@ from ._sandbox import (
 )
 
 __all__ = ["RuntimeToolset"]
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
 _INSTRUCTIONS = (
     "You have a Linux sandbox (Ubuntu 24.04 with Python, Node.js, git and passwordless sudo). "

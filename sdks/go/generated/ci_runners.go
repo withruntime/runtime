@@ -68,6 +68,10 @@ type CiPullRequest struct {
 	Waiting bool `json:"waiting"`
 	// LastJob How its last job on Runtime ended; none before its first.
 	LastJob *CiLastJob `json:"lastJob,omitempty"`
+	// JobsToday Its jobs on Runtime that ended today (UTC); none before its first.
+	JobsToday *int64 `json:"jobsToday,omitempty"`
+	// MedianSeconds The median of its jobs' seconds over the 14 days their records are kept; none before its first.
+	MedianSeconds *int64 `json:"medianSeconds,omitempty"`
 }
 
 // CiInstallation An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI runners.
@@ -82,7 +86,7 @@ type CiInstallation struct {
 	ConnectedAt string `json:"connectedAt"`
 	// PullRequests The pull request in each repository it reaches; empty while the first is being opened.
 	PullRequests []CiPullRequest `json:"pullRequests"`
-	// Fault Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub).
+	// Fault Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub); or why its jobs run with no build cache: `no-cache` when its key lacks the cache's actions (a key made before 18 Dec: connect again).
 	Fault *string `json:"fault,omitempty"`
 }
 
@@ -374,7 +378,7 @@ type CiRunners struct {
 	t *Transport
 }
 
-// Create Creates a CI runner. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Creates a CI runner, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one.
 func (c *CiRunners) Create(ctx context.Context, in SandboxCreate, opts *RequestOptions) (*CiRunner, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -705,7 +709,7 @@ func (c *CiRunners) Snapshot(ctx context.Context, id string, in SnapshotRequest,
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (c *CiRunners) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -1090,7 +1094,7 @@ func (s *CiRunner) Snapshot(ctx context.Context, in *SnapshotRequest, opts *Requ
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (s *CiRunner) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
 	var b MachineUpdate
 	if in != nil {

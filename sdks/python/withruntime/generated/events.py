@@ -29,7 +29,7 @@ class Event:
     created_at: str
     #: The resource's state after it, when it says one.
     state: Optional[str] = None
-    #: Why, when it says why: what woke it (`woken`: `resume`, `call`, `door`, `network` or `runtime`), a stop's, a failure's, a pause Runtime made (one that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`); on a cron job (`job.run_failed`, `job.run_missed`), which run failed and its last lines, or which of its times made no run and why.
+    #: Why, when it says why: what woke it (`woken`: `resume`, `call`, `door`, `network` or `runtime`), a stop's, a failure's, a pause Runtime made (one that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`), or how its start's ready check went at a boot or wake and how long it waited (`ready`: `timeout in 30000 ms`); on a cron job (`job.run_failed`, `job.run_missed`), which run failed and its last lines, or which of its times made no run and why.
     reason: Optional[str] = None
     #: The exit code of a run or a start that ended.
     exit_code: Optional[int] = None

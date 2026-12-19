@@ -39,7 +39,7 @@ def create_fields(create: Optional[Dict[str, Any]], created_by: str) -> Tuple[Di
     fields.pop("on_lease_end", None)
     fields.pop("region", None)
     if "memory_mib" in fields:
-        fields["memory_gb"] = fields.pop("memory_mib") / 1024
+        fields["memory_gb"] = fields.pop("memory_mib") * 1048576 / 1e9
     if old_lease is not None:
         fields.setdefault("delete_after_seconds", int(old_lease))
     renew = "delete_after_seconds" not in fields

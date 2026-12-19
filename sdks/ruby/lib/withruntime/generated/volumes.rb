@@ -33,7 +33,8 @@ module Withruntime
   # - +from+: A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
   # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-  VolumeCreate = Struct.new(:snapshot_schedule, :name, :labels, :size_mib, :from, :delete_after_seconds, :delete_protection, keyword_init: true) do
+  # - +scratch+: Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
+  VolumeCreate = Struct.new(:snapshot_schedule, :name, :labels, :size_mib, :from, :delete_after_seconds, :delete_protection, :scratch, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -45,6 +46,7 @@ module Withruntime
         from: h["from"],
         delete_after_seconds: h["deleteAfterSeconds"],
         delete_protection: h["deleteProtection"],
+        scratch: h["scratch"],
       )
     end
 
@@ -57,6 +59,7 @@ module Withruntime
         "from" => self.from,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "deleteProtection" => self.delete_protection,
+        "scratch" => self.scratch,
       }.compact
     end
   end
@@ -243,8 +246,8 @@ module Withruntime
     end
 
     # Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(snapshot_schedule: nil, name: nil, labels: nil, size_mib: nil, from: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Volume.new(self, Stored.from(@transport.request("POST", "/v2/volumes", body: { "snapshotSchedule" => snapshot_schedule, "name" => name, "labels" => labels, "sizeMiB" => size_mib, "from" => from, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(snapshot_schedule: nil, name: nil, labels: nil, size_mib: nil, from: nil, delete_after_seconds: nil, delete_protection: nil, scratch: nil, idempotency_key: nil)
+      Volume.new(self, Stored.from(@transport.request("POST", "/v2/volumes", body: { "snapshotSchedule" => snapshot_schedule, "name" => name, "labels" => labels, "sizeMiB" => size_mib, "from" => from, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "scratch" => scratch }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists the project's volumes, newest first.

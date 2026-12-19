@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated, toBytes, EventStream } from "./runtime.js";
+import { Paginated, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -241,7 +241,7 @@ export class CronJobs {
     this.transport = transport;
   }
 
-  /** Creates a cron job. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a cron job, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input: SandboxCreate = {}, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs`, { body: input, options, idempotent: true });
   }
@@ -302,7 +302,7 @@ export class CronJobs {
 
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
   write(id: string, data: Uint8Array | string, query: CronJobWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
-    return this.transport.request<FileWritten>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/files`, { data: toBytes(data), query: { ...query }, options });
+    return this.transport.request<FileWritten>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/files`, { data, query: { ...query }, options });
   }
 
   /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
@@ -352,7 +352,7 @@ export class CronJobs {
 
   /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first. */
   uploadFolder(id: string, data: Uint8Array | string, query: CronJobUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
-    return this.transport.request<FolderUnpacked>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/files/archive`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
+    return this.transport.request<FolderUnpacked>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/files/archive`, { data, query: { ...query }, options, idempotent: true });
   }
 
   /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
@@ -362,7 +362,7 @@ export class CronJobs {
 
   /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
   writeFolderUpload(id: string, upload: string, data: Uint8Array | string, query: CronJobWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
-    return this.transport.request<FolderUploadReceived>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data: toBytes(data), query: { ...query }, options, idempotent: true });
+    return this.transport.request<FolderUploadReceived>("PUT", `/v2/cron-jobs/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data, query: { ...query }, options, idempotent: true });
   }
 
   /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
@@ -425,7 +425,7 @@ export class CronJobs {
     return this.transport.request<Stored>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdate = {}, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }

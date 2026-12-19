@@ -122,7 +122,7 @@ class Executor(unittest.TestCase):
             executor.cleanup()
             executor.cleanup()
         self.assertEqual(made.deleted, 1)
-        self.assertEqual(m.fields, {"vcpu": 2, "memory_gb": 4.0, "delete_after_seconds": 600,
+        self.assertEqual(m.fields, {"vcpu": 2, "memory_gb": 4.294967296, "delete_after_seconds": 600,
                                     "labels": {"created_by": "smolagents"}})
 
     def test_garbage_collection_deletes_the_sandbox_it_made(self):

@@ -142,7 +142,7 @@ async def test_toolset_starts_one_sandbox_gives_four_tools_and_deletes_it_on_clo
     tools = await toolset.get_tools()
     await toolset.get_tools()
     assert [t.name for t in tools] == ["runtime_exec", "runtime_read_file", "runtime_write_file", "runtime_list_files"]
-    assert len(runtime.made) == 1 and runtime.made[0].fields["memory_gb"] == 2.0
+    assert len(runtime.made) == 1 and runtime.made[0].fields["memory_gb"] == 2.147483648
     result = await tools[0].run_async(args={"command": "ls"}, tool_context=None)
     assert result["stdout"] == "ran ls\n" and result["exit_code"] == 0
     await toolset.close()

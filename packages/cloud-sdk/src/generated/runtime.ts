@@ -370,13 +370,6 @@ export function errorOf(status: number, body: ErrorBody, retryAfterMs: number | 
   return new C(status, body, retryAfterMs);
 }
 
-const encoder = new TextEncoder();
-
-/** Bytes, from text (UTF-8) or bytes. */
-export function toBytes(data: Uint8Array | string): Uint8Array {
-  return typeof data === "string" ? encoder.encode(data) : data;
-}
-
 /** A value of an open enum: one of `known`, else "unknown". */
 export function openEnum<T extends string>(known: readonly T[], value: unknown): T | "unknown" {
   return (known as readonly unknown[]).includes(value) ? (value as T) : "unknown";
@@ -659,7 +652,8 @@ export class Transport {
       /** The query's fields, and any request options it carries. */
       query?: { readonly [k: string]: Query[string] | AbortSignal };
       body?: unknown;
-      data?: Uint8Array;
+      /** Bytes, or text sent as UTF-8. */
+      data?: Uint8Array | string;
       raw?: boolean;
       options?: RequestOptions;
       /** Sent again after a lost connection or a timeout: the verb reads, or dedupes. */

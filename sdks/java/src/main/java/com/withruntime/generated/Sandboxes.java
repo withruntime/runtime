@@ -29,13 +29,13 @@ public final class Sandboxes {
     /** Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`. */
     public String user;
 
-    /** A port it listens on once ready: a create answers once something listens there. At least 1. At most 65535. */
+    /** A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535. */
     public Long readyPort;
 
-    /** A shell command that exits 0 once it is ready, run by `/bin/sh -c` in `cwd` until it does: a create answers once it has. */
+    /** A shell command that exits 0 once it is ready, run by `/bin/sh -c` in `cwd` until it does: its first call waits until it has. */
     public String readyCommand;
 
-    /** How long a create waits for `readyPort` or `readyCommand`, 1 to 300 seconds: 60 when omitted. At least 1. At most 300. */
+    /** How long its check waits for `readyPort` or `readyCommand`, 1 to 300 seconds: 60 when omitted. At least 1. At most 300. */
     public Long readyTimeoutSeconds;
 
     public MachineStart cmd(Object v) {
@@ -542,6 +542,9 @@ public final class Sandboxes {
     /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
+    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared. */
+    public String cpu;
+
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
 
@@ -581,6 +584,11 @@ public final class Sandboxes {
 
     public SandboxSettings diskGB(Double v) {
       this.diskGB = v;
+      return this;
+    }
+
+    public SandboxSettings cpu(String v) {
+      this.cpu = v;
       return this;
     }
 
@@ -635,6 +643,7 @@ public final class Sandboxes {
       o.vcpu = KitJson.asLong(m.get("vcpu"));
       o.memoryGB = KitJson.asDouble(m.get("memoryGB"));
       o.diskGB = KitJson.asDouble(m.get("diskGB"));
+      o.cpu = KitJson.asString(m.get("cpu"));
       o.image = KitJson.asString(m.get("image"));
       o.secrets = KitJson.asStringList(m.get("secrets"));
       o.start = (m.get("start") == null ? null : MachineStart.of(m.get("start")));
@@ -652,6 +661,7 @@ public final class Sandboxes {
       if (vcpu != null) m.put("vcpu", vcpu);
       if (memoryGB != null) m.put("memoryGB", memoryGB);
       if (diskGB != null) m.put("diskGB", diskGB);
+      if (cpu != null) m.put("cpu", cpu);
       if (image != null) m.put("image", image);
       if (secrets != null) m.put("secrets", secrets);
       if (start != null) m.put("start", start.toMap());
@@ -675,6 +685,9 @@ public final class Sandboxes {
 
     /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
+
+    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared. */
+    public String cpu;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
@@ -745,7 +758,7 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
@@ -766,6 +779,11 @@ public final class Sandboxes {
 
     public SandboxCreate diskGB(Double v) {
       this.diskGB = v;
+      return this;
+    }
+
+    public SandboxCreate cpu(String v) {
+      this.cpu = v;
       return this;
     }
 
@@ -905,6 +923,7 @@ public final class Sandboxes {
       o.vcpu = KitJson.asLong(m.get("vcpu"));
       o.memoryGB = KitJson.asDouble(m.get("memoryGB"));
       o.diskGB = KitJson.asDouble(m.get("diskGB"));
+      o.cpu = KitJson.asString(m.get("cpu"));
       o.image = KitJson.asString(m.get("image"));
       o.secrets = KitJson.asStringList(m.get("secrets"));
       o.start = (m.get("start") == null ? null : MachineStart.of(m.get("start")));
@@ -939,6 +958,7 @@ public final class Sandboxes {
       if (vcpu != null) m.put("vcpu", vcpu);
       if (memoryGB != null) m.put("memoryGB", memoryGB);
       if (diskGB != null) m.put("diskGB", diskGB);
+      if (cpu != null) m.put("cpu", cpu);
       if (image != null) m.put("image", image);
       if (secrets != null) m.put("secrets", secrets);
       if (start != null) m.put("start", start.toMap());
@@ -980,7 +1000,7 @@ public final class Sandboxes {
     /** Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`. */
     public String user;
 
-    /** A port it listens on once ready: a create answers once something listens there. At least 1. At most 65535. */
+    /** A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535. */
     public Long readyPort;
 
     /** Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for one made before 3 Dec 2026. */
@@ -1073,7 +1093,7 @@ public final class Sandboxes {
     }
   }
 
-  /** How a create's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went. */
+  /** How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went. */
   public static final class MachineReady {
     /** `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running` (it never ran). */
     public String state;
@@ -1151,6 +1171,9 @@ public final class Sandboxes {
 
     /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
+
+    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared. */
+    public String cpu;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
@@ -1233,7 +1256,7 @@ public final class Sandboxes {
     /** The command it starts, where it came from, and how it went in this life, when it has one. */
     public MachineStartState start;
 
-    /** A create's answer alone, for a start with a ready check: how its wait went. */
+    /** An update's answer alone, for one with `files` and a start with a ready check: how its wait went. */
     public MachineReady ready;
 
     /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
@@ -1269,6 +1292,11 @@ public final class Sandboxes {
 
     public Sandbox diskGB(Double v) {
       this.diskGB = v;
+      return this;
+    }
+
+    public Sandbox cpu(String v) {
+      this.cpu = v;
       return this;
     }
 
@@ -1453,6 +1481,7 @@ public final class Sandboxes {
       o.vcpu = KitJson.asLong(m.get("vcpu"));
       o.memoryGB = KitJson.asDouble(m.get("memoryGB"));
       o.diskGB = KitJson.asDouble(m.get("diskGB"));
+      o.cpu = KitJson.asString(m.get("cpu"));
       o.image = KitJson.asString(m.get("image"));
       o.secrets = KitJson.asStringList(m.get("secrets"));
       o.user = KitJson.asString(m.get("user"));
@@ -1496,6 +1525,7 @@ public final class Sandboxes {
       if (vcpu != null) m.put("vcpu", vcpu);
       if (memoryGB != null) m.put("memoryGB", memoryGB);
       if (diskGB != null) m.put("diskGB", diskGB);
+      if (cpu != null) m.put("cpu", cpu);
       if (image != null) m.put("image", image);
       if (secrets != null) m.put("secrets", secrets);
       if (user != null) m.put("user", user);
@@ -2102,6 +2132,9 @@ public final class Sandboxes {
     /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
+    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared. */
+    public String cpu;
+
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
     public String image;
 
@@ -2165,7 +2198,7 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before it answers, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, its `ready` saying how that went. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
@@ -2195,6 +2228,11 @@ public final class Sandboxes {
 
     public RunRequest diskGB(Double v) {
       this.diskGB = v;
+      return this;
+    }
+
+    public RunRequest cpu(String v) {
+      this.cpu = v;
       return this;
     }
 
@@ -2339,6 +2377,7 @@ public final class Sandboxes {
       o.vcpu = KitJson.asLong(m.get("vcpu"));
       o.memoryGB = KitJson.asDouble(m.get("memoryGB"));
       o.diskGB = KitJson.asDouble(m.get("diskGB"));
+      o.cpu = KitJson.asString(m.get("cpu"));
       o.image = KitJson.asString(m.get("image"));
       o.secrets = KitJson.asStringList(m.get("secrets"));
       o.start = (m.get("start") == null ? null : MachineStart.of(m.get("start")));
@@ -2374,6 +2413,7 @@ public final class Sandboxes {
       if (vcpu != null) m.put("vcpu", vcpu);
       if (memoryGB != null) m.put("memoryGB", memoryGB);
       if (diskGB != null) m.put("diskGB", diskGB);
+      if (cpu != null) m.put("cpu", cpu);
       if (image != null) m.put("image", image);
       if (secrets != null) m.put("secrets", secrets);
       if (start != null) m.put("start", start.toMap());
@@ -6281,7 +6321,7 @@ public final class Sandboxes {
     }
   }
 
-  /** Creates a sandbox. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a sandbox, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/sandboxes", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
@@ -6462,7 +6502,7 @@ public final class Sandboxes {
     return Stored.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one starting or failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

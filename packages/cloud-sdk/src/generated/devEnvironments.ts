@@ -437,6 +437,11 @@ export class DevEnvironment {
     return this.info.diskGB;
   }
 
+  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared. */
+  get cpu(): "standard" | "max" | (string & {}) | undefined {
+    return this.info.cpu;
+  }
+
   /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
   get image(): string | undefined {
     return this.info.image;
@@ -562,7 +567,7 @@ export class DevEnvironment {
     return this.info.start;
   }
 
-  /** A create's answer alone, for a start with a ready check: how its wait went. */
+  /** An update's answer alone, for one with `files` and a start with a ready check: how its wait went. */
   get ready(): MachineReady | undefined {
     return this.info.ready;
   }

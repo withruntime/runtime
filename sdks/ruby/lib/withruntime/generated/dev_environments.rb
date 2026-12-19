@@ -233,6 +233,11 @@ module Withruntime
       @info.disk_gb
     end
 
+    # What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared.
+    def cpu
+      @info.cpu
+    end
+
     # The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     def image
       @info.image
@@ -358,7 +363,7 @@ module Withruntime
       @info.start
     end
 
-    # A create's answer alone, for a start with a ready check: how its wait went.
+    # An update's answer alone, for one with `files` and a start with a ready check: how its wait went.
     def ready
       @info.ready
     end

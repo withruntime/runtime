@@ -27,6 +27,8 @@ export interface VolumeCreate extends VolumeSettings {
   deleteAfterSeconds?: number;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
+  /** Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so. */
+  scratch?: boolean;
 }
 
 /** A volume's snapshot to keep. */

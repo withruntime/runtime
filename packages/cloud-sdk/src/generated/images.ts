@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, toBytes } from "./runtime.js";
+import { Paginated, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
@@ -356,7 +356,7 @@ export class Images {
 
   /** Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more. */
   put(digest: string, data: Uint8Array | string, options?: RequestOptions): Promise<ChunkStored> {
-    return this.transport.request<ChunkStored>("PUT", `/v2/images/context/${encodeURIComponent(digest)}`, { data: toBytes(data), options, idempotent: true });
+    return this.transport.request<ChunkStored>("PUT", `/v2/images/context/${encodeURIComponent(digest)}`, { data, options, idempotent: true });
   }
 
   /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */

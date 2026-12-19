@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "google-adk-withruntime"
-version = "0.2.2"
+version = "0.2.3"
 description = "Runtime Cloud (withruntime.com) sandboxes for Google ADK, on a cheaper, faster, and better cloud: a code executor and a sandbox toolset in an isolated sandbox"
 readme = "README.md"
 license = { text = "Apache-2.0" }

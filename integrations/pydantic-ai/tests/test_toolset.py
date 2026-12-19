@@ -164,7 +164,7 @@ async def test_old_create_fields_still_work():
         toolsets=[RuntimeToolset(runtime=runtime, create={"memory_mib": 2048, "timeout_seconds": 900, "on_lease_end": "stop"})],
     )
     await agent.run("go")
-    assert runtime.made[0].fields == {"memory_gb": 2.0, "delete_after_seconds": 900, "labels": {"created_by": "pydantic-ai"}}
+    assert runtime.made[0].fields == {"memory_gb": 2.147483648, "delete_after_seconds": 900, "labels": {"created_by": "pydantic-ai"}}
 
 
 async def test_instructions_reach_the_model_and_can_be_turned_off():

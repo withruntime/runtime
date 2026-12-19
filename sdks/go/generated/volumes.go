@@ -31,6 +31,8 @@ type VolumeCreate struct {
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	// Scratch Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
+	Scratch *bool `json:"scratch,omitempty"`
 }
 
 // VolumeSnapshot A volume's snapshot to keep.

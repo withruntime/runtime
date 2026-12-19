@@ -65,6 +65,9 @@ public final class Volumes {
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
     public Boolean deleteProtection;
 
+    /** Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so. */
+    public Boolean scratch;
+
     public VolumeCreate snapshotSchedule(SnapshotSchedule v) {
       this.snapshotSchedule = v;
       return this;
@@ -100,6 +103,11 @@ public final class Volumes {
       return this;
     }
 
+    public VolumeCreate scratch(Boolean v) {
+      this.scratch = v;
+      return this;
+    }
+
     static VolumeCreate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       VolumeCreate o = new VolumeCreate();
@@ -110,6 +118,7 @@ public final class Volumes {
       o.from = KitJson.asString(m.get("from"));
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.scratch = (m.get("scratch") instanceof Boolean b ? b : null);
       return o;
     }
 
@@ -122,6 +131,7 @@ public final class Volumes {
       if (from != null) m.put("from", from);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (scratch != null) m.put("scratch", scratch);
       return m;
     }
   }
