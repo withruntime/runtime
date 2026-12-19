@@ -292,7 +292,7 @@ class DevEnvironment:
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard."""
+        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes."""
         return self.info.cpu
 
     @property
@@ -1141,7 +1141,7 @@ class AsyncDevEnvironment:
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard."""
+        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes."""
         return self.info.cpu
 
     @property

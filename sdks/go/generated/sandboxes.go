@@ -132,7 +132,7 @@ type SandboxSettings struct {
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
 	// DiskGb Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
 	DiskGb *float64 `json:"diskGB,omitempty"`
-	// Cpu What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard.
+	// Cpu What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
 	Cpu *string `json:"cpu,omitempty"`
 	// Image The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
 	Image *string `json:"image,omitempty"`
