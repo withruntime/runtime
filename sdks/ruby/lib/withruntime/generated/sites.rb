@@ -187,7 +187,7 @@ module Withruntime
       @info.disk_gb
     end
 
-    # What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared.
+    # What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard.
     def cpu
       @info.cpu
     end

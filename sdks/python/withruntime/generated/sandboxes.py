@@ -318,7 +318,7 @@ class SandboxSettings:
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
-    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared.
+    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -385,7 +385,7 @@ class SandboxCreate:
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
-    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared.
+    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -625,7 +625,7 @@ class SandboxInfo:
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
-    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared.
+    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -1097,7 +1097,7 @@ class RunRequest:
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
-    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared.
+    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -3243,7 +3243,7 @@ class Sandbox:
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared."""
+        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard."""
         return self.info.cpu
 
     @property
@@ -3853,7 +3853,7 @@ class AsyncSandbox:
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared."""
+        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard."""
         return self.info.cpu
 
     @property

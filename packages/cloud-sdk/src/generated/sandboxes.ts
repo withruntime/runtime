@@ -127,7 +127,7 @@ export interface SandboxSettings {
   memoryGB?: number;
   /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   diskGB?: number;
-  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared. */
+  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard. */
   cpu?: "standard" | "max" | (string & {});
   /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
   image?: string;
@@ -1452,7 +1452,7 @@ export class Sandbox {
     return this.info.diskGB;
   }
 
-  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest CI runners. Each vCPU is a whole AMD Zen 5 core, never shared. */
+  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. Its servers use DDR5's on-die ECC rather than full ECC; keep critical data on standard. */
   get cpu(): "standard" | "max" | (string & {}) | undefined {
     return this.info.cpu;
   }
