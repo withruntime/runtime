@@ -55,7 +55,7 @@ function usage(commands: Command[]): string {
     "  login                        Logs this computer in through the browser and saves its key.",
   );
   lines.push("  logout                       Deletes the key runtime login saved.");
-  lines.push("  mcp                          Serves Runtime's MCP tools over stdio.");
+  lines.push("  mcp                          Serves Runtime Cloud's MCP tools over stdio.");
   lines.push("  ssh <id>                     Opens a shell in a sandbox in this terminal.");
   lines.push(
     "",

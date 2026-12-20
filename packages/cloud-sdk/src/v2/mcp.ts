@@ -22,13 +22,13 @@ const CONNECT = "runtime_connect";
 const CALL_TOOL = "runtime_call_tool";
 
 const NOT_CONNECTED =
-  "Runtime is not connected on this computer. Call runtime_connect to sign in: it returns a link and a code for the person you work for to approve in a browser, and Runtime's tools are listed once they have. With RUNTIME_API_KEY set, or after `npx withruntime login`, the server starts connected.";
+  "Runtime Cloud is not connected on this computer. Call runtime_connect to sign in: it returns a link and a code for the person you work for to approve in a browser, and Runtime's tools are listed once they have. With RUNTIME_API_KEY set, or after `npx withruntime login`, the server starts connected.";
 
 const connectTool = {
   name: CONNECT,
-  title: "Connect this computer to Runtime",
+  title: "Connect this computer to Runtime Cloud",
   description:
-    "Signs this computer in to Runtime with a browser approval, with no key to copy. The first call returns a link and a code: show both to the person you work for and ask them to approve. Call it again after they have; it waits up to 45 seconds for the approval, then Runtime's tools are listed.",
+    "Signs this computer in to Runtime Cloud with a browser approval, with no key to copy. The first call returns a link and a code: show both to the person you work for and ask them to approve. Call it again after they have; it waits up to 45 seconds for the approval, then Runtime's tools are listed.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
 };
 

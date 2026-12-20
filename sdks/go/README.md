@@ -1,6 +1,6 @@
 # withruntime
 
-The official client for [Runtime Cloud](https://withruntime.com). Runtime is a cheaper, faster, and better cloud for everything your code and your AI agents run: sandboxes, web services, cron jobs, functions, sites, containers, CI runners, browsers and desktops, all on one API, from every SDK and over MCP. Each costs less than the cloud it replaces, because you pay for the CPU your code uses, not the CPU you reserve, and each product's page names the rivals it beats and by how much.
+The official client for [Runtime Cloud](https://withruntime.com). Runtime Cloud is a cheaper, faster, and better cloud for everything your code and your AI agents run: sandboxes, web services, cron jobs, functions, sites, containers, CI runners, browsers and desktops, all on one API, from every SDK and over MCP. Each costs less than the cloud it replaces, because you pay for the CPU your code uses, not the CPU you reserve, and each product's page names the rivals it beats and by how much.
 
 The client is generated from the API's OpenAPI description, so every product and every operation of
 `https://api.withruntime.com/v2` is here, typed.
