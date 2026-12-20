@@ -47,7 +47,7 @@ public final class Volumes {
     /** Its snapshots on a timer; off when omitted. */
     public SnapshotSchedule snapshotSchedule;
 
-    /** Its name, unique in its project among volumes. */
+    /** Its name in its project. Two volumes may share a name: then give its ID. */
     public String name;
 
     /** Labels to find it by. */

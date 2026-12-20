@@ -5481,7 +5481,7 @@ public final class Sandboxes {
     /** Its kind: `snapshot`, `image` or `volume`. */
     public String object;
 
-    /** Its name, unique in its project among its kind. */
+    /** Its name in its project. */
     public String name;
 
     /** Where it is. */

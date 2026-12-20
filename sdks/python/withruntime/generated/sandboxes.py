@@ -2893,7 +2893,7 @@ class Stored:
     size_bytes: int
     #: What it holds now, in bytes.
     stored_bytes: int
-    #: Its name, unique in its project among its kind.
+    #: Its name in its project.
     name: Optional[str] = None
     #: What it was made from (what a snapshot was taken of, an image's base), if anything.
     parent_id: Optional[str] = None

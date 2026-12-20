@@ -41,7 +41,7 @@ class VolumeCreate:
 
     #: Its snapshots on a timer; off when omitted.
     snapshot_schedule: Optional["SnapshotSchedule"] = None
-    #: Its name, unique in its project among volumes.
+    #: Its name in its project. Two volumes may share a name: then give its ID.
     name: Optional[str] = None
     #: Labels to find it by.
     labels: Optional[Dict[str, str]] = None
@@ -152,7 +152,7 @@ class Volume:
 
     @property
     def name(self) -> Optional[str]:
-        """Its name, unique in its project among its kind."""
+        """Its name in its project."""
         return self.info.name
 
     @property
@@ -317,7 +317,7 @@ class AsyncVolume:
 
     @property
     def name(self) -> Optional[str]:
-        """Its name, unique in its project among its kind."""
+        """Its name in its project."""
         return self.info.name
 
     @property

@@ -19,7 +19,7 @@ type VolumeSettings struct {
 // VolumeCreate A volume to create: an empty disk, formatted ext4 at its first mount.
 type VolumeCreate struct {
 	VolumeSettings
-	// Name Its name, unique in its project among volumes.
+	// Name Its name in its project. Two volumes may share a name: then give its ID.
 	Name *string `json:"name,omitempty"`
 	// Labels Labels to find it by.
 	Labels map[string]string `json:"labels,omitempty"`

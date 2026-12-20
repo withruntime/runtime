@@ -219,7 +219,7 @@ export class Image {
     return this.info.object;
   }
 
-  /** Its name, unique in its project among its kind. */
+  /** Its name in its project. */
   get name(): string | undefined {
     return this.info.name;
   }

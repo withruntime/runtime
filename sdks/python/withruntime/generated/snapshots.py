@@ -58,7 +58,7 @@ class Snapshot:
 
     @property
     def name(self) -> Optional[str]:
-        """Its name, unique in its project among its kind."""
+        """Its name in its project."""
         return self.info.name
 
     @property
@@ -204,7 +204,7 @@ class AsyncSnapshot:
 
     @property
     def name(self) -> Optional[str]:
-        """Its name, unique in its project among its kind."""
+        """Its name in its project."""
         return self.info.name
 
     @property

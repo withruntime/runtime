@@ -15,7 +15,7 @@ export interface VolumeSettings {
 
 /** A volume to create: an empty disk, formatted ext4 at its first mount. Give exactly one of `sizeMiB` and `from`. */
 export interface VolumeCreate extends VolumeSettings {
-  /** Its name, unique in its project among volumes. */
+  /** Its name in its project. Two volumes may share a name: then give its ID. */
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
@@ -86,7 +86,7 @@ export class Volume {
     return this.info.object;
   }
 
-  /** Its name, unique in its project among its kind. */
+  /** Its name in its project. */
   get name(): string | undefined {
     return this.info.name;
   }

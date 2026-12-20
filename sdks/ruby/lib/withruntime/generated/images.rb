@@ -375,7 +375,7 @@ module Withruntime
       @info.object
     end
 
-    # Its name, unique in its project among its kind.
+    # Its name in its project.
     def name
       @info.name
     end

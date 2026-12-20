@@ -1051,7 +1051,7 @@ type Stored struct {
 	ID string `json:"id"`
 	// Object Its kind: `snapshot`, `image` or `volume`.
 	Object string `json:"object"`
-	// Name Its name, unique in its project among its kind.
+	// Name Its name in its project.
 	Name *string `json:"name,omitempty"`
 	// State Where it is.
 	State string `json:"state"`

@@ -1039,7 +1039,7 @@ export interface Stored {
   id: string;
   /** Its kind: `snapshot`, `image` or `volume`. */
   object: "snapshot" | "image" | "volume" | (string & {});
-  /** Its name, unique in its project among its kind. */
+  /** Its name in its project. */
   name?: string;
   /** Where it is. */
   state: "making" | "ready" | "failed" | "deleted" | (string & {});

@@ -2424,7 +2424,7 @@ module Withruntime
   # Stored data: a snapshot, an image or a volume.
   # - +id+: Its ID.
   # - +object+: Its kind: `snapshot`, `image` or `volume`.
-  # - +name+: Its name, unique in its project among its kind.
+  # - +name+: Its name in its project.
   # - +state+: Where it is.
   # - +labels+: Its labels.
   # - +size_bytes+: What it was made to hold, in bytes.

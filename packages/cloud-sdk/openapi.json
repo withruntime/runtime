@@ -154092,7 +154092,7 @@
           },
           "name": {
             "type": "string",
-            "description": "Its name, unique in its project among its kind."
+            "description": "Its name in its project."
           },
           "state": {
             "type": "string",
@@ -155677,7 +155677,7 @@
           },
           "name": {
             "type": "string",
-            "description": "Its name, unique in its project among volumes."
+            "description": "Its name in its project. Two volumes may share a name: then give its ID."
           },
           "labels": {
             "type": "object",
