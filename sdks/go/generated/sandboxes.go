@@ -138,7 +138,7 @@ type SandboxSettings struct {
 	Image *string `json:"image,omitempty"`
 	// Secrets The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
 	Secrets []string `json:"secrets,omitempty"`
-	// Start The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until it wakes or boots fresh, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+	// Start The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up only when it never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh or its command changes, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
 	Start *MachineStart `json:"start,omitempty"`
 	// User Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
 	User *string `json:"user,omitempty"`
@@ -198,9 +198,9 @@ type MachineStartState struct {
 	MachineStart
 	// From Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for one made before 3 Dec 2026.
 	From *string `json:"from,omitempty"`
-	// State `running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (only when it never ran a minute and kept ending for 30 minutes: not started again until it wakes or boots fresh); none until its server says, and while it is paused.
+	// State `running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (only when it never ran a minute and kept ending for 30 minutes: not started again until it boots fresh or its command changes); none until its server says, and while it is paused.
 	State *string `json:"state,omitempty"`
-	// Ends How many times it ended in this life of it (since its last fresh boot or wake).
+	// Ends How many times it ended since its last fresh boot or change of its command.
 	Ends *int64 `json:"ends,omitempty"`
 	// ExitCode The exit code of its last end; none when a signal ended it.
 	ExitCode *int64 `json:"exitCode,omitempty"`

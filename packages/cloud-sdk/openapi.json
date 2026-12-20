@@ -151681,11 +151681,11 @@
               "exited",
               "given_up"
             ],
-            "description": "`running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (only when it never ran a minute and kept ending for 30 minutes: not started again until it wakes or boots fresh); none until its server says, and while it is paused."
+            "description": "`running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (only when it never ran a minute and kept ending for 30 minutes: not started again until it boots fresh or its command changes); none until its server says, and while it is paused."
           },
           "ends": {
             "type": "integer",
-            "description": "How many times it ended in this life of it (since its last fresh boot or wake)."
+            "description": "How many times it ended since its last fresh boot or change of its command."
           },
           "exitCode": {
             "type": "integer",
