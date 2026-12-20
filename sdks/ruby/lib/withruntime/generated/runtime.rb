@@ -285,6 +285,16 @@ module Withruntime
       made["secret"]
     end
 
+    # The origin a call goes to (+direct+): a machine's file call to the machine's own name
+    # (+<its 32 hex>.cell1.runtimehost.com+), which the cell's DNS answers with the routers of the server it runs on, so its
+    # bytes cross no second line; every other call, and every call to another API than Runtime's, to +base+.
+    def self.origin(base, target)
+      parts = target.to_s.split("?").first.to_s.split("/")
+      files = base == "https://api.withruntime.com" && parts[1] == "v2" && parts[4].to_s.split(":").first == "files"
+      hex = files ? parts[3].split("_").last.to_s.delete("-").downcase : ""
+      hex.match?(/\A[0-9a-f]{32}\z/) ? "https://#{hex}.cell1.runtimehost.com" : base
+    end
+
     # The key +npx withruntime login+ saved for the API at +base_url+
     # (+$XDG_CONFIG_HOME/runtime/key-<origin>+, +~/.config+ when unset), only for
     # an API it may go to: over https, or over http to this computer.
@@ -392,8 +402,8 @@ module Withruntime
       carded = false
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
-        # Every call, a machine's too, goes by the API's name: the router that takes it carries it to its server.
-        uri = URI(@base_url + target.to_s)
+        # Every call goes to its origin (Transport.origin): the router that takes it carries it to its server.
+        uri = URI(Transport.origin(@base_url, target) + target.to_s)
         sent = false
         begin
           live = false

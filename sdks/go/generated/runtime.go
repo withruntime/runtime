@@ -498,6 +498,22 @@ type Transport struct {
 	http       *http.Client
 }
 
+// originOf is the origin a call goes to (`direct`): a machine's file call to the
+// machine's own name (<its 32 hex>.cell1.runtimehost.com), which the cell's DNS answers
+// with the routers of the server it runs on, so its bytes cross no second line;
+// every other call, and every call to another API than Runtime's, to base.
+func originOf(base, path string) string {
+	parts := strings.Split(strings.SplitN(path, "?", 2)[0], "/")
+	if base != "https://api.withruntime.com" || len(parts) < 5 || parts[1] != "v2" || strings.SplitN(parts[4], ":", 2)[0] != "files" {
+		return base
+	}
+	h := strings.ToLower(strings.ReplaceAll(parts[3][strings.LastIndex(parts[3], "_")+1:], "-", ""))
+	if _, err := hex.DecodeString(h); err != nil || len(h) != 32 {
+		return base
+	}
+	return "https://" + h + ".cell1.runtimehost.com"
+}
+
 // savedKey is the key `npx withruntime login` saved for the API at baseURL
 // ($XDG_CONFIG_HOME/runtime/key-<origin>, ~/.config when unset), only for an
 // API it may go to: over https, or over http to this computer.
@@ -784,8 +800,8 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		} else {
 			actx, cancel = context.WithCancel(ctx)
 		}
-		// Every call, a machine's too, goes by the API's name: the router that takes it carries it to its server.
-		req, err := http.NewRequestWithContext(actx, method, t.baseURL+u, bytes.NewReader(payload))
+		// Every call goes to its origin (originOf): the router that takes it carries it to its server.
+		req, err := http.NewRequestWithContext(actx, method, originOf(t.baseURL, u)+u, bytes.NewReader(payload))
 		if err != nil {
 			cancel()
 			return err

@@ -380,6 +380,16 @@ type Query = Record<string, string | number | boolean | readonly string[] | unde
 const env = (name: string): string | undefined =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
 
+/** The origin a call goes to (`direct`): a machine's file call to the machine's own name (`<its 32 hex>.cell1.runtimehost.com`),
+ * which the cell's DNS answers with the routers of the server it runs on, so its bytes cross no second line; every
+ * other call, and every call to another API than Runtime's, to `base`. */
+export function originOf(base: string, path: string): string {
+  const parts = path.split("?")[0]!.split("/");
+  const id = base === "https://api.withruntime.com" && parts[1] === "v2" && parts[4]?.split(":")[0] === "files" ? parts[3]! : "";
+  const hex = id.slice(id.lastIndexOf("_") + 1).split("-").join("").toLowerCase();
+  return /^[0-9a-f]{32}$/.test(hex) ? `https://${hex}.cell1.runtimehost.com` : base;
+}
+
 /** Whether a key may go to the API at `baseUrl`: over https, or over http to this computer itself (a local front). */
 export function keySafe(baseUrl: string): boolean {
   try {
@@ -640,8 +650,8 @@ export class Transport {
     this.#apiKey = given || (this.#keyId ? undefined : savedKey(this.baseUrl));
     this.#project = options.project ?? env("RUNTIME_PROJECT");
     this.#maxRetries = options.maxRetries ?? 3;
-    // Every call, a machine's too, goes by the API's name on the process's one kept connection (`kept`): the router
-    // that takes it carries it to the machine's server.
+    // Every call goes on a kept connection to its origin (`kept`, [`originOf`]): the router that takes it carries it to
+    // the machine's server.
     this.#fetch = options.fetch ?? kept()?.fetch ?? fetch;
   }
 
@@ -713,7 +723,7 @@ export class Transport {
       let bytes: Uint8Array | undefined;
       let live: Live | undefined;
       const quiet = new Silence(this.#silentMs);
-      const url = urlAt(this.baseUrl);
+      const url = urlAt(originOf(this.baseUrl, path));
       try {
         const timeout = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
         const signals = [signal, timeout, quiet.signal].filter((s): s is AbortSignal => s !== undefined);

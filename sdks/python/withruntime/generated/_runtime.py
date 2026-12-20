@@ -330,8 +330,8 @@ class _Request:
         q = {k: (str(v).lower() if isinstance(v, bool) else v) for k, v in (query or {}).items() if v is not None}
         # A list's parameter, once for each item.
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
-        # Every call, a machine's too, goes by the API's name: the router that takes it carries it to its server.
-        self.url = t.base_url + self.target
+        # Every call goes to its origin (``_origin``): the router that takes it carries it to its server.
+        self.url = _origin(t.base_url, path) + self.target
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
                         "runtime-version": API_VERSION, "x-runtime-client": "python"}
         # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
@@ -386,6 +386,16 @@ class _Request:
         """A run whose answer a release cut goes on: followed on under the
         same key, its retries counted afresh, so releases mid-run spend none."""
         return -1 if isinstance(error.details, dict) and error.details.get("reason") == RUN_GOES_ON else attempt
+
+
+def _origin(base: str, path: str) -> str:
+    """The origin a call goes to (``direct``): a machine's file call to the machine's own name
+    (``<its 32 hex>.cell1.runtimehost.com``), which the cell's DNS answers with the routers of the server it runs on, so its
+    bytes cross no second line; every other call, and every call to another API than Runtime's, to ``base``."""
+    parts = path.split("?")[0].split("/")
+    files = base == "https://api.withruntime.com" and len(parts) > 4 and parts[1] == "v2" and parts[4].split(":")[0] == "files"
+    h = parts[3].split("_")[-1].replace("-", "").lower() if files else ""
+    return f"https://{h}.cell1.runtimehost.com" if len(h) == 32 and all(c in "0123456789abcdef" for c in h) else base
 
 
 def _saved_key(base_url: str) -> Optional[str]:

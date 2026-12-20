@@ -227,6 +227,16 @@ public final class Transport {
     }
   }
 
+  /** The origin a call goes to ({@code direct}): a machine's file call to the machine's own name
+   * ({@code <its 32 hex>.cell1.runtimehost.com}), which the cell's DNS answers with the routers of the server it runs on, so its
+   * bytes cross no second line; every other call, and every call to another API than Runtime's, to {@code base}. */
+  static String originOf(String base, String path) {
+    String[] parts = path.split("\\?", 2)[0].split("/");
+    if (!base.equals("https://api.withruntime.com") || parts.length < 5 || !parts[1].equals("v2") || !parts[4].split(":", 2)[0].equals("files")) return base;
+    String hex = parts[3].substring(parts[3].lastIndexOf('_') + 1).replace("-", "").toLowerCase(java.util.Locale.ROOT);
+    return hex.matches("[0-9a-f]{32}") ? "https://" + hex + ".cell1.runtimehost.com" : base;
+  }
+
   static String path(String id) {
     return URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
   }
@@ -381,7 +391,7 @@ public final class Transport {
     boolean carded = false;
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
-      URI uri = URI.create(baseUrl + url);
+      URI uri = URI.create(originOf(baseUrl, url.toString()) + url);
       HttpRequest.Builder b = HttpRequest.newBuilder(uri)
           .header("accept", accept)
           .header("runtime-version", API_VERSION)
