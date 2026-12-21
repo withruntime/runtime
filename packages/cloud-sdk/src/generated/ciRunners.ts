@@ -531,7 +531,7 @@ export class CiRunner {
     return this.info.name;
   }
 
-  /** Where it is. */
+  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | (string & {}) {
     return this.info.state;
   }
@@ -586,7 +586,7 @@ export class CiRunner {
     return this.info.exitCode;
   }
 
-  /** When its run ended. */
+  /** When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`. */
   get endedAt(): string | undefined {
     return this.info.endedAt;
   }

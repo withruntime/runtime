@@ -235,7 +235,7 @@ type SandboxInfo struct {
 	Object string `json:"object"`
 	// Name Its name, unique in its project.
 	Name *string `json:"name,omitempty"`
-	// State Where it is.
+	// State Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
 	State string `json:"state"`
 	// Labels Its labels.
 	Labels map[string]string `json:"labels"`
@@ -257,7 +257,7 @@ type SandboxInfo struct {
 	AutoWake *bool `json:"autoWake,omitempty"`
 	// ExitCode Its run's exit code, once its run ended; none for one a signal or its timeout ended.
 	ExitCode *int64 `json:"exitCode,omitempty"`
-	// EndedAt When its run ended.
+	// EndedAt When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`.
 	EndedAt *string `json:"endedAt,omitempty"`
 	// LastLines The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
 	LastLines *string `json:"lastLines,omitempty"`

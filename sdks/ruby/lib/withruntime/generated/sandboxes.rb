@@ -518,7 +518,7 @@ module Withruntime
   # - +run+: The command its create's `run` named, until it ran (a cron job's, which each of its runs runs, always); its variables' names alone, a value never answered.
   # - +object+: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
   # - +name+: Its name, unique in its project.
-  # - +state+: Where it is.
+  # - +state+: Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
   # - +labels+: Its labels.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted: a delete's answer alone.
@@ -529,7 +529,7 @@ module Withruntime
   # - +max_cost+: The most it may cost in all, in US dollars; none when it has no such cap.
   # - +auto_wake+: Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
   # - +exit_code+: Its run's exit code, once its run ended; none for one a signal or its timeout ended.
-  # - +ended_at+: When its run ended.
+  # - +ended_at+: When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`.
   # - +last_lines+: The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
   # - +paused_at+: When its pause began (or its run ended), while it is paused.
   # - +start+: The command it starts, where it came from, and how it went in this life, when it has one.
@@ -2824,7 +2824,7 @@ module Withruntime
       @info.name
     end
 
-    # Where it is.
+    # Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
     def state
       @info.state
     end
@@ -2879,7 +2879,7 @@ module Withruntime
       @info.exit_code
     end
 
-    # When its run ended.
+    # When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`.
     def ended_at
       @info.ended_at
     end

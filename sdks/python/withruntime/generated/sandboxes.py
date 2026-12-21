@@ -615,7 +615,7 @@ class SandboxInfo:
     id: str
     #: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
     object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]
-    #: Where it is.
+    #: Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
     state: Literal["starting", "running", "paused", "deleted", "error", "unknown"]
     #: Its labels.
     labels: Dict[str, str]
@@ -665,7 +665,7 @@ class SandboxInfo:
     auto_wake: Optional[bool] = None
     #: Its run's exit code, once its run ended; none for one a signal or its timeout ended.
     exit_code: Optional[int] = None
-    #: When its run ended.
+    #: When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`.
     ended_at: Optional[str] = None
     #: The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
     last_lines: Optional[str] = None
@@ -3298,7 +3298,7 @@ class Sandbox:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Where it is."""
+        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set."""
         return self.info.state
 
     @property
@@ -3353,7 +3353,7 @@ class Sandbox:
 
     @property
     def ended_at(self) -> Optional[str]:
-        """When its run ended."""
+        """When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`."""
         return self.info.ended_at
 
     @property
@@ -3908,7 +3908,7 @@ class AsyncSandbox:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Where it is."""
+        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set."""
         return self.info.state
 
     @property
@@ -3963,7 +3963,7 @@ class AsyncSandbox:
 
     @property
     def ended_at(self) -> Optional[str]:
-        """When its run ended."""
+        """When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`."""
         return self.info.ended_at
 
     @property

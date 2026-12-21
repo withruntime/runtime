@@ -227,7 +227,7 @@ export interface SandboxInfo extends SandboxSettings {
   object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
-  /** Where it is. */
+  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set. */
   state: "starting" | "running" | "paused" | "deleted" | "error" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;
@@ -249,7 +249,7 @@ export interface SandboxInfo extends SandboxSettings {
   autoWake?: boolean;
   /** Its run's exit code, once its run ended; none for one a signal or its timeout ended. */
   exitCode?: number;
-  /** When its run ended. */
+  /** When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`. */
   endedAt?: string;
   /** The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it. */
   lastLines?: string;
@@ -1507,7 +1507,7 @@ export class Sandbox {
     return this.info.name;
   }
 
-  /** Where it is. */
+  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | (string & {}) {
     return this.info.state;
   }
@@ -1562,7 +1562,7 @@ export class Sandbox {
     return this.info.exitCode;
   }
 
-  /** When its run ended. */
+  /** When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`. */
   get endedAt(): string | undefined {
     return this.info.endedAt;
   }

@@ -300,7 +300,7 @@ class Browser:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Where it is."""
+        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set."""
         return self.info.state
 
     @property
@@ -355,7 +355,7 @@ class Browser:
 
     @property
     def ended_at(self) -> Optional[str]:
-        """When its run ended."""
+        """When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`."""
         return self.info.ended_at
 
     @property
@@ -896,7 +896,7 @@ class AsyncBrowser:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Where it is."""
+        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set."""
         return self.info.state
 
     @property
@@ -951,7 +951,7 @@ class AsyncBrowser:
 
     @property
     def ended_at(self) -> Optional[str]:
-        """When its run ended."""
+        """When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`."""
         return self.info.ended_at
 
     @property

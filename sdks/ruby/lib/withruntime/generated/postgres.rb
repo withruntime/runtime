@@ -242,7 +242,7 @@ module Withruntime
       @info.name
     end
 
-    # Where it is.
+    # Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
     def state
       @info.state
     end
@@ -297,7 +297,7 @@ module Withruntime
       @info.exit_code
     end
 
-    # When its run ended.
+    # When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`.
     def ended_at
       @info.ended_at
     end

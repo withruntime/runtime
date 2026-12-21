@@ -151860,7 +151860,7 @@
               "deleted",
               "error"
             ],
-            "description": "Where it is."
+            "description": "Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set."
           },
           "labels": {
             "type": "object",
@@ -151916,7 +151916,7 @@
           "endedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When its run ended."
+            "description": "When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`."
           },
           "lastLines": {
             "type": "string",

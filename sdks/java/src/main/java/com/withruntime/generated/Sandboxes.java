@@ -1211,7 +1211,7 @@ public final class Sandboxes {
     /** Its name, unique in its project. */
     public String name;
 
-    /** Where it is. */
+    /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set. */
     public String state;
 
     /** Its labels. */
@@ -1244,7 +1244,7 @@ public final class Sandboxes {
     /** Its run's exit code, once its run ended; none for one a signal or its timeout ended. */
     public Long exitCode;
 
-    /** When its run ended. */
+    /** When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`. */
     public String endedAt;
 
     /** The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it. */
