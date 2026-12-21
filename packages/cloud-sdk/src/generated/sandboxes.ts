@@ -221,7 +221,7 @@ export interface V1Limit {
 export interface SandboxInfo extends SandboxSettings {
   /** Its ID. */
   id: string;
-  /** The command its create's `run` named, until it ran (a cron job's, which each of its runs runs, always); its variables' names alone, a value never answered. */
+  /** The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered. */
   run?: SandboxRun;
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
   object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {});

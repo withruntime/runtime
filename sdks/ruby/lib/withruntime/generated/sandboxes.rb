@@ -515,7 +515,7 @@ module Withruntime
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
   # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
   # - +id+: Its ID.
-  # - +run+: The command its create's `run` named, until it ran (a cron job's, which each of its runs runs, always); its variables' names alone, a value never answered.
+  # - +run+: The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
   # - +object+: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
   # - +name+: Its name, unique in its project.
   # - +state+: Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.

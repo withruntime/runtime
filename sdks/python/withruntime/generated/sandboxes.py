@@ -643,7 +643,7 @@ class SandboxInfo:
     source: Optional["RepoSource"] = None
     #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
-    #: The command its create's `run` named, until it ran (a cron job's, which each of its runs runs, always); its variables' names alone, a value never answered.
+    #: The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
     run: Optional["SandboxRun"] = None
     #: Its name, unique in its project.
     name: Optional[str] = None
