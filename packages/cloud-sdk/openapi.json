@@ -142000,7 +142000,7 @@
     "/v2/volumes/{id}:snapshot": {
       "post": {
         "operationId": "volumes.snapshot",
-        "summary": "Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "volumes"
         ],

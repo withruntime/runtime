@@ -313,7 +313,7 @@ public final class Volumes {
     return Stored.of(t.request("DELETE", "/v2/volumes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
   public Stored snapshot(String id, VolumeSnapshot input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

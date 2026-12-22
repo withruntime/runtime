@@ -182,7 +182,7 @@ export class Volume {
     return this.#c.delete(this.id, options);
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
   async snapshot(input: VolumeSnapshot = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.snapshot(this.id, input, options);
     return this;
@@ -227,7 +227,7 @@ export class Volumes {
     return this.transport.request<Stored>("DELETE", `/v2/volumes/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }

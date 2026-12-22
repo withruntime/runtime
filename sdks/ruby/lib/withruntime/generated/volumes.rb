@@ -224,7 +224,7 @@ module Withruntime
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(name: nil, labels: nil, idempotency_key: nil)
       @info = @c.snapshot(@info.id, name: name, labels: labels, idempotency_key: idempotency_key)
       self
@@ -265,7 +265,7 @@ module Withruntime
       Stored.from(@transport.request("DELETE", "/v2/volumes/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(id, name: nil, labels: nil, idempotency_key: nil)
       Stored.from(@transport.request("POST", "/v2/volumes/#{URI.encode_www_form_component(id)}:snapshot", body: { "name" => name, "labels" => labels }.compact, idempotency_key: idempotency_key, idempotent: true))
     end

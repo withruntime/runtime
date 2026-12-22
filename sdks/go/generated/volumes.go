@@ -152,7 +152,7 @@ func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (
 	return out, nil
 }
 
-// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Volumes) Snapshot(ctx context.Context, id string, in VolumeSnapshot, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -203,7 +203,7 @@ func (s *Volume) Delete(ctx context.Context, opts *RequestOptions) (*Stored, err
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It returns the snapshot at once, `making` until its copy is off-site, then `ready`. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (s *Volume) Snapshot(ctx context.Context, in *VolumeSnapshot, opts *RequestOptions) error {
 	var b VolumeSnapshot
 	if in != nil {
