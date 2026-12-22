@@ -151101,7 +151101,7 @@
           },
           "cwd": {
             "type": "string",
-            "description": "The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it."
+            "description": "The directory it runs in: `/` when omitted (`/app` on a web service, a worker and a function); made when missing."
           },
           "env": {
             "type": "object",
@@ -151653,7 +151653,7 @@
           },
           "cwd": {
             "type": "string",
-            "description": "The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it."
+            "description": "The directory it runs in: `/` when omitted (`/app` on a web service, a worker and a function); made when missing."
           },
           "user": {
             "type": "string",
@@ -151681,7 +151681,7 @@
               "exited",
               "given_up"
             ],
-            "description": "`running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (only when it never ran a minute and kept ending for 30 minutes: not started again until it boots fresh or its command changes); none until its server says, and while it is paused."
+            "description": "`running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (when it can't be begun, or never ran a minute and kept ending for 30 minutes: `lastLines` says why; begun again by a fresh boot, another command or changed files); none until its server says, and while it is paused."
           },
           "ends": {
             "type": "integer",
