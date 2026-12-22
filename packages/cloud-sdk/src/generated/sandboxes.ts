@@ -155,7 +155,7 @@ export interface SandboxCreate extends SandboxSettings {
   networks?: string[];
   /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
   volumes?: VolumeMount[];
-  /** A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. Needs the `exec` permission too. */
+  /** A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. */
   run?: SandboxRun;
   /** Its name, unique in its project. */
   name?: string;

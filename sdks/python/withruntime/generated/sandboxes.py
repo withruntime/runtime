@@ -409,7 +409,7 @@ class SandboxCreate:
     networks: Optional[List[str]] = None
     #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
-    #: A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. Needs the `exec` permission too.
+    #: A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again.
     run: Optional["SandboxRun"] = None
     #: Its name, unique in its project.
     name: Optional[str] = None
