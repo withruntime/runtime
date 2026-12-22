@@ -151711,7 +151711,7 @@
               "timeout",
               "not_running"
             ],
-            "description": "`ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running` (it never ran)."
+            "description": "`ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running`: It did not stay running. After an update, the version before it keeps serving where there is one."
           },
           "waitedMs": {
             "type": "integer",

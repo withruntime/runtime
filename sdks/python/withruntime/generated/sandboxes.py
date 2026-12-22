@@ -565,7 +565,7 @@ class MachineStartState:
 class MachineReady:
     """How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went."""
 
-    #: `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running` (it never ran).
+    #: `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running`: It did not stay running. After an update, the version before it keeps serving where there is one.
     state: Literal["ready", "timeout", "not_running", "unknown"]
     #: How long it waited, in milliseconds.
     waited_ms: int

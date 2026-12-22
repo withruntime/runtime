@@ -133,7 +133,9 @@ export class Process {
       const seen = { text: "", stdout: "", stderr: "" };
       for (let cursor = 0; ; ) {
         const out = await this.#m.processOutput(this.#sandbox, id, { cursor, waitSeconds: 8 });
-        if (out.truncated) throw new Error(`Process ${id} wrote ${out.droppedBytes} bytes more than Runtime keeps unread.`);
+        // None counted: some may be missing (`tailsaid`), none of it past what Runtime keeps unread.
+        const wrote = `wrote ${out.droppedBytes} bytes more than Runtime keeps unread.`;
+        if (out.truncated) throw new Error(`Process ${id} ${out.droppedBytes ? wrote : "ended, and its last output may be incomplete."}`);
         for (const c of out.chunks) {
           const stream = c.stream === "stderr" ? "stderr" : "stdout";
           seen.text += c.text;

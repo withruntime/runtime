@@ -1095,7 +1095,7 @@ public final class Sandboxes {
 
   /** How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went. */
   public static final class MachineReady {
-    /** `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running` (it never ran). */
+    /** `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running`: It did not stay running. After an update, the version before it keeps serving where there is one. */
     public String state;
 
     /** How long it waited, in milliseconds. */

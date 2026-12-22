@@ -210,7 +210,7 @@ type MachineStartState struct {
 
 // MachineReady How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went.
 type MachineReady struct {
-	// State `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running` (it never ran).
+	// State `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running`: It did not stay running. After an update, the version before it keeps serving where there is one.
 	State string `json:"state"`
 	// WaitedMs How long it waited, in milliseconds.
 	WaitedMs int64 `json:"waitedMs"`

@@ -191,9 +191,14 @@ class Process:
             raise RuntimeError(f"Sandbox {self.sandbox} was made with no command of its own.")
         return self.id
 
-    def _seen(self, out: Any, stream: Optional[str], text: List[str]) -> Optional[int]:
+    def _whole(self, out: Any) -> None:
+        # Output Runtime dropped is an error, never a gap; none counted, some may be missing (`tailsaid`).
         if out.truncated:
-            raise RuntimeError(f"Process {self.id} wrote {out.dropped_bytes} bytes more than Runtime keeps unread.")
+            wrote = f"wrote {out.dropped_bytes} bytes more than Runtime keeps unread."
+            raise RuntimeError(f"Process {self.id} " + (wrote if out.dropped_bytes else "ended, and its last output may be incomplete."))
+
+    def _seen(self, out: Any, stream: Optional[str], text: List[str]) -> Optional[int]:
+        self._whole(out)
         text.extend(c.text for c in out.chunks if stream is None or c.stream == stream)
         if not out.chunks and out.process is not None and out.process.state != "running":
             return out.process.exit_code if out.process.exit_code is not None else -1
@@ -254,8 +259,7 @@ class Process:
             yield rest
 
     def _fed(self, out: Any, seen: Dict[str, str]) -> Optional[int]:
-        if out.truncated:
-            raise RuntimeError(f"Process {self.id} wrote {out.dropped_bytes} bytes more than Runtime keeps unread.")
+        self._whole(out)
         for c in out.chunks:
             stream = "stderr" if c.stream == "stderr" else "stdout"
             seen[stream] += c.text

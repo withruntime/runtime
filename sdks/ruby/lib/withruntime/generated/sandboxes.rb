@@ -460,7 +460,7 @@ module Withruntime
   end
 
   # How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went.
-  # - +state+: `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running` (it never ran).
+  # - +state+: `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running`: It did not stay running. After an update, the version before it keeps serving where there is one.
   # - +waited_ms+: How long it waited, in milliseconds.
   MachineReady = Struct.new(:state, :waited_ms, keyword_init: true) do
     def self.from(h)

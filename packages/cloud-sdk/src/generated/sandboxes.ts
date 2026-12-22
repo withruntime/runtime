@@ -203,7 +203,7 @@ export interface MachineStartState extends MachineStart {
 
 /** How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went. */
 export interface MachineReady {
-  /** `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running` (it never ran). */
+  /** `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running`: It did not stay running. After an update, the version before it keeps serving where there is one. */
   state: "ready" | "timeout" | "not_running" | (string & {});
   /** How long it waited, in milliseconds. */
   waitedMs: number;
