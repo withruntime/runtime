@@ -5742,7 +5742,7 @@ public final class Sandboxes {
     /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job. */
     public SandboxRun run;
 
-    /** The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused 400 on anything but a cron job. */
+    /** The image it runs from now on, by name (its newest version), `name:version` or ID. A cron job's runs boot it from the next one. A web service, a worker or a container gets a new version over it: started beside the running one, with `env`, `removeEnv` and `start` changed too when the update names them, and serving once it is ready and has stayed so for 3 seconds. Its ID, name, addresses and domains stay, and the version before it finishes the calls it holds for 10 seconds. One that is never ready changes nothing: the update answers 409 and says why. Both run, and are billed, until then. Not for one with a volume or more than one copy. Refused 400 on anything else. */
     public String image;
 
     /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */

@@ -154008,7 +154008,7 @@
           },
           "image": {
             "type": "string",
-            "description": "The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused 400 on anything but a cron job."
+            "description": "The image it runs from now on, by name (its newest version), `name:version` or ID. A cron job's runs boot it from the next one. A web service, a worker or a container gets a new version over it: started beside the running one, with `env`, `removeEnv` and `start` changed too when the update names them, and serving once it is ready and has stayed so for 3 seconds. Its ID, name, addresses and domains stay, and the version before it finishes the calls it holds for 10 seconds. One that is never ready changes nothing: the update answers 409 and says why. Both run, and are billed, until then. Not for one with a volume or more than one copy. Refused 400 on anything else."
           },
           "volumes": {
             "type": "array",
