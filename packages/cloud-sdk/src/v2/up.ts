@@ -85,11 +85,12 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   await call("containers.uploadFolder", { id, path: at, user: "root", data: tar });
   say(`${name}: ${sent.length} files sent`);
 
+  // The addresses alone go to standard output, so a build's lines go to the other.
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
   // What the last one sent and this one did not goes; what the stack itself wrote there is never touched.
   const gone = `if [ -f ${at}.sent ]; then LC_ALL=C comm -23 <(LC_ALL=C sort ${at}.sent) <(LC_ALL=C sort ${at}.sent.new) | tr '\\n' '\\0' | (cd ${at} && xargs -0r rm -f --); fi; mv ${at}.sent.new ${at}.sent`;
   const run = { id, user: "root", cwd: at };
-  const ran = (await called(t, routes, "containers.exec", { ...run, cmd: ["bash", "-c", `${gone}; BUILDX_NO_DEFAULT_ATTESTATIONS=1 exec docker compose up -d --build --remove-orphans`] })) as Thing;
+  const ran = (await called(t, routes, "containers.exec", { ...run, cmd: ["bash", "-c", `${gone}; BUILDX_NO_DEFAULT_ATTESTATIONS=1 exec docker compose up -d --build --remove-orphans >&2`] })) as Thing;
   if (ran["exitCode"] !== 0) return Number(ran["exitCode"] ?? 1);
   await call("containers.update", { id, start: { cmd: ["docker", "compose", "up", "-d"], cwd: at, user: "root" } });
   const ps = await call("containers.exec", { ...run, cmd: ["docker", "compose", "ps", "--format", "json"] });
