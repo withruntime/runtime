@@ -417,6 +417,30 @@ module Withruntime
     end
   end
 
+  # Not on Runtime yet.
+  # - +image+: The image the disk of the version before is kept as.
+  # - +delete_at+: When Runtime deletes that image; none: kept until deleted.
+  # - +note+: What that means, in words.
+  PreviousDisk = Struct.new(:image, :delete_at, :note, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        image: h["image"],
+        delete_at: h["deleteAt"],
+        note: h["note"],
+      )
+    end
+
+    def to_wire
+      {
+        "image" => self.image,
+        "deleteAt" => self.delete_at,
+        "note" => self.note,
+      }.compact
+    end
+  end
+
   # Its start as it runs it, and how it went in this life.
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
   # - +cwd+: The directory it runs in: `/` when omitted (`/app` on a web service, a worker and a function); made when missing.
@@ -526,6 +550,7 @@ module Withruntime
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses; 0 never. Default: 60.
   # - +restore_history_days+: Days of its disk's history kept off-site; 0 none. Default: 0.
   # - +restored_to+: The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
+  # - +previous_disk+: Not on Runtime yet.
   # - +max_cost+: The most it may cost in all, in US dollars; none when it has no such cap.
   # - +auto_wake+: Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
   # - +exit_code+: Its run's exit code, once its run ended; none for one a signal or its timeout ended.
@@ -541,7 +566,7 @@ module Withruntime
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +v1_limit+: The time limit a v1 call set, read-only; none on one no v1 call gave one.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :schedule, :copies, :source, :make_password, :id, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :url, :cdp_url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :schedule, :copies, :source, :make_password, :id, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :previous_disk, :max_cost, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :url, :cdp_url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -570,6 +595,7 @@ module Withruntime
         idle_pause_seconds: h["idlePauseSeconds"],
         restore_history_days: h["restoreHistoryDays"],
         restored_to: h["restoredTo"],
+        previous_disk: PreviousDisk.from(h["previousDisk"]),
         max_cost: h["maxCost"],
         auto_wake: h["autoWake"],
         exit_code: h["exitCode"],
@@ -614,6 +640,7 @@ module Withruntime
         "idlePauseSeconds" => self.idle_pause_seconds,
         "restoreHistoryDays" => self.restore_history_days,
         "restoredTo" => self.restored_to,
+        "previousDisk" => self.previous_disk&.to_wire,
         "maxCost" => self.max_cost,
         "autoWake" => self.auto_wake,
         "exitCode" => self.exit_code,
@@ -2865,6 +2892,11 @@ module Withruntime
     # The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
     def restored_to
       @info.restored_to
+    end
+
+    # Not on Runtime yet.
+    def previous_disk
+      @info.previous_disk
     end
 
     # The most it may cost in all, in US dollars; none when it has no such cap.

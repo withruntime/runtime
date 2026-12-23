@@ -14,6 +14,7 @@ import type { SandboxRun } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxCreate } from "./sandboxes.js";
+import type { PreviousDisk } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
 import type { V1Limit } from "./sandboxes.js";

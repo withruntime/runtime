@@ -328,6 +328,11 @@ module Withruntime
       @info.restored_to
     end
 
+    # Not on Runtime yet.
+    def previous_disk
+      @info.previous_disk
+    end
+
     # The most it may cost in all, in US dollars; none when it has no such cap.
     def max_cost
       @info.max_cost

@@ -22,6 +22,7 @@ from .sandboxes import SandboxRun
 from .sandboxes import NetworkRules
 from .sandboxes import SandboxSettings
 from .sandboxes import SandboxCreate
+from .sandboxes import PreviousDisk
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady
 from .sandboxes import V1Limit
@@ -337,6 +338,11 @@ class PostgresMachine:
     def restored_to(self) -> Optional[str]:
         """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
         return self.info.restored_to
+
+    @property
+    def previous_disk(self) -> Optional["PreviousDisk"]:
+        """Not on Runtime yet."""
+        return self.info.previous_disk
 
     @property
     def max_cost(self) -> Optional[str]:
@@ -933,6 +939,11 @@ class AsyncPostgresMachine:
     def restored_to(self) -> Optional[str]:
         """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
         return self.info.restored_to
+
+    @property
+    def previous_disk(self) -> Optional["PreviousDisk"]:
+        """Not on Runtime yet."""
+        return self.info.previous_disk
 
     @property
     def max_cost(self) -> Optional[str]:

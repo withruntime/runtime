@@ -187,6 +187,16 @@ export interface SandboxCreate extends SandboxSettings {
   restoreHistoryDays?: number;
 }
 
+/** Not on Runtime yet. */
+export interface PreviousDisk {
+  /** The image the disk of the version before is kept as. */
+  image: string;
+  /** When Runtime deletes that image; none: kept until deleted. */
+  deleteAt?: string;
+  /** What that means, in words. */
+  note: string;
+}
+
 /** Its start as it runs it, and how it went in this life. */
 export interface MachineStartState extends MachineStart {
   /** Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for one made before 3 Dec 2026. */
@@ -243,6 +253,8 @@ export interface SandboxInfo extends SandboxSettings {
   restoreHistoryDays?: number;
   /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
   restoredTo?: string;
+  /** Not on Runtime yet. */
+  previousDisk?: PreviousDisk;
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
   maxCost?: string;
   /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */
@@ -1547,6 +1559,11 @@ export class Sandbox {
   /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
   get restoredTo(): string | undefined {
     return this.info.restoredTo;
+  }
+
+  /** Not on Runtime yet. */
+  get previousDisk(): PreviousDisk | undefined {
+    return this.info.previousDisk;
   }
 
   /** The most it may cost in all, in US dollars; none when it has no such cap. */

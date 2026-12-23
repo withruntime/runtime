@@ -22,6 +22,7 @@ from .sandboxes import SandboxRun
 from .sandboxes import NetworkRules
 from .sandboxes import SandboxSettings
 from .sandboxes import SandboxCreate
+from .sandboxes import PreviousDisk
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady
 from .sandboxes import V1Limit
