@@ -16,6 +16,7 @@ import { Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../g
 import { type Command, type Flag, commandsOf, document, kebab } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
+import { up } from "./up.js";
 import { login, logout, openBrowser, savedKey, sitePage } from "./login.js";
 
 /** This package's version, from its package.json. */
@@ -57,6 +58,7 @@ function usage(commands: Command[]): string {
   lines.push("  logout                       Deletes the key runtime login saved.");
   lines.push("  mcp                          Serves Runtime Cloud's MCP tools over stdio.");
   lines.push("  ssh <id>                     Opens a shell in a sandbox in this terminal.");
+  lines.push("  up [folder]                  Runs a folder's Docker Compose file on a container, or deploys it again.");
   lines.push(
     "",
     `RUNTIME_API_KEY holds the key (runtime login's when unset); RUNTIME_API_URL the API.`,
@@ -344,7 +346,7 @@ const printed = new WeakSet<object>();
  * of the fields the stream sets (`--wait false` answers the process at once), its output written as it comes; else the
  * verb's own call. 15 Dec: `runtime sandboxes exec` waited whole and printed nothing until its end, so an agent ran a
  * 10-minute build with wait false into a log and read the log's tail 44 times. */
-async function called(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>): Promise<unknown> {
+export async function called(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>): Promise<unknown> {
   const run = streamOf(t, routes, name, args);
   return run ? written(run) : callRoute(t, routes[name]!, args);
 }
@@ -435,6 +437,7 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
   logout: (baseUrl) => logout(baseUrl),
   mcp: (baseUrl) => serveMcp(baseUrl),
   ssh: (baseUrl, rest) => ssh(baseUrl, rest[0]),
+  up,
   version: () => {
     process.stdout.write(`runtime ${version()}\n`);
     return 0;
@@ -464,7 +467,7 @@ export async function main(argv: string[]): Promise<number> {
     if (key) process.env["RUNTIME_API_KEY"] = key;
   }
   const mine = Object.hasOwn(own, argv[0] ?? "") ? own[argv[0]!] : undefined;
-  if (mine) return mine(baseUrl, argv.slice(1));
+  if (mine) return Promise.resolve(mine(baseUrl, argv.slice(1))).catch(failed);
   const doc = document();
   const commands = commandsOf(doc);
   const first = argv[0];
@@ -508,10 +511,13 @@ export async function main(argv: string[]): Promise<number> {
     }
     return print(answer);
   } catch (e) {
-    const err = e as { code?: string; message?: string; requestId?: string };
-    process.stderr.write(
-      `runtime: ${err.code ? `${err.code}: ` : ""}${err.message ?? String(e)}${err.requestId ? ` (${err.requestId})` : ""}\n`,
-    );
-    return 1;
+    return failed(e);
   }
+}
+
+/** A command that threw: why, on standard error, and its exit code. */
+function failed(e: unknown): number {
+  const err = e as { code?: string; message?: string; requestId?: string };
+  process.stderr.write(`runtime: ${err.code ? `${err.code}: ` : ""}${err.message ?? String(e)}${err.requestId ? ` (${err.requestId})` : ""}\n`);
+  return 1;
 }
