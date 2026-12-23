@@ -45,12 +45,20 @@ export function filesOf(dir: string): { sent: string[]; left: string[] } {
   return { sent, left: (listed("-i", "--directory") ?? []).filter((f) => f !== ".env") };
 }
 
-/** The ports a stack shares, from `docker compose ps --format json`: each published on every address, never on this one alone. */
-export function portsOf(ps: string): { service: string; port: number }[] {
+/** The ports a stack shares: each its files publish (`docker compose config`, on one line), and each Docker chose for one
+ * they leave open (`docker compose ps`), on every address, never on this one alone. The files' word needs no container up:
+ * read from `ps` alone, one that restarted itself as it was read (listmonk's first start) gave no address. */
+export function portsOf(said: string): { service: string; port: number }[] {
+  type Port = { host_ip?: string; published?: string; protocol?: string };
+  type Line = { services?: Record<string, { ports?: Port[] }>; Service: string; Publishers?: { URL: string; PublishedPort: number; Protocol: string }[] };
   const out = new Map<number, string>();
-  for (const line of ps.split("\n").filter((l) => l.startsWith("{"))) {
-    const c = JSON.parse(line) as { Service: string; Publishers?: { URL: string; PublishedPort: number; Protocol: string }[] };
-    for (const p of c.Publishers ?? []) if (p.PublishedPort && p.Protocol === "tcp" && !/^(127\.|::1$)/.test(p.URL)) out.set(p.PublishedPort, c.Service);
+  const take = (service: string, port: number, protocol: string, at: string) => {
+    if (port && protocol === "tcp" && !/^(127\.|::1$)/.test(at)) out.set(port, service);
+  };
+  for (const line of said.split("\n").filter((l) => l.startsWith("{"))) {
+    const c = JSON.parse(line) as Line;
+    for (const p of c.Publishers ?? []) take(c.Service, p.PublishedPort, p.Protocol, p.URL);
+    for (const [service, s] of Object.entries(c.services ?? {})) for (const p of s.ports ?? []) take(service, Number(p.published ?? 0), p.protocol ?? "tcp", p.host_ip ?? "");
   }
   return [...out].map(([port, service]) => ({ service, port })).sort((a, b) => a.port - b.port);
 }
@@ -97,7 +105,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const ran = (await called(t, routes, "containers.exec", { ...run, cmd: ["bash", "-c", `${gone}; BUILDX_NO_DEFAULT_ATTESTATIONS=1 exec docker compose up -d --build --remove-orphans >&2`] })) as Thing;
   if (ran["exitCode"] !== 0) return Number(ran["exitCode"] ?? 1);
   await call("containers.update", { id, start: { cmd: ["docker", "compose", "up", "-d"], cwd: at, user: "root" } });
-  const ps = await call("containers.exec", { ...run, cmd: ["docker", "compose", "ps", "--format", "json"] });
+  const ps = await call("containers.exec", { ...run, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
   for (const { service, port } of portsOf(String(ps["stdout"]))) {
     const p = await call("previews.create", { id, port });
     process.stdout.write(`${service} ${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}\n`);
