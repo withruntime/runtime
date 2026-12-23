@@ -332,7 +332,7 @@ class SandboxSettings:
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional["Schedule"] = None
-    #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
+    #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
@@ -399,7 +399,7 @@ class SandboxCreate:
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional["Schedule"] = None
-    #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
+    #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
@@ -637,7 +637,7 @@ class SandboxInfo:
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional["Schedule"] = None
-    #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
+    #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
@@ -1111,7 +1111,7 @@ class RunRequest:
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional["Schedule"] = None
-    #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
+    #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
@@ -3277,7 +3277,7 @@ class Sandbox:
 
     @property
     def copies(self) -> Optional[int]:
-        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
+        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet."""
         return self.info.copies
 
     @property
@@ -3887,7 +3887,7 @@ class AsyncSandbox:
 
     @property
     def copies(self) -> Optional[int]:
-        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
+        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet."""
         return self.info.copies
 
     @property

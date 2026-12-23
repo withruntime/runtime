@@ -61,6 +61,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const doc = document();
   const asked = parse(commandsOf(doc).find((c) => c.name === "containers.create")!, dir === argv[0] ? argv.slice(1) : argv);
   const name = String(asked["name"] ?? basename(realpathSync(dir)).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+  if (!name) throw new Error(`no name can be made of the folder ${basename(realpathSync(dir))}; give one with --name.`);
   const [t, routes, folder, at] = [new Transport({ baseUrl }), routesOf(doc), folderOf(dir), `/srv/${name}`];
   const call = (verb: string, args: Thing) => callRoute(t, routes[verb]!, args) as Promise<Thing>;
   const { sent, left } = filesOf(dir);
@@ -73,7 +74,10 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   });
   const { name: named, ...settings } = asked;
   if (!made) {
-    made = await call("containers.create", { ...MADE, ...settings, name, labels: { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder } });
+    const its = { ...MADE, ...settings };
+    const rests = its.idlePauseSeconds ? `sleeps after ${its.idlePauseSeconds} quiet seconds` : "never sleeps (--idle-pause-seconds 300 lets it)";
+    say(`${name}: a new container of ${its.vcpu} vCPU and ${its.memoryGB} GB that ${rests}. What it costs: https://withruntime.com/pricing`);
+    made = await call("containers.create", { ...its, name, labels: { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder } });
   } else if (named === undefined && (made["labels"] as Thing)[FOLDER] !== folder) {
     throw new Error(`the container ${name} is not this folder's; give this one a name of its own with --name.`);
   } else if (Object.keys(settings).length) {

@@ -26,7 +26,6 @@ type Runtime struct {
 	AgentSessions      *AgentSessions
 	Messages           *Messages
 	CronJobs           *CronJobs
-	Stacks             *Stacks
 	Postgres           *Postgres
 	Mysql              *Mysql
 	KeyValueStores     *KeyValueStores
@@ -86,7 +85,6 @@ func New(o Options) *Runtime {
 		AgentSessions:      &AgentSessions{t: t},
 		Messages:           &Messages{t: t},
 		CronJobs:           &CronJobs{t: t},
-		Stacks:             &Stacks{t: t},
 		Postgres:           &Postgres{t: t},
 		Mysql:              &Mysql{t: t},
 		KeyValueStores:     &KeyValueStores{t: t},

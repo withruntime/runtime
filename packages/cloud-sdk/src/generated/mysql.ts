@@ -420,7 +420,7 @@ export class MySQL {
     return this.info.schedule;
   }
 
-  /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
+  /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
   }

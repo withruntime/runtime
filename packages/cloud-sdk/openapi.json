@@ -151160,7 +151160,7 @@
           },
           "copies": {
             "type": "integer",
-            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
+            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet.",
             "minimum": 1,
             "maximum": 16
           },
@@ -151233,7 +151233,7 @@
           },
           "copies": {
             "type": "integer",
-            "description": "Not on Runtime yet. How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
+            "description": "Not on Runtime yet. How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet.",
             "minimum": 1,
             "maximum": 16
           },
@@ -151511,7 +151511,7 @@
           },
           "copies": {
             "type": "integer",
-            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
+            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet.",
             "minimum": 1,
             "maximum": 16
           },
@@ -152086,7 +152086,7 @@
           },
           "copies": {
             "type": "integer",
-            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted.",
+            "description": "How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet.",
             "minimum": 1,
             "maximum": 16
           },

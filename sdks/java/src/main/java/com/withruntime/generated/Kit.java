@@ -25,7 +25,6 @@ public final class Kit {
   public final AgentSessions agentSessions;
   public final Messages messages;
   public final CronJobs cronJobs;
-  public final Stacks stacks;
   public final Postgres postgres;
   public final Mysql mysql;
   public final KeyValueStores keyValueStores;
@@ -86,7 +85,6 @@ public final class Kit {
     this.agentSessions = new AgentSessions(transport);
     this.messages = new Messages(transport);
     this.cronJobs = new CronJobs(transport);
-    this.stacks = new Stacks(transport);
     this.postgres = new Postgres(transport);
     this.mysql = new Mysql(transport);
     this.keyValueStores = new KeyValueStores(transport);
