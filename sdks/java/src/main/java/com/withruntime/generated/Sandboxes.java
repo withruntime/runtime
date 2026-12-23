@@ -989,50 +989,6 @@ public final class Sandboxes {
     }
   }
 
-  /** Not on Runtime yet. */
-  public static final class PreviousDisk {
-    /** The image the disk of the version before is kept as. */
-    public String image;
-
-    /** When Runtime deletes that image; none: kept until deleted. */
-    public String deleteAt;
-
-    /** What that means, in words. */
-    public String note;
-
-    public PreviousDisk image(String v) {
-      this.image = v;
-      return this;
-    }
-
-    public PreviousDisk deleteAt(String v) {
-      this.deleteAt = v;
-      return this;
-    }
-
-    public PreviousDisk note(String v) {
-      this.note = v;
-      return this;
-    }
-
-    static PreviousDisk of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      PreviousDisk o = new PreviousDisk();
-      o.image = KitJson.asString(m.get("image"));
-      o.deleteAt = KitJson.asString(m.get("deleteAt"));
-      o.note = KitJson.asString(m.get("note"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (image != null) m.put("image", image);
-      if (deleteAt != null) m.put("deleteAt", deleteAt);
-      if (note != null) m.put("note", note);
-      return m;
-    }
-  }
-
   /** Its start as it runs it, and how it went in this life. */
   public static final class MachineStartState {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
@@ -1279,9 +1235,6 @@ public final class Sandboxes {
     /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
     public String restoredTo;
 
-    /** Not on Runtime yet. */
-    public PreviousDisk previousDisk;
-
     /** The most it may cost in all, in US dollars; none when it has no such cap. */
     public String maxCost;
 
@@ -1447,11 +1400,6 @@ public final class Sandboxes {
       return this;
     }
 
-    public Sandbox previousDisk(PreviousDisk v) {
-      this.previousDisk = v;
-      return this;
-    }
-
     public Sandbox maxCost(String v) {
       this.maxCost = v;
       return this;
@@ -1554,7 +1502,6 @@ public final class Sandboxes {
       o.idlePauseSeconds = KitJson.asLong(m.get("idlePauseSeconds"));
       o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
       o.restoredTo = KitJson.asString(m.get("restoredTo"));
-      o.previousDisk = (m.get("previousDisk") == null ? null : PreviousDisk.of(m.get("previousDisk")));
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.exitCode = KitJson.asLong(m.get("exitCode"));
@@ -1599,7 +1546,6 @@ public final class Sandboxes {
       if (idlePauseSeconds != null) m.put("idlePauseSeconds", idlePauseSeconds);
       if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
       if (restoredTo != null) m.put("restoredTo", restoredTo);
-      if (previousDisk != null) m.put("previousDisk", previousDisk.toMap());
       if (maxCost != null) m.put("maxCost", maxCost);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (exitCode != null) m.put("exitCode", exitCode);

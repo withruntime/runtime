@@ -14,7 +14,6 @@ import com.withruntime.generated.Sandboxes.JobError;
 import com.withruntime.generated.Sandboxes.Schedule;
 import com.withruntime.generated.Sandboxes.RepoSource;
 import com.withruntime.generated.Sandboxes.SandboxRun;
-import com.withruntime.generated.Sandboxes.PreviousDisk;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.MachineStartState;
 import com.withruntime.generated.Sandboxes.MachineReady;

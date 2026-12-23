@@ -14,7 +14,6 @@ import type { SandboxRun } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxCreate } from "./sandboxes.js";
-import type { PreviousDisk } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
 import type { V1Limit } from "./sandboxes.js";
@@ -484,11 +483,6 @@ export class StreamMachine {
   /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
   get restoredTo(): string | undefined {
     return this.info.restoredTo;
-  }
-
-  /** Not on Runtime yet. */
-  get previousDisk(): PreviousDisk | undefined {
-    return this.info.previousDisk;
   }
 
   /** The most it may cost in all, in US dollars; none when it has no such cap. */

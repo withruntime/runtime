@@ -17,7 +17,6 @@ import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.NetworkRules;
 import com.withruntime.generated.Sandboxes.SandboxSettings;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
-import com.withruntime.generated.Sandboxes.PreviousDisk;
 import com.withruntime.generated.Sandboxes.MachineStartState;
 import com.withruntime.generated.Sandboxes.MachineReady;
 import com.withruntime.generated.Sandboxes.V1Limit;

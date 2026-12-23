@@ -193,16 +193,6 @@ type SandboxCreate struct {
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
 }
 
-// PreviousDisk Not on Runtime yet.
-type PreviousDisk struct {
-	// Image The image the disk of the version before is kept as.
-	Image string `json:"image"`
-	// DeleteAt When Runtime deletes that image; none: kept until deleted.
-	DeleteAt *string `json:"deleteAt,omitempty"`
-	// Note What that means, in words.
-	Note string `json:"note"`
-}
-
 // MachineStartState Its start as it runs it, and how it went in this life.
 type MachineStartState struct {
 	MachineStart
@@ -261,8 +251,6 @@ type SandboxInfo struct {
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
 	// RestoredTo The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
 	RestoredTo *string `json:"restoredTo,omitempty"`
-	// PreviousDisk Not on Runtime yet.
-	PreviousDisk *PreviousDisk `json:"previousDisk,omitempty"`
 	// MaxCost The most it may cost in all, in US dollars; none when it has no such cap.
 	MaxCost *string `json:"maxCost,omitempty"`
 	// AutoWake Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.

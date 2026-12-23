@@ -11,7 +11,6 @@ import type { JobError } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
-import type { PreviousDisk } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";

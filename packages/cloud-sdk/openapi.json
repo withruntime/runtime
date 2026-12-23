@@ -151338,29 +151338,6 @@
           }
         }
       },
-      "PreviousDisk": {
-        "type": "object",
-        "description": "Not on Runtime yet.",
-        "properties": {
-          "image": {
-            "type": "string",
-            "description": "The image the disk of the version before is kept as."
-          },
-          "deleteAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When Runtime deletes that image; none: kept until deleted."
-          },
-          "note": {
-            "type": "string",
-            "description": "What that means, in words."
-          }
-        },
-        "required": [
-          "image",
-          "note"
-        ]
-      },
       "MachineStartState": {
         "type": "object",
         "description": "Its start as it runs it, and how it went in this life.",
@@ -151629,9 +151606,6 @@
             "type": "string",
             "format": "date-time",
             "description": "The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."
-          },
-          "previousDisk": {
-            "$ref": "#/components/schemas/PreviousDisk"
           },
           "maxCost": {
             "type": "string",

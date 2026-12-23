@@ -511,33 +511,6 @@ class SandboxCreate:
 
 
 @dataclass
-class PreviousDisk:
-    """Not on Runtime yet."""
-
-    #: The image the disk of the version before is kept as.
-    image: str
-    #: What that means, in words.
-    note: str
-    #: When Runtime deletes that image; none: kept until deleted.
-    delete_at: Optional[str] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "PreviousDisk":
-        return cls(
-            image=d["image"],
-            note=d["note"],
-            delete_at=d.get("deleteAt"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "image": self.image,
-            "note": self.note,
-            "deleteAt": self.delete_at,
-        })
-
-
-@dataclass
 class MachineStartState:
     """Its start as it runs it, and how it went in this life."""
 
@@ -686,8 +659,6 @@ class SandboxInfo:
     restore_history_days: Optional[int] = None
     #: The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
     restored_to: Optional[str] = None
-    #: Not on Runtime yet.
-    previous_disk: Optional["PreviousDisk"] = None
     #: The most it may cost in all, in US dollars; none when it has no such cap.
     max_cost: Optional[str] = None
     #: Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
@@ -746,7 +717,6 @@ class SandboxInfo:
             idle_pause_seconds=d.get("idlePauseSeconds"),
             restore_history_days=d.get("restoreHistoryDays"),
             restored_to=d.get("restoredTo"),
-            previous_disk=PreviousDisk.from_dict(d["previousDisk"]) if d.get("previousDisk") is not None else None,
             max_cost=d.get("maxCost"),
             auto_wake=d.get("autoWake"),
             exit_code=d.get("exitCode"),
@@ -790,7 +760,6 @@ class SandboxInfo:
             "idlePauseSeconds": self.idle_pause_seconds,
             "restoreHistoryDays": self.restore_history_days,
             "restoredTo": self.restored_to,
-            "previousDisk": self.previous_disk,
             "maxCost": self.max_cost,
             "autoWake": self.auto_wake,
             "exitCode": self.exit_code,
@@ -3372,11 +3341,6 @@ class Sandbox:
         return self.info.restored_to
 
     @property
-    def previous_disk(self) -> Optional["PreviousDisk"]:
-        """Not on Runtime yet."""
-        return self.info.previous_disk
-
-    @property
     def max_cost(self) -> Optional[str]:
         """The most it may cost in all, in US dollars; none when it has no such cap."""
         return self.info.max_cost
@@ -3987,11 +3951,6 @@ class AsyncSandbox:
         return self.info.restored_to
 
     @property
-    def previous_disk(self) -> Optional["PreviousDisk"]:
-        """Not on Runtime yet."""
-        return self.info.previous_disk
-
-    @property
     def max_cost(self) -> Optional[str]:
         """The most it may cost in all, in US dollars; none when it has no such cap."""
         return self.info.max_cost
@@ -4336,4 +4295,4 @@ class AsyncSandboxes:
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 
-__all__ = ["MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "RepoSource", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "PreviousDisk", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]
+__all__ = ["MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "RepoSource", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]

@@ -19,7 +19,6 @@ from .sandboxes import JobError
 from .sandboxes import Schedule
 from .sandboxes import RepoSource
 from .sandboxes import SandboxRun
-from .sandboxes import PreviousDisk
 from .sandboxes import MachineStart
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady
