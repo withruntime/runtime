@@ -10,28 +10,6 @@ import (
 	"strconv"
 )
 
-// ContextAsked Chunks of a build's context, by their SHA-256.
-type ContextAsked struct {
-	// Digests At most 10,000 SHA-256 digests, each 64 lowercase hex digits.
-	Digests []string `json:"digests"`
-}
-
-// ContextMissing Which chunks of a build's context still need uploading.
-type ContextMissing struct {
-	// Missing The digests asked for that the organization's build context does not hold, sorted, each once.
-	Missing []string `json:"missing"`
-}
-
-// ChunkStored A chunk of a build's context, uploaded.
-type ChunkStored struct {
-	// Sha256 Its SHA-256.
-	Sha256 string `json:"sha256"`
-	// Size Its size in bytes.
-	Size int64 `json:"size"`
-	// Stored Stored by this call: false when the build context held it already.
-	Stored bool `json:"stored"`
-}
-
 // ImageFile A file of an image build's context, sent inline.
 type ImageFile struct {
 	// Path Its path in the build context, which `COPY` and `ADD` read.
@@ -64,36 +42,6 @@ type ImageRecipe struct {
 	Workdir *string `json:"workdir,omitempty"`
 }
 
-// ImageArchive A build context's archive: a tar (gzip allowed), cut into chunks of at most 1 MiB, each uploaded first (`images.context.put`).
-type ImageArchive struct {
-	// Sha256 The whole archive's SHA-256, in hex.
-	Sha256 string `json:"sha256"`
-	// Size Its size in bytes. At least 1.
-	Size int64 `json:"size"`
-	// Chunks Its chunks' SHA-256s, in order. At most 200 items.
-	Chunks []string `json:"chunks"`
-}
-
-// ImageContextFile A regular file of a build context's archive.
-type ImageContextFile struct {
-	// Path Its path in the context.
-	Path string `json:"path"`
-	// Sha256 Its SHA-256, in hex.
-	Sha256 string `json:"sha256"`
-	// Size Its size in bytes.
-	Size int64 `json:"size"`
-	// Mode Its permission bits.
-	Mode *int64 `json:"mode,omitempty"`
-}
-
-// ImageContext A build context uploaded as chunks: the SDKs and CLI make it from a folder and its `.dockerignore`.
-type ImageContext struct {
-	// Archive The archive.
-	Archive ImageArchive `json:"archive"`
-	// Files Every regular file in it.
-	Files []ImageContextFile `json:"files"`
-}
-
 // ImageBuild What an image's build runs on: a server of its own, deleted once the build ends.
 type ImageBuild struct {
 	// Vcpu Its vCPUs; a build server's default when omitted. At least 1. At most 8.
@@ -106,7 +54,7 @@ type ImageBuild struct {
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
 }
 
-// ImageCreate An image to build, from exactly one of `image`, `dockerfile` and `recipe`.
+// ImageCreate An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
 type ImageCreate struct {
 	// Name Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version.
 	Name *string `json:"name,omitempty"`
@@ -122,12 +70,12 @@ type ImageCreate struct {
 	Dockerfile *string `json:"dockerfile,omitempty"`
 	// Recipe Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
 	Recipe *ImageRecipe `json:"recipe,omitempty"`
-	// Files The Dockerfile's build context, inline: at most 1 MiB in all. Not with `context`. At most 256 items.
+	// Files The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
 	Files []ImageFile `json:"files,omitempty"`
-	// Context The Dockerfile's build context, uploaded first as chunks: up to 200 MiB. Not with `files`.
-	Context *ImageContext `json:"context,omitempty"`
-	// Dockerignore The context's `.dockerignore`: what it names is never copied.
-	Dockerignore *string `json:"dockerignore,omitempty"`
+	// Context A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create: that call needs `builds:write`.
+	Context *string `json:"context,omitempty"`
+	// DockerfilePath The Dockerfile's path in `context`; `Dockerfile` when omitted.
+	DockerfilePath *string `json:"dockerfilePath,omitempty"`
 	// Target The stage to build instead of the last.
 	Target *string `json:"target,omitempty"`
 	// BuildArgs The Dockerfile's `ARG` values.
@@ -276,24 +224,6 @@ func (c *Images) ListAll(ctx context.Context, q ImageListQuery, opts *RequestOpt
 		q.Cursor = cursor
 		return c.List(ctx, q, opts)
 	})
-}
-
-// Missing Returns which chunks of a build context still need uploading. The chunks it holds count as used, so they are kept for the build that names them: a chunk is kept 24 hours after its last use, and an organization's build context holds at most 200 MiB.
-func (c *Images) Missing(ctx context.Context, in ContextAsked, opts *RequestOptions) (*ContextMissing, error) {
-	out := new(ContextMissing)
-	if err := c.t.Do(ctx, "POST", "/v2/images/context:missing", nil, in, Call{Idempotent: true}, opts, out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// Put Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more.
-func (c *Images) Put(ctx context.Context, digest string, data []byte, opts *RequestOptions) (*ChunkStored, error) {
-	out := new(ChunkStored)
-	if err := c.t.Do(ctx, "PUT", "/v2/images/context/"+url.PathEscape(digest), nil, data, Call{Idempotent: true}, opts, out); err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 // Delete Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.

@@ -166,7 +166,7 @@ module Withruntime
       "#<Stack #{@info.inspect}>"
     end
 
-    # Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once.
+    # Applies a Compose file to a stack: all of it is checked before any service is made, and a file refused makes no service, every reason said. An image it names from a registry is imported on its first use, by a preview too, and kept, as a create's is; `503` while one is still importing: send it again. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once.
     def apply(file, env: nil, files: nil, prune: nil, preview: nil, idempotency_key: nil)
       @c.apply(@info.name, file: file, env: env, files: files, prune: prune, preview: preview, idempotency_key: idempotency_key)
     end
@@ -186,7 +186,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once.
+    # Applies a Compose file to a stack: all of it is checked before any service is made, and a file refused makes no service, every reason said. An image it names from a registry is imported on its first use, by a preview too, and kept, as a create's is; `503` while one is still importing: send it again. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once.
     def apply(name, file:, env: nil, files: nil, prune: nil, preview: nil, idempotency_key: nil)
       StackApplied.from(@transport.request("POST", "/v2/stacks/#{URI.encode_www_form_component(name)}:apply", body: { "file" => file, "env" => env, "files" => files, "prune" => prune, "preview" => preview }.compact, idempotency_key: idempotency_key, idempotent: true))
     end

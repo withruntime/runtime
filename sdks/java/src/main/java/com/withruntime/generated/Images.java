@@ -19,98 +19,6 @@ public final class Images {
     this.t = t;
   }
 
-  /** Chunks of a build's context, by their SHA-256. */
-  public static final class ContextAsked {
-    /** At most 10,000 SHA-256 digests, each 64 lowercase hex digits. */
-    public List<String> digests;
-
-    public ContextAsked digests(List<String> v) {
-      this.digests = v;
-      return this;
-    }
-
-    static ContextAsked of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      ContextAsked o = new ContextAsked();
-      o.digests = KitJson.asStringList(m.get("digests"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (digests != null) m.put("digests", digests);
-      return m;
-    }
-  }
-
-  /** Which chunks of a build's context still need uploading. */
-  public static final class ContextMissing {
-    /** The digests asked for that the organization's build context does not hold, sorted, each once. */
-    public List<String> missing;
-
-    public ContextMissing missing(List<String> v) {
-      this.missing = v;
-      return this;
-    }
-
-    static ContextMissing of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      ContextMissing o = new ContextMissing();
-      o.missing = KitJson.asStringList(m.get("missing"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (missing != null) m.put("missing", missing);
-      return m;
-    }
-  }
-
-  /** A chunk of a build's context, uploaded. */
-  public static final class ChunkStored {
-    /** Its SHA-256. */
-    public String sha256;
-
-    /** Its size in bytes. */
-    public Long size;
-
-    /** Stored by this call: false when the build context held it already. */
-    public Boolean stored;
-
-    public ChunkStored sha256(String v) {
-      this.sha256 = v;
-      return this;
-    }
-
-    public ChunkStored size(Long v) {
-      this.size = v;
-      return this;
-    }
-
-    public ChunkStored stored(Boolean v) {
-      this.stored = v;
-      return this;
-    }
-
-    static ChunkStored of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      ChunkStored o = new ChunkStored();
-      o.sha256 = KitJson.asString(m.get("sha256"));
-      o.size = KitJson.asLong(m.get("size"));
-      o.stored = (m.get("stored") instanceof Boolean b ? b : null);
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (sha256 != null) m.put("sha256", sha256);
-      if (size != null) m.put("size", size);
-      if (stored != null) m.put("stored", stored);
-      return m;
-    }
-  }
-
   /** A file of an image build's context, sent inline. */
   public static final class ImageFile {
     /** Its path in the build context, which `COPY` and `ADD` read. */
@@ -259,138 +167,6 @@ public final class Images {
     }
   }
 
-  /** A build context's archive: a tar (gzip allowed), cut into chunks of at most 1 MiB, each uploaded first (`images.context.put`). */
-  public static final class ImageArchive {
-    /** The whole archive's SHA-256, in hex. */
-    public String sha256;
-
-    /** Its size in bytes. At least 1. */
-    public Long size;
-
-    /** Its chunks' SHA-256s, in order. At most 200 items. */
-    public List<String> chunks;
-
-    public ImageArchive sha256(String v) {
-      this.sha256 = v;
-      return this;
-    }
-
-    public ImageArchive size(Long v) {
-      this.size = v;
-      return this;
-    }
-
-    public ImageArchive chunks(List<String> v) {
-      this.chunks = v;
-      return this;
-    }
-
-    static ImageArchive of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      ImageArchive o = new ImageArchive();
-      o.sha256 = KitJson.asString(m.get("sha256"));
-      o.size = KitJson.asLong(m.get("size"));
-      o.chunks = KitJson.asStringList(m.get("chunks"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (sha256 != null) m.put("sha256", sha256);
-      if (size != null) m.put("size", size);
-      if (chunks != null) m.put("chunks", chunks);
-      return m;
-    }
-  }
-
-  /** A regular file of a build context's archive. */
-  public static final class ImageContextFile {
-    /** Its path in the context. */
-    public String path;
-
-    /** Its SHA-256, in hex. */
-    public String sha256;
-
-    /** Its size in bytes. */
-    public Long size;
-
-    /** Its permission bits. */
-    public Long mode;
-
-    public ImageContextFile path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public ImageContextFile sha256(String v) {
-      this.sha256 = v;
-      return this;
-    }
-
-    public ImageContextFile size(Long v) {
-      this.size = v;
-      return this;
-    }
-
-    public ImageContextFile mode(Long v) {
-      this.mode = v;
-      return this;
-    }
-
-    static ImageContextFile of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      ImageContextFile o = new ImageContextFile();
-      o.path = KitJson.asString(m.get("path"));
-      o.sha256 = KitJson.asString(m.get("sha256"));
-      o.size = KitJson.asLong(m.get("size"));
-      o.mode = KitJson.asLong(m.get("mode"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (path != null) m.put("path", path);
-      if (sha256 != null) m.put("sha256", sha256);
-      if (size != null) m.put("size", size);
-      if (mode != null) m.put("mode", mode);
-      return m;
-    }
-  }
-
-  /** A build context uploaded as chunks: the SDKs and CLI make it from a folder and its `.dockerignore`. */
-  public static final class ImageContext {
-    /** The archive. */
-    public ImageArchive archive;
-
-    /** Every regular file in it. */
-    public List<ImageContextFile> files;
-
-    public ImageContext archive(ImageArchive v) {
-      this.archive = v;
-      return this;
-    }
-
-    public ImageContext files(List<ImageContextFile> v) {
-      this.files = v;
-      return this;
-    }
-
-    static ImageContext of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      ImageContext o = new ImageContext();
-      o.archive = (m.get("archive") == null ? null : ImageArchive.of(m.get("archive")));
-      o.files = (m.get("files") == null ? null : KitJson.array(m.get("files")).stream().map(ImageContextFile::of).toList());
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (archive != null) m.put("archive", archive.toMap());
-      if (files != null) m.put("files", files.stream().map(i -> i.toMap()).toList());
-      return m;
-    }
-  }
-
   /** What an image's build runs on: a server of its own, deleted once the build ends. */
   public static final class ImageBuild {
     /** Its vCPUs; a build server's default when omitted. At least 1. At most 8. */
@@ -445,7 +221,7 @@ public final class Images {
     }
   }
 
-  /** An image to build, from exactly one of `image`, `dockerfile` and `recipe`. */
+  /** An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. */
   public static final class ImageCreate {
     /** Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version. */
     public String name;
@@ -468,14 +244,14 @@ public final class Images {
     /** Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`. */
     public ImageRecipe recipe;
 
-    /** The Dockerfile's build context, inline: at most 1 MiB in all. Not with `context`. At most 256 items. */
+    /** The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items. */
     public List<ImageFile> files;
 
-    /** The Dockerfile's build context, uploaded first as chunks: up to 200 MiB. Not with `files`. */
-    public ImageContext context;
+    /** A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create: that call needs `builds:write`. */
+    public String context;
 
-    /** The context's `.dockerignore`: what it names is never copied. */
-    public String dockerignore;
+    /** The Dockerfile's path in `context`; `Dockerfile` when omitted. */
+    public String dockerfilePath;
 
     /** The stage to build instead of the last. */
     public String target;
@@ -538,13 +314,13 @@ public final class Images {
       return this;
     }
 
-    public ImageCreate context(ImageContext v) {
+    public ImageCreate context(String v) {
       this.context = v;
       return this;
     }
 
-    public ImageCreate dockerignore(String v) {
-      this.dockerignore = v;
+    public ImageCreate dockerfilePath(String v) {
+      this.dockerfilePath = v;
       return this;
     }
 
@@ -594,8 +370,8 @@ public final class Images {
       o.dockerfile = KitJson.asString(m.get("dockerfile"));
       o.recipe = (m.get("recipe") == null ? null : ImageRecipe.of(m.get("recipe")));
       o.files = (m.get("files") == null ? null : KitJson.array(m.get("files")).stream().map(ImageFile::of).toList());
-      o.context = (m.get("context") == null ? null : ImageContext.of(m.get("context")));
-      o.dockerignore = KitJson.asString(m.get("dockerignore"));
+      o.context = KitJson.asString(m.get("context"));
+      o.dockerfilePath = KitJson.asString(m.get("dockerfilePath"));
       o.target = KitJson.asString(m.get("target"));
       o.buildArgs = KitJson.asStringMap(m.get("buildArgs"));
       o.env = KitJson.asStringMap(m.get("env"));
@@ -616,8 +392,8 @@ public final class Images {
       if (dockerfile != null) m.put("dockerfile", dockerfile);
       if (recipe != null) m.put("recipe", recipe.toMap());
       if (files != null) m.put("files", files.stream().map(i -> i.toMap()).toList());
-      if (context != null) m.put("context", context.toMap());
-      if (dockerignore != null) m.put("dockerignore", dockerignore);
+      if (context != null) m.put("context", context);
+      if (dockerfilePath != null) m.put("dockerfilePath", dockerfilePath);
       if (target != null) m.put("target", target);
       if (buildArgs != null) m.put("buildArgs", buildArgs);
       if (env != null) m.put("env", env);
@@ -869,16 +645,6 @@ public final class Images {
   /** Lists the project's images, newest first. */
   public Page<Stored> list(ImageListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/images", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Stored::of);
-  }
-
-  /** Returns which chunks of a build context still need uploading. The chunks it holds count as used, so they are kept for the build that names them: a chunk is kept 24 hours after its last use, and an organization's build context holds at most 200 MiB. */
-  public ContextMissing missing(ContextAsked input, Transport.RequestOptions opts) {
-    return ContextMissing.of(t.request("POST", "/v2/images/context:missing", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more. */
-  public ChunkStored put(String digest, byte[] data, Transport.RequestOptions opts) {
-    return ChunkStored.of(t.requestData("PUT", "/v2/images/context/" + Transport.path(digest), null, data, new Transport.Call(true, null), opts));
   }
 
   /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */

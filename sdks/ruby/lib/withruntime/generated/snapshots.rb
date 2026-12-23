@@ -92,6 +92,11 @@ module Withruntime
       @info.version
     end
 
+    # Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
+    def upload_to
+      @info.upload_to
+    end
+
     # An image's tags, each `name:tag`.
     def tags
       @info.tags

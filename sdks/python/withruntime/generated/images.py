@@ -18,71 +18,6 @@ from .snapshots import StoredUpdate
 
 
 @dataclass
-class ContextAsked:
-    """Chunks of a build's context, by their SHA-256."""
-
-    #: At most 10,000 SHA-256 digests, each 64 lowercase hex digits.
-    digests: List[str]
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ContextAsked":
-        return cls(
-            digests=d["digests"],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "digests": self.digests,
-        })
-
-
-@dataclass
-class ContextMissing:
-    """Which chunks of a build's context still need uploading."""
-
-    #: The digests asked for that the organization's build context does not hold, sorted, each once.
-    missing: List[str]
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ContextMissing":
-        return cls(
-            missing=d["missing"],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "missing": self.missing,
-        })
-
-
-@dataclass
-class ChunkStored:
-    """A chunk of a build's context, uploaded."""
-
-    #: Its SHA-256.
-    sha256: str
-    #: Its size in bytes.
-    size: int
-    #: Stored by this call: false when the build context held it already.
-    stored: bool
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ChunkStored":
-        return cls(
-            sha256=d["sha256"],
-            size=d["size"],
-            stored=d["stored"],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "sha256": self.sha256,
-            "size": self.size,
-            "stored": self.stored,
-        })
-
-
-@dataclass
 class ImageFile:
     """A file of an image build's context, sent inline."""
 
@@ -161,87 +96,6 @@ class ImageRecipe:
 
 
 @dataclass
-class ImageArchive:
-    """A build context's archive: a tar (gzip allowed), cut into chunks of at most 1 MiB, each uploaded first (`images.context.put`)."""
-
-    #: The whole archive's SHA-256, in hex.
-    sha256: str
-    #: Its size in bytes. At least 1.
-    size: int
-    #: Its chunks' SHA-256s, in order. At most 200 items.
-    chunks: List[str]
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ImageArchive":
-        return cls(
-            sha256=d["sha256"],
-            size=d["size"],
-            chunks=d["chunks"],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "sha256": self.sha256,
-            "size": self.size,
-            "chunks": self.chunks,
-        })
-
-
-@dataclass
-class ImageContextFile:
-    """A regular file of a build context's archive."""
-
-    #: Its path in the context.
-    path: str
-    #: Its SHA-256, in hex.
-    sha256: str
-    #: Its size in bytes.
-    size: int
-    #: Its permission bits.
-    mode: Optional[int] = None
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ImageContextFile":
-        return cls(
-            path=d["path"],
-            sha256=d["sha256"],
-            size=d["size"],
-            mode=d.get("mode"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "path": self.path,
-            "sha256": self.sha256,
-            "size": self.size,
-            "mode": self.mode,
-        })
-
-
-@dataclass
-class ImageContext:
-    """A build context uploaded as chunks: the SDKs and CLI make it from a folder and its `.dockerignore`."""
-
-    #: The archive.
-    archive: "ImageArchive"
-    #: Every regular file in it.
-    files: List["ImageContextFile"]
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ImageContext":
-        return cls(
-            archive=ImageArchive.from_dict(d["archive"]),
-            files=[ImageContextFile.from_dict(i) for i in d["files"]],
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "archive": self.archive,
-            "files": self.files,
-        })
-
-
-@dataclass
 class ImageBuild:
     """What an image's build runs on: a server of its own, deleted once the build ends."""
 
@@ -274,7 +128,7 @@ class ImageBuild:
 
 @dataclass
 class ImageCreate:
-    """An image to build, from exactly one of `image`, `dockerfile` and `recipe`. Give exactly one of `image`, `dockerfile` and `recipe`."""
+    """An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. Give exactly one of `image`, `dockerfile`, `recipe` and `context`."""
 
     #: Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version.
     name: Optional[str] = None
@@ -290,12 +144,12 @@ class ImageCreate:
     dockerfile: Optional[str] = None
     #: Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
     recipe: Optional["ImageRecipe"] = None
-    #: The Dockerfile's build context, inline: at most 1 MiB in all. Not with `context`. At most 256 items.
+    #: The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
     files: Optional[List["ImageFile"]] = None
-    #: The Dockerfile's build context, uploaded first as chunks: up to 200 MiB. Not with `files`.
-    context: Optional["ImageContext"] = None
-    #: The context's `.dockerignore`: what it names is never copied.
-    dockerignore: Optional[str] = None
+    #: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create: that call needs `builds:write`.
+    context: Optional[str] = None
+    #: The Dockerfile's path in `context`; `Dockerfile` when omitted.
+    dockerfile_path: Optional[str] = None
     #: The stage to build instead of the last.
     target: Optional[str] = None
     #: The Dockerfile's `ARG` values.
@@ -322,8 +176,8 @@ class ImageCreate:
             dockerfile=d.get("dockerfile"),
             recipe=ImageRecipe.from_dict(d["recipe"]) if d.get("recipe") is not None else None,
             files=[ImageFile.from_dict(i) for i in d["files"]] if d.get("files") is not None else None,
-            context=ImageContext.from_dict(d["context"]) if d.get("context") is not None else None,
-            dockerignore=d.get("dockerignore"),
+            context=d.get("context"),
+            dockerfile_path=d.get("dockerfilePath"),
             target=d.get("target"),
             build_args=d.get("buildArgs"),
             env=d.get("env"),
@@ -344,7 +198,7 @@ class ImageCreate:
             "recipe": self.recipe,
             "files": self.files,
             "context": self.context,
-            "dockerignore": self.dockerignore,
+            "dockerfilePath": self.dockerfile_path,
             "target": self.target,
             "buildArgs": self.build_args,
             "env": self.env,
@@ -485,6 +339,11 @@ class Image:
         return self.info.version
 
     @property
+    def upload_to(self) -> Optional[str]:
+        """Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it."""
+        return self.info.upload_to
+
+    @property
     def tags(self) -> Optional[List[str]]:
         """An image's tags, each `name:tag`."""
         return self.info.tags
@@ -523,10 +382,10 @@ class Image:
         return f"Image({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional["ImageContext"] = None, dockerignore: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Image":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Image":
         """Makes one and returns it, as ``Runtime().images.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return Images(Transport(api_key=api_key, base_url=base_url, project=project)).create(name=name, labels=labels, tags=tags, image=image, pull_secret=pull_secret, dockerfile=dockerfile, recipe=recipe, files=files, context=context, dockerignore=dockerignore, target=target, build_args=build_args, env=env, start=start, build=build, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        return Images(Transport(api_key=api_key, base_url=base_url, project=project)).create(name=name, labels=labels, tags=tags, image=image, pull_secret=pull_secret, dockerfile=dockerfile, recipe=recipe, files=files, context=context, dockerfile_path=dockerfile_path, target=target, build_args=build_args, env=env, start=start, build=build, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Image":
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
@@ -568,21 +427,13 @@ class Images:
         """Lists the project's images, newest first."""
         return page(self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), Stored.from_dict, lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
 
-    def missing(self, *, digests: List[str], idempotency_key: Optional[str] = None) -> ContextMissing:
-        """Returns which chunks of a build context still need uploading. The chunks it holds count as used, so they are kept for the build that names them: a chunk is kept 24 hours after its last use, and an organization's build context holds at most 200 MiB."""
-        return ContextMissing.from_dict(self._transport.request("POST", f"/v2/images/context:missing", body=compact({"digests": digests}), idempotency_key=idempotency_key, idempotent=True))
-
-    def put(self, digest: str, data: Union[bytes, str], *, idempotency_key: Optional[str] = None) -> ChunkStored:
-        """Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more."""
-        return ChunkStored.from_dict(self._transport.request("PUT", f"/v2/images/context/{quote(digest, safe='')}", data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
-
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App."""
         return Stored.from_dict(self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
-    def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional["ImageContext"] = None, dockerignore: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Image:
+    def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Image:
         """Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one."""
-        return Image(self, Stored.from_dict(self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "tags": tags, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerignore": dockerignore, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
+        return Image(self, Stored.from_dict(self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "tags": tags, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerfilePath": dockerfile_path, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
 
     def logs(self, id: str, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None) -> ImageLogs:
         """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
@@ -657,6 +508,11 @@ class AsyncImage:
         return self.info.version
 
     @property
+    def upload_to(self) -> Optional[str]:
+        """Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it."""
+        return self.info.upload_to
+
+    @property
     def tags(self) -> Optional[List[str]]:
         """An image's tags, each `name:tag`."""
         return self.info.tags
@@ -695,10 +551,10 @@ class AsyncImage:
         return f"AsyncImage({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional["ImageContext"] = None, dockerignore: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncImage":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncImage":
         """Makes one and returns it, as ``Runtime().images.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return await AsyncImages(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(name=name, labels=labels, tags=tags, image=image, pull_secret=pull_secret, dockerfile=dockerfile, recipe=recipe, files=files, context=context, dockerignore=dockerignore, target=target, build_args=build_args, env=env, start=start, build=build, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        return await AsyncImages(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(name=name, labels=labels, tags=tags, image=image, pull_secret=pull_secret, dockerfile=dockerfile, recipe=recipe, files=files, context=context, dockerfile_path=dockerfile_path, target=target, build_args=build_args, env=env, start=start, build=build, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncImage":
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
@@ -740,21 +596,13 @@ class AsyncImages:
         """Lists the project's images, newest first."""
         return async_page(await self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), Stored.from_dict, lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
 
-    async def missing(self, *, digests: List[str], idempotency_key: Optional[str] = None) -> ContextMissing:
-        """Returns which chunks of a build context still need uploading. The chunks it holds count as used, so they are kept for the build that names them: a chunk is kept 24 hours after its last use, and an organization's build context holds at most 200 MiB."""
-        return ContextMissing.from_dict(await self._transport.request("POST", f"/v2/images/context:missing", body=compact({"digests": digests}), idempotency_key=idempotency_key, idempotent=True))
-
-    async def put(self, digest: str, data: Union[bytes, str], *, idempotency_key: Optional[str] = None) -> ChunkStored:
-        """Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more."""
-        return ChunkStored.from_dict(await self._transport.request("PUT", f"/v2/images/context/{quote(digest, safe='')}", data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
-
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
         """Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App."""
         return Stored.from_dict(await self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
-    async def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional["ImageContext"] = None, dockerignore: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncImage:
+    async def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional["MachineStart"] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncImage:
         """Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one."""
-        return AsyncImage(self, Stored.from_dict(await self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "tags": tags, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerignore": dockerignore, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncImage(self, Stored.from_dict(await self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "tags": tags, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerfilePath": dockerfile_path, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)))
 
     async def logs(self, id: str, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None) -> ImageLogs:
         """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
@@ -765,4 +613,4 @@ class AsyncImages:
         return Stored.from_dict(await self._transport.request("POST", f"/v2/images/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["ContextAsked", "ContextMissing", "ChunkStored", "ImageFile", "ImageRecipe", "ImageArchive", "ImageContextFile", "ImageContext", "ImageBuild", "ImageCreate", "ImageLogLine", "ImageLogs", "Images", "Image", "AsyncImages", "AsyncImage"]
+__all__ = ["ImageFile", "ImageRecipe", "ImageBuild", "ImageCreate", "ImageLogLine", "ImageLogs", "Images", "Image", "AsyncImages", "AsyncImage"]

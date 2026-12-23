@@ -2433,6 +2433,7 @@ module Withruntime
   # - +attached_to+: What it is attached to now, if any.
   # - +created_at+: When it was made.
   # - +version+: An image's version of its name: each build or keep of a name is its next.
+  # - +upload_to+: Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
   # - +tags+: An image's tags, each `name:tag`.
   # - +error+: Why an image's build failed.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
@@ -2440,7 +2441,7 @@ module Withruntime
   # - +delete_waits_for+: Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +snapshot_schedule+: A volume's snapshot schedule; none: off.
-  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :created_at, :version, :tags, :error, :deleted_at, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
+  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :created_at, :version, :upload_to, :tags, :error, :deleted_at, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -2456,6 +2457,7 @@ module Withruntime
         attached_to: h["attachedTo"],
         created_at: h["createdAt"],
         version: h["version"],
+        upload_to: h["uploadTo"],
         tags: h["tags"],
         error: h["error"],
         deleted_at: h["deletedAt"],
@@ -2479,6 +2481,7 @@ module Withruntime
         "attachedTo" => self.attached_to,
         "createdAt" => self.created_at,
         "version" => self.version,
+        "uploadTo" => self.upload_to,
         "tags" => self.tags,
         "error" => self.error,
         "deletedAt" => self.deleted_at,

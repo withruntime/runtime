@@ -104,6 +104,11 @@ export class Snapshot {
     return this.info.version;
   }
 
+  /** Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it. */
+  get uploadTo(): string | undefined {
+    return this.info.uploadTo;
+  }
+
   /** An image's tags, each `name:tag`. */
   get tags(): string[] | undefined {
     return this.info.tags;

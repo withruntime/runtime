@@ -7,66 +7,6 @@ require_relative "sandboxes"
 require_relative "snapshots"
 
 module Withruntime
-  # Chunks of a build's context, by their SHA-256.
-  # - +digests+: At most 10,000 SHA-256 digests, each 64 lowercase hex digits.
-  ContextAsked = Struct.new(:digests, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        digests: h["digests"],
-      )
-    end
-
-    def to_wire
-      {
-        "digests" => self.digests,
-      }.compact
-    end
-  end
-
-  # Which chunks of a build's context still need uploading.
-  # - +missing+: The digests asked for that the organization's build context does not hold, sorted, each once.
-  ContextMissing = Struct.new(:missing, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        missing: h["missing"],
-      )
-    end
-
-    def to_wire
-      {
-        "missing" => self.missing,
-      }.compact
-    end
-  end
-
-  # A chunk of a build's context, uploaded.
-  # - +sha256+: Its SHA-256.
-  # - +size+: Its size in bytes.
-  # - +stored+: Stored by this call: false when the build context held it already.
-  ChunkStored = Struct.new(:sha256, :size, :stored, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        sha256: h["sha256"],
-        size: h["size"],
-        stored: h["stored"],
-      )
-    end
-
-    def to_wire
-      {
-        "sha256" => self.sha256,
-        "size" => self.size,
-        "stored" => self.stored,
-      }.compact
-    end
-  end
-
   # A file of an image build's context, sent inline.
   # - +path+: Its path in the build context, which `COPY` and `ADD` read.
   # - +content+: Its content: UTF-8 text, or base64 when `encoding` says so.
@@ -133,78 +73,6 @@ module Withruntime
     end
   end
 
-  # A build context's archive: a tar (gzip allowed), cut into chunks of at most 1 MiB, each uploaded first (`images.context.put`).
-  # - +sha256+: The whole archive's SHA-256, in hex.
-  # - +size+: Its size in bytes. At least 1.
-  # - +chunks+: Its chunks' SHA-256s, in order. At most 200 items.
-  ImageArchive = Struct.new(:sha256, :size, :chunks, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        sha256: h["sha256"],
-        size: h["size"],
-        chunks: h["chunks"],
-      )
-    end
-
-    def to_wire
-      {
-        "sha256" => self.sha256,
-        "size" => self.size,
-        "chunks" => self.chunks,
-      }.compact
-    end
-  end
-
-  # A regular file of a build context's archive.
-  # - +path+: Its path in the context.
-  # - +sha256+: Its SHA-256, in hex.
-  # - +size+: Its size in bytes.
-  # - +mode+: Its permission bits.
-  ImageContextFile = Struct.new(:path, :sha256, :size, :mode, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        path: h["path"],
-        sha256: h["sha256"],
-        size: h["size"],
-        mode: h["mode"],
-      )
-    end
-
-    def to_wire
-      {
-        "path" => self.path,
-        "sha256" => self.sha256,
-        "size" => self.size,
-        "mode" => self.mode,
-      }.compact
-    end
-  end
-
-  # A build context uploaded as chunks: the SDKs and CLI make it from a folder and its `.dockerignore`.
-  # - +archive+: The archive.
-  # - +files+: Every regular file in it.
-  ImageContext = Struct.new(:archive, :files, keyword_init: true) do
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        archive: ImageArchive.from(h["archive"]),
-        files: h["files"]&.map { |i| ImageContextFile.from(i) },
-      )
-    end
-
-    def to_wire
-      {
-        "archive" => self.archive&.to_wire,
-        "files" => self.files&.map { |i| i&.to_wire },
-      }.compact
-    end
-  end
-
   # What an image's build runs on: a server of its own, deleted once the build ends.
   # - +vcpu+: Its vCPUs; a build server's default when omitted. At least 1. At most 8.
   # - +memory_gb+: Its memory in GB; a build server's default when omitted. At least 1. At most 16.
@@ -232,7 +100,7 @@ module Withruntime
     end
   end
 
-  # An image to build, from exactly one of `image`, `dockerfile` and `recipe`.
+  # An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
   # - +name+: Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version.
   # - +labels+: Labels to find it by.
   # - +tags+: Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items.
@@ -240,9 +108,9 @@ module Withruntime
   # - +pull_secret+: The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
   # - +dockerfile+: A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
   # - +recipe+: Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
-  # - +files+: The Dockerfile's build context, inline: at most 1 MiB in all. Not with `context`. At most 256 items.
-  # - +context+: The Dockerfile's build context, uploaded first as chunks: up to 200 MiB. Not with `files`.
-  # - +dockerignore+: The context's `.dockerignore`: what it names is never copied.
+  # - +files+: The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
+  # - +context+: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create: that call needs `builds:write`.
+  # - +dockerfile_path+: The Dockerfile's path in `context`; `Dockerfile` when omitted.
   # - +target+: The stage to build instead of the last.
   # - +build_args+: The Dockerfile's `ARG` values.
   # - +env+: Environment everything you run from it starts with, over the Dockerfile's `ENV`.
@@ -250,7 +118,7 @@ module Withruntime
   # - +build+: What its build runs on.
   # - +delete_after_seconds+: Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone; one an App boots is deleted once none does. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-  ImageCreate = Struct.new(:name, :labels, :tags, :image, :pull_secret, :dockerfile, :recipe, :files, :context, :dockerignore, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
+  ImageCreate = Struct.new(:name, :labels, :tags, :image, :pull_secret, :dockerfile, :recipe, :files, :context, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -263,8 +131,8 @@ module Withruntime
         dockerfile: h["dockerfile"],
         recipe: ImageRecipe.from(h["recipe"]),
         files: h["files"]&.map { |i| ImageFile.from(i) },
-        context: ImageContext.from(h["context"]),
-        dockerignore: h["dockerignore"],
+        context: h["context"],
+        dockerfile_path: h["dockerfilePath"],
         target: h["target"],
         build_args: h["buildArgs"],
         env: h["env"],
@@ -285,8 +153,8 @@ module Withruntime
         "dockerfile" => self.dockerfile,
         "recipe" => self.recipe&.to_wire,
         "files" => self.files&.map { |i| i&.to_wire },
-        "context" => self.context&.to_wire,
-        "dockerignore" => self.dockerignore,
+        "context" => self.context,
+        "dockerfilePath" => self.dockerfile_path,
         "target" => self.target,
         "buildArgs" => self.build_args,
         "env" => self.env,
@@ -420,6 +288,11 @@ module Withruntime
       @info.version
     end
 
+    # Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
+    def upload_to
+      @info.upload_to
+    end
+
     # An image's tags, each `name:tag`.
     def tags
       @info.tags
@@ -500,24 +373,14 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/images", query: { "name" => name, "state" => state, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Stored.from(i) }
     end
 
-    # Returns which chunks of a build context still need uploading. The chunks it holds count as used, so they are kept for the build that names them: a chunk is kept 24 hours after its last use, and an organization's build context holds at most 200 MiB.
-    def missing(digests:, idempotency_key: nil)
-      ContextMissing.from(@transport.request("POST", "/v2/images/context:missing", body: { "digests" => digests }.compact, idempotency_key: idempotency_key, idempotent: true))
-    end
-
-    # Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more.
-    def put(digest, data, idempotency_key: nil)
-      ChunkStored.from(@transport.request("PUT", "/v2/images/context/#{URI.encode_www_form_component(digest)}", data: data, idempotency_key: idempotency_key, idempotent: true))
-    end
-
     # Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/images/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(name: nil, labels: nil, tags: nil, image: nil, pull_secret: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerignore: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: { "name" => name, "labels" => labels, "tags" => tags, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerignore" => dockerignore, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(name: nil, labels: nil, tags: nil, image: nil, pull_secret: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
+      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: { "name" => name, "labels" => labels, "tags" => tags, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.

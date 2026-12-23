@@ -71,7 +71,7 @@ type Stacks struct {
 	t *Transport
 }
 
-// Apply Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once.
+// Apply Applies a Compose file to a stack: all of it is checked before any service is made, and a file refused makes no service, every reason said. An image it names from a registry is imported on its first use, by a preview too, and kept, as a create's is; `503` while one is still importing: send it again. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once.
 func (c *Stacks) Apply(ctx context.Context, name string, in StackApply, opts *RequestOptions) (*StackApplied, error) {
 	out := new(StackApplied)
 	if err := c.t.Do(ctx, "POST", "/v2/stacks/"+url.PathEscape(name)+":apply", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -103,7 +103,7 @@ func newStack(c *Stacks, info *StackInfo) *Stack {
 // Name is its name.
 func (s *Stack) Name() string { return s.Info.Name }
 
-// Apply Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once.
+// Apply Applies a Compose file to a stack: all of it is checked before any service is made, and a file refused makes no service, every reason said. An image it names from a registry is imported on its first use, by a preview too, and kept, as a create's is; `503` while one is still importing: send it again. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once.
 func (s *Stack) Apply(ctx context.Context, file string, in *StackApply, opts *RequestOptions) (*StackApplied, error) {
 	var b StackApply
 	if in != nil {

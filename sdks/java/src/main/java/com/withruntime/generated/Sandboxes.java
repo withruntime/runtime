@@ -5508,6 +5508,9 @@ public final class Sandboxes {
     /** An image's version of its name: each build or keep of a name is its next. */
     public Long version;
 
+    /** Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it. */
+    public String uploadTo;
+
     /** An image's tags, each `name:tag`. */
     public List<String> tags;
 
@@ -5584,6 +5587,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Stored uploadTo(String v) {
+      this.uploadTo = v;
+      return this;
+    }
+
     public Stored tags(List<String> v) {
       this.tags = v;
       return this;
@@ -5633,6 +5641,7 @@ public final class Sandboxes {
       o.attachedTo = KitJson.asString(m.get("attachedTo"));
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.version = KitJson.asLong(m.get("version"));
+      o.uploadTo = KitJson.asString(m.get("uploadTo"));
       o.tags = KitJson.asStringList(m.get("tags"));
       o.error = KitJson.asString(m.get("error"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
@@ -5656,6 +5665,7 @@ public final class Sandboxes {
       if (attachedTo != null) m.put("attachedTo", attachedTo);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (version != null) m.put("version", version);
+      if (uploadTo != null) m.put("uploadTo", uploadTo);
       if (tags != null) m.put("tags", tags);
       if (error != null) m.put("error", error);
       if (deletedAt != null) m.put("deletedAt", deletedAt);

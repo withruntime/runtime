@@ -1069,6 +1069,8 @@ type Stored struct {
 	CreatedAt *string `json:"createdAt,omitempty"`
 	// Version An image's version of its name: each build or keep of a name is its next.
 	Version *int64 `json:"version,omitempty"`
+	// UploadTo Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
+	UploadTo *string `json:"uploadTo,omitempty"`
 	// Tags An image's tags, each `name:tag`.
 	Tags []string `json:"tags,omitempty"`
 	// Error Why an image's build failed.

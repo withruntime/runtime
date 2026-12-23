@@ -1057,6 +1057,8 @@ export interface Stored {
   createdAt?: string;
   /** An image's version of its name: each build or keep of a name is its next. */
   version?: number;
+  /** Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it. */
+  uploadTo?: string;
   /** An image's tags, each `name:tag`. */
   tags?: string[];
   /** Why an image's build failed. */

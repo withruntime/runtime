@@ -8,28 +8,6 @@ import type { Stored } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
 
-/** Chunks of a build's context, by their SHA-256. */
-export interface ContextAsked {
-  /** At most 10,000 SHA-256 digests, each 64 lowercase hex digits. */
-  digests: string[];
-}
-
-/** Which chunks of a build's context still need uploading. */
-export interface ContextMissing {
-  /** The digests asked for that the organization's build context does not hold, sorted, each once. */
-  missing: string[];
-}
-
-/** A chunk of a build's context, uploaded. */
-export interface ChunkStored {
-  /** Its SHA-256. */
-  sha256: string;
-  /** Its size in bytes. */
-  size: number;
-  /** Stored by this call: false when the build context held it already. */
-  stored: boolean;
-}
-
 /** A file of an image build's context, sent inline. */
 export interface ImageFile {
   /** Its path in the build context, which `COPY` and `ADD` read. */
@@ -62,36 +40,6 @@ export interface ImageRecipe {
   workdir?: string;
 }
 
-/** A build context's archive: a tar (gzip allowed), cut into chunks of at most 1 MiB, each uploaded first (`images.context.put`). */
-export interface ImageArchive {
-  /** The whole archive's SHA-256, in hex. */
-  sha256: string;
-  /** Its size in bytes. At least 1. */
-  size: number;
-  /** Its chunks' SHA-256s, in order. At most 200 items. */
-  chunks: string[];
-}
-
-/** A regular file of a build context's archive. */
-export interface ImageContextFile {
-  /** Its path in the context. */
-  path: string;
-  /** Its SHA-256, in hex. */
-  sha256: string;
-  /** Its size in bytes. */
-  size: number;
-  /** Its permission bits. */
-  mode?: number;
-}
-
-/** A build context uploaded as chunks: the SDKs and CLI make it from a folder and its `.dockerignore`. */
-export interface ImageContext {
-  /** The archive. */
-  archive: ImageArchive;
-  /** Every regular file in it. */
-  files: ImageContextFile[];
-}
-
 /** What an image's build runs on: a server of its own, deleted once the build ends. */
 export interface ImageBuild {
   /** Its vCPUs; a build server's default when omitted. At least 1. At most 8. */
@@ -104,7 +52,7 @@ export interface ImageBuild {
   timeoutSeconds?: number;
 }
 
-/** An image to build, from exactly one of `image`, `dockerfile` and `recipe`. Give exactly one of `image`, `dockerfile` and `recipe`. */
+/** An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. Give exactly one of `image`, `dockerfile`, `recipe` and `context`. */
 export interface ImageCreate {
   /** Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version. */
   name?: string;
@@ -120,12 +68,12 @@ export interface ImageCreate {
   dockerfile?: string;
   /** Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`. */
   recipe?: ImageRecipe;
-  /** The Dockerfile's build context, inline: at most 1 MiB in all. Not with `context`. At most 256 items. */
+  /** The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items. */
   files?: ImageFile[];
-  /** The Dockerfile's build context, uploaded first as chunks: up to 200 MiB. Not with `files`. */
-  context?: ImageContext;
-  /** The context's `.dockerignore`: what it names is never copied. */
-  dockerignore?: string;
+  /** A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create: that call needs `builds:write`. */
+  context?: string;
+  /** The Dockerfile's path in `context`; `Dockerfile` when omitted. */
+  dockerfilePath?: string;
   /** The stage to build instead of the last. */
   target?: string;
   /** The Dockerfile's `ARG` values. */
@@ -264,6 +212,11 @@ export class Image {
     return this.info.version;
   }
 
+  /** Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it. */
+  get uploadTo(): string | undefined {
+    return this.info.uploadTo;
+  }
+
   /** An image's tags, each `name:tag`. */
   get tags(): string[] | undefined {
     return this.info.tags;
@@ -347,16 +300,6 @@ export class Images {
   /** Lists the project's images, newest first. */
   list(query: ImageListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Stored> {
     return new Paginated<Stored>((cursor) => this.transport.request<Page<Stored>>("GET", `/v2/images`, { query: { ...query, cursor }, options, idempotent: true }));
-  }
-
-  /** Returns which chunks of a build context still need uploading. The chunks it holds count as used, so they are kept for the build that names them: a chunk is kept 24 hours after its last use, and an organization's build context holds at most 200 MiB. */
-  missing(input: ContextAsked, options?: RequestOptions): Promise<ContextMissing> {
-    return this.transport.request<ContextMissing>("POST", `/v2/images/context:missing`, { body: input, options, idempotent: true });
-  }
-
-  /** Uploads one chunk of a build context: the request's bytes, 1 byte to 1 MiB, named by their SHA-256. Asked again, it stores nothing more. */
-  put(digest: string, data: Uint8Array | string, options?: RequestOptions): Promise<ChunkStored> {
-    return this.transport.request<ChunkStored>("PUT", `/v2/images/context/${encodeURIComponent(digest)}`, { data, options, idempotent: true });
   }
 
   /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */

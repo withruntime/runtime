@@ -2903,6 +2903,8 @@ class Stored:
     created_at: Optional[str] = None
     #: An image's version of its name: each build or keep of a name is its next.
     version: Optional[int] = None
+    #: Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
+    upload_to: Optional[str] = None
     #: An image's tags, each `name:tag`.
     tags: Optional[List[str]] = None
     #: Why an image's build failed.
@@ -2932,6 +2934,7 @@ class Stored:
             attached_to=d.get("attachedTo"),
             created_at=d.get("createdAt"),
             version=d.get("version"),
+            upload_to=d.get("uploadTo"),
             tags=d["tags"] if d.get("tags") is not None else None,
             error=d.get("error"),
             deleted_at=d.get("deletedAt"),
@@ -2954,6 +2957,7 @@ class Stored:
             "attachedTo": self.attached_to,
             "createdAt": self.created_at,
             "version": self.version,
+            "uploadTo": self.upload_to,
             "tags": self.tags,
             "error": self.error,
             "deletedAt": self.deleted_at,

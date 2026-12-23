@@ -88,7 +88,7 @@ export class Stack {
     return this.info.services;
   }
 
-  /** Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once. */
+  /** Applies a Compose file to a stack: all of it is checked before any service is made, and a file refused makes no service, every reason said. An image it names from a registry is imported on its first use, by a preview too, and kept, as a create's is; `503` while one is still importing: send it again. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once. */
   apply(file: string, input: Omit<StackApply, "file"> = {}, options?: RequestOptions): Promise<StackApplied> {
     return this.#c.apply(this.name, { ...input, file: file } as StackApply, options);
   }
@@ -107,7 +107,7 @@ export class Stacks {
     this.transport = transport;
   }
 
-  /** Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once. */
+  /** Applies a Compose file to a stack: all of it is checked before any service is made, and a file refused makes no service, every reason said. An image it names from a registry is imported on its first use, by a preview too, and kept, as a create's is; `503` while one is still importing: send it again. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once. */
   apply(name: string, input: StackApply, options?: RequestOptions): Promise<StackApplied> {
     return this.transport.request<StackApplied>("POST", `/v2/stacks/${encodeURIComponent(name)}:apply`, { body: input, options, idempotent: true });
   }

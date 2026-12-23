@@ -102,6 +102,11 @@ class Snapshot:
         return self.info.version
 
     @property
+    def upload_to(self) -> Optional[str]:
+        """Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it."""
+        return self.info.upload_to
+
+    @property
     def tags(self) -> Optional[List[str]]:
         """An image's tags, each `name:tag`."""
         return self.info.tags
@@ -246,6 +251,11 @@ class AsyncSnapshot:
     def version(self) -> Optional[int]:
         """An image's version of its name: each build or keep of a name is its next."""
         return self.info.version
+
+    @property
+    def upload_to(self) -> Optional[str]:
+        """Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it."""
+        return self.info.upload_to
 
     @property
     def tags(self) -> Optional[List[str]]:

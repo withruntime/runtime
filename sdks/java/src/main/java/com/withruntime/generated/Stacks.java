@@ -275,7 +275,7 @@ public final class Stacks {
     }
   }
 
-  /** Applies a Compose file to a stack: all of it is checked before anything is made, and a file refused makes nothing, every reason said. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once. */
+  /** Applies a Compose file to a stack: all of it is checked before any service is made, and a file refused makes no service, every reason said. An image it names from a registry is imported on its first use, by a preview too, and kept, as a create's is; `503` while one is still importing: send it again. Each new service is made, each changed one gets a new version with its own disk, and each one gone from the file is deleted unless it holds data and is not named in `prune`. With `preview`, answers the plan and does nothing. Sent again, it makes each service once. */
   public StackApplied apply(String name, StackApply input, Transport.RequestOptions opts) {
     return StackApplied.of(t.request("POST", "/v2/stacks/" + Transport.path(name) + ":apply", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
