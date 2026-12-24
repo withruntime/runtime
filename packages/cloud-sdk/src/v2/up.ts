@@ -166,9 +166,11 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const own = sent.includes("Procfile") ? readFileSync(join(dir, "Procfile"), "utf8") : "\n";
   const beside: Record<string, string> = kind === "app" ? { Procfile: project.web ? `web: ${project.web}\n` : own } : kind === "compose" && project.text ? { "compose.yaml": project.text } : {};
   const tar = execFileSync("tar", ["-czf", "-", "-C", dir, "--null", "-T", "-"], { input: sent.join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
-  await call("write", { id, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(beside)])].join("\n")}\n`) });
-  await call("uploadFolder", { id, path: at, ...user, data: tar });
-  if (kind === "compose") for (const [f, text] of Object.entries(beside)) await call("write", { id, path: `${at}/${f}`, data: Buffer.from(text) });
+  // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
+  // hidden secret is never filled in and a network that allows the API alone does not reach (24 Dec: `up` failed there).
+  await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(beside)])].join("\n")}\n`) });
+  await call("uploadFolder", { id: name, path: at, ...user, data: tar });
+  if (kind === "compose") for (const [f, text] of Object.entries(beside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(text) });
   say(`${name}: ${sent.length} files sent`);
 
   // The addresses alone go to standard output, so a build's lines go to the other.
