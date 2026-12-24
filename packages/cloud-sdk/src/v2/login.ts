@@ -116,6 +116,8 @@ export function agentOf(env: NodeJS.ProcessEnv = process.env): string | undefine
 }
 
 export type LoginOptions = {
+  /** What to run once it is approved, for a command that began this login itself. */
+  again?: string;
   /** Whether standard output is a terminal: a key that cannot be saved is shown only there. */
   tty?: () => boolean;
   fetch?: typeof fetch;
@@ -241,7 +243,7 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
   for (let first = again; now() < until; first = false) {
     if (!first) {
       if (now() + interval > gives) {
-        say("Not approved yet. Once the person has approved it, run npx withruntime login again: it saves the key.");
+        say(`Not approved yet. Once the person has approved it, run ${o.again ?? "npx withruntime login again: it saves the key"}.`);
         return NOT_YET;
       }
       await sleep(interval);

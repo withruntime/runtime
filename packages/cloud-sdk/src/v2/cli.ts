@@ -512,7 +512,7 @@ async function keyed(baseUrl: string, command: () => Promise<number>): Promise<n
   } catch (e) {
     if (held || (e as { status?: unknown }).status !== 401) return failed(e);
   }
-  const code = await login(baseUrl);
+  const code = await login(baseUrl, { again: "the same command again: it goes on from there" });
   if (code !== 0) return code;
   const key = savedKey(baseUrl);
   if (!key) return 1;
