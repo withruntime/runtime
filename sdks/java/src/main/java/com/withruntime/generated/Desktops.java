@@ -557,7 +557,7 @@ public final class Desktops {
 
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
   public FileWritten write(String id, byte[] data, DesktopWriteQuery query, Transport.RequestOptions opts) {
-    return FileWritten.of(t.requestData("PUT", "/v2/desktops/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(false, null), opts));
+    return FileWritten.of(t.requestData("PUT", "/v2/desktops/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
   /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */

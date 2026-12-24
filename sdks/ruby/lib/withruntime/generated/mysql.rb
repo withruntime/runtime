@@ -510,7 +510,7 @@ module Withruntime
 
     # Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
     def write(id, data, path:, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
-      FileWritten.from(@transport.request("PUT", "/v2/mysql/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, data: data, idempotency_key: idempotency_key))
+      FileWritten.from(@transport.request("PUT", "/v2/mysql/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, data: data, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.

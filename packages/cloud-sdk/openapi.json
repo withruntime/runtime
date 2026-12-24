@@ -1662,6 +1662,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -7620,6 +7621,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -14148,6 +14150,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -20106,6 +20109,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -26064,6 +26068,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -32022,6 +32027,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -38209,6 +38215,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -44167,6 +44174,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -61483,6 +61491,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -67441,6 +67450,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -74996,6 +75006,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -81686,6 +81697,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -87644,6 +87656,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -93602,6 +93615,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -99560,6 +99574,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -105518,6 +105533,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -111476,6 +111492,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -117434,6 +117451,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -123392,6 +123410,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -129350,6 +129369,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {
@@ -135308,6 +135328,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_write",
+        "x-idempotent": true,
         "requestBody": {
           "required": true,
           "content": {

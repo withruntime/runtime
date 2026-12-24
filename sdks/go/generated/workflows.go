@@ -401,7 +401,7 @@ func (c *Workflows) Read(ctx context.Context, id string, q WorkflowsReadQuery, o
 // Write Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
 func (c *Workflows) Write(ctx context.Context, id string, data []byte, q WorkflowsWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
-	if err := c.t.Do(ctx, "PUT", "/v2/workflows/"+url.PathEscape(id)+"/files", q.values(), data, Call{}, opts, out); err != nil {
+	if err := c.t.Do(ctx, "PUT", "/v2/workflows/"+url.PathEscape(id)+"/files", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

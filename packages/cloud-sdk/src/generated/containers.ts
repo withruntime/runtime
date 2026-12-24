@@ -738,7 +738,7 @@ export class Containers {
 
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
   write(id: string, data: Uint8Array | string, query: ContainerWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
-    return this.transport.request<FileWritten>("PUT", `/v2/containers/${encodeURIComponent(id)}/files`, { data, query: { ...query }, options });
+    return this.transport.request<FileWritten>("PUT", `/v2/containers/${encodeURIComponent(id)}/files`, { data, query: { ...query }, options, idempotent: true });
   }
 
   /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
