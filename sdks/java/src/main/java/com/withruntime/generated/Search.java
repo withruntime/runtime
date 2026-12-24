@@ -80,6 +80,7 @@ import com.withruntime.generated.Sandboxes.SnapshotRequest;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
+import com.withruntime.generated.Sandboxes.CodeEvent;
 
 /** A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. An app sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 public final class Search {
@@ -695,7 +696,7 @@ public final class Search {
     return Acted.of(t.request("POST", "/v2/search/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Runs a cell of Python in a search engine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
+  /** Runs a cell of Python, JavaScript, TypeScript or bash in a search engine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/search/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

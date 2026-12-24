@@ -80,6 +80,7 @@ import com.withruntime.generated.Sandboxes.SnapshotRequest;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
+import com.withruntime.generated.Sandboxes.CodeEvent;
 import com.withruntime.generated.JobRuns.JobRun;
 import com.withruntime.generated.JobRuns.JobRunOutput;
 
@@ -827,7 +828,7 @@ public final class CronJobs {
     return Acted.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
+  /** Runs a cell of Python, JavaScript, TypeScript or bash in a cron job as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

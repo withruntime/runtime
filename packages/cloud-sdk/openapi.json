@@ -5829,7 +5829,7 @@
     "/v2/sandboxes/{id}:runCode": {
       "post": {
         "operationId": "sandboxes.runCode",
-        "summary": "Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "sandboxes"
         ],
@@ -5956,6 +5956,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -11788,7 +11793,7 @@
     "/v2/functions/{id}:runCode": {
       "post": {
         "operationId": "functions.runCode",
-        "summary": "Runs a cell of Python in a function as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a function as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "functions"
         ],
@@ -11915,6 +11920,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -18317,7 +18327,7 @@
     "/v2/web-services/{id}:runCode": {
       "post": {
         "operationId": "webServices.runCode",
-        "summary": "Runs a cell of Python in a web service as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a web service as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "webServices"
         ],
@@ -18444,6 +18454,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -24276,7 +24291,7 @@
     "/v2/workers/{id}:runCode": {
       "post": {
         "operationId": "workers.runCode",
-        "summary": "Runs a cell of Python in a worker as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a worker as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "workers"
         ],
@@ -24403,6 +24418,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -30235,7 +30255,7 @@
     "/v2/sites/{id}:runCode": {
       "post": {
         "operationId": "sites.runCode",
-        "summary": "Runs a cell of Python in a site as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a site as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "sites"
         ],
@@ -30362,6 +30382,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -36194,7 +36219,7 @@
     "/v2/ci-runners/{id}:runCode": {
       "post": {
         "operationId": "ciRunners.runCode",
-        "summary": "Runs a cell of Python in a CI runner as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a CI runner as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "ciRunners"
         ],
@@ -36321,6 +36346,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -42382,7 +42412,7 @@
     "/v2/browsers/{id}:runCode": {
       "post": {
         "operationId": "browsers.runCode",
-        "summary": "Runs a cell of Python in a browser as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a browser as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "browsers"
         ],
@@ -42509,6 +42539,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -48341,7 +48376,7 @@
     "/v2/desktops/{id}:runCode": {
       "post": {
         "operationId": "desktops.runCode",
-        "summary": "Runs a cell of Python in a desktop as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a desktop as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "desktops"
         ],
@@ -48468,6 +48503,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -54156,6 +54196,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
                 }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
+                }
               }
             }
           }
@@ -59834,6 +59879,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -65658,7 +65708,7 @@
     "/v2/containers/{id}:runCode": {
       "post": {
         "operationId": "containers.runCode",
-        "summary": "Runs a cell of Python in a container as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a container as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "containers"
         ],
@@ -65785,6 +65835,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -71617,7 +71672,7 @@
     "/v2/builds/{id}:runCode": {
       "post": {
         "operationId": "builds.runCode",
-        "summary": "Runs a cell of Python in a build as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a build as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "builds"
         ],
@@ -71744,6 +71799,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -79173,7 +79233,7 @@
     "/v2/cron-jobs/{id}:runCode": {
       "post": {
         "operationId": "cronJobs.runCode",
-        "summary": "Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a cron job as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "cronJobs"
         ],
@@ -79300,6 +79360,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -85864,7 +85929,7 @@
     "/v2/postgres/{id}:runCode": {
       "post": {
         "operationId": "postgres.runCode",
-        "summary": "Runs a cell of Python in a Postgres database as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a Postgres database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "postgres"
         ],
@@ -85991,6 +86056,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -91823,7 +91893,7 @@
     "/v2/mysql/{id}:runCode": {
       "post": {
         "operationId": "mysql.runCode",
-        "summary": "Runs a cell of Python in a MySQL database as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a MySQL database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "mysql"
         ],
@@ -91950,6 +92020,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -97782,7 +97857,7 @@
     "/v2/key-value-stores/{id}:runCode": {
       "post": {
         "operationId": "keyValueStores.runCode",
-        "summary": "Runs a cell of Python in a key-value store as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a key-value store as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "keyValueStores"
         ],
@@ -97909,6 +97984,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -103741,7 +103821,7 @@
     "/v2/document-databases/{id}:runCode": {
       "post": {
         "operationId": "documentDatabases.runCode",
-        "summary": "Runs a cell of Python in a document database as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a document database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "documentDatabases"
         ],
@@ -103868,6 +103948,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -109700,7 +109785,7 @@
     "/v2/search/{id}:runCode": {
       "post": {
         "operationId": "search.runCode",
-        "summary": "Runs a cell of Python in a search engine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a search engine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "search"
         ],
@@ -109827,6 +109912,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -115659,7 +115749,7 @@
     "/v2/queues/{id}:runCode": {
       "post": {
         "operationId": "queues.runCode",
-        "summary": "Runs a cell of Python in a queue as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a queue as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "queues"
         ],
@@ -115786,6 +115876,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -121618,7 +121713,7 @@
     "/v2/streams/{id}:runCode": {
       "post": {
         "operationId": "streams.runCode",
-        "summary": "Runs a cell of Python in a stream as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a stream as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "streams"
         ],
@@ -121745,6 +121840,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -127577,7 +127677,7 @@
     "/v2/analytics-databases/{id}:runCode": {
       "post": {
         "operationId": "analyticsDatabases.runCode",
-        "summary": "Runs a cell of Python in an analytics database as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in an analytics database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -127704,6 +127804,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -133536,7 +133641,7 @@
     "/v2/workflows/{id}:runCode": {
       "post": {
         "operationId": "workflows.runCode",
-        "summary": "Runs a cell of Python in a workflow engine as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in a workflow engine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "workflows"
         ],
@@ -133663,6 +133768,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -139495,7 +139605,7 @@
     "/v2/auth/{id}:runCode": {
       "post": {
         "operationId": "auth.runCode",
-        "summary": "Runs a cell of Python in an auth server as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.",
+        "summary": "Runs a cell of Python, JavaScript, TypeScript or bash in an auth server as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.",
         "tags": [
           "auth"
         ],
@@ -139622,6 +139732,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CodeRun"
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeEvent"
                 }
               }
             }
@@ -151813,22 +151928,25 @@
           "language": {
             "type": "string",
             "enum": [
-              "python"
+              "python",
+              "javascript",
+              "typescript",
+              "bash"
             ],
-            "description": "Its language: `python`.",
+            "description": "Its language: `python`, `javascript`, `typescript` or `bash`.",
             "default": "python"
           },
           "context": {
             "type": "string",
-            "description": "The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted.",
+            "description": "The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted.",
             "minLength": 1,
             "maxLength": 63
           },
           "timeoutSeconds": {
             "type": "integer",
-            "description": "Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`).",
+            "description": "Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`).",
             "minimum": 1,
-            "maximum": 50
+            "maximum": 3600
           }
         },
         "required": [
@@ -152443,7 +152561,10 @@
           "language": {
             "type": "string",
             "enum": [
-              "python"
+              "python",
+              "javascript",
+              "typescript",
+              "bash"
             ],
             "description": "Its language."
           },
@@ -154040,6 +154161,75 @@
             "maxItems": 1
           }
         }
+      },
+      "CodeEvent": {
+        "type": "object",
+        "description": "One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "start",
+              "stdout",
+              "stderr",
+              "result",
+              "end",
+              "error"
+            ],
+            "description": "`start`, `stdout`, `stderr`, `result`, `end` or `error`."
+          },
+          "context": {
+            "type": "string",
+            "description": "`start`: the context it runs in."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "python",
+              "javascript",
+              "typescript",
+              "bash"
+            ],
+            "description": "`start`: its language."
+          },
+          "started": {
+            "type": "boolean",
+            "description": "`start`: whether its context's kernel was started for it."
+          },
+          "data": {
+            "type": "string",
+            "description": "`stdout` and `stderr`: what it printed, as text."
+          },
+          "result": {
+            "$ref": "#/components/schemas/CodeResult"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error",
+              "timeout"
+            ],
+            "description": "`end`: how it ended, as a run's `status`."
+          },
+          "executionCount": {
+            "type": "integer",
+            "description": "`end`: its number in its context, as a notebook counts cells."
+          },
+          "durationSeconds": {
+            "type": "number",
+            "description": "`end`: how long it ran, in seconds."
+          },
+          "exception": {
+            "$ref": "#/components/schemas/CodeError"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ExecEventError"
+          }
+        },
+        "required": [
+          "type"
+        ]
       },
       "SecretScope": {
         "type": "object",
@@ -158600,6 +158790,7 @@
                       "display_not_running",
                       "browser_not_running",
                       "kernel_not_installed",
+                      "context_busy",
                       "act_failed",
                       "start_failed",
                       "root_unavailable",

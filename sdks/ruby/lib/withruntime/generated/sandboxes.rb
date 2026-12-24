@@ -704,9 +704,9 @@ module Withruntime
 
   # A cell to run.
   # - +code+: The code. At most 1048576 characters.
-  # - +language+: Its language: `python`. Default: "python".
-  # - +context+: The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
-  # - +timeout_seconds+: Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
+  # - +language+: Its language: `python`, `javascript`, `typescript` or `bash`. Default: "python".
+  # - +context+: The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
+  # - +timeout_seconds+: Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600.
   RunCode = Struct.new(:code, :language, :context, :timeout_seconds, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -866,7 +866,7 @@ module Withruntime
 
   # One step: the call's name and its own input, exactly one of these.
   # - +exec+: A command, as exec takes it; its text alone is its `cmd`.
-  # - +run_code+: Python code, as runCode takes it; its text alone is its `code`.
+  # - +run_code+: Code, as runCode takes it; its text alone is its `code`.
   # - +read+: A file's bytes, as read takes it; its text alone is its `path`.
   # - +write+: A file written, as write takes it.
   # - +screenshot+: The screen, as screenshot takes it.
@@ -2577,6 +2577,54 @@ module Withruntime
     end
   end
 
+  # One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`.
+  # - +type+: `start`, `stdout`, `stderr`, `result`, `end` or `error`.
+  # - +context+: `start`: the context it runs in.
+  # - +language+: `start`: its language.
+  # - +started+: `start`: whether its context's kernel was started for it.
+  # - +data+: `stdout` and `stderr`: what it printed, as text.
+  # - +result+: `result`: the value.
+  # - +status+: `end`: how it ended, as a run's `status`.
+  # - +execution_count+: `end`: its number in its context, as a notebook counts cells.
+  # - +duration_seconds+: `end`: how long it ran, in seconds.
+  # - +exception+: `end`: the exception it raised.
+  # - +error+: `error`: why it did not run to its end.
+  CodeEvent = Struct.new(:type, :context, :language, :started, :data, :result, :status, :execution_count, :duration_seconds, :exception, :error, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        type: h["type"],
+        context: h["context"],
+        language: h["language"],
+        started: h["started"],
+        data: h["data"],
+        result: CodeResult.from(h["result"]),
+        status: h["status"],
+        execution_count: h["executionCount"],
+        duration_seconds: h["durationSeconds"],
+        exception: CodeError.from(h["exception"]),
+        error: ExecEventError.from(h["error"]),
+      )
+    end
+
+    def to_wire
+      {
+        "type" => self.type,
+        "context" => self.context,
+        "language" => self.language,
+        "started" => self.started,
+        "data" => self.data,
+        "result" => self.result&.to_wire,
+        "status" => self.status,
+        "executionCount" => self.execution_count,
+        "durationSeconds" => self.duration_seconds,
+        "exception" => self.exception&.to_wire,
+        "error" => self.error&.to_wire,
+      }.compact
+    end
+  end
+
   # A sandbox's run.
   class SandboxRunCalls
     def initialize(client, id)
@@ -3011,7 +3059,7 @@ module Withruntime
       @c.act(@info.id, actions: actions, idempotency_key: idempotency_key)
     end
 
-    # Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.
+    # Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
     def run_code(code, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
       @c.run_code(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key)
     end
@@ -3233,7 +3281,7 @@ module Withruntime
       Acted.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:act", body: { "actions" => actions }.compact, idempotency_key: idempotency_key))
     end
 
-    # Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.
+    # Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
     def run_code(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
       CodeRun.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
     end

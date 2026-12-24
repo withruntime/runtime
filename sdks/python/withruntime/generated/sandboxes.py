@@ -866,18 +866,18 @@ class RunCode:
 
     #: The code. At most 1048576 characters.
     code: str
-    #: Its language: `python`. Default: "python".
-    language: Optional[Literal["python", "unknown"]] = None
-    #: The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
+    #: Its language: `python`, `javascript`, `typescript` or `bash`. Default: "python".
+    language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None
+    #: The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
     context: Optional[str] = None
-    #: Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
+    #: Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600.
     timeout_seconds: Optional[int] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunCode":
         return cls(
             code=d["code"],
-            language=open_enum(d["language"], ("python",)) if d.get("language") is not None else None,
+            language=open_enum(d["language"], ("python", "javascript", "typescript", "bash",)) if d.get("language") is not None else None,
             context=d.get("context"),
             timeout_seconds=d.get("timeoutSeconds"),
         )
@@ -1052,7 +1052,7 @@ class RunStep:
 
     #: A command, as exec takes it; its text alone is its `cmd`.
     exec: Optional[Union["ExecRequest", str]] = None
-    #: Python code, as runCode takes it; its text alone is its `code`.
+    #: Code, as runCode takes it; its text alone is its `code`.
     run_code: Optional[Union["RunCode", str]] = None
     #: A file's bytes, as read takes it; its text alone is its `path`.
     read: Optional[Union["RunRead", str]] = None
@@ -1435,7 +1435,7 @@ class CodeRun:
     #: The context it ran in.
     context: str
     #: Its language.
-    language: Literal["python", "unknown"]
+    language: Literal["python", "javascript", "typescript", "bash", "unknown"]
     #: `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept.
     status: Literal["ok", "error", "timeout", "unknown"]
     #: What it printed.
@@ -1457,7 +1457,7 @@ class CodeRun:
     def from_dict(cls, d: Dict[str, Any]) -> "CodeRun":
         return cls(
             context=d["context"],
-            language=open_enum(d["language"], ("python",)),
+            language=open_enum(d["language"], ("python", "javascript", "typescript", "bash",)),
             status=open_enum(d["status"], ("ok", "error", "timeout",)),
             stdout=d["stdout"],
             stderr=d["stderr"],
@@ -3075,6 +3075,65 @@ class MachineUpdate:
         })
 
 
+@dataclass
+class CodeEvent:
+    """One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`."""
+
+    #: `start`, `stdout`, `stderr`, `result`, `end` or `error`.
+    type: Literal["start", "stdout", "stderr", "result", "end", "error", "unknown"]
+    #: `start`: the context it runs in.
+    context: Optional[str] = None
+    #: `start`: its language.
+    language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None
+    #: `start`: whether its context's kernel was started for it.
+    started: Optional[bool] = None
+    #: `stdout` and `stderr`: what it printed, as text.
+    data: Optional[str] = None
+    #: `result`: the value.
+    result: Optional["CodeResult"] = None
+    #: `end`: how it ended, as a run's `status`.
+    status: Optional[Literal["ok", "error", "timeout", "unknown"]] = None
+    #: `end`: its number in its context, as a notebook counts cells.
+    execution_count: Optional[int] = None
+    #: `end`: how long it ran, in seconds.
+    duration_seconds: Optional[float] = None
+    #: `end`: the exception it raised.
+    exception: Optional["CodeError"] = None
+    #: `error`: why it did not run to its end.
+    error: Optional["ExecEventError"] = None
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "CodeEvent":
+        return cls(
+            type=open_enum(d["type"], ("start", "stdout", "stderr", "result", "end", "error",)),
+            context=d.get("context"),
+            language=open_enum(d["language"], ("python", "javascript", "typescript", "bash",)) if d.get("language") is not None else None,
+            started=d.get("started"),
+            data=d.get("data"),
+            result=CodeResult.from_dict(d["result"]) if d.get("result") is not None else None,
+            status=open_enum(d["status"], ("ok", "error", "timeout",)) if d.get("status") is not None else None,
+            execution_count=d.get("executionCount"),
+            duration_seconds=d.get("durationSeconds"),
+            exception=CodeError.from_dict(d["exception"]) if d.get("exception") is not None else None,
+            error=ExecEventError.from_dict(d["error"]) if d.get("error") is not None else None,
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "type": self.type,
+            "context": self.context,
+            "language": self.language,
+            "started": self.started,
+            "data": self.data,
+            "result": self.result,
+            "status": self.status,
+            "executionCount": self.execution_count,
+            "durationSeconds": self.duration_seconds,
+            "exception": self.exception,
+            "error": self.error,
+        })
+
+
 class SandboxRunCalls:
     """A sandbox's run."""
 
@@ -3488,8 +3547,8 @@ class Sandbox:
         """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return self._c.act(self.id, actions=actions, idempotency_key=idempotency_key)
 
-    def run_code(self, code: str, *, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
+    def run_code(self, code: str, *, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
+        """Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return self._c.run_code(self.id, language=language, context=context, timeout_seconds=timeout_seconds, code=code, idempotency_key=idempotency_key)
 
     def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
@@ -3680,8 +3739,8 @@ class Sandboxes:
         """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return Acted.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
 
-    def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
+    def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
+        """Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 
@@ -4098,8 +4157,8 @@ class AsyncSandbox:
         """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return await self._c.act(self.id, actions=actions, idempotency_key=idempotency_key)
 
-    async def run_code(self, code: str, *, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
+    async def run_code(self, code: str, *, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
+        """Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return await self._c.run_code(self.id, language=language, context=context, timeout_seconds=timeout_seconds, code=code, idempotency_key=idempotency_key)
 
     async def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
@@ -4290,9 +4349,9 @@ class AsyncSandboxes:
         """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return Acted.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
 
-    async def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
+    async def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
+        """Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
 
-__all__ = ["MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "RepoSource", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]
+__all__ = ["MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "RepoSource", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "CodeEvent", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]

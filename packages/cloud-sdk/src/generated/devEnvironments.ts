@@ -55,6 +55,7 @@ import type { SandboxMetrics } from "./sandboxes.js";
 import type { Forked } from "./sandboxes.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
+import type { CodeEvent } from "./sandboxes.js";
 
 /** What getRun takes in its query. */
 export type DevEnvironmentGetRunQuery = {

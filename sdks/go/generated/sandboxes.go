@@ -321,11 +321,11 @@ type ExecRequest struct {
 type RunCode struct {
 	// Code The code. At most 1048576 characters.
 	Code string `json:"code"`
-	// Language Its language: `python`. Default: "python".
+	// Language Its language: `python`, `javascript`, `typescript` or `bash`. Default: "python".
 	Language *string `json:"language,omitempty"`
-	// Context The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
+	// Context The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
 	Context *string `json:"context,omitempty"`
-	// TimeoutSeconds Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50.
+	// TimeoutSeconds Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
 }
 
@@ -393,7 +393,7 @@ type ActRequest struct {
 type RunStep struct {
 	// Exec A command, as exec takes it; its text alone is its `cmd`.
 	Exec *ExecRequest `json:"exec,omitempty"`
-	// RunCode Python code, as runCode takes it; its text alone is its `code`.
+	// RunCode Code, as runCode takes it; its text alone is its `code`.
 	RunCode *RunCode `json:"runCode,omitempty"`
 	// Read A file's bytes, as read takes it; its text alone is its `path`.
 	Read *RunRead `json:"read,omitempty"`
@@ -1137,6 +1137,32 @@ type MachineUpdate struct {
 	Volumes []VolumeMount `json:"volumes,omitempty"`
 }
 
+// CodeEvent One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`.
+type CodeEvent struct {
+	// Type `start`, `stdout`, `stderr`, `result`, `end` or `error`.
+	Type string `json:"type"`
+	// Context `start`: the context it runs in.
+	Context *string `json:"context,omitempty"`
+	// Language `start`: its language.
+	Language *string `json:"language,omitempty"`
+	// Started `start`: whether its context's kernel was started for it.
+	Started *bool `json:"started,omitempty"`
+	// Data `stdout` and `stderr`: what it printed, as text.
+	Data *string `json:"data,omitempty"`
+	// Result `result`: the value.
+	Result *CodeResult `json:"result,omitempty"`
+	// Status `end`: how it ended, as a run's `status`.
+	Status *string `json:"status,omitempty"`
+	// ExecutionCount `end`: its number in its context, as a notebook counts cells.
+	ExecutionCount *int64 `json:"executionCount,omitempty"`
+	// DurationSeconds `end`: how long it ran, in seconds.
+	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
+	// Exception `end`: the exception it raised.
+	Exception *CodeError `json:"exception,omitempty"`
+	// Error `error`: why it did not run to its end.
+	Error *ExecEventError `json:"error,omitempty"`
+}
+
 // SandboxGetRunQuery is what GetRun takes in its query.
 type SandboxGetRunQuery struct {
 	// Wait Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
@@ -1777,7 +1803,7 @@ func (c *Sandboxes) Act(ctx context.Context, id string, in ActRequest, opts *Req
 	return out, nil
 }
 
-// RunCode Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.
+// RunCode Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
 func (c *Sandboxes) RunCode(ctx context.Context, id string, in RunCode, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":runCode", nil, in, Call{}, opts, out); err != nil {
@@ -2167,7 +2193,7 @@ func (s *Sandbox) Act(ctx context.Context, actions []Action, in *ActRequest, opt
 	return s.c.Act(ctx, s.Info.ID, b, opts)
 }
 
-// RunCode Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first.
+// RunCode Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
 func (s *Sandbox) RunCode(ctx context.Context, code string, in *RunCode, opts *RequestOptions) (*CodeRun, error) {
 	var b RunCode
 	if in != nil {

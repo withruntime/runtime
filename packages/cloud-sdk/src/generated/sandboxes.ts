@@ -313,11 +313,11 @@ export interface ExecRequest {
 export interface RunCode {
   /** The code. At most 1048576 characters. */
   code: string;
-  /** Its language: `python`. Default: "python". */
-  language?: "python" | (string & {});
-  /** The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters. */
+  /** Its language: `python`, `javascript`, `typescript` or `bash`. Default: "python". */
+  language?: "python" | "javascript" | "typescript" | "bash" | (string & {});
+  /** The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters. */
   context?: string;
-  /** Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50. */
+  /** Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600. */
   timeoutSeconds?: number;
 }
 
@@ -385,7 +385,7 @@ export interface ActRequest {
 export interface RunStep {
   /** A command, as exec takes it; its text alone is its `cmd`. */
   exec?: ExecRequest | string;
-  /** Python code, as runCode takes it; its text alone is its `code`. */
+  /** Code, as runCode takes it; its text alone is its `code`. */
   runCode?: RunCode | string;
   /** A file's bytes, as read takes it; its text alone is its `path`. */
   read?: RunRead | string;
@@ -500,7 +500,7 @@ export interface CodeRun {
   /** The context it ran in. */
   context: string;
   /** Its language. */
-  language: "python" | (string & {});
+  language: "python" | "javascript" | "typescript" | "bash" | (string & {});
   /** `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept. */
   status: "ok" | "error" | "timeout" | (string & {});
   /** Its number in its context, as a notebook counts cells. */
@@ -1125,6 +1125,32 @@ export interface MachineUpdate {
   volumes?: VolumeMount[];
 }
 
+/** One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`. */
+export interface CodeEvent {
+  /** `start`, `stdout`, `stderr`, `result`, `end` or `error`. */
+  type: "start" | "stdout" | "stderr" | "result" | "end" | "error" | (string & {});
+  /** `start`: the context it runs in. */
+  context?: string;
+  /** `start`: its language. */
+  language?: "python" | "javascript" | "typescript" | "bash" | (string & {});
+  /** `start`: whether its context's kernel was started for it. */
+  started?: boolean;
+  /** `stdout` and `stderr`: what it printed, as text. */
+  data?: string;
+  /** `result`: the value. */
+  result?: CodeResult;
+  /** `end`: how it ended, as a run's `status`. */
+  status?: "ok" | "error" | "timeout" | (string & {});
+  /** `end`: its number in its context, as a notebook counts cells. */
+  executionCount?: number;
+  /** `end`: how long it ran, in seconds. */
+  durationSeconds?: number;
+  /** `end`: the exception it raised. */
+  exception?: CodeError;
+  /** `error`: why it did not run to its end. */
+  error?: ExecEventError;
+}
+
 /** What getRun takes in its query. */
 export type SandboxGetRunQuery = {
   /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
@@ -1704,7 +1730,7 @@ export class Sandbox {
     return this.#c.act(this.id, { ...input, actions: actions } as ActRequest, options);
   }
 
-  /** Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
+  /** Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   runCode(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): Promise<CodeRun> {
     return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
   }
@@ -1940,7 +1966,7 @@ export class Sandboxes {
     return this.transport.request<Acted>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:act`, { body: input, options });
   }
 
-  /** Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
+  /** Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:runCode`, { body: input, options });
   }

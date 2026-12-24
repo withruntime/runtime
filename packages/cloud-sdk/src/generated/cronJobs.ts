@@ -77,6 +77,7 @@ import type { SnapshotRequest } from "./sandboxes.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { MachineUpdate } from "./sandboxes.js";
+import type { CodeEvent } from "./sandboxes.js";
 import type { JobRunInfo } from "./jobRuns.js";
 import type { JobRunOutput } from "./jobRuns.js";
 
@@ -440,7 +441,7 @@ export class CronJobs {
     return this.transport.request<Acted>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:act`, { body: input, options });
   }
 
-  /** Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
+  /** Runs a cell of Python, JavaScript, TypeScript or bash in a cron job as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:runCode`, { body: input, options });
   }

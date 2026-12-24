@@ -85,6 +85,7 @@ from .sandboxes import SnapshotRequest
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import MachineUpdate
+from .sandboxes import CodeEvent
 from .job_runs import JobRunInfo
 from .job_runs import JobRunOutput
 
@@ -275,8 +276,8 @@ class CronJobs:
         """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cron job's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return Acted.from_dict(self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
 
-    def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
+    def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
+        """Runs a cell of Python, JavaScript, TypeScript or bash in a cron job as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
     def trigger(self, id: str, *, idempotency_key: Optional[str] = None) -> JobRunInfo:
@@ -463,8 +464,8 @@ class AsyncCronJobs:
         """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cron job's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first."""
         return Acted.from_dict(await self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:act", body=compact({"actions": actions}), idempotency_key=idempotency_key))
 
-    async def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
-        """Runs a cell of Python in a cron job as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first."""
+    async def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
+        """Runs a cell of Python, JavaScript, TypeScript or bash in a cron job as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
     async def trigger(self, id: str, *, idempotency_key: Optional[str] = None) -> JobRunInfo:

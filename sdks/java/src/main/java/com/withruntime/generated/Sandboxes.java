@@ -1728,13 +1728,13 @@ public final class Sandboxes {
     /** The code. At most 1048576 characters. */
     public String code;
 
-    /** Its language: `python`. Default: "python". */
+    /** Its language: `python`, `javascript`, `typescript` or `bash`. Default: "python". */
     public String language;
 
-    /** The context it runs in, each its own kernel and state, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters. */
+    /** The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters. */
     public String context;
 
-    /** Seconds it may run before it is interrupted, its context kept: 1 to 50, 45 when omitted. Run longer work as a process (exec with `wait: false`). At least 1. At most 50. */
+    /** Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600. */
     public Long timeoutSeconds;
 
     public RunCode code(String v) {
@@ -2052,7 +2052,7 @@ public final class Sandboxes {
     /** A command, as exec takes it; its text alone is its `cmd`. */
     public ExecRequest exec;
 
-    /** Python code, as runCode takes it; its text alone is its `code`. */
+    /** Code, as runCode takes it; its text alone is its `code`. */
     public RunCode runCode;
 
     /** A file's bytes, as read takes it; its text alone is its `path`. */
@@ -5921,6 +5921,130 @@ public final class Sandboxes {
     }
   }
 
+  /** One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`. */
+  public static final class CodeEvent {
+    /** `start`, `stdout`, `stderr`, `result`, `end` or `error`. */
+    public String type;
+
+    /** `start`: the context it runs in. */
+    public String context;
+
+    /** `start`: its language. */
+    public String language;
+
+    /** `start`: whether its context's kernel was started for it. */
+    public Boolean started;
+
+    /** `stdout` and `stderr`: what it printed, as text. */
+    public String data;
+
+    /** `result`: the value. */
+    public CodeResult result;
+
+    /** `end`: how it ended, as a run's `status`. */
+    public String status;
+
+    /** `end`: its number in its context, as a notebook counts cells. */
+    public Long executionCount;
+
+    /** `end`: how long it ran, in seconds. */
+    public Double durationSeconds;
+
+    /** `end`: the exception it raised. */
+    public CodeError exception;
+
+    /** `error`: why it did not run to its end. */
+    public ExecEventError error;
+
+    public CodeEvent type(String v) {
+      this.type = v;
+      return this;
+    }
+
+    public CodeEvent context(String v) {
+      this.context = v;
+      return this;
+    }
+
+    public CodeEvent language(String v) {
+      this.language = v;
+      return this;
+    }
+
+    public CodeEvent started(Boolean v) {
+      this.started = v;
+      return this;
+    }
+
+    public CodeEvent data(String v) {
+      this.data = v;
+      return this;
+    }
+
+    public CodeEvent result(CodeResult v) {
+      this.result = v;
+      return this;
+    }
+
+    public CodeEvent status(String v) {
+      this.status = v;
+      return this;
+    }
+
+    public CodeEvent executionCount(Long v) {
+      this.executionCount = v;
+      return this;
+    }
+
+    public CodeEvent durationSeconds(Double v) {
+      this.durationSeconds = v;
+      return this;
+    }
+
+    public CodeEvent exception(CodeError v) {
+      this.exception = v;
+      return this;
+    }
+
+    public CodeEvent error(ExecEventError v) {
+      this.error = v;
+      return this;
+    }
+
+    static CodeEvent of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CodeEvent o = new CodeEvent();
+      o.type = KitJson.asString(m.get("type"));
+      o.context = KitJson.asString(m.get("context"));
+      o.language = KitJson.asString(m.get("language"));
+      o.started = (m.get("started") instanceof Boolean b ? b : null);
+      o.data = KitJson.asString(m.get("data"));
+      o.result = (m.get("result") == null ? null : CodeResult.of(m.get("result")));
+      o.status = KitJson.asString(m.get("status"));
+      o.executionCount = KitJson.asLong(m.get("executionCount"));
+      o.durationSeconds = KitJson.asDouble(m.get("durationSeconds"));
+      o.exception = (m.get("exception") == null ? null : CodeError.of(m.get("exception")));
+      o.error = (m.get("error") == null ? null : ExecEventError.of(m.get("error")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (type != null) m.put("type", type);
+      if (context != null) m.put("context", context);
+      if (language != null) m.put("language", language);
+      if (started != null) m.put("started", started);
+      if (data != null) m.put("data", data);
+      if (result != null) m.put("result", result.toMap());
+      if (status != null) m.put("status", status);
+      if (executionCount != null) m.put("executionCount", executionCount);
+      if (durationSeconds != null) m.put("durationSeconds", durationSeconds);
+      if (exception != null) m.put("exception", exception.toMap());
+      if (error != null) m.put("error", error.toMap());
+      return m;
+    }
+  }
+
   /** What getRun takes in its query. */
   public static final class SandboxGetRunQuery {
     /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
@@ -6527,7 +6651,7 @@ public final class Sandboxes {
     return Acted.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Runs a cell of Python in a sandbox as a notebook does, in a Jupyter kernel it keeps running for the cell's `context`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback. The context's kernel starts on its first cell. A cell past `timeoutSeconds` is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel. A paused one is resumed first. */
+  /** Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

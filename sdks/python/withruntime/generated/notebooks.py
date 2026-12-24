@@ -63,6 +63,7 @@ from .sandboxes import SandboxMetrics
 from .sandboxes import Forked
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
+from .sandboxes import CodeEvent
 
 
 class NotebookRun:

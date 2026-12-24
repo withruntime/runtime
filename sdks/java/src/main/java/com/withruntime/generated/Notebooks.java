@@ -58,6 +58,7 @@ import com.withruntime.generated.Sandboxes.SandboxMetrics;
 import com.withruntime.generated.Sandboxes.Forked;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
+import com.withruntime.generated.Sandboxes.CodeEvent;
 
 /** Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead. */
 public final class Notebooks {
