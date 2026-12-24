@@ -17,7 +17,7 @@ public final class Previews {
 
   /** A preview of what its path names to create, or its visibility and sites to change. */
   public static final class PreviewCreate {
-    /** The port to share. At least 1. At most 65535. */
+    /** The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535. */
     public Long port;
 
     /** `private` (default): a token is needed. `public`: anyone with the address. */
@@ -83,13 +83,13 @@ public final class Previews {
     /** What it shares a port of. */
     public String sandboxId;
 
-    /** The port it shares. */
+    /** The port it shares; 0 for every port. */
     public Long port;
 
     /** `private` or `public`. */
     public String visibility;
 
-    /** Its address. A private one also needs the token. */
+    /** Its address, `{port}` standing for the port in one of every port. A private one also needs the token. */
     public String url;
 
     /** Where it is: `ready` once every serving host routes it. */

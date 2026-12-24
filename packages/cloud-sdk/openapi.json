@@ -157370,8 +157370,8 @@
         "properties": {
           "port": {
             "type": "integer",
-            "description": "The port to share.",
-            "minimum": 1,
+            "description": "The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility.",
+            "minimum": 0,
             "maximum": 65535
           },
           "visibility": {
@@ -157426,7 +157426,7 @@
           },
           "port": {
             "type": "integer",
-            "description": "The port it shares."
+            "description": "The port it shares; 0 for every port."
           },
           "visibility": {
             "type": "string",
@@ -157438,7 +157438,7 @@
           },
           "url": {
             "type": "string",
-            "description": "Its address. A private one also needs the token."
+            "description": "Its address, `{port}` standing for the port in one of every port. A private one also needs the token."
           },
           "state": {
             "type": "string",

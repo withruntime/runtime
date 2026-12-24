@@ -17,7 +17,7 @@ from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport,
 class PreviewCreate:
     """A preview of what its path names to create, or its visibility and sites to change."""
 
-    #: The port to share. At least 1. At most 65535.
+    #: The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535.
     port: int
     #: `private` (default): a token is needed. `public`: anyone with the address.
     visibility: Optional[Literal["private", "public", "unknown"]] = None
@@ -56,11 +56,11 @@ class PreviewInfo:
     object: Literal["preview", "unknown"]
     #: What it shares a port of.
     sandbox_id: str
-    #: The port it shares.
+    #: The port it shares; 0 for every port.
     port: int
     #: `private` or `public`.
     visibility: Literal["private", "public", "unknown"]
-    #: Its address. A private one also needs the token.
+    #: Its address, `{port}` standing for the port in one of every port. A private one also needs the token.
     url: str
     #: Where it is: `ready` once every serving host routes it.
     state: Literal["making", "ready", "deleted", "unknown"]
@@ -141,7 +141,7 @@ class Preview:
 
     @property
     def port(self) -> int:
-        """The port it shares."""
+        """The port it shares; 0 for every port."""
         return self.info.port
 
     @property
@@ -151,7 +151,7 @@ class Preview:
 
     @property
     def url(self) -> str:
-        """Its address. A private one also needs the token."""
+        """Its address, `{port}` standing for the port in one of every port. A private one also needs the token."""
         return self.info.url
 
     @property
@@ -275,7 +275,7 @@ class AsyncPreview:
 
     @property
     def port(self) -> int:
-        """The port it shares."""
+        """The port it shares; 0 for every port."""
         return self.info.port
 
     @property
@@ -285,7 +285,7 @@ class AsyncPreview:
 
     @property
     def url(self) -> str:
-        """Its address. A private one also needs the token."""
+        """Its address, `{port}` standing for the port in one of every port. A private one also needs the token."""
         return self.info.url
 
     @property

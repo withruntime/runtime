@@ -6,7 +6,7 @@ require_relative "runtime"
 
 module Withruntime
   # A preview of what its path names to create, or its visibility and sites to change.
-  # - +port+: The port to share. At least 1. At most 65535.
+  # - +port+: The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535.
   # - +visibility+: `private` (default): a token is needed. `public`: anyone with the address.
   # - +embed_origins+: The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site.
   # - +ttl_seconds+: The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400.
@@ -37,9 +37,9 @@ module Withruntime
   # - +name+: Its hostname, `<port>-<sandbox hex>.<domain>`: its own calls (`/v2/previews/{name}`) take it or its ID.
   # - +object+: Always `preview`.
   # - +sandbox_id+: What it shares a port of.
-  # - +port+: The port it shares.
+  # - +port+: The port it shares; 0 for every port.
   # - +visibility+: `private` or `public`.
-  # - +url+: Its address. A private one also needs the token.
+  # - +url+: Its address, `{port}` standing for the port in one of every port. A private one also needs the token.
   # - +state+: Where it is: `ready` once every serving host routes it.
   # - +token+: A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser.
   # - +token_expires_at+: When this answer's token stops working.
@@ -116,7 +116,7 @@ module Withruntime
       @info.sandbox_id
     end
 
-    # The port it shares.
+    # The port it shares; 0 for every port.
     def port
       @info.port
     end
@@ -126,7 +126,7 @@ module Withruntime
       @info.visibility
     end
 
-    # Its address. A private one also needs the token.
+    # Its address, `{port}` standing for the port in one of every port. A private one also needs the token.
     def url
       @info.url
     end

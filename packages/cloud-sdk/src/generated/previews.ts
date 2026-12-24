@@ -6,7 +6,7 @@ import { Paginated } from "./runtime.js";
 
 /** A preview of what its path names to create, or its visibility and sites to change. */
 export interface PreviewCreate {
-  /** The port to share. At least 1. At most 65535. */
+  /** The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535. */
   port: number;
   /** `private` (default): a token is needed. `public`: anyone with the address. */
   visibility?: "private" | "public" | (string & {});
@@ -26,11 +26,11 @@ export interface PreviewInfo {
   object: "preview" | (string & {});
   /** What it shares a port of. */
   sandboxId: string;
-  /** The port it shares. */
+  /** The port it shares; 0 for every port. */
   port: number;
   /** `private` or `public`. */
   visibility: "private" | "public" | (string & {});
-  /** Its address. A private one also needs the token. */
+  /** Its address, `{port}` standing for the port in one of every port. A private one also needs the token. */
   url: string;
   /** Where it is: `ready` once every serving host routes it. */
   state: "making" | "ready" | "deleted" | (string & {});
@@ -99,7 +99,7 @@ export class Preview {
     return this.info.sandboxId;
   }
 
-  /** The port it shares. */
+  /** The port it shares; 0 for every port. */
   get port(): number {
     return this.info.port;
   }
@@ -109,7 +109,7 @@ export class Preview {
     return this.info.visibility;
   }
 
-  /** Its address. A private one also needs the token. */
+  /** Its address, `{port}` standing for the port in one of every port. A private one also needs the token. */
   get url(): string {
     return this.info.url;
   }

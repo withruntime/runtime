@@ -12,7 +12,7 @@ import (
 
 // PreviewCreate A preview of what its path names to create, or its visibility and sites to change.
 type PreviewCreate struct {
-	// Port The port to share. At least 1. At most 65535.
+	// Port The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535.
 	Port int64 `json:"port"`
 	// Visibility `private` (default): a token is needed. `public`: anyone with the address.
 	Visibility *string `json:"visibility,omitempty"`
@@ -32,11 +32,11 @@ type PreviewInfo struct {
 	Object string `json:"object"`
 	// SandboxID What it shares a port of.
 	SandboxID string `json:"sandboxId"`
-	// Port The port it shares.
+	// Port The port it shares; 0 for every port.
 	Port int64 `json:"port"`
 	// Visibility `private` or `public`.
 	Visibility string `json:"visibility"`
-	// Url Its address. A private one also needs the token.
+	// Url Its address, `{port}` standing for the port in one of every port. A private one also needs the token.
 	Url string `json:"url"`
 	// State Where it is: `ready` once every serving host routes it.
 	State string `json:"state"`
