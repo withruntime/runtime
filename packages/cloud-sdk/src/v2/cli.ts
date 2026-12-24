@@ -32,6 +32,24 @@ function version(): string {
   return "unknown";
 }
 
+/** What each command this file serves itself is, for its own `--help` and the list. */
+const OWN: Record<string, [string, string]> = {
+  login: ["login", "Logs this computer in through the browser and saves its key."],
+  logout: ["logout", "Deletes the key runtime login saved."],
+  mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
+  ssh: ["ssh <id>", "Opens a shell in a sandbox in this terminal."],
+  up: ["up [folder]", "Runs the project in a folder (this one when none is named) and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed."],
+};
+
+/** An own command's `--help`; up's flags are those every product a folder runs on is made with. */
+function ownHelp(name: string, commands: Command[]): string {
+  const [how, doc] = OWN[name]!;
+  if (name !== "up") return `Usage: runtime ${how}\n\n${doc}`;
+  const [web, ...others] = ["webServices", "sites", "containers"].map((p) => commands.find((c) => c.name === `${p}.create`)!);
+  const flags = web!.flags.filter((f) => !f.secret && others.every((c) => c.flags.some((o) => o.flag === f.flag)));
+  return help({ ...web!, doc, flags, stdin: false }).replace(/^Usage: .*/, `Usage: runtime ${how} [--flags]`);
+}
+
 function usage(commands: Command[]): string {
   const products = new Map<string, Command[]>();
   for (const c of commands) products.set(c.product, [...(products.get(c.product) ?? []), c]);
@@ -53,13 +71,7 @@ function usage(commands: Command[]): string {
   }
   lines.push(
     "",
-    "  login                        Logs this computer in through the browser and saves its key.",
-  );
-  lines.push("  logout                       Deletes the key runtime login saved.");
-  lines.push("  mcp                          Serves Runtime Cloud's MCP tools over stdio.");
-  lines.push("  ssh <id>                     Opens a shell in a sandbox in this terminal.");
-  lines.push("  up [folder]                  Runs a folder's Docker Compose file on a container, or deploys it again.");
-  lines.push(
+    ...Object.values(OWN).map(([how, doc]) => `  ${how.padEnd(28)} ${doc}`),
     "",
     `RUNTIME_API_KEY holds the key (runtime login's when unset); RUNTIME_API_URL the API.`,
   );
@@ -467,12 +479,16 @@ export async function main(argv: string[]): Promise<number> {
     if (key) process.env["RUNTIME_API_KEY"] = key;
   }
   const mine = Object.hasOwn(own, argv[0] ?? "") ? own[argv[0]!] : undefined;
-  // `runtime login --help` tells of the command, and never begins a login that waits for someone.
-  const asks = argv.slice(1).some((a) => a === "--help" || a === "-h");
-  if (mine && !(asks && (first === "login" || first === "logout" || first === "mcp"))) return Promise.resolve(mine(baseUrl, argv.slice(1))).catch(failed);
+  // An own command's `--help` tells of it, and begins nothing: no login that waits for someone, no shell, no folder sent.
+  const asks = Object.hasOwn(OWN, first ?? "") && argv.slice(1).some((a) => a === "--help" || a === "-h");
+  if (mine && !asks) return Promise.resolve(mine(baseUrl, argv.slice(1))).catch(failed);
   const doc = document();
   const commands = commandsOf(doc);
-  if (!first || mine || first === "--help" || first === "-h" || first === "help") {
+  if (asks) {
+    process.stdout.write(`${ownHelp(first!, commands)}\n`);
+    return 0;
+  }
+  if (!first || first === "--help" || first === "-h" || first === "help") {
     process.stdout.write(`${usage(commands)}\n`);
     return first ? 0 : 2;
   }

@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -279,26 +280,26 @@ type Live struct {
 	whole []byte
 }
 
-// errSilent ends a call in which nothing moved, sent or answered, for callTimeout: a link that stopped answering.
+// errSilent ends a call in which nothing moved, sent or answered, for callTimeout: a link that stopped answering. It is
+// counted in tenths while this process runs: one that stood still (a laptop asleep) first hears what came meanwhile.
 var errSilent = fmt.Errorf("withruntime: nothing sent or answered for %s: %w", callTimeout, context.DeadlineExceeded)
 
 // silent is a body, each read of it heard by its call's silence (quiet): a request's, taken as it is sent, or (cancel
 // set) its answer's, whose close ends the call.
 type silent struct {
 	io.ReadCloser
-	quiet  *time.Timer
+	quiet  *atomic.Int32
 	cancel context.CancelFunc
 }
 
 func (b *silent) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
-	b.quiet.Reset(callTimeout)
+	b.quiet.Store(0)
 	return n, err
 }
 
 func (b *silent) Close() error {
 	if b.cancel != nil {
-		b.quiet.Stop()
 		b.cancel()
 	}
 	return b.ReadCloser.Close()
@@ -794,13 +795,26 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		backoff := time.Duration(min(2000, 100<<attempt)) * time.Millisecond
 		var actx context.Context
 		var cancel context.CancelFunc
-		var quiet *time.Timer
+		var quiet *atomic.Int32
 		if bySilence {
 			// Each read of its body, its answer's head, then each read of that.
 			var end context.CancelCauseFunc
 			actx, end = context.WithCancelCause(ctx)
 			cancel = func() { end(nil) }
-			quiet = time.AfterFunc(callTimeout, func() { end(errSilent) })
+			quiet = new(atomic.Int32)
+			go func() {
+				tenth := time.NewTicker(callTimeout / 10)
+				defer tenth.Stop()
+				for quiet.Load() <= 10 {
+					select {
+					case <-actx.Done():
+						return
+					case <-tenth.C:
+						quiet.Add(1)
+					}
+				}
+				end(errSilent)
+			}()
 		} else if timeout > 0 {
 			actx, cancel = context.WithTimeout(ctx, timeout)
 		} else {
@@ -840,9 +854,6 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { gotConn = true }}))
 		res, err := t.http.Do(req)
 		if err != nil {
-			if quiet != nil {
-				quiet.Stop()
-			}
 			if context.Cause(actx) == errSilent {
 				err = errSilent
 			}
@@ -857,12 +868,12 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		if liveOut != nil && quiet != nil && res.StatusCode < 300 && strings.Contains(res.Header.Get("content-type"), "ndjson") {
 			// Read by its caller as it comes, its silence still bounding it.
-			quiet.Reset(callTimeout)
+			quiet.Store(0)
 			liveOut.body = &silent{ReadCloser: res.Body, quiet: quiet, cancel: cancel}
 			return nil
 		}
 		if quiet != nil {
-			quiet.Reset(callTimeout)
+			quiet.Store(0)
 			res.Body = &silent{ReadCloser: res.Body, quiet: quiet, cancel: cancel}
 		}
 		text, err := io.ReadAll(res.Body)

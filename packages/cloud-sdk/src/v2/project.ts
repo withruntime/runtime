@@ -3,14 +3,22 @@
 
 /** A folder as `up` runs it. `compose`: Docker's Compose (`text` for one that has none, only a Dockerfile). `site`: its
  * files served as they are, or the folder its `build` (its packages, dev ones too, then its own script) writes. `app`:
- * kept running by runtime-app, `web` its start where it names none. */
-export type Project = { kind: "compose"; text?: string } | { kind: "site"; build?: string } | { kind: "app"; build?: string; web?: string };
+ * kept running by runtime-app, `web` its start where it names none, `django` its settings' module. */
+export type Project = { kind: "compose"; text?: string } | { kind: "site"; build?: string } | { kind: "app"; build?: string; web?: string; django?: string };
 
 /** Where builds write a site, looked for in this order once one has run. */
 export const BUILT = ["dist", "build", "out", ".output/public", "public", "_site", "dist/*/browser", "dist/*"];
 
 /** A `start` that is a framework's server for its author's own computer, or a build's watcher: no start of a service. */
 const DEV = /^(npx |bunx )?(vite(?! preview)|react-scripts start|vue-cli-service serve|ng serve|(astro|next|nuxt|nuxi|gatsby|docusaurus|remix|react-router) (dev|develop|start$)|webpack|parcel)\b/;
+
+/** Webpack 4 and older hash by an OpenSSL call that Node has refused since 17, unless told: asked of the one installed, for this build alone. */
+export const OLD = `{ [ "$(node -p 'parseInt(require("webpack/package.json").version)' 2>/dev/null || echo 5)" -ge 5 ] || export NODE_OPTIONS=--openssl-legacy-provider; }`;
+
+/** What `command` runs of a package's own: its `scripts` it names, and the one file it hands to node. */
+const runsOf = (command: string, scripts: Record<string, string>, files: string[], read: (file: string) => string, deep = 5): string =>
+  [command, ...[...command.matchAll(/\b(?:npm|yarn|pnpm|bun) run ([\w:.-]+)/g)].map(([, name]) => (deep && scripts[name!] ? runsOf(scripts[name!]!, scripts, files, read, deep - 1) : "")),
+    ...[...command.matchAll(/\bnode (?:\.\/)?([\w./-]+)/g)].map(([, f]) => [f!, `${f}.js`].filter((x) => files.includes(x)).map(read).join(""))].join("\n");
 
 /** A folder run as one service that listens on `port`, told it as $PORT. */
 const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: [{path: .env, required: false}]\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
@@ -26,9 +34,27 @@ const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST
 const OTHERS: [string, string[], string | undefined, string][] = [
   ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", "RUN go build -o /bin/app $(go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1)"], undefined, "/bin/app"],
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "RUN cargo build --release && cp $(find target/release -maxdepth 1 -type f -executable | head -1) /bin/app"], undefined, "/bin/app"],
-  ["Gemfile", ["FROM ruby:3", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile; fi"], "export SECRET_KEY_BASE=${SECRET_KEY_BASE:-$(openssl rand -hex 64)}; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
+  ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile; fi"], "export SECRET_KEY_BASE=${SECRET_KEY_BASE:-$(openssl rand -hex 64)}; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
   ["composer.json", ["FROM composer:2", "WORKDIR /app", "COPY . .", "RUN composer install --no-dev --ignore-platform-reqs", HIDDEN], undefined, "php -S 0.0.0.0:$PORT -t $(for d in public web .; do [ ! -f $d/index.php ] || break; done; echo $d) /router.php"],
 ];
+
+/** The Ruby a folder names, as its official image's tag: exactly that one, or the newest its `~>` or `>=` takes; 3 when none can be read. */
+export function rubyOf(files: string[], read: (file: string) => string): string {
+  const of = (f: string) => (files.includes(f) ? read(f) : "");
+  const [, how = "", version] = /^\s*ruby\s*\(?\s*["'](~>|>=|=)?\s*(\d+(?:\.\d+)*)["']\s*\)?\s*(?:#.*)?$/m.exec(of("Gemfile")) ?? [undefined, undefined, /^(?:ruby-)?(\d+(?:\.\d+)*)\s*$/.exec(of(".ruby-version"))?.[1]];
+  if (!version) return "3";
+  const parts = version.split(".");
+  return how === ">=" ? parts[0]! : how === "~>" ? parts.slice(0, Math.max(1, parts.length - 1)).join(".") : version;
+}
+
+/** What `up` puts beside a Django project (`module`, its settings) whose host it is to allow: its own settings, and the one address
+ * it has here. An empty list under DEBUG lets the machine itself in, and still does. */
+export const DJANGO = (module: string, host: string) => `# Put here by \`npx withruntime up\`: this project's own settings, and the address it has on Runtime.
+import importlib, os
+_its = vars(importlib.import_module(os.environ.get("RUNTIME_DJANGO_SETTINGS") or "${module}"))
+globals().update({k: v for k, v in _its.items() if k.isupper()})
+ALLOWED_HOSTS = [*(_its.get("ALLOWED_HOSTS") or (_its.get("DEBUG") and [".localhost", "127.0.0.1", "[::1]"]) or []), "${host}"]
+`;
 
 /** The project in a folder of `files`, each read by `read`; undefined when nothing here says how it runs. */
 export function projectOf(files: string[], read: (file: string) => string): Project | undefined {
@@ -42,16 +68,23 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
   const web = /^web:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1];
   // A language the machine does not hold comes with its own official image.
   const other = OTHERS.find(([file]) => has(file));
-  if (other && !has("package.json")) return image([...other[1], `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3]}`]);
+  if (other && !has("package.json")) return image([...other[1].map((l) => l.replace("RUBY", rubyOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3]}`]);
   if (has("package.json")) return nodeOf(files, read, web !== undefined);
+  const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f)), its: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read);
+  // A Django project says its settings' module in its manage.py; one with a place for its static files has them put there,
+  // as every host of Django does, or its pages end in an error.
+  const django = /DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']/.exec(has("manage.py") ? read("manage.py") : "")?.[1];
+  if (django && its?.kind === "app") {
+    const gather = files.some((f) => /settings.*\.py$/.test(f) && /^\s*STATIC_ROOT\s*=/m.test(read(f))) ? "python manage.py collectstatic --noinput && " : "";
+    return { ...its, web: `export RUNTIME_DJANGO_SETTINGS=$DJANGO_SETTINGS_MODULE DJANGO_SETTINGS_MODULE=runtime_settings; ${gather}${its.web}`, django };
+  }
   if (web) return { kind: "app" };
-  const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f));
-  if (python.length) return pythonOf(python, read);
+  if (python.length) return its;
   return has("index.html") ? { kind: "site" } : undefined;
 }
 
 function nodeOf(files: string[], read: (file: string) => string, named: boolean): Project | undefined {
-  const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string };
+  const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; homepage?: string };
   const first = (...names: string[]) => names.find((f) => files.includes(f));
   const text = (...names: string[]) => files.filter((f) => names.includes(f)).map(read).join("\n");
   const code = files.filter((f) => /^(src\/)?(index|server|app|main)\.[cm]?[jt]s$/.test(f)).map(read).join("\n");
@@ -60,15 +93,19 @@ function nodeOf(files: string[], read: (file: string) => string, named: boolean)
   const install = /^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : "bun install";
   const svelte = uses("@sveltejs/adapter-auto");
   // SvelteKit's automatic adapter makes a Node server where it is told this, as Google's builder tells it.
-  const build = p.scripts?.["build"] ? `${install} && ${svelte ? "GCP_BUILDPACKS=1 " : ""}npm run build` : undefined;
-  const start = p.scripts?.["start"];
+  // A site made for a folder of another address (GitHub Pages') has one of its own here.
+  const root = p.homepage && uses("react-scripts") ? ["PUBLIC_URL=/ ", ""] : /\bvite build$/.test(p.scripts?.["build"] ?? "") && /\bbase:\s*["'`]\/[\w-]/.test(text("vite.config.js", "vite.config.ts", "vite.config.mjs")) ? ["", " -- --base=/"] : ["", ""];
+  const build = p.scripts?.["build"] ? `${install} && ${OLD} && ${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}` : undefined;
+  const start = p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "";
+  // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
+  const dev = DEV.test(start ?? "") || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   // A port written in the code, and none read from its environment: its own container shares that one.
   const at = /\.listen\(\s*(\w+)/.exec(code)?.[1] ?? "port";
   const own = !named && !/\benv\b.*\bPORT\b|\bPORT\b.*\benv\b/.test(code) && /^(?!.*PORT)(node|bun|tsx|ts-node|nodemon)\b/.test(start ?? "node") && /^\d{4,5}$/.exec(/^\d/.test(at) ? at : (new RegExp(`\\b${at}\\s*[:=]\\s*(\\d+)`).exec(code)?.[1] ?? ""))?.[0];
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   const run = main && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
   if (own && (start || run)) return image(["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${build ?? install}`, `CMD ${start ? "npm start" : run}`], own);
-  if (named || (start && !(DEV.test(start) && !(uses("next") && /next start/.test(start))))) return { kind: "app", build };
+  if (named || (start && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build };
   const app = (web: string): Project => ({ kind: "app", build, web });
   if (uses("next") && !/output:\s*["']export/.test(text("next.config.js", "next.config.mjs", "next.config.ts"))) return app("node_modules/.bin/next start");
   if (uses("nuxt")) return app("node .output/server/index.mjs");

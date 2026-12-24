@@ -30,7 +30,7 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** HTTP, retries and errors, shared by every product's client. */
 public final class Transport {
@@ -233,34 +233,33 @@ public final class Transport {
   }
 
   /** Sends {@code b} with {@code payload}, its answer read whole: ended once nothing of either moved for
-   * CALL_TIMEOUT_MS, never for how long they take. */
+   * CALL_TIMEOUT_MS, never for how long they take. It is counted in tenths while this process runs: one that stood
+   * still (a laptop asleep) first hears what came meanwhile. */
   private HttpResponse<?> bySilence(HttpRequest.Builder b, String method, byte[] payload) throws IOException, InterruptedException {
-    AtomicLong moved = new AtomicLong(System.nanoTime());
+    AtomicInteger quiet = new AtomicInteger();
     if (payload != null && payload.length > 0) {
       b.method(method, HttpRequest.BodyPublishers.fromPublisher(HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(payload) {
         @Override
         public int read(byte[] to, int at, int most) {
-          moved.set(System.nanoTime());
+          quiet.set(0);
           return super.read(to, at, most);
         }
       }), payload.length));
     }
     CompletableFuture<HttpResponse<byte[]>> answer = http.sendAsync(b.build(), info -> {
       ByteArrayOutputStream all = new ByteArrayOutputStream();
-      moved.set(System.nanoTime());
+      quiet.set(0);
       return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofByteArrayConsumer(part -> {
-        moved.set(System.nanoTime());
+        quiet.set(0);
         part.ifPresent(all::writeBytes);
       }), read -> all.toByteArray());
     });
     try {
       for (;;) {
-        long left = CALL_TIMEOUT_MS - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - moved.get());
-        if (left <= 0) throw new HttpTimeoutException("nothing sent or answered for " + CALL_TIMEOUT_MS + " ms");
         try {
-          return answer.get(left, TimeUnit.MILLISECONDS);
+          return answer.get(CALL_TIMEOUT_MS / 10, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-          // Read again: something may have moved since.
+          if (quiet.incrementAndGet() > 10) throw new HttpTimeoutException("nothing sent or answered for " + CALL_TIMEOUT_MS + " ms");
         }
       }
     } catch (ExecutionException e) {
@@ -349,9 +348,9 @@ public final class Transport {
           b = held.toByteArray();
           i = -1;
         }
-        Object p;
+        Object p = null;
         try {
-          p = parts.poll(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+          for (int tenths = 0; p == null && tenths <= 10; tenths++) p = parts.poll(CALL_TIMEOUT_MS / 10, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
           Thread.currentThread().interrupt();
           close();

@@ -523,12 +523,14 @@ export class SilentError extends Error {
   }
 }
 
-/** A deadline on one request's silence: `signal` aborts with a [`SilentError`] once `ms` pass with nothing heard.
+/** A deadline on one request's silence: `signal` aborts with a [`SilentError`] once `ms` pass with nothing heard,
+ * counted in tenths while this process runs: one that stood still (a laptop asleep) first hears what came meanwhile.
  * Its head and each chunk of its body are heard (`within`, `read`), whatever the fetch does with the signal. */
 export class Silence {
   readonly #abort = new AbortController();
   readonly #ms: number;
-  #timer: ReturnType<typeof setTimeout> | undefined;
+  #timer: ReturnType<typeof setInterval> | undefined;
+  #tenths = 0;
   readonly #ended: Promise<never>;
   #over = false;
 
@@ -552,14 +554,19 @@ export class Silence {
   }
 
   heard(): void {
-    clearTimeout(this.#timer);
-    if (!this.silent && !this.#over) this.#timer = setTimeout(() => this.#abort.abort(new SilentError(this.#ms)), this.#ms);
+    this.#tenths = 0;
+    if (!this.silent && !this.#over) this.#timer ??= setInterval(() => ++this.#tenths > 10 && this.#end(), this.#ms / 10);
+  }
+
+  #end(): void {
+    this.done();
+    this.#abort.abort(new SilentError(this.#ms));
   }
 
   /** Its timer stopped for good: the answer was read, or given up, whatever of its body is still being sent. */
   done(): void {
     this.#over = true;
-    clearTimeout(this.#timer);
+    clearInterval(this.#timer);
   }
 
   /** `p` (the answer's head), heard when it comes. */

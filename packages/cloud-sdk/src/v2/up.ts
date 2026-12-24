@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { called, parse } from "./cli.js";
-import { BUILT, projectOf } from "./project.js";
+import { BUILT, DJANGO, projectOf } from "./project.js";
 import { commandsOf, document } from "./table.js";
 
 type Thing = Record<string, unknown>;
@@ -25,6 +25,9 @@ const STACK = { image: "runtime/standard", vcpu: 4, memoryGB: 8, diskGB: 32, idl
 const BUILDS = { vcpu: 2, memoryGB: 4 };
 /** What a folder outside git holds that its machine makes for itself. */
 const MACHINES_OWN = /(^|\/)(node_modules|\.git|\.venv|venv|__pycache__|\.next)\//;
+
+/** The settings `up` gives a Django project, beside its own. */
+const SETTINGS = "runtime_settings.py";
 
 const git = (dir: string, ...args: string[]): string | undefined => {
   try {
@@ -124,7 +127,8 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   if (!home.startsWith("..") && !isAbsolute(home)) throw new Error(`${realpathSync(dir)} holds your home folder, keys and all; run up in a project's own folder.`);
   const doc = document();
   const { sent: all, left } = filesOf(dir);
-  const project = projectOf(all.filter((f) => !MACHINES_OWN.test(f)), (f) => readFileSync(join(dir, f), "utf8"));
+  const [own, read] = [all.filter((f) => !MACHINES_OWN.test(f)), (f: string) => readFileSync(join(dir, f), "utf8")];
+  const project = projectOf(own, read);
   if (!project) throw new Error(`nothing in ${dir} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>), a package.json, a Python app or an index.html.`);
   const { kind } = project;
   const product = { compose: "containers", app: "webServices", site: "sites" }[kind];
@@ -135,6 +139,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
   // What a site shows as it is holds no hidden file (a .env) but what a domain is asked for.
   const sent = all.filter((f) => kind === "compose" || !(MACHINES_OWN.test(f) || (kind === "site" && !project.build && /(^|\/)\.(?!well-known\/)/.test(f))));
+  if (kind === "app" && project.django && sent.includes(SETTINGS)) throw new Error(`${SETTINGS} is the file up adds to a Django project; give yours another name.`);
   if (left.length) say(`Not sent, as git ignores them: ${left.join(", ")}`);
 
   let made = await call("get", { id: name }).catch((e: { status?: number }) => {
@@ -161,16 +166,17 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const user = kind === "compose" ? { user: "root" } : {};
   // Sent and built aside: a build in the folder being served takes away what still answers from it.
   const [at, srv] = ["/var/tmp/up", `/srv/${name}`];
-  // What is written there beside the folder's own files: the Compose file it does not have; an app's Procfile, whose
-  // write begins its new version, so one that needs none is given an empty one.
-  const own = sent.includes("Procfile") ? readFileSync(join(dir, "Procfile"), "utf8") : "\n";
-  const beside: Record<string, string> = kind === "app" ? { Procfile: project.web ? `web: ${project.web}\n` : own } : kind === "compose" && project.text ? { "compose.yaml": project.text } : {};
+  // What is written there beside the folder's own files: the Compose file it does not have, a Django project's settings
+  // with the address it has here; and an app's Procfile, whose write begins its new version, so one that needs none is
+  // given an empty one.
+  const aside: Record<string, string> = kind === "compose" && project.text ? { "compose.yaml": project.text } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, new URL(String(made["url"])).hostname) } : {};
+  const beside = { Procfile: kind === "app" && project.web ? `web: ${project.web}\n` : sent.includes("Procfile") ? readFileSync(join(dir, "Procfile"), "utf8") : "\n" };
   const tar = execFileSync("tar", ["-czf", "-", "-C", dir, "--null", "-T", "-"], { input: sent.join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
   // hidden secret is never filled in and a network that allows the API alone does not reach (24 Dec: `up` failed there).
-  await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(beside)])].join("\n")}\n`) });
+  await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(aside), ...(kind === "app" ? ["Procfile"] : [])])].join("\n")}\n`) });
   await call("uploadFolder", { id: name, path: at, ...user, data: tar });
-  if (kind === "compose") for (const [f, text] of Object.entries(beside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(text) });
+  for (const [f, text] of Object.entries(aside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(text) });
   say(`${name}: ${sent.length} files sent`);
 
   // The addresses alone go to standard output, so a build's lines go to the other.
