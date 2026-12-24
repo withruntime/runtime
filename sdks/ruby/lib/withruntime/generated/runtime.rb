@@ -348,6 +348,8 @@ module Withruntime
       ips = addresses(uri)
       ips.each_with_index do |at, i|
         http = Net::HTTP.new(uri.host, uri.port)
+        # An answer cut short is an error: Net::HTTP by default gives what came as the whole of it.
+        http.ignore_eof = false
         http.ipaddr = at if at
         http.use_ssl = uri.scheme == "https"
         http.keep_alive_timeout = KEPT_IDLE
@@ -498,8 +500,9 @@ module Withruntime
     # read that fails is read again.
     def card_added?(said)
       warn "#{said} Waiting for it…"
-      ends = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (CARD_WAIT_MS / 1000.0)
-      while Process.clock_gettime(Process::CLOCK_MONOTONIC) < ends
+      # Ruby's own Process, never the machine's process this module names so.
+      ends = ::Process.clock_gettime(::Process::CLOCK_MONOTONIC) + (CARD_WAIT_MS / 1000.0)
+      while ::Process.clock_gettime(::Process::CLOCK_MONOTONIC) < ends
         sleep(CARD_POLL_MS / 1000.0)
         begin
           me = request("GET", "/v2/me", idempotent: true)
