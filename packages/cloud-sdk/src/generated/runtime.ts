@@ -381,11 +381,11 @@ const env = (name: string): string | undefined =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
 
 /** The origin a call goes to (`direct`): a machine's file call to the machine's own name (`<its 32 hex>.cell1.runtimehost.com`),
- * which the cell's DNS answers with the routers of the server it runs on, so its bytes cross no second line; every
- * other call, and every call to another API than Runtime's, to `base`. */
-export function originOf(base: string, path: string): string {
+ * which the cell's DNS answers with the routers of the server it runs on, so its bytes cross no second line; every other
+ * call to `base`, as with any text but a key of ours (`rtkey_`): a hidden secret's is made one at the API's name alone. */
+export function originOf(base: string, path: string, key = ""): string {
   const parts = path.split("?")[0]!.split("/");
-  const id = base === "https://api.withruntime.com" && parts[1] === "v2" && parts[4]?.split(":")[0] === "files" ? parts[3]! : "";
+  const id = key.startsWith("rtkey_") && base === "https://api.withruntime.com" && parts[1] === "v2" && parts[4]?.split(":")[0] === "files" ? parts[3]! : "";
   const hex = id.slice(id.lastIndexOf("_") + 1).split("-").join("").toLowerCase();
   return /^[0-9a-f]{32}$/.test(hex) ? `https://${hex}.cell1.runtimehost.com` : base;
 }
@@ -734,7 +734,7 @@ export class Transport {
       let bytes: Uint8Array | undefined;
       let live: Live | undefined;
       const quiet = new Silence(this.#silentMs, init.data === undefined);
-      const url = urlAt(originOf(this.baseUrl, path));
+      const url = urlAt(originOf(this.baseUrl, path, this.#apiKey));
       try {
         const timeout = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
         const signals = [signal, timeout, quiet.signal].filter((s): s is AbortSignal => s !== undefined);

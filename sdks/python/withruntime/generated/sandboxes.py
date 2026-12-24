@@ -1299,6 +1299,8 @@ class Process:
     stderr_truncated: Optional[bool] = None
     #: How long it ran, in seconds, to the millisecond, once it ended.
     duration_seconds: Optional[float] = None
+    #: The environment variables its call added, while it runs. Given by listProcesses alone.
+    env: Optional[Dict[str, str]] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Process":
@@ -1323,6 +1325,7 @@ class Process:
             stdout_truncated=d.get("stdoutTruncated"),
             stderr_truncated=d.get("stderrTruncated"),
             duration_seconds=d.get("durationSeconds"),
+            env=d.get("env"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1347,6 +1350,7 @@ class Process:
             "stdoutTruncated": self.stdout_truncated,
             "stderrTruncated": self.stderr_truncated,
             "durationSeconds": self.duration_seconds,
+            "env": self.env,
         })
 
 

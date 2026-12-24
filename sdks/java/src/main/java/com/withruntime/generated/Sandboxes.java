@@ -2561,6 +2561,9 @@ public final class Sandboxes {
     /** How long it ran, in seconds, to the millisecond, once it ended. */
     public Double durationSeconds;
 
+    /** The environment variables its call added, while it runs. Given by listProcesses alone. */
+    public Map<String, String> env;
+
     public Process id(String v) {
       this.id = v;
       return this;
@@ -2661,6 +2664,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Process env(Map<String, String> v) {
+      this.env = v;
+      return this;
+    }
+
     static Process of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Process o = new Process();
@@ -2684,6 +2692,7 @@ public final class Sandboxes {
       o.stdoutTruncated = (m.get("stdoutTruncated") instanceof Boolean b ? b : null);
       o.stderrTruncated = (m.get("stderrTruncated") instanceof Boolean b ? b : null);
       o.durationSeconds = KitJson.asDouble(m.get("durationSeconds"));
+      o.env = KitJson.asStringMap(m.get("env"));
       return o;
     }
 
@@ -2709,6 +2718,7 @@ public final class Sandboxes {
       if (stdoutTruncated != null) m.put("stdoutTruncated", stdoutTruncated);
       if (stderrTruncated != null) m.put("stderrTruncated", stderrTruncated);
       if (durationSeconds != null) m.put("durationSeconds", durationSeconds);
+      if (env != null) m.put("env", env);
       return m;
     }
   }

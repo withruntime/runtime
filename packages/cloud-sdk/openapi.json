@@ -152464,6 +152464,13 @@
           "durationSeconds": {
             "type": "number",
             "description": "How long it ran, in seconds, to the millisecond, once it ended."
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The environment variables its call added, while it runs. Given by listProcesses alone."
           }
         },
         "required": [

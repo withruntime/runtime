@@ -287,10 +287,11 @@ module Withruntime
 
     # The origin a call goes to (+direct+): a machine's file call to the machine's own name
     # (+<its 32 hex>.cell1.runtimehost.com+), which the cell's DNS answers with the routers of the server it runs on, so its
-    # bytes cross no second line; every other call, and every call to another API than Runtime's, to +base+.
-    def self.origin(base, target)
+    # bytes cross no second line; every other call to +base+, as with any text but a key of ours (+rtkey_+): a
+    # hidden secret's is made one at the API's name alone.
+    def self.origin(base, target, key)
       parts = target.to_s.split("?").first.to_s.split("/")
-      files = base == "https://api.withruntime.com" && parts[1] == "v2" && parts[4].to_s.split(":").first == "files"
+      files = key.to_s.start_with?("rtkey_") && base == "https://api.withruntime.com" && parts[1] == "v2" && parts[4].to_s.split(":").first == "files"
       hex = files ? parts[3].split("_").last.to_s.delete("-").downcase : ""
       hex.match?(/\A[0-9a-f]{32}\z/) ? "https://#{hex}.cell1.runtimehost.com" : base
     end
@@ -405,7 +406,7 @@ module Withruntime
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
         # Every call goes to its origin (Transport.origin): the router that takes it carries it to its server.
-        uri = URI(Transport.origin(@base_url, target) + target.to_s)
+        uri = URI(Transport.origin(@base_url, target, @api_key) + target.to_s)
         sent = false
         begin
           live = false

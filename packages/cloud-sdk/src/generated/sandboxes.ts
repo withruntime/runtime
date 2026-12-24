@@ -461,6 +461,8 @@ export interface Process {
   stderrTruncated?: boolean;
   /** How long it ran, in seconds, to the millisecond, once it ended. */
   durationSeconds?: number;
+  /** The environment variables its call added, while it runs. Given by listProcesses alone. */
+  env?: Record<string, string>;
 }
 
 /** One value a cell returned or displayed, in each form it gave. */

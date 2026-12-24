@@ -508,10 +508,11 @@ type Transport struct {
 // originOf is the origin a call goes to (`direct`): a machine's file call to the
 // machine's own name (<its 32 hex>.cell1.runtimehost.com), which the cell's DNS answers
 // with the routers of the server it runs on, so its bytes cross no second line;
-// every other call, and every call to another API than Runtime's, to base.
-func originOf(base, path string) string {
+// every other call to base, as with any text but a key of ours (rtkey_):
+// a hidden secret's is made one at the API's name alone.
+func originOf(base, path, key string) string {
 	parts := strings.Split(strings.SplitN(path, "?", 2)[0], "/")
-	if base != "https://api.withruntime.com" || len(parts) < 5 || parts[1] != "v2" || strings.SplitN(parts[4], ":", 2)[0] != "files" {
+	if !strings.HasPrefix(key, "rtkey_") || base != "https://api.withruntime.com" || len(parts) < 5 || parts[1] != "v2" || strings.SplitN(parts[4], ":", 2)[0] != "files" {
 		return base
 	}
 	h := strings.ToLower(strings.ReplaceAll(parts[3][strings.LastIndex(parts[3], "_")+1:], "-", ""))
@@ -821,7 +822,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			actx, cancel = context.WithCancel(ctx)
 		}
 		// Every call goes to its origin (originOf): the router that takes it carries it to its server.
-		req, err := http.NewRequestWithContext(actx, method, originOf(t.baseURL, u)+u, bytes.NewReader(payload))
+		req, err := http.NewRequestWithContext(actx, method, originOf(t.baseURL, u, apiKey)+u, bytes.NewReader(payload))
 		if err != nil {
 			cancel()
 			return err

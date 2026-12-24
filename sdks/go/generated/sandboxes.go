@@ -470,6 +470,8 @@ type Process struct {
 	StderrTruncated *bool `json:"stderrTruncated,omitempty"`
 	// DurationSeconds How long it ran, in seconds, to the millisecond, once it ended.
 	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
+	// Env The environment variables its call added, while it runs. Given by listProcesses alone.
+	Env map[string]string `json:"env,omitempty"`
 }
 
 // CodeResult One value a cell returned or displayed, in each form it gave.

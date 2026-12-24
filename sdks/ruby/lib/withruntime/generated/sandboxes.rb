@@ -1053,7 +1053,8 @@ module Withruntime
   # - +stdout_truncated+: stdout holds only part of what it wrote (its first 1 MiB).
   # - +stderr_truncated+: stderr holds only part of what it wrote (its first 1 MiB).
   # - +duration_seconds+: How long it ran, in seconds, to the millisecond, once it ended.
-  Process = Struct.new(:id, :object, :state, :exit_code, :command, :cwd, :pty, :stdin_open, :stdin_offset, :output_encoding, :started_at, :ended_at, :timeout_seconds, :output_bytes, :first_offset, :stdout, :stderr, :stdout_truncated, :stderr_truncated, :duration_seconds, keyword_init: true) do
+  # - +env+: The environment variables its call added, while it runs. Given by listProcesses alone.
+  Process = Struct.new(:id, :object, :state, :exit_code, :command, :cwd, :pty, :stdin_open, :stdin_offset, :output_encoding, :started_at, :ended_at, :timeout_seconds, :output_bytes, :first_offset, :stdout, :stderr, :stdout_truncated, :stderr_truncated, :duration_seconds, :env, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -1078,6 +1079,7 @@ module Withruntime
         stdout_truncated: h["stdoutTruncated"],
         stderr_truncated: h["stderrTruncated"],
         duration_seconds: h["durationSeconds"],
+        env: h["env"],
       )
     end
 
@@ -1103,6 +1105,7 @@ module Withruntime
         "stdoutTruncated" => self.stdout_truncated,
         "stderrTruncated" => self.stderr_truncated,
         "durationSeconds" => self.duration_seconds,
+        "env" => self.env,
       }.compact
     end
   end

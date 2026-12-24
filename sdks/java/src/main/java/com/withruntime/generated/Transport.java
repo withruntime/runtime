@@ -91,12 +91,6 @@ public final class Transport {
   private final String baseUrl;
   private final int maxRetries;
   private final HttpClient http = HttpClient.newHttpClient();
-  /* Every call goes by the API's name, a machine's too, which the API carries to its server (`direct`): java.net.http
-     offers no supported way to send a call to one address under another name (its certificate checked against the
-     name), which is how the other SDKs send a machine's calls straight to its server, and a call to the server's own
-     name is one every guard that judges a call by its name (a hidden secret's hosts, a machine's network rules) refuses.
-     Before (6 to 11 Dec 2026), a machine's calls went to the server's own name, and a key held as a hidden secret was
-     refused there on every call after its first. */
 
   /** Reads RUNTIME_API_KEY, RUNTIME_PROJECT and RUNTIME_API_URL. */
   public Transport() {
@@ -271,10 +265,11 @@ public final class Transport {
 
   /** The origin a call goes to ({@code direct}): a machine's file call to the machine's own name
    * ({@code <its 32 hex>.cell1.runtimehost.com}), which the cell's DNS answers with the routers of the server it runs on, so its
-   * bytes cross no second line; every other call, and every call to another API than Runtime's, to {@code base}. */
-  static String originOf(String base, String path) {
+   * bytes cross no second line; every other call to {@code base}, as with any text but a key of ours ({@code
+   * rtkey_}): a hidden secret's is made one at the API's name alone. */
+  static String originOf(String base, String path, String key) {
     String[] parts = path.split("\\?", 2)[0].split("/");
-    if (!base.equals("https://api.withruntime.com") || parts.length < 5 || !parts[1].equals("v2") || !parts[4].split(":", 2)[0].equals("files")) return base;
+    if (key == null || !key.startsWith("rtkey_") || !base.equals("https://api.withruntime.com") || parts.length < 5 || !parts[1].equals("v2") || !parts[4].split(":", 2)[0].equals("files")) return base;
     String hex = parts[3].substring(parts[3].lastIndexOf('_') + 1).replace("-", "").toLowerCase(java.util.Locale.ROOT);
     return hex.matches("[0-9a-f]{32}") ? "https://" + hex + ".cell1.runtimehost.com" : base;
   }
@@ -433,7 +428,7 @@ public final class Transport {
     boolean carded = false;
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
-      URI uri = URI.create(originOf(baseUrl, url.toString()) + url);
+      URI uri = URI.create(originOf(baseUrl, url.toString(), apiKey) + url);
       HttpRequest.Builder b = HttpRequest.newBuilder(uri)
           .header("accept", accept)
           .header("runtime-version", API_VERSION)
