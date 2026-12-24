@@ -72,17 +72,50 @@ export function portsOf(said: string): { service: string; port: number }[] {
   return [...out].map(([port, service]) => ({ service, port })).sort((a, b) => a.port - b.port);
 }
 
-/** A build put in /app, which has two writers, `up` and the app. `up` records what it put there (size, time, path), before
- * its copy too, so a file not as recorded, or a database in use (a -wal or -journal beside it), is the app's: never
- * written over, never deleted, named when the folder or its build has one. The folders only builds write come whole. */
-const PUT = String.raw`set -e -o pipefail; export LC_ALL=C; t=$(mktemp -d)
-list() { find . \( ${["node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv"].map((d) => `-name ${d}`).join(" -o ")} \) -prune -o -type f ! -path ./Procfile ! -path ./.runtime-up -printf '%s %T@ %P\n' | sort; }
-(cd /app; list > $t/held; if [ -f .runtime-up ]; then cp .runtime-up $t/put; else cp $t/held $t/put; fi)
-{ comm -13 $t/put $t/held; grep -E -e '-(wal|journal)$' $t/held || true; } | cut -d' ' -f3- | sed -E 's/-(wal|shm|journal)$//' | sed 'p;s/$/-wal/p;s/-wal$/-shm/p;s/-shm$/-journal/' | sort -u > $t/apps
-while IFS= read -r f; do [ ! -f "$f" ] || { echo "Kept as the app wrote it, not as your folder has it: $f"; rm -f -- "$f"; }; done < $t/apps
-list > $t/new; sort -u $t/put $t/new > $t/both; cp $t/both /app/.runtime-up; cp -a --remove-destination . /app/
-cut -d' ' -f3- $t/put | sort -u | comm -23 - <({ cut -d' ' -f3- $t/new; cat $t/apps; } | sort -u) | (cd /app; xargs -r -d '\n' rm -f --)
-cp $t/new /app/.runtime-up; rm -rf $t`;
+/** What stands aside put in a folder with two writers: `up`, and the app or services run from it. `up` records what it
+ * put (size, time, path), before its copy too. A file not as recorded, or a database in use (a -wal or -journal beside
+ * it), is theirs: never written over or deleted, and named; a folder of a database's many files is as one such file. A
+ * folder that is there keeps its owner and mode, and no link there is written through. What only builds write (`skip`) comes whole. `sent`: the list a CLI
+ * before this one left beside a Compose folder; a file of it newer than it is the services'. Said in python (-I: the
+ * folder it runs in may hold a types.py), its arguments: the folder, its record, that list, the command that runs one there, and the names to skip. */
+const PUT = String.raw`import os, re, shutil, subprocess, sys
+to, record, sent, there, *skip = sys.argv[1:]
+def listed(top):
+    out = {}
+    for d, ds, fs in os.walk(top):
+        links = [x for x in ds if os.path.islink(os.path.join(d, x))]
+        ds[:] = [x for x in ds if x not in skip]
+        for f in (f for f in fs + links if f not in skip and "\n" not in f):
+            try: s = os.lstat(os.path.join(d, f))
+            except FileNotFoundError: continue
+            out[os.path.relpath(os.path.join(d, f), top)] = "%d %d.%09d0" % (s.st_size, s.st_mtime_ns // 10**9, s.st_mtime_ns % 10**9)
+    return out
+read = lambda f: open(f, errors="surrogateescape").read().split("\n")
+def keep(put): open(record, "w", errors="surrogateescape").write("".join(sorted({f"{v} {p}\n" for p, v in put})) + "~ ~ .runtime-up\n")  # sorted, as 1.30.4 reads it
+os.makedirs(to, exist_ok=True)
+held, new, link = listed(to), listed("."), lambda *at: os.path.islink(os.path.join(*at))
+put = list(held.items())
+if os.path.exists(sent):
+    names, at = set(read(sent)), os.stat(sent).st_mtime
+    put = [(p, v) for p, v in put if p in names and (float(v.split()[1]) <= at or p == "compose.yaml")]
+elif os.path.exists(record): put = [(l.split(" ", 2)[2], " ".join(l.split(" ", 2)[:2])) for l in read(record) if l and l[0] != "~"]
+linkless = os.path.exists(record) and "~ ~ .runtime-up" not in read(record)  # 1.30.4's own, which names no link
+of = lambda p: re.sub("-(wal|shm|journal)$", "", p)
+theirs = {p for p in held.items() if p not in set(put)}
+theirs = {of(p) if of(p) in held else p for p in held if ((p, held[p]) in theirs and not (link(to, p) and link(p) and linkless)) or (of(p) != p and of(p) in held)}
+many = {os.path.dirname(p) + "/" for p in held if os.path.basename(p) in ("PG_VERSION", "ibdata1", "WiredTiger")} - {"/"}
+whole = {d for d in many if any(p.startswith(d) for p in theirs)} | {p + "/" for p in theirs if link(to, p)}
+whose = lambda p: min((d for d in whole if p.startswith(d)), default=next((x for x in (p, of(p)) if x in theirs), None))
+for f in sorted({whose(p) for p in new} - {None}):
+    print(f"Kept as it was written there, not as your folder has it: {f}\n  To lose that one and take your folder's: {there} --cmd \"rm -rf '{to}/{f.rstrip('/')}'{{,-wal,-shm,-journal}}\", then up again.")
+for p in [p for p in new if whose(p)]: os.remove(p); del new[p]
+for d in whole: shutil.rmtree(d.rstrip("/"), ignore_errors=True)
+keep(put + list(new.items()))
+for p in (os.path.join(to, p) for p, _ in put if not whose(p) and (not os.path.lexists(p) or os.path.isdir(p) and not link(p))):
+    if link(p) or os.path.isfile(p): os.remove(p)
+subprocess.run(["bash", "-o", "pipefail", "-c", 'tar --format=posix -cf - . | tar --no-overwrite-dir -xpf - -C "$0"', to], check=True)
+keep(new.items())
+if os.path.exists(sent): os.remove(sent)`;
 
 export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const say = (line: string) => process.stderr.write(`${line}\n`);
@@ -126,8 +159,8 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   }
   const id = made["id"];
   const user = kind === "compose" ? { user: "root" } : {};
-  // An app and a site are sent and built aside: a build in the folder being served takes away what still answers from it.
-  const at = kind === "compose" ? `/srv/${name}` : "/var/tmp/up";
+  // Sent and built aside: a build in the folder being served takes away what still answers from it.
+  const [at, srv] = ["/var/tmp/up", `/srv/${name}`];
   // What is written there beside the folder's own files: the Compose file it does not have; an app's Procfile, whose
   // write begins its new version, so one that needs none is given an empty one.
   const own = sent.includes("Procfile") ? readFileSync(join(dir, "Procfile"), "utf8") : "\n";
@@ -139,23 +172,24 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   say(`${name}: ${sent.length} files sent`);
 
   // The addresses alone go to standard output, so a build's lines go to the other.
-  const run = async (script: string) => ((await called(t, routes, `${product}.exec`, { id, ...user, cwd: at, cmd: ["bash", "-c", script] })) as Thing)["exitCode"];
-  // What the last one sent and this one did not goes; what it wrote there is never touched.
+  const run = async (script: string) => ((await called(t, routes, `${product}.exec`, { id, ...user, cwd: at, cmd: ["bash", "-c", script, PUT] })) as Thing)["exitCode"];
+  const putIn = (...args: string[]) => `python3 -I -c "$0" ${args[0]} ${args[1]} "${args[2] ?? ""}" "npx withruntime ${product} exec ${name}${kind === "compose" ? " --user root" : ""}" ${args.slice(3).join(" ")}`;
+  // What the last one sent and this one did not goes, so no build sees it.
   const gone = `if [ -f ${at}.sent ]; then LC_ALL=C comm -23 <(LC_ALL=C sort ${at}.sent) <(LC_ALL=C sort ${at}.sent.new) | tr '\\n' '\\0' | (cd ${at} && xargs -0r rm -f --); fi; mv ${at}.sent.new ${at}.sent`;
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
-  const compose = `; BUILDX_NO_DEFAULT_ATTESTATIONS=1 exec docker compose up -d --build --remove-orphans >&2`;
+  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${srv} && rm -rf ${at} && BUILDX_NO_DEFAULT_ATTESTATIONS=1 exec docker compose up -d --build --remove-orphans`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const from = kind === "compose" || !project.build ? "." : BUILT.filter((d) => d !== "public" || !sent.includes("public/index.html")).join(" ");
   const publish = kind === "app"
-    ? `( ${PUT} )`
+    ? putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")
     : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
-  const code = await run(kind === "compose" ? `${gone}${compose}` : `{ ${[gone, project.build, publish].filter(Boolean).join(" && ")}; } >&2`);
+  const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, project.build, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (code !== 0) return Number(code ?? 1);
 
   if (kind === "compose") {
-    await call("update", { id, start: { cmd: ["docker", "compose", "up", "-d"], cwd: at, user: "root" } });
-    const ps = await call("exec", { id, ...user, cwd: at, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
+    await call("update", { id, start: { cmd: ["docker", "compose", "up", "-d"], cwd: srv, user: "root" } });
+    const ps = await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
     for (const { service, port } of portsOf(String(ps["stdout"]))) {
       const p = (await callRoute(t, routes["previews.create"]!, { id, port })) as Thing;
       process.stdout.write(`${service} ${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}\n`);
