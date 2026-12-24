@@ -47,6 +47,10 @@ CALL_TIMEOUT_MS = 60000
 # opened a new one (~130 ms from Denver) for a call after a pause; past it, a new one, never one a path may have lost.
 KEPT_IDLE = 30
 WAIT_MARGIN_MS = 10000
+
+# The most bytes of a body sent as one write, each bounded by the call's timeout: a body handed to TLS whole had that
+# one minute for all of it, so a long file on a slow link was never written.
+PIECE = 1 << 18
 NEXT_ADDRESS_MS = 250
 
 # The reason a run's answer was cut while the run goes on: followed on under
@@ -350,10 +354,15 @@ class _Request:
         self.t = t
 
     def attempt_headers(self) -> Dict[str, str]:
+        if self.data is not None and len(self.data) > PIECE:
+            self.headers["content-length"] = str(len(self.data))
         # Read at each attempt: a GitHub Actions job's key is assumed anew near its end.
         if not self.t.api_key:
             return self.headers
         return {**self.headers, "authorization": "Bearer " + self.t.api_key}
+
+    def content(self, pieces: Any) -> Any:
+        return self.data if self.data is None or len(self.data) <= PIECE else pieces(self.data)
 
     def live(self, res: httpx.Response) -> bool:
         """Whether ``res`` is its events, to be read as they come."""
@@ -496,6 +505,25 @@ class _Base:
         if error.retryable and attempt < self.max_retries and wait * 1000 <= LONGEST_WAIT_MS:
             return wait
         return None
+
+
+class _Pieces:
+    """A body as its call sends it, a piece at a time."""
+
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+
+    def __iter__(self) -> Iterator[bytes]:
+        return (self.data[i:i + PIECE] for i in range(0, len(self.data), PIECE))
+
+
+class _AsyncPieces:
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        for piece in _Pieces(self.data):
+            yield piece
 
 
 def _not_sent(e: Exception) -> bool:
@@ -656,12 +684,12 @@ class Transport(_Base):
             try:
                 if events:
                     # Its head alone, its body read as it comes when it is its events.
-                    res = self.http.send(self.http.build_request(method, r.url, content=r.data, headers=r.attempt_headers(),
+                    res = self.http.send(self.http.build_request(method, r.url, content=r.content(_Pieces), headers=r.attempt_headers(),
                                                                  timeout=r.timeout), stream=True)
                     if not r.live(res):
                         res.read()
                 else:
-                    res = self.http.request(method, r.url, content=r.data, headers=r.attempt_headers(), timeout=r.timeout)
+                    res = self.http.request(method, r.url, content=r.content(_Pieces), headers=r.attempt_headers(), timeout=r.timeout)
             except httpx.TransportError as e:
                 # A lost connection or a timeout may have run the call: sent
                 # again only when the verb is safe to (it reads, or dedupes),
@@ -729,13 +757,13 @@ class AsyncTransport(_Base):
         while True:
             try:
                 if events:
-                    res = await self.http.send(self.http.build_request(method, r.url, content=r.data,
+                    res = await self.http.send(self.http.build_request(method, r.url, content=r.content(_AsyncPieces),
                                                                        headers=r.attempt_headers(), timeout=r.timeout),
                                                stream=True)
                     if not r.live(res):
                         await res.aread()
                 else:
-                    res = await self.http.request(method, r.url, content=r.data, headers=r.attempt_headers(),
+                    res = await self.http.request(method, r.url, content=r.content(_AsyncPieces), headers=r.attempt_headers(),
                                                   timeout=r.timeout)
             except httpx.TransportError as e:
                 if (idempotent or _not_sent(e)) and attempt < self.max_retries:
