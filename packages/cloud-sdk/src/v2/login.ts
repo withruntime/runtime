@@ -10,7 +10,7 @@
    computer itself). */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { keyFile as keyFileOf, keySafe, savedKey } from "../generated/runtime.js";
 
@@ -38,6 +38,32 @@ function save(file: string, key: string): void {
     // No copy of the key is left behind under the part's name.
     rmSync(part, { force: true });
     throw e;
+  }
+}
+
+/** A login begun and not yet collected, kept beside the key it will be (mode 600): a login cut before its approval, as
+ * an agent's shell cuts a command after a minute or two, is taken up again by the next login, command or MCP server on
+ * this computer, the link already shown still the one to approve. Before (24 Dec 2026), the code lived in the cut
+ * process alone, so an approval after the cut reached no one. */
+type Begun = { code: string; userCode: string; link: string; interval: number; until: number };
+const begunFile = (baseUrl: string, env?: NodeJS.ProcessEnv): string => `${keyFile(baseUrl, env)}.login`;
+
+/** The login begun is over. A file that stays is a code already used or past its end, which the next login lets go. */
+function forget(baseUrl: string, env?: NodeJS.ProcessEnv): void {
+  try {
+    rmSync(begunFile(baseUrl, env), { force: true });
+  } catch {
+    // never in the way of the key
+  }
+}
+
+/** The login begun for `baseUrl` and still open at `now`, if any: the link its person has. */
+export function begun(baseUrl: string, env: NodeJS.ProcessEnv | undefined, now: number): Begun | undefined {
+  try {
+    const b = JSON.parse(readFileSync(begunFile(baseUrl, env), "utf8")) as Begun;
+    return b.code && b.link && b.userCode && b.interval > 0 && b.until > now ? b : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -98,6 +124,10 @@ export type LoginOptions = {
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   say?: (line: string) => void;
+  /** How long this call waits for the approval, then answers [`NOT_YET`] and says what to run. When unset: at a terminal,
+   * which a person watches, until the code ends; in an agent's shell, which shows nothing until the command ends and
+   * cuts it after a minute or two, [`SHELL_MS`] where a browser opened the page here, else not at all. */
+  waitMs?: number;
   /** Told the link and code once the API has given them, before the wait for the approval. */
   started?: (link: string, userCode: string) => void;
 };
@@ -113,6 +143,17 @@ type OAuthAnswer = {
   error?: string;
   error_description?: string;
 };
+
+/** A login's exit code when it ended before the approval: no key yet, so `login && next` never runs the next. */
+export const NOT_YET = 3;
+/** Under the two minutes Claude Code gives a command. */
+const SHELL_MS = 90_000;
+
+/** Whether this computer has a browser the person at it would see: not over ssh, nor a Linux with no display. */
+export function seesBrowser(env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): boolean {
+  if (env["SSH_CONNECTION"] || env["CI"]) return false;
+  return platform === "darwin" || platform === "win32" || Boolean(env["DISPLAY"] || env["WAYLAND_DISPLAY"]);
+}
 
 export async function login(baseUrl: string, o: LoginOptions = {}): Promise<number> {
   const fetcher = o.fetch ?? fetch;
@@ -140,44 +181,75 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
     return { status: res.status, body };
   };
 
-  let started: OAuthAnswer;
-  try {
-    // The agent it runs in, named to the approval page and the key it makes.
-    const agent = agentOf(o.env);
-    const r = await post("/v2/oauth/device", agent ? { agent } : {});
-    started = r.body;
-    if (r.status !== 200 || !started.device_code || !started.user_code || !started.verification_uri) {
-      say(`runtime login: ${started.error_description ?? `the API returned ${r.status}`}`);
+  const [file, kept, before] = [keyFile(baseUrl, o.env), begunFile(baseUrl, o.env), savedKey(baseUrl, o.env)];
+  let at = begun(baseUrl, o.env, now());
+  const again = at !== undefined;
+  if (!at) {
+    try {
+      // The agent it runs in, named to the approval page and the key it makes.
+      const agent = agentOf(o.env);
+      const { status, body } = await post("/v2/oauth/device", agent ? { agent } : {});
+      if (status !== 200 || !body.device_code || !body.user_code || !body.verification_uri) {
+        say(`runtime login: ${body.error_description ?? `the API returned ${status}`}`);
+        return 1;
+      }
+      at = {
+        code: body.device_code,
+        userCode: body.user_code,
+        link: body.verification_uri_complete ?? body.verification_uri,
+        interval: Math.max(1, body.interval ?? 5) * 1000,
+        until: now() + (body.expires_in ?? 900) * 1000,
+      };
+    } catch (e) {
+      say(`runtime login: ${baseUrl} could not be reached (${(e as Error).message}).`);
       return 1;
     }
-  } catch (e) {
-    say(`runtime login: ${baseUrl} could not be reached (${(e as Error).message}).`);
-    return 1;
+    try {
+      save(kept, JSON.stringify(at));
+    } catch {
+      // A disk that keeps nothing: this login waits as it is, and the key's own save says what is wrong.
+    }
   }
-  const link = started.verification_uri_complete ?? started.verification_uri;
+  const { link, userCode, until } = at;
   say(`Approve this computer at ${link}`);
-  say(`and check that the page shows the code ${started.user_code}.`);
-  o.started?.(link, started.user_code);
+  say(`and check that the page shows the code ${userCode}.`);
+  o.started?.(link, userCode);
   const page = sitePage(link, baseUrl);
-  if (page) (o.open ?? openBrowser)(page);
-  else say(`runtime login: the link is not opened in a browser: it is not a page of ${baseUrl}'s own site.`);
+  if (!page) say(`runtime login: the link is not opened in a browser: it is not a page of ${baseUrl}'s own site.`);
+  else if (!again) (o.open ?? openBrowser)(page);
 
-  let interval = Math.max(1, started.interval ?? 5) * 1000;
-  const until = now() + (started.expires_in ?? 900) * 1000;
+  let interval = at.interval;
+  const gives = now() + (o.waitMs ?? (process.stderr.isTTY ? Infinity : page && !again && seesBrowser(o.env) ? SHELL_MS : 0));
   // The front gives the key once: a poll whose answer was lost may have
   // collected it, so a login that ends without it says so.
   let lost = false;
+  // Another login on this computer took this one up and has the key.
+  const taken = () => ![undefined, before].includes(savedKey(baseUrl, o.env));
+  const saved = () => {
+    say(`Logged in. The key is saved in ${file}.`);
+    return 0;
+  };
   const ended = (why: string) => {
+    if (taken()) return saved();
+    forget(baseUrl, o.env);
     say(`runtime login: ${why}`);
     if (lost)
       say("An answer from the API was lost while waiting, so a key may have been made for this login: if it was approved, revoke that key with runtime keys delete <id> or at API keys in the console.");
     return 1;
   };
-  while (now() < until) {
-    await sleep(interval);
+  // A login taken up again asks at once: it may have been approved since.
+  for (let first = again; now() < until; first = false) {
+    if (!first) {
+      if (now() + interval > gives) {
+        say("Not approved yet. Once the person has approved it, run npx withruntime login again: it saves the key.");
+        return NOT_YET;
+      }
+      await sleep(interval);
+    }
+    if (taken()) return saved();
     let r: { status: number; body: OAuthAnswer };
     try {
-      r = await post("/v2/oauth/token", { grant_type: DEVICE_GRANT, device_code: started.device_code });
+      r = await post("/v2/oauth/token", { grant_type: DEVICE_GRANT, device_code: at.code });
     } catch {
       // A lost connection: the device code holds until it expires, so the next poll asks again.
       lost = true;
@@ -185,7 +257,7 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
     }
     if (r.status === 200 && r.body.access_token) {
       const key = r.body.access_token;
-      const file = keyFile(baseUrl, o.env);
+      forget(baseUrl, o.env);
       try {
         save(file, key);
       } catch (e) {
@@ -200,8 +272,7 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
         }
         return 1;
       }
-      say(`Logged in. The key is saved in ${file}.`);
-      return 0;
+      return saved();
     }
     if (r.status === 200) {
       // A 200 whose body did not read: the key went in it.
@@ -228,6 +299,7 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
  * it is revoked: `runtime keys delete <id>`, or at the console's API keys. */
 export function logout(baseUrl: string, o: { env?: NodeJS.ProcessEnv; say?: (line: string) => void } = {}): number {
   const say = o.say ?? ((line: string) => process.stderr.write(`${line}\n`));
+  forget(baseUrl, o.env);
   if (savedKey(baseUrl, o.env) === undefined) {
     say("runtime logout: no key is saved for this API.");
     return 0;

@@ -436,8 +436,8 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
   login: (baseUrl) => login(baseUrl),
   logout: (baseUrl) => logout(baseUrl),
   mcp: (baseUrl) => serveMcp(baseUrl),
-  ssh: (baseUrl, rest) => ssh(baseUrl, rest[0]),
-  up,
+  ssh: (baseUrl, rest) => keyed(baseUrl, () => ssh(baseUrl, rest[0])),
+  up: (baseUrl, rest) => keyed(baseUrl, () => up(baseUrl, rest)),
   version: () => {
     process.stdout.write(`runtime ${version()}\n`);
     return 0;
@@ -460,18 +460,19 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
 }
 
 export async function main(argv: string[]): Promise<number> {
-  const baseUrl = apiUrl();
+  const [baseUrl, first] = [apiUrl(), argv[0]];
   // The key every command sends, the MCP bridge's and the shims' too: the environment's, else the one login saved.
   if (argv[0] !== "login" && argv[0] !== "logout" && !process.env["RUNTIME_API_KEY"]) {
     const key = savedKey(baseUrl);
     if (key) process.env["RUNTIME_API_KEY"] = key;
   }
   const mine = Object.hasOwn(own, argv[0] ?? "") ? own[argv[0]!] : undefined;
-  if (mine) return Promise.resolve(mine(baseUrl, argv.slice(1))).catch(failed);
+  // `runtime login --help` tells of the command, and never begins a login that waits for someone.
+  const asks = argv.slice(1).some((a) => a === "--help" || a === "-h");
+  if (mine && !(asks && (first === "login" || first === "logout" || first === "mcp"))) return Promise.resolve(mine(baseUrl, argv.slice(1))).catch(failed);
   const doc = document();
   const commands = commandsOf(doc);
-  const first = argv[0];
-  if (!first || first === "--help" || first === "-h" || first === "help") {
+  if (!first || mine || first === "--help" || first === "-h" || first === "help") {
     process.stdout.write(`${usage(commands)}\n`);
     return first ? 0 : 2;
   }
@@ -488,31 +489,35 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const routes = routesOf(doc);
-  const keyed = Boolean(process.env["RUNTIME_API_KEY"]);
+  let args: Record<string, unknown>;
   try {
-    const args = parse(c, rest);
+    args = parse(c, rest);
     if (c.stdin) args["data"] = new Uint8Array(readFileSync(0));
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
-    const once = () => {
-      const t = new Transport({ baseUrl });
-      return c.shortcut ? shortcut(t, routes, c, args) : called(t, routes, c.name, args);
-    };
-    let answer: unknown;
-    try {
-      answer = await follow(once, baseUrl);
-    } catch (e) {
-      // No key on this computer: it logs in as `runtime login` does, and the command goes on.
-      if (keyed || (e as { status?: unknown }).status !== 401) throw e;
-      if ((await login(baseUrl)) !== 0) return 1;
-      const key = savedKey(baseUrl);
-      if (!key) return 1;
-      process.env["RUNTIME_API_KEY"] = key;
-      answer = await follow(once, baseUrl);
-    }
-    return print(answer);
   } catch (e) {
     return failed(e);
   }
+  return keyed(baseUrl, async () => {
+    const t = new Transport({ baseUrl });
+    return print(await follow(() => (c.shortcut ? shortcut(t, routes, c, args) : called(t, routes, c.name, args)), baseUrl));
+  });
+}
+
+/** Runs `command`, which calls the API: refused for having no key on this computer, it logs in as `runtime login` does
+ * and begins again. Before (24 Dec 2026), `runtime up` and `runtime ssh` with no key ended there. */
+async function keyed(baseUrl: string, command: () => Promise<number>): Promise<number> {
+  const held = Boolean(process.env["RUNTIME_API_KEY"]);
+  try {
+    return await command();
+  } catch (e) {
+    if (held || (e as { status?: unknown }).status !== 401) return failed(e);
+  }
+  const code = await login(baseUrl);
+  if (code !== 0) return code;
+  const key = savedKey(baseUrl);
+  if (!key) return 1;
+  process.env["RUNTIME_API_KEY"] = key;
+  return command().catch(failed);
 }
 
 /** A command that threw: why, on standard error, and its exit code. */

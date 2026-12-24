@@ -14,7 +14,7 @@
 
 import { createInterface } from "node:readline";
 import { type Fetch, RuntimeApiError, SILENT_MS, Transport } from "../generated/runtime.js";
-import { type LoginOptions, login, savedKey } from "./login.js";
+import { type LoginOptions, NOT_YET, begun, login, savedKey } from "./login.js";
 
 const CONNECT = "runtime_connect";
 
@@ -65,54 +65,31 @@ export function bridge(
     }
     return held.transport;
   };
-  let pending: { link: string; code: string; done: Promise<string> } | undefined;
-
-  /** Starts a sign-in, resolved with its link and code once the API gave them; its `done` is the error, or "". */
-  const begin = () =>
-    new Promise<{ link: string; code: string; done: Promise<string> }>((started, failed) => {
-      const said: string[] = [];
-      const done = login(baseUrl, {
-        fetch: (fetcher ?? fetch) as typeof fetch,
-        // The wait for an approval never holds the process: a client that closes the server's input ends it.
-        sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms).unref()),
-        ...connect,
-        env,
-        tty: () => false,
-        say: (l) => void (said.push(l), process.stderr.write(`${l}\n`)),
-        started: (link, code) => started({ link, code, done }),
-      }).then((code) => {
-        const saved = code === 0 ? savedKey(baseUrl, env) : undefined;
-        if (saved) {
-          key = saved;
-          write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
-          return "";
-        }
-        pending = undefined;
-        const why = said.at(-1)?.replace(/^runtime login: /, "") ?? "the sign-in ended.";
-        failed(new Error(why));
-        return why;
-      });
-    });
-
   const text = (t: string, isError = false) => ({ content: [{ type: "text", text: t }], ...(isError ? { isError } : {}) });
-  const ask = (p: { link: string; code: string }) =>
-    `Open ${p.link} and check that the page shows the code ${p.code}, then choose Connect. Show the link and code to the person you work for. When they have approved, call runtime_connect again.`;
 
+  /** runtime_connect: a login ([`login`]), which keeps what is begun, so a server started again, or the CLI, takes up the
+   * link already shown. The first call answers it at once; a later one waits for the approval. */
   async function connectCall(): Promise<unknown> {
     if (key) return text("Connected. Runtime's tools are listed.");
-    if (!pending) {
-      try {
-        pending = await begin();
-      } catch (e) {
-        return text(`The sign-in could not start: ${(e as Error).message}`, true);
-      }
-      return text(ask(pending));
-    }
-    const p = pending;
-    const why = await Promise.race([p.done, new Promise<null>((r) => setTimeout(() => r(null), WAIT_MS).unref())]);
-    if (why === "") return text("Connected. Runtime's tools are listed.");
-    if (why === null) return text(`Not approved yet. ${ask(p)}`);
-    return text(`The sign-in ended: ${why} Call runtime_connect for a new link.`, true);
+    const said: string[] = [];
+    let ask = "";
+    const code = await login(baseUrl, {
+      fetch: (fetcher ?? fetch) as typeof fetch,
+      // The wait for an approval never holds the process: a client that closes the server's input ends it.
+      sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms).unref()),
+      waitMs: begun(baseUrl, env, Date.now()) ? WAIT_MS : 0,
+      ...connect,
+      env,
+      tty: () => false,
+      say: (l) => void (said.push(l), process.stderr.write(`${l}\n`)),
+      started: (link, code) =>
+        void (ask = `Open ${link} and check that the page shows the code ${code}, then choose Connect. Show the link and code to the person you work for. When they have approved, call runtime_connect again.`),
+    });
+    if (code === NOT_YET) return text(`Not approved yet. ${ask}`);
+    key = code === 0 ? savedKey(baseUrl, env) : undefined;
+    if (!key) return text(`The sign-in ended: ${said.at(-1)?.replace(/^runtime login: /, "") ?? ""} Call runtime_connect for a new link.`, true);
+    write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+    return text("Connected. Runtime's tools are listed.");
   }
 
   /** The answer to `m` while no key is held. */
