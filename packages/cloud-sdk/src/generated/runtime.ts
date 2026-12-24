@@ -530,14 +530,16 @@ export class Silence {
   readonly #ms: number;
   #timer: ReturnType<typeof setTimeout> | undefined;
   readonly #ended: Promise<never>;
+  #over = false;
 
-  constructor(ms: number = SILENT_MS) {
+  /** `begun` false: from the first thing heard, a body's first bytes by who sends them (`kept`), or the answer's head. */
+  constructor(ms: number = SILENT_MS, begun = true) {
     this.#ms = ms;
     this.#ended = new Promise<never>((_, reject) => {
       this.#abort.signal.addEventListener("abort", () => reject(this.#abort.signal.reason as Error), { once: true });
     });
     this.#ended.catch(() => undefined);
-    this.heard();
+    if (begun) this.heard();
   }
 
   get signal(): AbortSignal {
@@ -551,11 +553,12 @@ export class Silence {
 
   heard(): void {
     clearTimeout(this.#timer);
-    if (!this.silent) this.#timer = setTimeout(() => this.#abort.abort(new SilentError(this.#ms)), this.#ms);
+    if (!this.silent && !this.#over) this.#timer = setTimeout(() => this.#abort.abort(new SilentError(this.#ms)), this.#ms);
   }
 
-  /** Its timer stopped: the answer was read, or given up. */
+  /** Its timer stopped for good: the answer was read, or given up, whatever of its body is still being sent. */
   done(): void {
+    this.#over = true;
     clearTimeout(this.#timer);
   }
 
@@ -686,8 +689,9 @@ export class Transport {
       init = { ...init, query, options: { signal: s, idempotencyKey: k, ...init.options } };
     }
     const signal = init.options?.signal;
-    // Undefined: no limit, the call waits for the run to end.
-    const timeoutMs = init.events ? undefined : !init.runs ? CALL_TIMEOUT_MS : !init.runsSeconds ? undefined : init.runsSeconds * 1000 + WAIT_MARGIN_MS;
+    // A run's own time, undefined waiting for its end; any other call is bounded by its silence alone, however long its
+    // bytes take either way.
+    const timeoutMs = init.runs && !init.events && init.runsSeconds ? init.runsSeconds * 1000 + WAIT_MARGIN_MS : undefined;
     const urlAt = (base: string): URL => {
       const url = new URL(base + path);
       // A list's parameter, once for each item.
@@ -722,12 +726,12 @@ export class Transport {
       let text = "";
       let bytes: Uint8Array | undefined;
       let live: Live | undefined;
-      const quiet = new Silence(this.#silentMs);
+      const quiet = new Silence(this.#silentMs, init.data === undefined);
       const url = urlAt(originOf(this.baseUrl, path));
       try {
         const timeout = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
         const signals = [signal, timeout, quiet.signal].filter((s): s is AbortSignal => s !== undefined);
-        const sent = { method, headers, body: body as RequestInit["body"], signal: AbortSignal.any(signals) };
+        const sent = { method, headers, body: body as RequestInit["body"], signal: AbortSignal.any(signals), heard: () => quiet.heard() };
         res = await quiet.within(this.#fetch(url, sent));
         if (init.events && res.ok && (res.headers.get("content-type") ?? "").includes("ndjson")) {
           // Its body read by its caller as it comes, its silence still guarded.

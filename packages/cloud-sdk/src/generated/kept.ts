@@ -94,8 +94,9 @@ interface Held {
 }
 
 export interface Kept {
-  /** An answer sent zstd is decoded as it comes, as a browser's fetch does. */
-  fetch(input: string | URL | Request, init?: RequestInit): Promise<Response>;
+  /** An answer sent zstd is decoded as it comes, as a browser's fetch does. `heard`: told as the call begins and as each
+   * piece of its body is taken. */
+  fetch(input: string | URL | Request, init?: RequestInit & { heard?: () => void }): Promise<Response>;
 }
 
 const modules = (): Modules | undefined => {
@@ -241,7 +242,7 @@ function keptOn(m: Modules): Kept {
 
   /** One call on `h`: its answer once its head arrives, its body read as it comes. Rejects with `refused` when the
    * server took no part of it. */
-  function call(h: Held, url: URL, method: string, headers: Record<string, string>, body: string | Uint8Array | undefined, signal: AbortSignal | null | undefined): Promise<Response | "refused"> {
+  function call(h: Held, url: URL, method: string, headers: Record<string, string>, body: string | Uint8Array | undefined, signal: AbortSignal | null | undefined, heard?: () => void): Promise<Response | "refused"> {
     return new Promise((ok, fail) => {
       if (signal?.aborted) return fail(signal.reason);
       let stream: H2Stream;
@@ -315,16 +316,20 @@ function keptOn(m: Modules): Kept {
         if (empty) stream.resume();
         ok(new Response(readable, { status, headers: out }));
       });
-      if (body !== undefined) send(stream, body);
+      if (body !== undefined) send(stream, body, heard);
     });
   }
 
-  async function keptFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  async function keptFetch(input: string | URL | Request, init: RequestInit & { heard?: () => void } = {}): Promise<Response> {
     const f = globalThis.fetch;
     const url = new URL(input instanceof Request ? input.url : String(input));
     const key = url.origin;
     const body = typeof init.body === "string" || init.body instanceof Uint8Array ? init.body : init.body == null ? undefined : null;
-    if (!own(f) || input instanceof Request || body === null || url.protocol !== "https:" || plain.has(key) || proxied(url.hostname)) return f(input, init);
+    // Bun through a proxy takes a body whole however it is given: its sending is seen by none, so none begins its clock.
+    const unseen = "Bun" in globalThis && proxied(url.hostname);
+    if (!own(f) || input instanceof Request || body === null || unseen) return f(input, init);
+    init.heard?.();
+    if (url.protocol !== "https:" || plain.has(key) || proxied(url.hostname)) return f(input, inPieces(init));
     const headers: Record<string, string> = {};
     new Headers(init.headers).forEach((v, k) => {
       headers[k] = v;
@@ -339,9 +344,9 @@ function keptOn(m: Modules): Kept {
       const h = await connection(url);
       if (h === "plain") {
         plain.add(key);
-        return f(input, init);
+        return f(input, inPieces(init));
       }
-      const r = await call(h, url, method, headers, body, init.signal);
+      const r = await call(h, url, method, headers, body, init.signal, init.heard);
       if (r !== "refused") return r;
       h.gone = true;
       if (tries >= 2) throw new TypeError("fetch failed", { cause: new Error("the server refused the call on three connections") });
@@ -351,25 +356,47 @@ function keptOn(m: Modules): Kept {
   return { fetch: keptFetch };
 }
 
-/** `body` written to `stream`: bytes at once; a string as it is encoded, [`FRAME`] at a time into two buffers, each
- * filled again once its last write was taken, never encoded whole before its first byte leaves (179 MB on a Zen 3 guest:
- * 0.36 s and a second copy of the body before it, 19 Dec; 0.09-0.22 s less per upload). Each piece is encoded from at
+/** `init` for the runtime's own fetch, a body past one [`FRAME`] a piece at a time, each heard as it is asked for,
+ * its length still said: fetch tells nothing of what it sent, and Node.js's ends a call 300 s after it was handed all of
+ * a body at once. */
+function inPieces(init: RequestInit & { heard?: () => void }): RequestInit {
+  const { body: whole, heard } = init;
+  if (whole == null || (whole as string | Uint8Array).length <= FRAME) return init;
+  const body = typeof whole === "string" ? new TextEncoder().encode(whole) : (whole as Uint8Array);
+  let at = 0;
+  const pieces = new ReadableStream<Uint8Array>({
+    pull(c) {
+      heard?.();
+      c.enqueue(body.slice(at, (at += FRAME)));
+      if (at >= body.byteLength) c.close();
+    },
+  });
+  const headers = new Headers(init.headers);
+  headers.set("content-length", String(body.byteLength));
+  return { ...init, headers, body: pieces, duplex: "half" } as RequestInit;
+}
+
+/** `body` written to `stream`, [`FRAME`] at a time, two pieces ahead, `heard` as each is taken: bytes as they are; a
+ * string as it is encoded into two buffers, each filled again once its last write was taken, never encoded whole before
+ * its first byte leaves (179 MB on a Zen 3 guest: 0.36 s and a second copy of the body before it, 19 Dec; 0.09-0.22 s less per upload). Each piece is encoded from at
  * most [`FRAME`] characters, which fill it before their last: encodeInto never splits a character, so a pair astride
  * a piece's end goes whole into the next. */
-function send(stream: H2Stream, body: string | Uint8Array): void {
-  if (typeof body !== "string") return stream.end(body);
+function send(stream: H2Stream, body: string | Uint8Array, heard?: () => void): void {
   const encoder = new TextEncoder();
   let at = 0;
   const fill = (piece: Uint8Array) => {
-    const { read, written } = encoder.encodeInto(body.slice(at, at + FRAME), piece);
-    at += read;
-    stream.write(piece.subarray(0, written), (e) => {
-      if (!e && at < body.length) fill(piece);
+    const { read, written } = typeof body === "string" ? encoder.encodeInto(body.slice(at, at + FRAME), piece) : { read: FRAME, written: 0 };
+    stream.write(typeof body === "string" ? piece.subarray(0, written) : body.subarray(at, at + FRAME), (e) => {
+      if (e) return;
+      heard?.();
+      if (at < body.length) fill(piece);
     });
+    at += read;
     if (at >= body.length) stream.end();
   };
-  fill(new Uint8Array(FRAME));
-  if (at < body.length) fill(new Uint8Array(FRAME));
+  const size = typeof body === "string" ? FRAME : 0;
+  fill(new Uint8Array(size));
+  if (at < body.length) fill(new Uint8Array(size));
 }
 
 /** A zstd answer on `stream` decoded into `c` as it comes, in pieces of at least [`FRAME`] (zlib's thread pool is slow

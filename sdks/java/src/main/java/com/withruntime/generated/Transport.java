@@ -3,6 +3,8 @@
 
 package com.withruntime.generated;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -23,9 +25,12 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Flow;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** HTTP, retries and errors, shared by every product's client. */
 public final class Transport {
@@ -227,6 +232,44 @@ public final class Transport {
     }
   }
 
+  /** Sends {@code b} with {@code payload}, its answer read whole: ended once nothing of either moved for
+   * CALL_TIMEOUT_MS, never for how long they take. */
+  private HttpResponse<?> bySilence(HttpRequest.Builder b, String method, byte[] payload) throws IOException, InterruptedException {
+    AtomicLong moved = new AtomicLong(System.nanoTime());
+    if (payload != null && payload.length > 0) {
+      b.method(method, HttpRequest.BodyPublishers.fromPublisher(HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(payload) {
+        @Override
+        public int read(byte[] to, int at, int most) {
+          moved.set(System.nanoTime());
+          return super.read(to, at, most);
+        }
+      }), payload.length));
+    }
+    CompletableFuture<HttpResponse<byte[]>> answer = http.sendAsync(b.build(), info -> {
+      ByteArrayOutputStream all = new ByteArrayOutputStream();
+      moved.set(System.nanoTime());
+      return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofByteArrayConsumer(part -> {
+        moved.set(System.nanoTime());
+        part.ifPresent(all::writeBytes);
+      }), read -> all.toByteArray());
+    });
+    try {
+      for (;;) {
+        long left = CALL_TIMEOUT_MS - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - moved.get());
+        if (left <= 0) throw new HttpTimeoutException("nothing sent or answered for " + CALL_TIMEOUT_MS + " ms");
+        try {
+          return answer.get(left, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+          // Read again: something may have moved since.
+        }
+      }
+    } catch (ExecutionException e) {
+      throw e.getCause() instanceof IOException io ? io : new IOException(e.getCause());
+    } finally {
+      answer.cancel(true);
+    }
+  }
+
   /** The origin a call goes to ({@code direct}): a machine's file call to the machine's own name
    * ({@code <its 32 hex>.cell1.runtimehost.com}), which the cell's DNS answers with the routers of the server it runs on, so its
    * bytes cross no second line; every other call, and every call to another API than Runtime's, to {@code base}. */
@@ -396,7 +439,8 @@ public final class Transport {
           .header("accept", accept)
           .header("runtime-version", API_VERSION)
           .header("x-runtime-client", "java");
-      if (call.timeout() != null) b.timeout(call.timeout());
+      boolean bySilence = !events && !call.runs();
+      if (!bySilence && call.timeout() != null) b.timeout(call.timeout());
       if (apiKey != null) b.header("authorization", "Bearer " + apiKey);
       // The project goes with every call: a key that reaches the whole org would otherwise list, change and delete
       // in every project.
@@ -410,7 +454,7 @@ public final class Transport {
       }
       HttpResponse<?> res;
       try {
-        res = events ? http.send(b.build(), EVENTS) : http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
+        res = bySilence ? bySilence(b, method, payload) : events ? http.send(b.build(), EVENTS) : http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
       } catch (IOException e) {
         // A lost connection or a timeout: sent again only when a second send cannot run it twice.
         if (call.idempotent() && attempt < maxRetries) {

@@ -279,7 +279,11 @@ type Live struct {
 	whole []byte
 }
 
-// silent is a body whose request is cancelled once it is quiet for callTimeout: a link that stopped answering.
+// errSilent ends a call in which nothing moved, sent or answered, for callTimeout: a link that stopped answering.
+var errSilent = fmt.Errorf("withruntime: nothing sent or answered for %s: %w", callTimeout, context.DeadlineExceeded)
+
+// silent is a body, each read of it heard by its call's silence (quiet): a request's, taken as it is sent, or (cancel
+// set) its answer's, whose close ends the call.
 type silent struct {
 	io.ReadCloser
 	quiet  *time.Timer
@@ -293,8 +297,10 @@ func (b *silent) Read(p []byte) (int, error) {
 }
 
 func (b *silent) Close() error {
-	b.quiet.Stop()
-	b.cancel()
+	if b.cancel != nil {
+		b.quiet.Stop()
+		b.cancel()
+	}
 	return b.ReadCloser.Close()
 }
 
@@ -749,13 +755,11 @@ type Call struct {
 
 // Do sends one request and decodes its answer into out.
 func (t *Transport) Do(ctx context.Context, method, path string, query url.Values, body any, call Call, opts *RequestOptions, out any) error {
-	// 0: no limit, the call waits for the run to end.
-	timeout := callTimeout
-	if call.Runs {
-		timeout = 0
-		if call.RunsSeconds != nil && *call.RunsSeconds > 0 {
-			timeout = time.Duration(*call.RunsSeconds*float64(time.Second)) + waitMargin
-		}
+	// A run's own time, 0 waiting for its end; any other call is bounded by its silence alone, however long its bytes
+	// take either way.
+	bySilence, timeout := call.Events || !call.Runs, time.Duration(0)
+	if call.RunsSeconds != nil && *call.RunsSeconds > 0 {
+		timeout = time.Duration(*call.RunsSeconds*float64(time.Second)) + waitMargin
 	}
 	u := path
 	if len(query) > 0 {
@@ -791,10 +795,12 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		var actx context.Context
 		var cancel context.CancelFunc
 		var quiet *time.Timer
-		if call.Events {
-			// Its silence its one bound: its head, then each read of its body.
-			actx, cancel = context.WithCancel(ctx)
-			quiet = time.AfterFunc(callTimeout, cancel)
+		if bySilence {
+			// Each read of its body, its answer's head, then each read of that.
+			var end context.CancelCauseFunc
+			actx, end = context.WithCancelCause(ctx)
+			cancel = func() { end(nil) }
+			quiet = time.AfterFunc(callTimeout, func() { end(errSilent) })
 		} else if timeout > 0 {
 			actx, cancel = context.WithTimeout(ctx, timeout)
 		} else {
@@ -805,6 +811,10 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		if err != nil {
 			cancel()
 			return err
+		}
+		if quiet != nil && len(payload) > 0 {
+			req.GetBody = func() (io.ReadCloser, error) { return &silent{io.NopCloser(bytes.NewReader(payload)), quiet, nil}, nil }
+			req.Body, _ = req.GetBody()
 		}
 		if wantsRaw {
 			req.Header.Set("accept", "application/octet-stream")
@@ -833,6 +843,9 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			if quiet != nil {
 				quiet.Stop()
 			}
+			if context.Cause(actx) == errSilent {
+				err = errSilent
+			}
 			cancel()
 			// A lost connection or a timeout may have run the call: sent
 			// again only when the verb is safe to (it reads, or dedupes), or
@@ -848,11 +861,15 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			liveOut.body = &silent{ReadCloser: res.Body, quiet: quiet, cancel: cancel}
 			return nil
 		}
-		text, err := io.ReadAll(res.Body)
-		res.Body.Close()
 		if quiet != nil {
-			quiet.Stop()
+			quiet.Reset(callTimeout)
+			res.Body = &silent{ReadCloser: res.Body, quiet: quiet, cancel: cancel}
 		}
+		text, err := io.ReadAll(res.Body)
+		if err != nil && context.Cause(actx) == errSilent {
+			err = errSilent
+		}
+		res.Body.Close()
 		cancel()
 		if err != nil {
 			// Cut after its head: a lost connection, sent again as one is.
