@@ -11,8 +11,8 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { ELSEWHERE, STREAMS } from "../generated/routes.js";
-import { Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
+import { STREAMS } from "../generated/routes.js";
+import { ELSEWHERE, Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
@@ -135,7 +135,7 @@ export function value(f: Flag, raw: string): unknown {
       const o = json(raw);
       // Its text alone (`--run date`); what begins as JSON and is not is a mistake, never a command.
       if (f.text && o !== null && typeof o !== "object" && !/^\s*[{[]/.test(raw)) return raw;
-      if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error(`--${f.flag} takes JSON, as '{"key": "value"}'.`);
+      if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error(`--${f.flag} takes JSON, as '${f.list ? '[{"key": "value"}]' : '{"key": "value"}'}'.`);
       return o;
     }
     case "string":
@@ -185,16 +185,19 @@ function given(f: Flag, raw: string, was?: unknown): unknown {
 function elsewhere(word: string, known: (ours: string) => string | undefined): string | undefined {
   for (const [its, ours, also] of ELSEWHERE) {
     const here = kebab(its) === kebab(word) ? known(ours) : undefined;
-    if (here) return `; did you mean ${here}${also.replace(/: (true|false)/, " $1").replace(/\b[a-z]+[A-Z]\w*/g, kebab)}`;
+    if (here) return `; did you mean ${here}${also.replace(/: (true|false)/, " $1").replace(/\b(?!connectionString)[a-z]+[A-Z]\w*/g, kebab)}`;
   }
   return undefined;
 }
 
-/** What to write for `name`, no flag of `c`. */
-function meant(c: Command, name: string): string {
+/** What to write for `name`, no flag of `c`, one of `commands`: another cloud's word's flag, the one flag that begins with
+ * it (`--memory`, `--volume`), or the verb that does it. */
+function meant(c: Command, name: string, commands: Command[]): string {
   const ours = elsewhere(name, (o) => c.flags.filter((x) => x.field === o).map((x) => `--${x.flag}`)[0]);
+  const near = c.flags.filter((x) => x.flag.startsWith(kebab(name)));
+  const verb = () => elsewhere(name, (o) => commands.find((x) => x.product === c.product && x.verb === kebab(o))?.verb);
   // `--sandbox ID`: what it is of is no flag.
-  return ours ?? (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "");
+  return ours ?? (near.length === 1 ? `; did you mean --${near[0]!.flag}` : verb()) ?? (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "");
 }
 
 /** Where parse keeps --from-file's path until the secret is read. */
@@ -222,7 +225,7 @@ export function readSecret(
 /** argv after the command as its arguments by wire name: positionals its
  * path's parts, flags its fields, and after `--`, its command (`cmd`) when
  * it takes one. */
-export function parse(c: Command, argv: string[]): Record<string, unknown> {
+export function parse(c: Command, argv: string[], all: Command[] = []): Record<string, unknown> {
   const args: Record<string, unknown> = {};
   const positional: string[] = [];
   // A command given by its flag (`--cmd 'npm test && npm run lint'`) is the API's text form, a shell command line
@@ -260,7 +263,7 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
     if (!f && name === "json") throw new Error(`${c.name} has no flag --json: its answer is JSON already (a command's output is printed as it comes, a file's bytes as they are).`);
     if (!f)
       throw new Error(
-        `${c.name} has no flag --${name}${meant(c, name)}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`,
+        `${c.name} has no flag --${name}${meant(c, name, all)}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`,
       );
     // A boolean flag alone is true; it takes the next argument only when that is true or false.
     const raw =
@@ -280,6 +283,8 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
   const bare = c.flags.find((f) => f.field === c.bare);
   if (bare && positional.length === c.args.length + 1 && args[bare.field] === undefined) {
     const text = positional.pop()!;
+    if (c.verb === "run" && !bare.command && json(text) === undefined)
+      throw new Error(`${c.name} makes a new one, runs its steps on it and deletes it: ${text} is no step. For one you have: runtime ${kebab(c.product)} exec ${text} -- <command>${all.some((x) => x.product === c.product && x.verb === "trigger") ? `, or its run now: runtime ${kebab(c.product)} trigger ${text}` : ""}.`);
     args[bare.field] = bare.command ? text : given(bare, text);
   }
   if (positional.length > c.args.length) {
@@ -533,7 +538,9 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
   if (!c) {
     const own = first === undefined ? undefined : verbs(commands, first);
     const near = first && (commands.find((x) => kebab(x.product).startsWith(kebab(first)))?.product ?? (commands.some((x) => x.name === `sandboxes.${first}`) ? `sandboxes ${first}` : undefined));
-    const theirs = elsewhere(second ?? first ?? "", (o) => (o === "up" ? "runtime up" : commands.some((x) => is(x) && x.verb === kebab(o)) ? kebab(o) : undefined));
+    // A verb of its product; with no such product, a command, a product, or the sandboxes' verb.
+    const theirs = own ? elsewhere(second ?? "", (o) => commands.find((x) => is(x) && x.verb === kebab(o))?.verb)
+      : elsewhere(first ?? "", (o) => (o === "up" ? "runtime up" : commands.some((x) => x.product === o) ? kebab(o) : commands.some((x) => x.name === `sandboxes.${o}`) ? `sandboxes ${kebab(o)}` : undefined));
     throw new Error(own ? `runtime ${first} ${second ? `has no verb ${second}${theirs ?? ""}` : "needs a verb"}.\n\n${own}` : `runtime: no command ${first}${theirs ?? (near ? `; did you mean ${near}` : "")}. runtime --help lists them.`);
   }
   return { c, rest: argv.slice(c.shortcut ? 1 : 2) };
@@ -580,7 +587,7 @@ export async function main(argv: string[]): Promise<number> {
   const routes = routesOf(doc);
   let args: Record<string, unknown>;
   try {
-    args = parse(c, rest);
+    args = parse(c, rest, commands);
     if (c.stdin) args["data"] = new Uint8Array(readFileSync(0));
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
   } catch (e) {

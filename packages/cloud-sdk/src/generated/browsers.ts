@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type BrowserScreenshotQuery = {
 
 /** A browser's run. */
 export class BrowserRun {
+  static {
+    told(this);
+  }
   readonly #c: Browsers;
   readonly #id: string;
   constructor(client: Browsers, id: string) {
@@ -225,6 +228,9 @@ export class BrowserRun {
 
 /** A browser's files. */
 export class BrowserFiles {
+  static {
+    told(this);
+  }
   readonly #c: Browsers;
   readonly #id: string;
   constructor(client: Browsers, id: string) {
@@ -310,6 +316,9 @@ export class BrowserFiles {
 
 /** A browser's processes. */
 export class BrowserProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Browsers;
   readonly #id: string;
   constructor(client: Browsers, id: string) {
@@ -345,6 +354,9 @@ export class BrowserProcesses {
 
 /** A browser's network. */
 export class BrowserNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Browsers;
   readonly #id: string;
   constructor(client: Browsers, id: string) {
@@ -363,8 +375,11 @@ export class BrowserNetwork {
   }
 }
 
-/** One of browsers: A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, a command in it opens a page (`curl -X PUT 'http://127.0.0.1:9222/json/new?https://example.com'`), and its screen is read and driven by `screenshot` and `act`. */
+/** One of browsers: A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it. */
 export class Browser {
+  static {
+    told(this);
+  }
   readonly #c: Browsers;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class Browser {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class Browser {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -652,12 +667,12 @@ export class Browser {
     return this;
   }
 
-  /** Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
+  /** Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
   screenshot(query: BrowserScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     return this.#c.screenshot(this.id, query, options);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
   act(actions: Action[], input: Omit<ActRequest, "actions"> = {}, options?: RequestOptions): Promise<Acted> {
     return this.#c.act(this.id, { ...input, actions: actions } as ActRequest, options);
   }
@@ -697,8 +712,11 @@ export class Browser {
   }
 }
 
-/** A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, a command in it opens a page (`curl -X PUT 'http://127.0.0.1:9222/json/new?https://example.com'`), and its screen is read and driven by `screenshot` and `act`. */
+/** A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it. */
 export class Browsers {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
@@ -903,12 +921,12 @@ export class Browsers {
     return this.transport.request<SandboxInfo>("POST", `/v2/browsers/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
+  /** Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
   screenshot(id: string, query: BrowserScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     return this.transport.request<Uint8Array>("GET", `/v2/browsers/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
   act(id: string, input: ActRequest, options?: RequestOptions): Promise<Acted> {
     return this.transport.request<Acted>("POST", `/v2/browsers/${encodeURIComponent(id)}:act`, { body: input, options });
   }

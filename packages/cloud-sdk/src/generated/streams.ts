@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type StreamScreenshotQuery = {
 
 /** A streammachine's run. */
 export class StreamMachineRun {
+  static {
+    told(this);
+  }
   readonly #c: Streams;
   readonly #id: string;
   constructor(client: Streams, id: string) {
@@ -225,6 +228,9 @@ export class StreamMachineRun {
 
 /** A streammachine's files. */
 export class StreamMachineFiles {
+  static {
+    told(this);
+  }
   readonly #c: Streams;
   readonly #id: string;
   constructor(client: Streams, id: string) {
@@ -310,6 +316,9 @@ export class StreamMachineFiles {
 
 /** A streammachine's processes. */
 export class StreamMachineProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Streams;
   readonly #id: string;
   constructor(client: Streams, id: string) {
@@ -345,6 +354,9 @@ export class StreamMachineProcesses {
 
 /** A streammachine's network. */
 export class StreamMachineNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Streams;
   readonly #id: string;
   constructor(client: Streams, id: string) {
@@ -365,6 +377,9 @@ export class StreamMachineNetwork {
 
 /** One of streams: Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class StreamMachine {
+  static {
+    told(this);
+  }
   readonly #c: Streams;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class StreamMachine {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class StreamMachine {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -699,6 +714,9 @@ export class StreamMachine {
 
 /** Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Streams {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

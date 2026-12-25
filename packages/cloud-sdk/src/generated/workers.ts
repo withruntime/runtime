@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type WorkerScreenshotQuery = {
 
 /** A worker's run. */
 export class WorkerRun {
+  static {
+    told(this);
+  }
   readonly #c: Workers;
   readonly #id: string;
   constructor(client: Workers, id: string) {
@@ -225,6 +228,9 @@ export class WorkerRun {
 
 /** A worker's files. */
 export class WorkerFiles {
+  static {
+    told(this);
+  }
   readonly #c: Workers;
   readonly #id: string;
   constructor(client: Workers, id: string) {
@@ -310,6 +316,9 @@ export class WorkerFiles {
 
 /** A worker's processes. */
 export class WorkerProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Workers;
   readonly #id: string;
   constructor(client: Workers, id: string) {
@@ -345,6 +354,9 @@ export class WorkerProcesses {
 
 /** A worker's network. */
 export class WorkerNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Workers;
   readonly #id: string;
   constructor(client: Workers, id: string) {
@@ -365,6 +377,9 @@ export class WorkerNetwork {
 
 /** One of workers: A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
 export class Worker {
+  static {
+    told(this);
+  }
   readonly #c: Workers;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class Worker {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class Worker {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -699,6 +714,9 @@ export class Worker {
 
 /** A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
 export class Workers {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

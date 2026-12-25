@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport } from "./runtime.js";
+import { Paginated, Transport, told } from "./runtime.js";
 import type { HostHeaders } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
@@ -109,6 +109,9 @@ export type AgentListQuery = {
 
 /** One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
 export class Agent {
+  static {
+    told(this);
+  }
   readonly #c: Agents;
   /** What it was when last read. */
   info: AgentInfo;
@@ -288,6 +291,9 @@ export class Agent {
 
 /** A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
 export class Agents {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

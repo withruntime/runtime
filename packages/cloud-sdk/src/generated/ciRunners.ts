@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -296,6 +296,9 @@ export type CiRunnerScreenshotQuery = {
 
 /** A cirunner's run. */
 export class CiRunnerRun {
+  static {
+    told(this);
+  }
   readonly #c: CiRunners;
   readonly #id: string;
   constructor(client: CiRunners, id: string) {
@@ -311,6 +314,9 @@ export class CiRunnerRun {
 
 /** A cirunner's files. */
 export class CiRunnerFiles {
+  static {
+    told(this);
+  }
   readonly #c: CiRunners;
   readonly #id: string;
   constructor(client: CiRunners, id: string) {
@@ -396,6 +402,9 @@ export class CiRunnerFiles {
 
 /** A cirunner's processes. */
 export class CiRunnerProcesses {
+  static {
+    told(this);
+  }
   readonly #c: CiRunners;
   readonly #id: string;
   constructor(client: CiRunners, id: string) {
@@ -431,6 +440,9 @@ export class CiRunnerProcesses {
 
 /** A cirunner's network. */
 export class CiRunnerNetwork {
+  static {
+    told(this);
+  }
   readonly #c: CiRunners;
   readonly #id: string;
   constructor(client: CiRunners, id: string) {
@@ -451,6 +463,9 @@ export class CiRunnerNetwork {
 
 /** One of ciRunners: A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. */
 export class CiRunner {
+  static {
+    told(this);
+  }
   readonly #c: CiRunners;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -523,7 +538,7 @@ export class CiRunner {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -628,12 +643,12 @@ export class CiRunner {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -785,6 +800,9 @@ export class CiRunner {
 
 /** A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. */
 export class CiRunners {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

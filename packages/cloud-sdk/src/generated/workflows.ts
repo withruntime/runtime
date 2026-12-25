@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type WorkflowsScreenshotQuery = {
 
 /** A workflowsmachine's run. */
 export class WorkflowsMachineRun {
+  static {
+    told(this);
+  }
   readonly #c: Workflows;
   readonly #id: string;
   constructor(client: Workflows, id: string) {
@@ -225,6 +228,9 @@ export class WorkflowsMachineRun {
 
 /** A workflowsmachine's files. */
 export class WorkflowsMachineFiles {
+  static {
+    told(this);
+  }
   readonly #c: Workflows;
   readonly #id: string;
   constructor(client: Workflows, id: string) {
@@ -310,6 +316,9 @@ export class WorkflowsMachineFiles {
 
 /** A workflowsmachine's processes. */
 export class WorkflowsMachineProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Workflows;
   readonly #id: string;
   constructor(client: Workflows, id: string) {
@@ -345,6 +354,9 @@ export class WorkflowsMachineProcesses {
 
 /** A workflowsmachine's network. */
 export class WorkflowsMachineNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Workflows;
   readonly #id: string;
   constructor(client: Workflows, id: string) {
@@ -365,6 +377,9 @@ export class WorkflowsMachineNetwork {
 
 /** One of workflows: A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class WorkflowsMachine {
+  static {
+    told(this);
+  }
   readonly #c: Workflows;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class WorkflowsMachine {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class WorkflowsMachine {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -699,6 +714,9 @@ export class WorkflowsMachine {
 
 /** A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Workflows {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

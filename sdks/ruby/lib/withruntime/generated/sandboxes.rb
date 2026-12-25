@@ -295,7 +295,7 @@ module Withruntime
   # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
   SandboxSettings = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -349,13 +349,13 @@ module Withruntime
   # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
   # - +networks+: The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +run+: A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by.
-  # - +get_or_create+: With a name: the one of that name when there is one, else a new one.
+  # - +get_or_create+: With a name: the one of that name when there is one, else a new one. One it finds answers no `password`.
   # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
   # - +from+: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
@@ -539,7 +539,7 @@ module Withruntime
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
   # - +id+: Its ID.
   # - +schedule+: When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
   # - +run+: The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
@@ -562,8 +562,8 @@ module Withruntime
   # - +start+: The command it starts, where it came from, and how it went in this life, when it has one.
   # - +ready+: An update's answer alone, for one with `files` and a start with a ready check: how its wait went.
   # - +refused+: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
-  # - +password+: A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here.
-  # - +connection_string+: Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here.
+  # - +password+: A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
+  # - +connection_string+: Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
   # - +url+: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
   # - +cdp_url+: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
@@ -825,20 +825,21 @@ module Withruntime
     end
   end
 
-  # One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.
-  # - +type+: What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
-  # - +x+: Pixels from the screen's left edge. At least 0. At most 16384.
-  # - +y+: Pixels from the screen's top edge. At least 0. At most 16384.
-  # - +to_x+: A drag's end, from the left edge. At least 0. At most 16384.
-  # - +to_y+: A drag's end, from the top edge. At least 0. At most 16384.
-  # - +button+: The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
-  # - +count+: A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
-  # - +dx+: A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
-  # - +dy+: A scroll's wheel clicks down (negative up). At least -100. At most 100.
-  # - +text+: The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
-  # - +keys+: For `key`, chords pressed in turn, space-separated, each keys joined by `+` by its X keysym name or a page's (`ctrl+l`, `Enter`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
+  # One step: the mouse, typed text, a key chord, a wait, or a page to open.
+  # - +type+: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load.
+  # - +x+: Pixels from the left edge. At least 0. At most 16384.
+  # - +y+: Pixels from the top edge. At least 0. At most 16384.
+  # - +to_x+: A drag's end. At least 0. At most 16384.
+  # - +to_y+: A drag's end. At least 0. At most 16384.
+  # - +button+: The mouse button. Default: "left".
+  # - +count+: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
+  # - +dx+: Wheel clicks to the right (negative: left). At least -100. At most 100.
+  # - +dy+: Wheel clicks down (negative: up). At least -100. At most 100.
+  # - +text+: What a `type` types: any Unicode, new lines too. At most 8192 characters.
+  # - +keys+: For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`). At most 1000 characters.
   # - +ms+: A wait's milliseconds. At least 0. At most 10000.
-  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :text, :keys, :ms, keyword_init: true) do
+  # - +url+: The page a `goto` opens: `https://example.com`. At most 8192 characters.
+  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :text, :keys, :ms, :url, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -855,6 +856,7 @@ module Withruntime
         text: h["text"],
         keys: h["keys"],
         ms: h["ms"],
+        url: h["url"],
       )
     end
 
@@ -872,12 +874,13 @@ module Withruntime
         "text" => self.text,
         "keys" => self.keys,
         "ms" => self.ms,
+        "url" => self.url,
       }.compact
     end
   end
 
   # Steps of the mouse and keyboard, run in order as one command.
-  # - +actions+: The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
+  # - +actions+: The steps, in order, to the first that fails. At least 1 item. At most 100 items.
   ActRequest = Struct.new(:actions, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -940,7 +943,7 @@ module Withruntime
   # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
   # - +networks+: The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +name+: Its name, unique in its project.
@@ -1386,13 +1389,17 @@ module Withruntime
   # The screen once an act's steps ran.
   # - +cursor+: Where the mouse is.
   # - +screen+: The screen's size.
-  Acted = Struct.new(:cursor, :screen, keyword_init: true) do
+  # - +url+: The address a browser's page is at.
+  # - +title+: Its title.
+  Acted = Struct.new(:cursor, :screen, :url, :title, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
         cursor: Point.from(h["cursor"]),
         screen: ScreenSize.from(h["screen"]),
+        url: h["url"],
+        title: h["title"],
       )
     end
 
@@ -1400,6 +1407,8 @@ module Withruntime
       {
         "cursor" => self.cursor&.to_wire,
         "screen" => self.screen&.to_wire,
+        "url" => self.url,
+        "title" => self.title,
       }.compact
     end
   end
@@ -2984,7 +2993,7 @@ module Withruntime
       @info.source
     end
 
-    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
     def make_password
       @info.make_password
     end
@@ -3089,12 +3098,12 @@ module Withruntime
       @info.refused
     end
 
-    # A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here.
+    # A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
     def password
       @info.password
     end
 
-    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here.
+    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
     def connection_string
       @info.connection_string
     end

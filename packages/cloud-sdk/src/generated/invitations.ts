@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** An invitation to join the organization. */
 export interface Invitation {
@@ -108,6 +108,9 @@ export type InvitationListQuery = {
 
 /** An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days. */
 export class Invitations {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

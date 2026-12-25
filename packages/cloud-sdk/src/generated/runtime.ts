@@ -6,6 +6,35 @@ import { kept } from "./kept.js";
 /** The API version this client is written for, sent as Runtime-Version. */
 export const API_VERSION = "2026-10-27";
 
+/** Another cloud's word for a field, a verb or a product of ours: its, ours, and what else to say of it. */
+export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["timeout","timeoutSeconds",", in seconds"],["timeout","deleteAfterSeconds",", in seconds"],["timeoutMs","timeoutSeconds",", in seconds"],["timeoutMs","deleteAfterSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["lifetimeSeconds","deleteAfterSeconds",""],["ttl","deleteAfterSeconds",", in seconds"],["envVars","env",""],["template","from",""],["background","wait",": false"],["command","cmd",""],["command","run"," (it runs to its end) or start (it keeps a server running)"],["port","readyPort",""],["port","start"," with its readyPort (previews.create shares a port at an HTTPS address)"],["cron","schedule",""],["labels","label",", each key:value"],["mount","path",""],["mountPath","path",""],["size","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["deploy","up",""],["logs","processOutput"," (listProcesses names each)"],["restart","update"," with restart: true"],["runNow","trigger",""],["create","set",""],["open","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"],["goto","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"],["navigate","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"],["url","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"],["push","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["put","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["pop","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["send","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["publish","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["query","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["start","resume"," (a create starts it too)"],["connectionString","create",": its answer alone says it"],["commands","exec",""],["readText","read",", which answers its bytes"],["ps","listProcesses",""],["ls","listFiles"," (list names the machines)"],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["services","webServices",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["redis","keyValueStores",""],["cron","cronJobs",""]];
+
+/** Whether `name` is a call or a group of calls of `o`'s, never one of its fields. */
+function calls(o: object, name: string): boolean {
+  const own = Object.getOwnPropertyDescriptor(o, name)?.value as object | null | undefined;
+  if (own) return typeof own === "object" && !Array.isArray(own) && own.constructor !== Object;
+  for (let p = Object.getPrototypeOf(o) as object | null; p; p = Object.getPrototypeOf(p) as object | null) {
+    const its = Object.getOwnPropertyDescriptor(p, name);
+    if (its) return typeof its.value === "function";
+  }
+  return false;
+}
+
+/** What answers a name none of our classes has: undefined, as ever, but for another cloud's word for a call of ours, which
+ * throws ours. Before (25 Dec 2026), `runtime.browsers.goto(…)` was "undefined is not a function", whatever was meant. */
+const UNKNOWN: object = new Proxy({}, {
+  get(none, name, o: object) {
+    const [, ours, also] = (typeof name === "string" && ELSEWHERE.find(([its, ours]) => its === name && calls(o, ours))) || [];
+    if (ours) throw new TypeError(`${o.constructor.name} has no ${String(name)}; did you mean ${ours}${also}`);
+    return Reflect.get(none, name, o) as unknown;
+  },
+});
+
+/** `its`, a client's or a handle's class, tells an unknown name what to write ([`UNKNOWN`]). */
+export function told(its: { prototype: object }): void {
+  Object.setPrototypeOf(its.prototype, UNKNOWN);
+}
+
 export interface ClientOptions {
   /** Defaults to the RUNTIME_API_KEY environment variable: sent as a bearer key. */
   apiKey?: string;

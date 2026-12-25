@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** One line of the audit log: a call Access judged, allowed or refused. */
 export interface AuditLine {
@@ -46,6 +46,9 @@ export type AuditLineListQuery = {
 
 /** The organization's audit log: every write and every refused call, with who asked, from where, and what it committed. On the Scale and Enterprise plans. */
 export class Audit {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

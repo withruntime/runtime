@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport } from "./runtime.js";
+import { Paginated, Transport, told } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
@@ -148,6 +148,9 @@ export type ImageLogsQuery = {
 
 /** One of images: What anything you run boots: a root filesystem, its environment and its start. */
 export class Image {
+  static {
+    told(this);
+  }
   readonly #c: Images;
   /** What it was when last read. */
   info: Stored;
@@ -287,6 +290,9 @@ export class Image {
 
 /** What anything you run boots: a root filesystem, its environment and its start. */
 export class Images {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

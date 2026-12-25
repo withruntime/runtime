@@ -43216,7 +43216,7 @@
     "/v2/browsers/{id}/screenshot": {
       "get": {
         "operationId": "browsers.screenshot",
-        "summary": "Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.",
+        "summary": "Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.",
         "tags": [
           "browsers"
         ],
@@ -43382,7 +43382,7 @@
     "/v2/browsers/{id}:act": {
       "post": {
         "operationId": "browsers.act",
-        "summary": "Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.",
+        "summary": "Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.",
         "tags": [
           "browsers"
         ],
@@ -155029,7 +155029,7 @@
           },
           "makePassword": {
             "type": "boolean",
-            "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."
+            "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always."
           }
         }
       },
@@ -155119,7 +155119,7 @@
           },
           "makePassword": {
             "type": "boolean",
-            "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."
+            "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always."
           },
           "networks": {
             "type": "array",
@@ -155161,7 +155161,7 @@
           },
           "getOrCreate": {
             "type": "boolean",
-            "description": "With a name: the one of that name when there is one, else a new one."
+            "description": "With a name: the one of that name when there is one, else a new one. One it finds answers no `password`."
           },
           "maxCost": {
             "type": "string",
@@ -155403,7 +155403,7 @@
           },
           "makePassword": {
             "type": "boolean",
-            "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."
+            "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always."
           },
           "id": {
             "type": "string",
@@ -155537,11 +155537,11 @@
           },
           "password": {
             "type": "string",
-            "description": "A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here."
+            "description": "A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`."
           },
           "connectionString": {
             "type": "string",
-            "description": "Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."
+            "description": "Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is."
           },
           "url": {
             "type": "string",
@@ -155760,7 +155760,7 @@
       },
       "Action": {
         "type": "object",
-        "description": "One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.",
+        "description": "One step: the mouse, typed text, a key chord, a wait, or a page to open.",
         "properties": {
           "type": {
             "type": "string",
@@ -155773,31 +155773,32 @@
               "scroll",
               "type",
               "key",
-              "wait"
+              "wait",
+              "goto"
             ],
-            "description": "What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`."
+            "description": "`move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load."
           },
           "x": {
             "type": "integer",
-            "description": "Pixels from the screen's left edge.",
+            "description": "Pixels from the left edge.",
             "minimum": 0,
             "maximum": 16384
           },
           "y": {
             "type": "integer",
-            "description": "Pixels from the screen's top edge.",
+            "description": "Pixels from the top edge.",
             "minimum": 0,
             "maximum": 16384
           },
           "toX": {
             "type": "integer",
-            "description": "A drag's end, from the left edge.",
+            "description": "A drag's end.",
             "minimum": 0,
             "maximum": 16384
           },
           "toY": {
             "type": "integer",
-            "description": "A drag's end, from the top edge.",
+            "description": "A drag's end.",
             "minimum": 0,
             "maximum": 16384
           },
@@ -155808,36 +155809,36 @@
               "middle",
               "right"
             ],
-            "description": "The mouse button of a click, a drag, a mouseDown or a mouseUp.",
+            "description": "The mouse button.",
             "default": "left"
           },
           "count": {
             "type": "integer",
-            "description": "A click's count: 2 a double click, 3 a triple click.",
+            "description": "2 a double click, 3 a triple click.",
             "minimum": 1,
             "maximum": 3,
             "default": 1
           },
           "dx": {
             "type": "integer",
-            "description": "A scroll's wheel clicks to the right (negative to the left).",
+            "description": "Wheel clicks to the right (negative: left).",
             "minimum": -100,
             "maximum": 100
           },
           "dy": {
             "type": "integer",
-            "description": "A scroll's wheel clicks down (negative up).",
+            "description": "Wheel clicks down (negative: up).",
             "minimum": -100,
             "maximum": 100
           },
           "text": {
             "type": "string",
-            "description": "The text a `type` types, as it is: any Unicode, newlines and tabs.",
+            "description": "What a `type` types: any Unicode, new lines too.",
             "maxLength": 8192
           },
           "keys": {
             "type": "string",
-            "description": "For `key`, chords pressed in turn, space-separated, each keys joined by `+` by its X keysym name or a page's (`ctrl+l`, `Enter`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`).",
+            "description": "For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`).",
             "maxLength": 1000
           },
           "ms": {
@@ -155845,6 +155846,11 @@
             "description": "A wait's milliseconds.",
             "minimum": 0,
             "maximum": 10000
+          },
+          "url": {
+            "type": "string",
+            "description": "The page a `goto` opens: `https://example.com`.",
+            "maxLength": 8192
           }
         },
         "required": [
@@ -155860,7 +155866,7 @@
             "items": {
               "$ref": "#/components/schemas/Action"
             },
-            "description": "The steps, in order; the act stops at the first that fails.",
+            "description": "The steps, in order, to the first that fails.",
             "minItems": 1,
             "maxItems": 100
           }
@@ -156002,7 +156008,7 @@
           },
           "makePassword": {
             "type": "boolean",
-            "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."
+            "description": "Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always."
           },
           "networks": {
             "type": "array",
@@ -156524,6 +156530,14 @@
           },
           "screen": {
             "$ref": "#/components/schemas/ScreenSize"
+          },
+          "url": {
+            "type": "string",
+            "description": "The address a browser's page is at."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title."
           }
         },
         "required": [
@@ -162938,7 +162952,7 @@
     },
     {
       "name": "browsers",
-      "description": "A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, a command in it opens a page (`curl -X PUT 'http://127.0.0.1:9222/json/new?https://example.com'`), and its screen is read and driven by `screenshot` and `act`."
+      "description": "A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it."
     },
     {
       "name": "desktops",

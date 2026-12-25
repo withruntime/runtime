@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type ContainerScreenshotQuery = {
 
 /** A container's run. */
 export class ContainerRun {
+  static {
+    told(this);
+  }
   readonly #c: Containers;
   readonly #id: string;
   constructor(client: Containers, id: string) {
@@ -225,6 +228,9 @@ export class ContainerRun {
 
 /** A container's files. */
 export class ContainerFiles {
+  static {
+    told(this);
+  }
   readonly #c: Containers;
   readonly #id: string;
   constructor(client: Containers, id: string) {
@@ -310,6 +316,9 @@ export class ContainerFiles {
 
 /** A container's processes. */
 export class ContainerProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Containers;
   readonly #id: string;
   constructor(client: Containers, id: string) {
@@ -345,6 +354,9 @@ export class ContainerProcesses {
 
 /** A container's network. */
 export class ContainerNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Containers;
   readonly #id: string;
   constructor(client: Containers, id: string) {
@@ -365,6 +377,9 @@ export class ContainerNetwork {
 
 /** One of containers: A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. */
 export class Container {
+  static {
+    told(this);
+  }
   readonly #c: Containers;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class Container {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class Container {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -699,6 +714,9 @@ export class Container {
 
 /** A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. */
 export class Containers {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

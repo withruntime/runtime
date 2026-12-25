@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card. */
 export interface Start {
@@ -46,6 +46,9 @@ export interface Me {
 
 /** Who is calling: the key, the organization it acts for, its project, and the role that admits it. */
 export class MeClient {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

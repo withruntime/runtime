@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type QueueScreenshotQuery = {
 
 /** A queue's run. */
 export class QueueRun {
+  static {
+    told(this);
+  }
   readonly #c: Queues;
   readonly #id: string;
   constructor(client: Queues, id: string) {
@@ -225,6 +228,9 @@ export class QueueRun {
 
 /** A queue's files. */
 export class QueueFiles {
+  static {
+    told(this);
+  }
   readonly #c: Queues;
   readonly #id: string;
   constructor(client: Queues, id: string) {
@@ -310,6 +316,9 @@ export class QueueFiles {
 
 /** A queue's processes. */
 export class QueueProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Queues;
   readonly #id: string;
   constructor(client: Queues, id: string) {
@@ -345,6 +354,9 @@ export class QueueProcesses {
 
 /** A queue's network. */
 export class QueueNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Queues;
   readonly #id: string;
   constructor(client: Queues, id: string) {
@@ -365,6 +377,9 @@ export class QueueNetwork {
 
 /** One of queues: A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on its disk before it is acknowledged, and none is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Queue {
+  static {
+    told(this);
+  }
   readonly #c: Queues;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class Queue {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class Queue {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -699,6 +714,9 @@ export class Queue {
 
 /** A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on its disk before it is acknowledged, and none is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Queues {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

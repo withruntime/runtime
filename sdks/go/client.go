@@ -3,4 +3,4 @@
 package withruntime
 
 // Version is this module's release.
-const Version = "2.41.1"
+const Version = "2.42.0"

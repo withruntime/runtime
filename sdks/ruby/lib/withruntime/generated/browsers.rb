@@ -153,7 +153,7 @@ module Withruntime
     end
   end
 
-  # One of browsers: A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, a command in it opens a page (`curl -X PUT 'http://127.0.0.1:9222/json/new?https://example.com'`), and its screen is read and driven by `screenshot` and `act`.
+  # One of browsers: A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it.
   class Browser
     # What it was when last read, and what is under it.
     attr_reader :info, :run, :files, :processes, :network
@@ -222,7 +222,7 @@ module Withruntime
       @info.source
     end
 
-    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
     def make_password
       @info.make_password
     end
@@ -327,12 +327,12 @@ module Withruntime
       @info.refused
     end
 
-    # A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here.
+    # A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
     def password
       @info.password
     end
 
-    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here.
+    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
     def connection_string
       @info.connection_string
     end
@@ -426,12 +426,12 @@ module Withruntime
       self
     end
 
-    # Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+    # Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
     def screenshot(format: nil, quality: nil)
       @c.screenshot(@info.id, format: format, quality: quality)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
     def act(actions, idempotency_key: nil)
       @c.act(@info.id, actions: actions, idempotency_key: idempotency_key)
     end
@@ -459,7 +459,7 @@ module Withruntime
     end
   end
 
-  # A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, a command in it opens a page (`curl -X PUT 'http://127.0.0.1:9222/json/new?https://example.com'`), and its screen is read and driven by `screenshot` and `act`.
+  # A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it.
   class Browsers
     attr_reader :transport
 
@@ -660,12 +660,12 @@ module Withruntime
       SandboxInfo.from(@transport.request("POST", "/v2/browsers/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "restart" => restart, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "source" => source, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "volumes" => volumes }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+    # Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
     def screenshot(id, format: nil, quality: nil)
       @transport.request("GET", "/v2/browsers/#{URI.encode_www_form_component(id)}/screenshot", query: { "format" => format, "quality" => quality }, raw: true, idempotent: true)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
     def act(id, actions:, idempotency_key: nil)
       Acted.from(@transport.request("POST", "/v2/browsers/#{URI.encode_www_form_component(id)}:act", body: { "actions" => actions }.compact, idempotency_key: idempotency_key))
     end

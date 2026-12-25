@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** A session to make. */
 export interface SessionCreate {
@@ -46,6 +46,9 @@ export interface SessionCreated extends Session {
 
 /** A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key. */
 export class Sessions {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** Which of what you run may use a secret. */
 export interface SecretScope {
@@ -114,6 +114,9 @@ export type SecretGetQuery = {
 
 /** One of secrets: A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>. */
 export class Secret {
+  static {
+    told(this);
+  }
   readonly #c: Secrets;
   /** What it was when last read. */
   info: SecretInfo;
@@ -223,6 +226,9 @@ export class Secret {
 
 /** A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>. */
 export class Secrets {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

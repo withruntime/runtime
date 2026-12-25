@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport } from "./runtime.js";
+import { Paginated, Transport, told } from "./runtime.js";
 
 /** A custom domain to add, or to point at something else you run or another port. */
 export interface DomainCreate {
@@ -66,6 +66,9 @@ export type DomainGetQuery = {
 
 /** One of domains: Your own hostname serving a port of anything you run, with HTTPS. */
 export class Domain {
+  static {
+    told(this);
+  }
   readonly #c: Domains;
   /** What it was when last read. */
   info: DomainInfo;
@@ -175,6 +178,9 @@ export class Domain {
 
 /** Your own hostname serving a port of anything you run, with HTTPS. */
 export class Domains {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

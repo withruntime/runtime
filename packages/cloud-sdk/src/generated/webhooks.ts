@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** A webhook to make. */
 export interface WebhookCreate {
@@ -40,6 +40,9 @@ export type WebhookListQuery = {
 
 /** A signed POST to your URL for each event it names. */
 export class Webhooks {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

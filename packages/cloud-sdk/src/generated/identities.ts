@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 import type { Rename } from "./projects.js";
 
 /** An agent or CI pipeline: who a key acts as, besides a person. */
@@ -39,6 +39,9 @@ export type IdentityGetQuery = {
 
 /** One of identities: An agent or CI pipeline: who a key acts as besides a person, holding grants of its own. */
 export class Identity {
+  static {
+    told(this);
+  }
   readonly #c: Identities;
   /** What it was when last read. */
   info: IdentityInfo;
@@ -108,6 +111,9 @@ export class Identity {
 
 /** An agent or CI pipeline: who a key acts as besides a person, holding grants of its own. */
 export class Identities {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

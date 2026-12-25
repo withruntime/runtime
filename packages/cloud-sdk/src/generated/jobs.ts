@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport } from "./runtime.js";
+import { Paginated, Transport, told } from "./runtime.js";
 import type { JobRetry } from "./sandboxes.js";
 import type { VolumeMount } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
@@ -106,6 +106,9 @@ export type JobListQuery = {
 
 /** One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. */
 export class Job {
+  static {
+    told(this);
+  }
   readonly #c: Jobs;
   /** What it was when last read. */
   info: JobInfo;
@@ -284,6 +287,9 @@ export class Job {
 
 /** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. */
 export class Jobs {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

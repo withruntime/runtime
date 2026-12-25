@@ -374,7 +374,7 @@ class SandboxSettings:
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
-    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
 
     @classmethod
@@ -442,7 +442,7 @@ class SandboxCreate:
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
-    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
     #: The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
     networks: Optional[List[str]] = None
@@ -454,7 +454,7 @@ class SandboxCreate:
     name: Optional[str] = None
     #: Labels to find it by.
     labels: Optional[Dict[str, str]] = None
-    #: With a name: the one of that name when there is one, else a new one.
+    #: With a name: the one of that name when there is one, else a new one. One it finds answers no `password`.
     get_or_create: Optional[bool] = None
     #: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
     max_cost: Optional[str] = None
@@ -686,7 +686,7 @@ class SandboxInfo:
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
-    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
     #: When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
     schedule: Optional["Schedule"] = None
@@ -724,9 +724,9 @@ class SandboxInfo:
     ready: Optional["MachineReady"] = None
     #: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
     refused: Optional[Dict[str, str]] = None
-    #: A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here.
+    #: A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
     password: Optional[str] = None
-    #: Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here.
+    #: Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
     connection_string: Optional[str] = None
     #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
     url: Optional[str] = None
@@ -1024,37 +1024,39 @@ class RunScreenshot:
 @told
 @dataclass
 class Action:
-    """One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait."""
+    """One step: the mouse, typed text, a key chord, a wait, or a page to open."""
 
-    #: What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
-    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "unknown"]
-    #: Pixels from the screen's left edge. At least 0. At most 16384.
+    #: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load.
+    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "unknown"]
+    #: Pixels from the left edge. At least 0. At most 16384.
     x: Optional[int] = None
-    #: Pixels from the screen's top edge. At least 0. At most 16384.
+    #: Pixels from the top edge. At least 0. At most 16384.
     y: Optional[int] = None
-    #: A drag's end, from the left edge. At least 0. At most 16384.
+    #: A drag's end. At least 0. At most 16384.
     to_x: Optional[int] = None
-    #: A drag's end, from the top edge. At least 0. At most 16384.
+    #: A drag's end. At least 0. At most 16384.
     to_y: Optional[int] = None
-    #: The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
+    #: The mouse button. Default: "left".
     button: Optional[Literal["left", "middle", "right", "unknown"]] = None
-    #: A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
+    #: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
     count: Optional[int] = None
-    #: A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
+    #: Wheel clicks to the right (negative: left). At least -100. At most 100.
     dx: Optional[int] = None
-    #: A scroll's wheel clicks down (negative up). At least -100. At most 100.
+    #: Wheel clicks down (negative: up). At least -100. At most 100.
     dy: Optional[int] = None
-    #: The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
+    #: What a `type` types: any Unicode, new lines too. At most 8192 characters.
     text: Optional[str] = None
-    #: For `key`, chords pressed in turn, space-separated, each keys joined by `+` by its X keysym name or a page's (`ctrl+l`, `Enter`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
+    #: For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`). At most 1000 characters.
     keys: Optional[str] = None
     #: A wait's milliseconds. At least 0. At most 10000.
     ms: Optional[int] = None
+    #: The page a `goto` opens: `https://example.com`. At most 8192 characters.
+    url: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Action":
         return cls(
-            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait",)),
+            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto",)),
             x=d.get("x"),
             y=d.get("y"),
             to_x=d.get("toX"),
@@ -1066,6 +1068,7 @@ class Action:
             text=d.get("text"),
             keys=d.get("keys"),
             ms=d.get("ms"),
+            url=d.get("url"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1082,6 +1085,7 @@ class Action:
             "text": self.text,
             "keys": self.keys,
             "ms": self.ms,
+            "url": self.url,
         })
 
 
@@ -1090,7 +1094,7 @@ class Action:
 class ActRequest:
     """Steps of the mouse and keyboard, run in order as one command."""
 
-    #: The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
+    #: The steps, in order, to the first that fails. At least 1 item. At most 100 items.
     actions: List["Action"]
 
     @classmethod
@@ -1176,7 +1180,7 @@ class RunRequest:
     copies: Optional[int] = None
     #: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
     source: Optional["RepoSource"] = None
-    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
     #: The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
     networks: Optional[List[str]] = None
@@ -1718,18 +1722,26 @@ class Acted:
     cursor: "Point"
     #: The screen's size.
     screen: "ScreenSize"
+    #: The address a browser's page is at.
+    url: Optional[str] = None
+    #: Its title.
+    title: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Acted":
         return cls(
             cursor=Point.from_dict(d["cursor"]),
             screen=ScreenSize.from_dict(d["screen"]),
+            url=d.get("url"),
+            title=d.get("title"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return compact({
             "cursor": self.cursor,
             "screen": self.screen,
+            "url": self.url,
+            "title": self.title,
         })
 
 
@@ -3582,7 +3594,7 @@ class Sandbox:
 
     @property
     def make_password(self) -> Optional[bool]:
-        """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."""
+        """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always."""
         return self.info.make_password
 
     @property
@@ -3687,12 +3699,12 @@ class Sandbox:
 
     @property
     def password(self) -> Optional[str]:
-        """A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here."""
+        """A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`."""
         return self.info.password
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is."""
         return self.info.connection_string
 
     @property
@@ -4224,7 +4236,7 @@ class AsyncSandbox:
 
     @property
     def make_password(self) -> Optional[bool]:
-        """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always."""
+        """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always."""
         return self.info.make_password
 
     @property
@@ -4329,12 +4341,12 @@ class AsyncSandbox:
 
     @property
     def password(self) -> Optional[str]:
-        """A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here."""
+        """A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`."""
         return self.info.password
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is."""
         return self.info.connection_string
 
     @property

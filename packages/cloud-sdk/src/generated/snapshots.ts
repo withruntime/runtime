@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 
@@ -40,6 +40,9 @@ export type SnapshotGetQuery = {
 
 /** One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
 export class Snapshot {
+  static {
+    told(this);
+  }
   readonly #c: Snapshots;
   /** What it was when last read. */
   info: Stored;
@@ -169,6 +172,9 @@ export class Snapshot {
 
 /** The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
 export class Snapshots {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

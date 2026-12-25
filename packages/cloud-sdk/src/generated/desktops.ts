@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type DesktopScreenshotQuery = {
 
 /** A desktop's run. */
 export class DesktopRun {
+  static {
+    told(this);
+  }
   readonly #c: Desktops;
   readonly #id: string;
   constructor(client: Desktops, id: string) {
@@ -225,6 +228,9 @@ export class DesktopRun {
 
 /** A desktop's files. */
 export class DesktopFiles {
+  static {
+    told(this);
+  }
   readonly #c: Desktops;
   readonly #id: string;
   constructor(client: Desktops, id: string) {
@@ -310,6 +316,9 @@ export class DesktopFiles {
 
 /** A desktop's processes. */
 export class DesktopProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Desktops;
   readonly #id: string;
   constructor(client: Desktops, id: string) {
@@ -345,6 +354,9 @@ export class DesktopProcesses {
 
 /** A desktop's network. */
 export class DesktopNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Desktops;
   readonly #id: string;
   constructor(client: Desktops, id: string) {
@@ -365,6 +377,9 @@ export class DesktopNetwork {
 
 /** One of desktops: A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was. */
 export class Desktop {
+  static {
+    told(this);
+  }
   readonly #c: Desktops;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class Desktop {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class Desktop {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -699,6 +714,9 @@ export class Desktop {
 
 /** A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was. */
 export class Desktops {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

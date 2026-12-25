@@ -344,7 +344,11 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const now = kind === "app" ? await call("update", { id, env, files: beside }) : await call("get", { id });
   const ready = (now["ready"] as Thing | undefined)?.["state"];
   if (ready !== undefined && ready !== "ready") {
-    say(`${name} does not answer on port 8080 (${String(ready)}): it must listen on $PORT, at 0.0.0.0.\n${String((now["start"] as Thing | undefined)?.["lastLines"] ?? "")}`);
+    // A program that ended says why in its own last lines; only one that runs on is asked where it listens.
+    const start = now["start"] as Thing | undefined;
+    const ended = Number(start?.["ends"] ?? 0) > 0;
+    const why = ended ? `${name}'s program ended${start?.["exitCode"] === undefined ? "" : ` (exit ${String(start["exitCode"])})`} before it answered on port 8080` : `${name} does not answer on port 8080 (${String(ready)}): it must listen on $PORT, at 0.0.0.0`;
+    say(`${why}. ${start?.["lastLines"] ? `Its last lines:\n${String(start["lastLines"])}` : "It printed nothing."}`);
     return 1;
   }
   if (now["url"] === undefined) return say(`${name} serves. This key may not make links (previews:create), so it is told no address.`), 0;

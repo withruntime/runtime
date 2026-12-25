@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport } from "./runtime.js";
+import { Paginated, Transport, told } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
@@ -67,6 +67,9 @@ export type VolumeGetQuery = {
 
 /** One of volumes: A disk that outlives what it is attached to. */
 export class Volume {
+  static {
+    told(this);
+  }
   readonly #c: Volumes;
   /** What it was when last read. */
   info: Stored;
@@ -207,6 +210,9 @@ export class Volume {
 
 /** A disk that outlives what it is attached to. */
 export class Volumes {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

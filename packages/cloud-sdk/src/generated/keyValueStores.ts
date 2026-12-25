@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type KeyValueStoreScreenshotQuery = {
 
 /** A keyvaluestore's run. */
 export class KeyValueStoreRun {
+  static {
+    told(this);
+  }
   readonly #c: KeyValueStores;
   readonly #id: string;
   constructor(client: KeyValueStores, id: string) {
@@ -225,6 +228,9 @@ export class KeyValueStoreRun {
 
 /** A keyvaluestore's files. */
 export class KeyValueStoreFiles {
+  static {
+    told(this);
+  }
   readonly #c: KeyValueStores;
   readonly #id: string;
   constructor(client: KeyValueStores, id: string) {
@@ -310,6 +316,9 @@ export class KeyValueStoreFiles {
 
 /** A keyvaluestore's processes. */
 export class KeyValueStoreProcesses {
+  static {
+    told(this);
+  }
   readonly #c: KeyValueStores;
   readonly #id: string;
   constructor(client: KeyValueStores, id: string) {
@@ -345,6 +354,9 @@ export class KeyValueStoreProcesses {
 
 /** A keyvaluestore's network. */
 export class KeyValueStoreNetwork {
+  static {
+    told(this);
+  }
   readonly #c: KeyValueStores;
   readonly #id: string;
   constructor(client: KeyValueStores, id: string) {
@@ -365,6 +377,9 @@ export class KeyValueStoreNetwork {
 
 /** One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class KeyValueStore {
+  static {
+    told(this);
+  }
   readonly #c: KeyValueStores;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class KeyValueStore {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class KeyValueStore {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -699,6 +714,9 @@ export class KeyValueStore {
 
 /** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class KeyValueStores {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport } from "./runtime.js";
+import { Paginated, Transport, told } from "./runtime.js";
 
 /** A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's. */
 export interface ProjectLimits {
@@ -74,6 +74,9 @@ export type ProjectGetQuery = {
 
 /** One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
 export class Project {
+  static {
+    told(this);
+  }
   readonly #c: Projects;
   /** What it was when last read. */
   info: ProjectInfo;
@@ -154,6 +157,9 @@ export class Project {
 
 /** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
 export class Projects {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** A public TCP port to open. */
 export interface PortCreate {
@@ -54,6 +54,9 @@ export type PortListQuery = {
 
 /** A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP. */
 export class Ports {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

@@ -161,7 +161,7 @@ type SandboxSettings struct {
 	Copies *int64 `json:"copies,omitempty"`
 	// Source The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
 	Source *RepoSource `json:"source,omitempty"`
-	// MakePassword Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+	// MakePassword Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
 	MakePassword *bool `json:"makePassword,omitempty"`
 }
 
@@ -178,7 +178,7 @@ type SandboxCreate struct {
 	Name *string `json:"name,omitempty"`
 	// Labels Labels to find it by.
 	Labels map[string]string `json:"labels,omitempty"`
-	// GetOrCreate With a name: the one of that name when there is one, else a new one.
+	// GetOrCreate With a name: the one of that name when there is one, else a new one. One it finds answers no `password`.
 	GetOrCreate *bool `json:"getOrCreate,omitempty"`
 	// MaxCost The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
 	MaxCost *string `json:"maxCost,omitempty"`
@@ -284,9 +284,9 @@ type SandboxInfo struct {
 	Ready *MachineReady `json:"ready,omitempty"`
 	// Refused What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
 	Refused map[string]string `json:"refused,omitempty"`
-	// Password A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here.
+	// Password A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
 	Password *string `json:"password,omitempty"`
-	// ConnectionString Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here.
+	// ConnectionString Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
 	ConnectionString *string `json:"connectionString,omitempty"`
 	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
 	Url *string `json:"url,omitempty"`
@@ -372,37 +372,39 @@ type RunScreenshot struct {
 	Quality *int64 `json:"quality,omitempty"`
 }
 
-// Action One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait.
+// Action One step: the mouse, typed text, a key chord, a wait, or a page to open.
 type Action struct {
-	// Type What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`.
+	// Type `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load.
 	Type string `json:"type"`
-	// X Pixels from the screen's left edge. At least 0. At most 16384.
+	// X Pixels from the left edge. At least 0. At most 16384.
 	X *int64 `json:"x,omitempty"`
-	// Y Pixels from the screen's top edge. At least 0. At most 16384.
+	// Y Pixels from the top edge. At least 0. At most 16384.
 	Y *int64 `json:"y,omitempty"`
-	// ToX A drag's end, from the left edge. At least 0. At most 16384.
+	// ToX A drag's end. At least 0. At most 16384.
 	ToX *int64 `json:"toX,omitempty"`
-	// ToY A drag's end, from the top edge. At least 0. At most 16384.
+	// ToY A drag's end. At least 0. At most 16384.
 	ToY *int64 `json:"toY,omitempty"`
-	// Button The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left".
+	// Button The mouse button. Default: "left".
 	Button *string `json:"button,omitempty"`
-	// Count A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
+	// Count 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
 	Count *int64 `json:"count,omitempty"`
-	// Dx A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100.
+	// Dx Wheel clicks to the right (negative: left). At least -100. At most 100.
 	Dx *int64 `json:"dx,omitempty"`
-	// Dy A scroll's wheel clicks down (negative up). At least -100. At most 100.
+	// Dy Wheel clicks down (negative: up). At least -100. At most 100.
 	Dy *int64 `json:"dy,omitempty"`
-	// Text The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
+	// Text What a `type` types: any Unicode, new lines too. At most 8192 characters.
 	Text *string `json:"text,omitempty"`
-	// Keys For `key`, chords pressed in turn, space-separated, each keys joined by `+` by its X keysym name or a page's (`ctrl+l`, `Enter`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
+	// Keys For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`). At most 1000 characters.
 	Keys *string `json:"keys,omitempty"`
 	// Ms A wait's milliseconds. At least 0. At most 10000.
 	Ms *int64 `json:"ms,omitempty"`
+	// Url The page a `goto` opens: `https://example.com`. At most 8192 characters.
+	Url *string `json:"url,omitempty"`
 }
 
 // ActRequest Steps of the mouse and keyboard, run in order as one command.
 type ActRequest struct {
-	// Actions The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items.
+	// Actions The steps, in order, to the first that fails. At least 1 item. At most 100 items.
 	Actions []Action `json:"actions"`
 }
 
@@ -596,6 +598,10 @@ type Acted struct {
 	Cursor Point `json:"cursor"`
 	// Screen The screen's size.
 	Screen ScreenSize `json:"screen"`
+	// Url The address a browser's page is at.
+	Url *string `json:"url,omitempty"`
+	// Title Its title.
+	Title *string `json:"title,omitempty"`
 }
 
 // RunAnswer One step's answer: the call's name and exactly that call's answer.

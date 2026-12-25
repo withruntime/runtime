@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 import type { OutputChunk } from "./sandboxes.js";
 
 /** One run of a job: a fresh copy of it made at one of its times, deleted when its command ended. */
@@ -77,6 +77,9 @@ export type JobRunOutputQuery = {
 
 /** One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 export class JobRun {
+  static {
+    told(this);
+  }
   readonly #c: JobRuns;
   /** What it was when last read. */
   info: JobRunInfo;
@@ -176,6 +179,9 @@ export class JobRun {
 
 /** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 export class JobRuns {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

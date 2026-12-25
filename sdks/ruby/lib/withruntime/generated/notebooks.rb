@@ -284,7 +284,7 @@ module Withruntime
       @info.source
     end
 
-    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
+    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
     def make_password
       @info.make_password
     end
@@ -389,12 +389,12 @@ module Withruntime
       @info.refused
     end
 
-    # A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here.
+    # A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
     def password
       @info.password
     end
 
-    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here.
+    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
     def connection_string
       @info.connection_string
     end

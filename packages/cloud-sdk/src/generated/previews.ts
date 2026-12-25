@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** A preview of what its path names to create, or its visibility and sites to change. */
 export interface PreviewCreate {
@@ -70,6 +70,9 @@ export type PreviewSignQuery = {
 
 /** One of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public. */
 export class Preview {
+  static {
+    told(this);
+  }
   readonly #c: Previews;
   /** What it was when last read. */
   info: PreviewInfo;
@@ -175,6 +178,9 @@ export class Preview {
 
 /** A port of anything you run at a public HTTPS address: private with a signed token, or public. */
 export class Previews {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

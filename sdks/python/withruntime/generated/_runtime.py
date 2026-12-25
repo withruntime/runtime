@@ -14,6 +14,7 @@ import difflib
 import inspect
 import json
 import os
+import re
 import socket
 import sys
 import threading
@@ -126,18 +127,43 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("template", "from_", ""),
     ("background", "wait", "=False"),
     ("command", "cmd", ""),
-    ("command", "run", " (it runs to its end; start keeps a server running)"),
+    ("command", "run", " (it runs to its end) or start (it keeps a server running)"),
     ("port", "ready_port", ""),
     ("port", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"),
     ("cron", "schedule", ""),
     ("labels", "label", ", each key:value"),
     ("mount", "path", ""),
     ("mountpath", "path", ""),
+    ("size", "size_mib", ", in MiB"),
+    ("size", "vcpu", " with memory_gb and disk_gb"),
     ("deploy", "up", ""),
     ("logs", "process_output", " (list_processes names each)"),
     ("restart", "update", " with restart=True"),
     ("runnow", "trigger", ""),
     ("create", "set", ""),
+    ("open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"),
+    ("goto", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"),
+    ("navigate", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"),
+    ("url", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"),
+    ("push", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
+    ("put", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
+    ("pop", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
+    ("send", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
+    ("publish", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
+    ("query", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
+    ("start", "resume", " (a create starts it too)"),
+    ("connectionstring", "create", ": its answer alone says it"),
+    ("commands", "exec", ""),
+    ("readtext", "read", ", which answers its bytes"),
+    ("ps", "list_processes", ""),
+    ("ls", "list_files", " (list names the machines)"),
+    ("cp", "write", " and read, one file each (upload_folder and download_folder take a folder)"),
+    ("services", "web_services", ""),
+    ("databases", "postgres", " (or mysql, document_databases, key_value_stores)"),
+    ("database", "postgres", " (or mysql, document_databases, key_value_stores)"),
+    ("db", "postgres", " (or mysql, document_databases, key_value_stores)"),
+    ("redis", "key_value_stores", ""),
+    ("cron", "cron_jobs", ""),
 )
 
 C_ = TypeVar("C_", bound=type)
@@ -186,9 +212,20 @@ def _worded(f: Any) -> Any:
     return call
 
 
+def _by_id(record: Any, name: str) -> Optional[str]:
+    """The call that does ``name`` to what ``record``, a list's or a delete's answer, tells of: its product's, by its id."""
+    of, what = type(record).__name__, _plain(str(getattr(record, "object", "")))
+    lists = [c for c in _CLIENTS if name in vars(c) and of in str(getattr(vars(c).get("list"), "__annotations__", {}).get("return"))]
+    client = next((c for c in lists if what and c.__name__.lower().startswith(what)), lists[0] if lists else None)
+    return f"it is an answer: call {re.sub('(?<!^)(?=[A-Z])', '_', client.__name__).lower()}.{name}(its id)" if client else None
+
+
 def _missing(self: Any, name: str) -> Any:
     said = f"'{type(self).__name__}' object has no attribute '{name}'"
-    if not name.startswith("_"):
+    by_id = _by_id(self, name) if hasattr(type(self), "from_dict") else None
+    if by_id:
+        said += "; " + by_id
+    elif not name.startswith("_"):
         own = [n for n in dir(self) if not n.startswith("_")]
         # What a group of it has (`sandbox.files.upload_folder`), after its own.
         groups = [(g, v) for g, v in vars(self).items() if getattr(type(v), "__getattr__", None) is _missing and not g.startswith("_")]
@@ -206,7 +243,19 @@ def told(cls: C_) -> C_:
         if inspect.isfunction(f) and f.__code__.co_kwonlyargcount:
             setattr(cls, name, _worded(f))
     setattr(cls, "__getattr__", _missing)
+    if "list" in vars(cls) and not cls.__name__.startswith("Async"):
+        _CLIENTS.append(cls)
+    if cls.__name__.endswith("RunCalls"):
+        setattr(cls, "__call__", _no_call)
     return cls
+
+
+# Each product's client, for what an answer cannot do itself.
+_CLIENTS: List[type] = []
+
+
+def _no_call(self: Any, *_: Any, **__: Any) -> Any:
+    raise TypeError("run is no call here: exec runs a command in it (a cron job's run starts now by trigger)")
 
 
 def open_enum(value: Any, known: Tuple[str, ...]) -> Any:

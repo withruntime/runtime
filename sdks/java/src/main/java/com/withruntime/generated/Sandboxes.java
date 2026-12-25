@@ -613,7 +613,7 @@ public final class Sandboxes {
     /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
 
-    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
     public Boolean makePassword;
 
     public SandboxSettings vcpu(Long v) {
@@ -757,7 +757,7 @@ public final class Sandboxes {
     /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
 
-    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
     public Boolean makePassword;
 
     /** The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items. */
@@ -775,7 +775,7 @@ public final class Sandboxes {
     /** Labels to find it by. */
     public Map<String, String> labels;
 
-    /** With a name: the one of that name when there is one, else a new one. */
+    /** With a name: the one of that name when there is one, else a new one. One it finds answers no `password`. */
     public Boolean getOrCreate;
 
     /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
@@ -1247,7 +1247,7 @@ public final class Sandboxes {
     /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
 
-    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
     public Boolean makePassword;
 
     /** Its ID. */
@@ -1316,10 +1316,10 @@ public final class Sandboxes {
     /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
     public Map<String, String> refused;
 
-    /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+    /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
     public String password;
 
-    /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+    /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
     public String connectionString;
 
     /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
@@ -1953,43 +1953,46 @@ public final class Sandboxes {
     }
   }
 
-  /** One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait. */
+  /** One step: the mouse, typed text, a key chord, a wait, or a page to open. */
   public static final class Action {
-    /** What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`. */
+    /** `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load. */
     public String type;
 
-    /** Pixels from the screen's left edge. At least 0. At most 16384. */
+    /** Pixels from the left edge. At least 0. At most 16384. */
     public Long x;
 
-    /** Pixels from the screen's top edge. At least 0. At most 16384. */
+    /** Pixels from the top edge. At least 0. At most 16384. */
     public Long y;
 
-    /** A drag's end, from the left edge. At least 0. At most 16384. */
+    /** A drag's end. At least 0. At most 16384. */
     public Long toX;
 
-    /** A drag's end, from the top edge. At least 0. At most 16384. */
+    /** A drag's end. At least 0. At most 16384. */
     public Long toY;
 
-    /** The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left". */
+    /** The mouse button. Default: "left". */
     public String button;
 
-    /** A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1. */
+    /** 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1. */
     public Long count;
 
-    /** A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100. */
+    /** Wheel clicks to the right (negative: left). At least -100. At most 100. */
     public Long dx;
 
-    /** A scroll's wheel clicks down (negative up). At least -100. At most 100. */
+    /** Wheel clicks down (negative: up). At least -100. At most 100. */
     public Long dy;
 
-    /** The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters. */
+    /** What a `type` types: any Unicode, new lines too. At most 8192 characters. */
     public String text;
 
-    /** For `key`, chords pressed in turn, space-separated, each keys joined by `+` by its X keysym name or a page's (`ctrl+l`, `Enter`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters. */
+    /** For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`). At most 1000 characters. */
     public String keys;
 
     /** A wait's milliseconds. At least 0. At most 10000. */
     public Long ms;
+
+    /** The page a `goto` opens: `https://example.com`. At most 8192 characters. */
+    public String url;
 
     public Action type(String v) {
       this.type = v;
@@ -2051,6 +2054,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Action url(String v) {
+      this.url = v;
+      return this;
+    }
+
     static Action of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Action o = new Action();
@@ -2066,6 +2074,7 @@ public final class Sandboxes {
       o.text = KitJson.asString(m.get("text"));
       o.keys = KitJson.asString(m.get("keys"));
       o.ms = KitJson.asLong(m.get("ms"));
+      o.url = KitJson.asString(m.get("url"));
       return o;
     }
 
@@ -2083,13 +2092,14 @@ public final class Sandboxes {
       if (text != null) m.put("text", text);
       if (keys != null) m.put("keys", keys);
       if (ms != null) m.put("ms", ms);
+      if (url != null) m.put("url", url);
       return m;
     }
   }
 
   /** Steps of the mouse and keyboard, run in order as one command. */
   public static final class ActRequest {
-    /** The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items. */
+    /** The steps, in order, to the first that fails. At least 1 item. At most 100 items. */
     public List<Action> actions;
 
     public ActRequest actions(List<Action> v) {
@@ -2223,7 +2233,7 @@ public final class Sandboxes {
     /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
     public RepoSource source;
 
-    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+    /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
     public Boolean makePassword;
 
     /** The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items. */
@@ -3317,6 +3327,12 @@ public final class Sandboxes {
     /** The screen's size. */
     public ScreenSize screen;
 
+    /** The address a browser's page is at. */
+    public String url;
+
+    /** Its title. */
+    public String title;
+
     public Acted cursor(Point v) {
       this.cursor = v;
       return this;
@@ -3327,11 +3343,23 @@ public final class Sandboxes {
       return this;
     }
 
+    public Acted url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    public Acted title(String v) {
+      this.title = v;
+      return this;
+    }
+
     static Acted of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Acted o = new Acted();
       o.cursor = (m.get("cursor") == null ? null : Point.of(m.get("cursor")));
       o.screen = (m.get("screen") == null ? null : ScreenSize.of(m.get("screen")));
+      o.url = KitJson.asString(m.get("url"));
+      o.title = KitJson.asString(m.get("title"));
       return o;
     }
 
@@ -3339,6 +3367,8 @@ public final class Sandboxes {
       Map<String, Object> m = new LinkedHashMap<>();
       if (cursor != null) m.put("cursor", cursor.toMap());
       if (screen != null) m.put("screen", screen.toMap());
+      if (url != null) m.put("url", url);
+      if (title != null) m.put("title", title);
       return m;
     }
   }

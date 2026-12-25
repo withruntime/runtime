@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 import type { Rename } from "./projects.js";
 
 /** One of the organization's own roles: the actions a grant of it allows. */
@@ -47,6 +47,9 @@ export type RoleGetQuery = {
 
 /** One of roles: One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here. */
 export class Role {
+  static {
+    told(this);
+  }
   readonly #c: Roles;
   /** What it was when last read. */
   info: RoleInfo;
@@ -117,6 +120,9 @@ export class Role {
 
 /** One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here. */
 export class Roles {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

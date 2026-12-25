@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated, EventStream } from "./runtime.js";
+import { Paginated, told, EventStream } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -188,6 +188,9 @@ export type AgentSessionScreenshotQuery = {
 
 /** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
 export class AgentSessions {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

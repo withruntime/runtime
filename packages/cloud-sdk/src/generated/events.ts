@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** A lifecycle event: what changed, as a webhook is sent it. */
 export interface Event {
@@ -38,6 +38,9 @@ export type EventListQuery = {
 
 /** What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days. */
 export class Events {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

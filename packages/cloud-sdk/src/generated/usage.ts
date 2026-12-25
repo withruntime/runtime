@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** One meter's use and charges this month. */
 export interface MeterUse {
@@ -258,6 +258,9 @@ export type UsageExportQuery = {
 
 /** What the organization has used and has left at the price card's rates, and its plan's limits. */
 export class UsageClient {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

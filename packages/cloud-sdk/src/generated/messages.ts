@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** One entry of a session's conversation, in the order the harness wrote it. */
 export interface Message {
@@ -50,6 +50,9 @@ export type MessageReadQuery = {
 
 /** A session's conversation with its harness. Not offered: a read is an ended conversation with none, and a send is refused. */
 export class Messages {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

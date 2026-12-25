@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** An OpenTelemetry export to make. */
 export interface ExportCreate {
@@ -42,6 +42,9 @@ export type ExportListQuery = {
 
 /** The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint. */
 export class Otel {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

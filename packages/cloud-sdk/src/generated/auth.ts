@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -210,6 +210,9 @@ export type AuthScreenshotQuery = {
 
 /** A authmachine's run. */
 export class AuthMachineRun {
+  static {
+    told(this);
+  }
   readonly #c: Auth;
   readonly #id: string;
   constructor(client: Auth, id: string) {
@@ -225,6 +228,9 @@ export class AuthMachineRun {
 
 /** A authmachine's files. */
 export class AuthMachineFiles {
+  static {
+    told(this);
+  }
   readonly #c: Auth;
   readonly #id: string;
   constructor(client: Auth, id: string) {
@@ -310,6 +316,9 @@ export class AuthMachineFiles {
 
 /** A authmachine's processes. */
 export class AuthMachineProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Auth;
   readonly #id: string;
   constructor(client: Auth, id: string) {
@@ -345,6 +354,9 @@ export class AuthMachineProcesses {
 
 /** A authmachine's network. */
 export class AuthMachineNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Auth;
   readonly #id: string;
   constructor(client: Auth, id: string) {
@@ -365,6 +377,9 @@ export class AuthMachineNetwork {
 
 /** One of auth: Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class AuthMachine {
+  static {
+    told(this);
+  }
   readonly #c: Auth;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -437,7 +452,7 @@ export class AuthMachine {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -542,12 +557,12 @@ export class AuthMachine {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -699,6 +714,9 @@ export class AuthMachine {
 
 /** Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class Auth {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

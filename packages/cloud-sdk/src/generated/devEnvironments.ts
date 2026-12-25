@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, EventStream } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -187,6 +187,9 @@ export type DevEnvironmentScreenshotQuery = {
 
 /** A devenvironment's run. */
 export class DevEnvironmentRun {
+  static {
+    told(this);
+  }
   readonly #c: DevEnvironments;
   readonly #id: string;
   constructor(client: DevEnvironments, id: string) {
@@ -205,6 +208,9 @@ export class DevEnvironmentRun {
 
 /** A devenvironment's files. */
 export class DevEnvironmentFiles {
+  static {
+    told(this);
+  }
   readonly #c: DevEnvironments;
   readonly #id: string;
   constructor(client: DevEnvironments, id: string) {
@@ -335,6 +341,9 @@ export class DevEnvironmentFiles {
 
 /** A devenvironment's processes. */
 export class DevEnvironmentProcesses {
+  static {
+    told(this);
+  }
   readonly #c: DevEnvironments;
   readonly #id: string;
   constructor(client: DevEnvironments, id: string) {
@@ -385,6 +394,9 @@ export class DevEnvironmentProcesses {
 
 /** A devenvironment's watch. */
 export class DevEnvironmentWatch {
+  static {
+    told(this);
+  }
   readonly #c: DevEnvironments;
   readonly #id: string;
   constructor(client: DevEnvironments, id: string) {
@@ -403,6 +415,9 @@ export class DevEnvironmentWatch {
 
 /** A devenvironment's network. */
 export class DevEnvironmentNetwork {
+  static {
+    told(this);
+  }
   readonly #c: DevEnvironments;
   readonly #id: string;
   constructor(client: DevEnvironments, id: string) {
@@ -429,6 +444,9 @@ export class DevEnvironmentNetwork {
 
 /** One of devEnvironments: Deprecated: dev environments were removed. Run VS Code on a sandbox instead. */
 export class DevEnvironment {
+  static {
+    told(this);
+  }
   readonly #c: DevEnvironments;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -503,7 +521,7 @@ export class DevEnvironment {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -608,12 +626,12 @@ export class DevEnvironment {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -786,6 +804,9 @@ export class DevEnvironment {
 
 /** Deprecated: dev environments were removed. Run VS Code on a sandbox instead. */
 export class DevEnvironments {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

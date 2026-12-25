@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** A person who holds a role in the organization. */
 export interface Member {
@@ -64,6 +64,9 @@ export type MemberListQuery = {
 
 /** A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation. */
 export class Members {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

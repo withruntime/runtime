@@ -305,7 +305,7 @@ func (q BrowserScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Browsers A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, a command in it opens a page (`curl -X PUT 'http://127.0.0.1:9222/json/new?https://example.com'`), and its screen is read and driven by `screenshot` and `act`.
+// Browsers A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it.
 type Browsers struct {
 	t *Transport
 }
@@ -661,7 +661,7 @@ func (c *Browsers) Update(ctx context.Context, id string, in MachineUpdate, opts
 	return out, nil
 }
 
-// Screenshot Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+// Screenshot Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
 func (c *Browsers) Screenshot(ctx context.Context, id string, q BrowserScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/browsers/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -670,7 +670,7 @@ func (c *Browsers) Screenshot(ctx context.Context, id string, q BrowserScreensho
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
 func (c *Browsers) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/browsers/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
@@ -916,7 +916,7 @@ func (g *BrowserNetwork) Set(ctx context.Context, in *NetworkRules, opts *Reques
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// Browser is one of browsers: A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, a command in it opens a page (`curl -X PUT 'http://127.0.0.1:9222/json/new?https://example.com'`), and its screen is read and driven by `screenshot` and `act`.
+// Browser is one of browsers: A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it.
 type Browser struct {
 	c *Browsers
 	// Info is what it was when last read.
@@ -1051,7 +1051,7 @@ func (s *Browser) Update(ctx context.Context, in *MachineUpdate, opts *RequestOp
 	return nil
 }
 
-// Screenshot Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+// Screenshot Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
 func (s *Browser) Screenshot(ctx context.Context, q *BrowserScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var qb BrowserScreenshotQuery
 	if q != nil {
@@ -1060,7 +1060,7 @@ func (s *Browser) Screenshot(ctx context.Context, q *BrowserScreenshotQuery, opt
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
 func (s *Browser) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
 	var b ActRequest
 	if in != nil {

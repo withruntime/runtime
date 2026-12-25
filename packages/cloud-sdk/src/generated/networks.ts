@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** A private network to make. */
 export interface NetworkCreate {
@@ -50,6 +50,9 @@ export type NetworkListQuery = {
 
 /** A private network: its members reach each other by name, over TCP. */
 export class Networks {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

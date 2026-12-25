@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** One of the org's own computers or routers on a tunnel. */
 export interface TunnelPeer {
@@ -70,6 +70,9 @@ export type TunnelListQuery = {
 
 /** Deprecated: WireGuard tunnels are no longer offered, and the list is always empty. */
 export class Tunnels {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

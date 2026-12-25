@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, Stream, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, Stream, EventStream } from "./runtime.js";
 import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./previews.js";
 
 /** A command it starts at every fresh boot. */
@@ -155,7 +155,7 @@ export interface SandboxSettings {
   copies?: number;
   /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
   source?: RepoSource;
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   makePassword?: boolean;
 }
 
@@ -171,7 +171,7 @@ export interface SandboxCreate extends SandboxSettings {
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
-  /** With a name: the one of that name when there is one, else a new one. */
+  /** With a name: the one of that name when there is one, else a new one. One it finds answers no `password`. */
   getOrCreate?: boolean;
   /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
   maxCost?: string;
@@ -275,9 +275,9 @@ export interface SandboxInfo extends SandboxSettings {
   ready?: MachineReady;
   /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
   refused?: Record<string, string>;
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   password?: string;
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   connectionString?: string;
   /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
   url?: string;
@@ -363,37 +363,39 @@ export interface RunScreenshot {
   quality?: number;
 }
 
-/** One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait. */
+/** One step: the mouse, typed text, a key chord, a wait, or a page to open. */
 export interface Action {
-  /** What it does: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`. */
-  type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "wait" | (string & {});
-  /** Pixels from the screen's left edge. At least 0. At most 16384. */
+  /** `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load. */
+  type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "wait" | "goto" | (string & {});
+  /** Pixels from the left edge. At least 0. At most 16384. */
   x?: number;
-  /** Pixels from the screen's top edge. At least 0. At most 16384. */
+  /** Pixels from the top edge. At least 0. At most 16384. */
   y?: number;
-  /** A drag's end, from the left edge. At least 0. At most 16384. */
+  /** A drag's end. At least 0. At most 16384. */
   toX?: number;
-  /** A drag's end, from the top edge. At least 0. At most 16384. */
+  /** A drag's end. At least 0. At most 16384. */
   toY?: number;
-  /** The mouse button of a click, a drag, a mouseDown or a mouseUp. Default: "left". */
+  /** The mouse button. Default: "left". */
   button?: "left" | "middle" | "right" | (string & {});
-  /** A click's count: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1. */
+  /** 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1. */
   count?: number;
-  /** A scroll's wheel clicks to the right (negative to the left). At least -100. At most 100. */
+  /** Wheel clicks to the right (negative: left). At least -100. At most 100. */
   dx?: number;
-  /** A scroll's wheel clicks down (negative up). At least -100. At most 100. */
+  /** Wheel clicks down (negative: up). At least -100. At most 100. */
   dy?: number;
-  /** The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters. */
+  /** What a `type` types: any Unicode, new lines too. At most 8192 characters. */
   text?: string;
-  /** For `key`, chords pressed in turn, space-separated, each keys joined by `+` by its X keysym name or a page's (`ctrl+l`, `Enter`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters. */
+  /** For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`). At most 1000 characters. */
   keys?: string;
   /** A wait's milliseconds. At least 0. At most 10000. */
   ms?: number;
+  /** The page a `goto` opens: `https://example.com`. At most 8192 characters. */
+  url?: string;
 }
 
 /** Steps of the mouse and keyboard, run in order as one command. */
 export interface ActRequest {
-  /** The steps, in order; the act stops at the first that fails. At least 1 item. At most 100 items. */
+  /** The steps, in order, to the first that fails. At least 1 item. At most 100 items. */
   actions: Action[];
 }
 
@@ -585,6 +587,10 @@ export interface Acted {
   cursor: Point;
   /** The screen's size. */
   screen: ScreenSize;
+  /** The address a browser's page is at. */
+  url?: string;
+  /** Its title. */
+  title?: string;
 }
 
 /** One step's answer: the call's name and exactly that call's answer. */
@@ -1315,6 +1321,9 @@ export type SandboxScreenshotQuery = {
 
 /** A sandbox's run. */
 export class SandboxRunCalls {
+  static {
+    told(this);
+  }
   readonly #c: Sandboxes;
   readonly #id: string;
   constructor(client: Sandboxes, id: string) {
@@ -1330,6 +1339,9 @@ export class SandboxRunCalls {
 
 /** A sandbox's files. */
 export class SandboxFiles {
+  static {
+    told(this);
+  }
   readonly #c: Sandboxes;
   readonly #id: string;
   constructor(client: Sandboxes, id: string) {
@@ -1415,6 +1427,9 @@ export class SandboxFiles {
 
 /** A sandbox's processes. */
 export class SandboxProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Sandboxes;
   readonly #id: string;
   constructor(client: Sandboxes, id: string) {
@@ -1450,6 +1465,9 @@ export class SandboxProcesses {
 
 /** A sandbox's network. */
 export class SandboxNetworkCalls {
+  static {
+    told(this);
+  }
   readonly #c: Sandboxes;
   readonly #id: string;
   constructor(client: Sandboxes, id: string) {
@@ -1470,6 +1488,9 @@ export class SandboxNetworkCalls {
 
 /** A sandbox's previews. */
 export class SandboxPreviews {
+  static {
+    told(this);
+  }
   readonly #c: Previews;
   readonly #id: string;
   constructor(client: Previews, id: string) {
@@ -1485,6 +1506,9 @@ export class SandboxPreviews {
 
 /** One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
 export class Sandbox {
+  static {
+    told(this);
+  }
   readonly #c: Sandboxes;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -1559,7 +1583,7 @@ export class Sandbox {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -1664,12 +1688,12 @@ export class Sandbox {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -1821,6 +1845,9 @@ export class Sandbox {
 
 /** A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
 export class Sandboxes {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

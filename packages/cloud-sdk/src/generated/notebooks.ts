@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, EventStream } from "./runtime.js";
+import { Paginated, Transport, told, EventStream } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
@@ -187,6 +187,9 @@ export type NotebookScreenshotQuery = {
 
 /** A notebook's run. */
 export class NotebookRun {
+  static {
+    told(this);
+  }
   readonly #c: Notebooks;
   readonly #id: string;
   constructor(client: Notebooks, id: string) {
@@ -205,6 +208,9 @@ export class NotebookRun {
 
 /** A notebook's files. */
 export class NotebookFiles {
+  static {
+    told(this);
+  }
   readonly #c: Notebooks;
   readonly #id: string;
   constructor(client: Notebooks, id: string) {
@@ -335,6 +341,9 @@ export class NotebookFiles {
 
 /** A notebook's processes. */
 export class NotebookProcesses {
+  static {
+    told(this);
+  }
   readonly #c: Notebooks;
   readonly #id: string;
   constructor(client: Notebooks, id: string) {
@@ -385,6 +394,9 @@ export class NotebookProcesses {
 
 /** A notebook's watch. */
 export class NotebookWatch {
+  static {
+    told(this);
+  }
   readonly #c: Notebooks;
   readonly #id: string;
   constructor(client: Notebooks, id: string) {
@@ -403,6 +415,9 @@ export class NotebookWatch {
 
 /** A notebook's network. */
 export class NotebookNetwork {
+  static {
+    told(this);
+  }
   readonly #c: Notebooks;
   readonly #id: string;
   constructor(client: Notebooks, id: string) {
@@ -429,6 +444,9 @@ export class NotebookNetwork {
 
 /** One of notebooks: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead. */
 export class Notebook {
+  static {
+    told(this);
+  }
   readonly #c: Notebooks;
   /** What it was when last read. */
   info: SandboxInfo;
@@ -503,7 +521,7 @@ export class Notebook {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -608,12 +626,12 @@ export class Notebook {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
+  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -786,6 +804,9 @@ export class Notebook {
 
 /** Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead. */
 export class Notebooks {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;

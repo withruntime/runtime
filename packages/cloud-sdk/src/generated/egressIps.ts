@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated } from "./runtime.js";
+import { Paginated, told } from "./runtime.js";
 
 /** A static egress IP's settings. Static egress IPs are no longer offered, and none is ever returned. */
 export interface EgressIpSettings {
@@ -36,6 +36,9 @@ export type EgressIpListQuery = {
 
 /** Deprecated: static egress IPs are no longer offered, and the list is always empty. */
 export class EgressIps {
+  static {
+    told(this);
+  }
   readonly transport: Transport;
   constructor(transport: Transport) {
     this.transport = transport;
