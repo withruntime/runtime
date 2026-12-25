@@ -157,7 +157,7 @@ export class Keys {
     return this.transport.request<Key>("POST", `/v2/keys/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does. */
   delete(id: string, options?: RequestOptions): Promise<Key> {
     return this.transport.request<Key>("DELETE", `/v2/keys/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
