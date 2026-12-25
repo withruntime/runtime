@@ -1,6 +1,6 @@
 {
   "name": "withruntime",
-  "version": "1.37.0",
+  "version": "1.37.1",
   "description": "Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud for everything your code and your AI agents run. The typed client for every verb of the API, the runtime CLI, its MCP bridge and drop-ins for E2B, Daytona, Vercel, Blaxel, Morph, Modal, Cloudflare and Fly's Sprites.",
   "license": "Apache-2.0",
   "type": "module",

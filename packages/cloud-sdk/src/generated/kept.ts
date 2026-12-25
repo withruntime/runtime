@@ -394,7 +394,9 @@ function send(stream: H2Stream, body: string | Uint8Array, heard?: () => void): 
     at += read;
     if (at >= body.length) stream.end();
   };
-  const size = typeof body === "string" ? FRAME : 0;
+  // A short string's buffer is as long as it may encode to (3 bytes a character at most): a create's body of 80 bytes
+  // took 1 MiB, so ten thousand at once asked for 10 GB before the first left (25 Dec 2026: 2 s of their 8).
+  const size = typeof body === "string" ? Math.min(FRAME, body.length * 3) : 0;
   fill(new Uint8Array(size));
   if (at < body.length) fill(new Uint8Array(size));
 }
