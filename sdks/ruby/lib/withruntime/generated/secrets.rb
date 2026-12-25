@@ -102,7 +102,7 @@ module Withruntime
 
     def to_wire
       {
-        "graphql" => self.graphql&.to_wire,
+        "graphql" => self.graphql,
       }.compact
     end
   end
@@ -124,9 +124,9 @@ module Withruntime
 
     def to_wire
       {
-        "rules" => self.rules&.map { |i| i&.to_wire },
-        "git" => self.git&.to_wire,
-        "api" => self.api&.to_wire,
+        "rules" => self.rules,
+        "git" => self.git,
+        "api" => self.api,
       }.compact
     end
   end
@@ -161,8 +161,8 @@ module Withruntime
         "header" => self.header,
         "format" => self.format,
         "envName" => self.env_name,
-        "scope" => self.scope&.to_wire,
-        "policies" => self.policies&.to_wire,
+        "scope" => self.scope,
+        "policies" => self.policies,
       }.compact
     end
   end
@@ -213,8 +213,8 @@ module Withruntime
         "header" => self.header,
         "format" => self.format,
         "envName" => self.env_name,
-        "scope" => self.scope&.to_wire,
-        "policies" => self.policies&.to_wire,
+        "scope" => self.scope,
+        "policies" => self.policies,
         "name" => self.name,
         "object" => self.object,
         "state" => self.state,
@@ -261,8 +261,8 @@ module Withruntime
         "header" => self.header,
         "format" => self.format,
         "envName" => self.env_name,
-        "scope" => self.scope&.to_wire,
-        "policies" => self.policies&.to_wire,
+        "scope" => self.scope,
+        "policies" => self.policies,
         "value" => self.value,
         "expectedVersion" => self.expected_version,
       }.compact

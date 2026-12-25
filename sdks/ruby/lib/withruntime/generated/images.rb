@@ -67,7 +67,7 @@ module Withruntime
         "npm" => self.npm,
         "commands" => self.commands,
         "env" => self.env,
-        "files" => self.files&.map { |i| i&.to_wire },
+        "files" => self.files,
         "workdir" => self.workdir,
       }.compact
     end
@@ -151,15 +151,15 @@ module Withruntime
         "image" => self.image,
         "pullSecret" => self.pull_secret,
         "dockerfile" => self.dockerfile,
-        "recipe" => self.recipe&.to_wire,
-        "files" => self.files&.map { |i| i&.to_wire },
+        "recipe" => self.recipe,
+        "files" => self.files,
         "context" => self.context,
         "dockerfilePath" => self.dockerfile_path,
         "target" => self.target,
         "buildArgs" => self.build_args,
         "env" => self.env,
-        "start" => self.start&.to_wire,
-        "build" => self.build&.to_wire,
+        "start" => self.start,
+        "build" => self.build,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "deleteProtection" => self.delete_protection,
       }.compact
@@ -214,7 +214,7 @@ module Withruntime
 
     def to_wire
       {
-        "lines" => self.lines&.map { |i| i&.to_wire },
+        "lines" => self.lines,
         "nextAfter" => self.next_after,
         "state" => self.state,
         "truncated" => self.truncated,

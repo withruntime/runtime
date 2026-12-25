@@ -13,41 +13,41 @@ import (
 // VolumeSettings A volume's settings.
 type VolumeSettings struct {
 	// SnapshotSchedule Its snapshots on a timer; off when omitted.
-	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitempty"`
+	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
 }
 
 // VolumeCreate A volume to create: an empty disk, formatted ext4 at its first mount.
 type VolumeCreate struct {
 	VolumeSettings
 	// Name Its name in its project. Two volumes may share a name: then give its ID.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
-	Labels map[string]string `json:"labels,omitempty"`
+	Labels map[string]string `json:"labels,omitzero"`
 	// SizeMib Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600.
-	SizeMib *int64 `json:"sizeMiB,omitempty"`
+	SizeMib *int64 `json:"sizeMiB,omitzero"`
 	// From A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
-	From *string `json:"from,omitempty"`
+	From *string `json:"from,omitzero"`
 	// DeleteAfterSeconds Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
-	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 	// Scratch Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
-	Scratch *bool `json:"scratch,omitempty"`
+	Scratch *bool `json:"scratch,omitzero"`
 }
 
 // VolumeSnapshot A volume's snapshot to keep.
 type VolumeSnapshot struct {
 	// Name Its name: a call may name it by it, or by its ID where two share one.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
-	Labels map[string]string `json:"labels,omitempty"`
+	Labels map[string]string `json:"labels,omitzero"`
 }
 
 // VolumeUpdate A change to a volume: each field left out stays as it is.
 type VolumeUpdate struct {
 	StoredUpdate
 	// SnapshotSchedule Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
-	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitempty"`
+	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
 }
 
 // VolumeListQuery is what List takes in its query.

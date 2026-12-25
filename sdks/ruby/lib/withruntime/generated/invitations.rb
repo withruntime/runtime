@@ -96,7 +96,7 @@ module Withruntime
 
     def to_wire
       {
-        "items" => self.items&.map { |i| i&.to_wire },
+        "items" => self.items,
       }.compact
     end
   end

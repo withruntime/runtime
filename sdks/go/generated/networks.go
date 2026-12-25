@@ -15,13 +15,13 @@ type NetworkCreate struct {
 	// Name Its name, unique among the org's networks.
 	Name string `json:"name"`
 	// Members What is in it, by ID; none when omitted. Each is in at most 8 networks.
-	Members []string `json:"members,omitempty"`
+	Members []string `json:"members,omitzero"`
 }
 
 // NetworkSettings A private network's settings, as it keeps them.
 type NetworkSettings struct {
 	// Members What is in it, by ID.
-	Members []string `json:"members,omitempty"`
+	Members []string `json:"members,omitzero"`
 }
 
 // Network A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP.
@@ -38,15 +38,15 @@ type Network struct {
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // NetworkUpdate A change to a private network: each field left out stays as it is.
 type NetworkUpdate struct {
 	// Name Its name, unique among the org's networks.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Members What is in it, by ID, in place of what was.
-	Members []string `json:"members,omitempty"`
+	Members []string `json:"members,omitzero"`
 }
 
 // NetworkListQuery is what List takes in its query.

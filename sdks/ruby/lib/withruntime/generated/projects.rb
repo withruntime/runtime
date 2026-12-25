@@ -69,7 +69,7 @@ module Withruntime
         "createdAt" => self.created_at,
         "state" => self.state,
         "deletedAt" => self.deleted_at,
-        "limits" => self.limits&.to_wire,
+        "limits" => self.limits,
       }.compact
     end
   end
@@ -90,7 +90,7 @@ module Withruntime
     def to_wire
       {
         "name" => self.name,
-        "limits" => self.limits&.to_wire,
+        "limits" => self.limits,
       }.compact
     end
   end
@@ -108,7 +108,7 @@ module Withruntime
 
     def to_wire
       {
-        "limits" => self.limits&.to_wire,
+        "limits" => self.limits,
       }.compact
     end
   end

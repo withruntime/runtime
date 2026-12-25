@@ -58,19 +58,19 @@ type RunArgs struct {
 	// Cmd The command: text is run by `bash -lc` (`sh -lc` in an image without bash); a list is the program and its arguments, run without a shell.
 	Cmd any `json:"cmd"`
 	// Image The image it boots, by name or ID; Runtime's default image when omitted.
-	Image *string `json:"image,omitempty"`
+	Image *string `json:"image,omitzero"`
 	// Vcpu Its vCPUs; 2 when omitted.
-	Vcpu *int64 `json:"vcpu,omitempty"`
+	Vcpu *int64 `json:"vcpu,omitzero"`
 	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells; when omitted, 2 GB per vCPU it names, else 4.
-	MemoryGb *float64 `json:"memoryGB,omitempty"`
+	MemoryGb *float64 `json:"memoryGB,omitzero"`
 	// Cwd The directory it runs in; the image's WORKDIR, else home, when omitted.
-	Cwd *string `json:"cwd,omitempty"`
+	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 	// Stdin Bytes sent to its standard input.
-	Stdin *string `json:"stdin,omitempty"`
+	Stdin *string `json:"stdin,omitzero"`
 	// TimeoutSeconds Seconds it may run before it is stopped; it runs to its end when omitted.
-	TimeoutSeconds *float64 `json:"timeoutSeconds,omitempty"`
+	TimeoutSeconds *float64 `json:"timeoutSeconds,omitzero"`
 }
 
 // Run Runs a command in a new sandbox and deletes the sandbox after, whether the command succeeded or not. Returns the command's result.

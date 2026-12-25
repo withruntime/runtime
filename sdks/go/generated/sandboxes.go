@@ -16,17 +16,17 @@ type MachineStart struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
 	Cmd any `json:"cmd"`
 	// Cwd The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing.
-	Cwd *string `json:"cwd,omitempty"`
+	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 	// User Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
-	User *string `json:"user,omitempty"`
+	User *string `json:"user,omitzero"`
 	// ReadyPort A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535.
-	ReadyPort *int64 `json:"readyPort,omitempty"`
+	ReadyPort *int64 `json:"readyPort,omitzero"`
 	// ReadyCommand A shell command that exits 0 once it is ready, run by `/bin/sh -c` in `cwd` until it does: its first call waits until it has.
-	ReadyCommand *string `json:"readyCommand,omitempty"`
+	ReadyCommand *string `json:"readyCommand,omitzero"`
 	// ReadyTimeoutSeconds How long its check waits for `readyPort` or `readyCommand`, 1 to 300 seconds: 60 when omitted. At least 1. At most 300.
-	ReadyTimeoutSeconds *int64 `json:"readyTimeoutSeconds,omitempty"`
+	ReadyTimeoutSeconds *int64 `json:"readyTimeoutSeconds,omitzero"`
 }
 
 // Door A door: a port in it reached from the internet.
@@ -34,21 +34,21 @@ type Door struct {
 	// Port The port in it. At least 1. At most 65535.
 	Port int64 `json:"port"`
 	// Protocol What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni` and the host of its `address`); `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, over HTTPS, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch`, `clickhouse` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door is at its `address`, on its engine's port (5432, 6379, 9092, 27017, 9200, 8443), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
-	Protocol *string `json:"protocol,omitempty"`
+	Protocol *string `json:"protocol,omitzero"`
 	// Name A `postgres`, `tls`, `kafka` or `mongodb` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Allow The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches it or resumes it. Anyone when omitted or []. At most 64 items.
-	Allow []string `json:"allow,omitempty"`
+	Allow []string `json:"allow,omitzero"`
 	// Address Where the internet reaches it, `host:port`: in its create's own answer, open once it runs.
-	Address *string `json:"address,omitempty"`
+	Address *string `json:"address,omitzero"`
 }
 
 // JobRetry How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout.
 type JobRetry struct {
 	// MaxAttempts Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1.
-	MaxAttempts *int64 `json:"maxAttempts,omitempty"`
+	MaxAttempts *int64 `json:"maxAttempts,omitzero"`
 	// BackoffSeconds Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30.
-	BackoffSeconds *int64 `json:"backoffSeconds,omitempty"`
+	BackoffSeconds *int64 `json:"backoffSeconds,omitzero"`
 }
 
 // VolumeMount A volume attached at a create or an update, mounted read-write in what it is attached to, one at a time; detached when that is deleted or an update names it no more, holding every write made to it, synced or not.
@@ -70,27 +70,27 @@ type JobError struct {
 	// Message What went wrong.
 	Message string `json:"message"`
 	// RequestID The create's request ID, for support.
-	RequestID *string `json:"requestId,omitempty"`
+	RequestID *string `json:"requestId,omitzero"`
 }
 
 // Schedule When it runs on its own: at each time of its `cron`, or once at `at`; one of the two.
 type Schedule struct {
 	// Cron Five-field cron (`0 * * * *`: each hour), in `timezone`, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`; numbers only, `1-5` rather than `mon-fri`.
-	Cron *string `json:"cron,omitempty"`
+	Cron *string `json:"cron,omitzero"`
 	// At The one time it runs, instead of a cron; a time past runs at once.
-	At *string `json:"at,omitempty"`
+	At *string `json:"at,omitzero"`
 	// Timezone An IANA zone (`America/Denver`), daylight saving included, for its cron; UTC when omitted.
-	Timezone *string `json:"timezone,omitempty"`
+	Timezone *string `json:"timezone,omitzero"`
 	// Retry How a failed run is run again; never when omitted.
-	Retry *JobRetry `json:"retry,omitempty"`
+	Retry *JobRetry `json:"retry,omitzero"`
 	// Paused No run is made at its times while true; a cron job's pause and resume set it. A run asked for is made all the same. False when omitted.
-	Paused *bool `json:"paused,omitempty"`
+	Paused *bool `json:"paused,omitzero"`
 	// Volumes Volumes each run attaches and mounts, at most one, in its project; a run waits while another holds it. A cron job's create's `volumes` are these. At most 1 item.
-	Volumes []VolumeMount `json:"volumes,omitempty"`
+	Volumes []VolumeMount `json:"volumes,omitzero"`
 	// NextRunAt Answered: when its next run is made, or its next retry; none while paused, or once its one time ran.
-	NextRunAt *string `json:"nextRunAt,omitempty"`
+	NextRunAt *string `json:"nextRunAt,omitzero"`
 	// LastError Answered: why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
-	LastError *JobError `json:"lastError,omitempty"`
+	LastError *JobError `json:"lastError,omitzero"`
 }
 
 // RepoSource The repository it is built from.
@@ -98,11 +98,11 @@ type RepoSource struct {
 	// Repository The GitHub repository, `owner/name`, connected through Runtime's GitHub App. At least 3 characters. At most 200 characters.
 	Repository string `json:"repository"`
 	// Branch The branch whose pushes it follows; the repository's default branch when omitted.
-	Branch *string `json:"branch,omitempty"`
+	Branch *string `json:"branch,omitzero"`
 	// Path The folder it is built from, relative to the repository's root; the root when omitted.
-	Path *string `json:"path,omitempty"`
+	Path *string `json:"path,omitzero"`
 	// DeployOn When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted.
-	DeployOn *string `json:"deployOn,omitempty"`
+	DeployOn *string `json:"deployOn,omitzero"`
 }
 
 // SandboxRun A command it runs once it starts: when the command ends, it stops.
@@ -110,11 +110,11 @@ type SandboxRun struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
 	Cmd any `json:"cmd"`
 	// Cwd The directory it runs in: its image's `WORKDIR` when omitted, else `/`, as a service runs, so a program that becomes its own user can reach it.
-	Cwd *string `json:"cwd,omitempty"`
+	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 	// TimeoutSeconds Seconds it may run before it is stopped (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0.
-	TimeoutSeconds *float64 `json:"timeoutSeconds,omitempty"`
+	TimeoutSeconds *float64 `json:"timeoutSeconds,omitzero"`
 }
 
 // HostHeaders One host's headers.
@@ -128,97 +128,97 @@ type HostHeaders struct {
 // NetworkRules Where it may connect out, past the walls each one has.
 type NetworkRules struct {
 	// AllowOutbound The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
-	AllowOutbound []string `json:"allowOutbound,omitempty"`
+	AllowOutbound []string `json:"allowOutbound,omitzero"`
 	// DenyOutbound Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
-	DenyOutbound []string `json:"denyOutbound,omitempty"`
+	DenyOutbound []string `json:"denyOutbound,omitzero"`
 	// Headers Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
-	Headers []HostHeaders `json:"headers,omitempty"`
+	Headers []HostHeaders `json:"headers,omitzero"`
 }
 
 // SandboxSettings Its settings: what a create sets on it.
 type SandboxSettings struct {
 	// Vcpu Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
-	Vcpu *int64 `json:"vcpu,omitempty"`
+	Vcpu *int64 `json:"vcpu,omitzero"`
 	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
-	MemoryGb *float64 `json:"memoryGB,omitempty"`
+	MemoryGb *float64 `json:"memoryGB,omitzero"`
 	// DiskGb Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-	DiskGb *float64 `json:"diskGB,omitempty"`
+	DiskGb *float64 `json:"diskGB,omitzero"`
 	// Cpu What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
-	Cpu *string `json:"cpu,omitempty"`
+	Cpu *string `json:"cpu,omitzero"`
 	// Image The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-	Image *string `json:"image,omitempty"`
+	Image *string `json:"image,omitzero"`
 	// Secrets The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
-	Secrets []string `json:"secrets,omitempty"`
+	Secrets []string `json:"secrets,omitzero"`
 	// Start The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
-	Start *MachineStart `json:"start,omitempty"`
+	Start *MachineStart `json:"start,omitzero"`
 	// User Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
-	User *string `json:"user,omitempty"`
+	User *string `json:"user,omitzero"`
 	// Doors Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
-	Doors []Door `json:"doors,omitempty"`
+	Doors []Door `json:"doors,omitzero"`
 	// Schedule When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
-	Schedule *Schedule `json:"schedule,omitempty"`
+	Schedule *Schedule `json:"schedule,omitzero"`
 	// Copies How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
-	Copies *int64 `json:"copies,omitempty"`
+	Copies *int64 `json:"copies,omitzero"`
 	// Source The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-	Source *RepoSource `json:"source,omitempty"`
+	Source *RepoSource `json:"source,omitzero"`
 	// MakePassword Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
-	MakePassword *bool `json:"makePassword,omitempty"`
+	MakePassword *bool `json:"makePassword,omitzero"`
 }
 
 // SandboxCreate What to create.
 type SandboxCreate struct {
 	SandboxSettings
 	// Networks The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
-	Networks []string `json:"networks,omitempty"`
+	Networks []string `json:"networks,omitzero"`
 	// Volumes Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
-	Volumes []VolumeMount `json:"volumes,omitempty"`
+	Volumes []VolumeMount `json:"volumes,omitzero"`
 	// Run A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again.
-	Run *SandboxRun `json:"run,omitempty"`
+	Run *SandboxRun `json:"run,omitzero"`
 	// Name Its name, unique in its project.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
-	Labels map[string]string `json:"labels,omitempty"`
+	Labels map[string]string `json:"labels,omitzero"`
 	// GetOrCreate With a name: the one of that name when there is one, else a new one. One it finds answers no `password`.
-	GetOrCreate *bool `json:"getOrCreate,omitempty"`
+	GetOrCreate *bool `json:"getOrCreate,omitzero"`
 	// MaxCost The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 	// IdlePauseSeconds Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
-	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
+	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
 	// From What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
-	From *string `json:"from,omitempty"`
+	From *string `json:"from,omitzero"`
 	// Snapshot Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
-	Snapshot *string `json:"snapshot,omitempty"`
+	Snapshot *string `json:"snapshot,omitzero"`
 	// Network Where it may connect out from its first start; every public host when omitted.
-	Network *NetworkRules `json:"network,omitempty"`
+	Network *NetworkRules `json:"network,omitzero"`
 	// Env Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 	// AutoWake Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
-	AutoWake *bool `json:"autoWake,omitempty"`
+	AutoWake *bool `json:"autoWake,omitzero"`
 	// DeleteAfterSeconds Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
-	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// Files Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
-	Files map[string]string `json:"files,omitempty"`
+	Files map[string]string `json:"files,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 	// RestoreHistoryDays Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
-	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
+	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitzero"`
 }
 
 // MachineStartState Its start as it runs it, and how it went in this life.
 type MachineStartState struct {
 	MachineStart
 	// From Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for one made before 3 Dec 2026.
-	From *string `json:"from,omitempty"`
+	From *string `json:"from,omitzero"`
 	// State `running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (when it can't be begun, or never ran a minute and kept ending for 30 minutes: `lastLines` says why; begun again by a fresh boot, another command or changed files); none until its server says, and while it is paused.
-	State *string `json:"state,omitempty"`
+	State *string `json:"state,omitzero"`
 	// ProcessID The process it runs in now, by the ID processOutput and listProcesses take: another each time it is started again; none until its server says.
-	ProcessID *string `json:"processId,omitempty"`
+	ProcessID *string `json:"processId,omitzero"`
 	// Ends How many times it ended since its last fresh boot or change of its command.
-	Ends *int64 `json:"ends,omitempty"`
+	Ends *int64 `json:"ends,omitzero"`
 	// ExitCode The exit code of its last end; none when a signal ended it.
-	ExitCode *int64 `json:"exitCode,omitempty"`
+	ExitCode *int64 `json:"exitCode,omitzero"`
 	// LastLines The last lines of output of its last end, stdout and stderr together, at most 20.
-	LastLines *string `json:"lastLines,omitempty"`
+	LastLines *string `json:"lastLines,omitzero"`
 }
 
 // MachineReady How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went.
@@ -232,7 +232,7 @@ type MachineReady struct {
 // V1Limit A time limit a v1 call set (1.0's `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: v2 sets none.
 type V1Limit struct {
 	// EndsAt When it ends this run; none while it is not running.
-	EndsAt *string `json:"endsAt,omitempty"`
+	EndsAt *string `json:"endsAt,omitzero"`
 	// OnEnd What its end does: `pause` or `delete`.
 	OnEnd string `json:"onEnd"`
 }
@@ -243,61 +243,61 @@ type SandboxInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
 	// Schedule When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
-	Schedule *Schedule `json:"schedule,omitempty"`
+	Schedule *Schedule `json:"schedule,omitzero"`
 	// Run The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
-	Run *SandboxRun `json:"run,omitempty"`
+	Run *SandboxRun `json:"run,omitzero"`
 	// Object Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
 	Object string `json:"object"`
 	// Name Its name, unique in its project.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// State Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
 	State string `json:"state"`
 	// Labels Its labels.
 	Labels map[string]string `json:"labels"`
 	// CreatedAt When it was created.
-	CreatedAt *string `json:"createdAt,omitempty"`
+	CreatedAt *string `json:"createdAt,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer alone.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 	// Revision Its revision, changed by every change to it: what an update's If-Match names.
-	Revision *int64 `json:"revision,omitempty"`
+	Revision *int64 `json:"revision,omitzero"`
 	// IdlePauseSeconds Seconds with nothing happening before it pauses; 0 never. Default: 60.
-	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
+	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
 	// RestoreHistoryDays Days of its disk's history kept off-site; 0 none. Default: 0.
-	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
+	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitzero"`
 	// RestoredTo The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
-	RestoredTo *string `json:"restoredTo,omitempty"`
+	RestoredTo *string `json:"restoredTo,omitzero"`
 	// MaxCost The most it may cost in all, in US dollars; none when it has no such cap.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 	// AutoWake Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
-	AutoWake *bool `json:"autoWake,omitempty"`
+	AutoWake *bool `json:"autoWake,omitzero"`
 	// ExitCode Its run's exit code, once its run ended; none for one a signal or its timeout ended.
-	ExitCode *int64 `json:"exitCode,omitempty"`
+	ExitCode *int64 `json:"exitCode,omitzero"`
 	// EndedAt When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`.
-	EndedAt *string `json:"endedAt,omitempty"`
+	EndedAt *string `json:"endedAt,omitzero"`
 	// LastLines The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it.
-	LastLines *string `json:"lastLines,omitempty"`
+	LastLines *string `json:"lastLines,omitzero"`
 	// PausedAt When its pause began (or its run ended), while it is paused.
-	PausedAt *string `json:"pausedAt,omitempty"`
+	PausedAt *string `json:"pausedAt,omitzero"`
 	// Start The command it starts, where it came from, and how it went in this life, when it has one.
-	Start *MachineStartState `json:"start,omitempty"`
+	Start *MachineStartState `json:"start,omitzero"`
 	// Ready An update's answer alone, for one with `files` and a start with a ready check: how its wait went.
-	Ready *MachineReady `json:"ready,omitempty"`
+	Ready *MachineReady `json:"ready,omitzero"`
 	// Refused What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
-	Refused map[string]string `json:"refused,omitempty"`
+	Refused map[string]string `json:"refused,omitzero"`
 	// Password A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
-	Password *string `json:"password,omitempty"`
+	Password *string `json:"password,omitzero"`
 	// ConnectionString Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
-	ConnectionString *string `json:"connectionString,omitempty"`
+	ConnectionString *string `json:"connectionString,omitzero"`
 	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
-	Url *string `json:"url,omitempty"`
+	Url *string `json:"url,omitzero"`
 	// CdpUrl A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
-	CdpUrl *string `json:"cdpUrl,omitempty"`
+	CdpUrl *string `json:"cdpUrl,omitzero"`
 	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
-	DeleteAt *string `json:"deleteAt,omitempty"`
+	DeleteAt *string `json:"deleteAt,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 	// V1Limit The time limit a v1 call set, read-only; none on one no v1 call gave one.
-	V1Limit *V1Limit `json:"v1Limit,omitempty"`
+	V1Limit *V1Limit `json:"v1Limit,omitzero"`
 }
 
 // Terminal A terminal's size.
@@ -313,25 +313,25 @@ type ExecRequest struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`).
 	Cmd any `json:"cmd"`
 	// Cwd The directory it runs in; by default its image's `WORKDIR`, else the user's home.
-	Cwd *string `json:"cwd,omitempty"`
+	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 	// Stdin Bytes sent to its standard input, in base64.
-	Stdin *string `json:"stdin,omitempty"`
+	Stdin *string `json:"stdin,omitzero"`
 	// TimeoutSeconds Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
-	TimeoutSeconds *float64 `json:"timeoutSeconds,omitempty"`
+	TimeoutSeconds *float64 `json:"timeoutSeconds,omitzero"`
 	// Stream Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does.
-	Stream *bool `json:"stream,omitempty"`
+	Stream *bool `json:"stream,omitzero"`
 	// Wait Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true.
-	Wait *bool `json:"wait,omitempty"`
+	Wait *bool `json:"wait,omitzero"`
 	// StdinOpen Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end.
-	StdinOpen *bool `json:"stdinOpen,omitempty"`
+	StdinOpen *bool `json:"stdinOpen,omitzero"`
 	// OutputEncoding How processOutput answers its output. Default: "utf8".
-	OutputEncoding *string `json:"outputEncoding,omitempty"`
+	OutputEncoding *string `json:"outputEncoding,omitzero"`
 	// Pty Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end.
-	Pty *Terminal `json:"pty,omitempty"`
+	Pty *Terminal `json:"pty,omitzero"`
 	// User Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
-	User *string `json:"user,omitempty"`
+	User *string `json:"user,omitzero"`
 }
 
 // RunCode A cell to run.
@@ -339,11 +339,11 @@ type RunCode struct {
 	// Code The code. At most 1048576 characters.
 	Code string `json:"code"`
 	// Language Its language: `python`, `javascript`, `typescript` or `bash`. Default: "python".
-	Language *string `json:"language,omitempty"`
+	Language *string `json:"language,omitzero"`
 	// Context The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
-	Context *string `json:"context,omitempty"`
+	Context *string `json:"context,omitzero"`
 	// TimeoutSeconds Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600.
-	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 }
 
 // RunRead A file a step reads.
@@ -357,19 +357,19 @@ type RunWrite struct {
 	// Path Its path in it; its folders are made.
 	Path string `json:"path"`
 	// Text Its bytes as UTF-8 text; not with `data`.
-	Text *string `json:"text,omitempty"`
+	Text *string `json:"text,omitzero"`
 	// Data Its bytes, in base64; not with `text`.
-	Data *string `json:"data,omitempty"`
+	Data *string `json:"data,omitzero"`
 	// Mode Its mode, in octal (`644`).
-	Mode *string `json:"mode,omitempty"`
+	Mode *string `json:"mode,omitzero"`
 }
 
 // RunScreenshot The screen a step reads.
 type RunScreenshot struct {
 	// Format `png`, or `jpeg`.
-	Format *string `json:"format,omitempty"`
+	Format *string `json:"format,omitzero"`
 	// Quality A jpeg's quality, 1 to 100.
-	Quality *int64 `json:"quality,omitempty"`
+	Quality *int64 `json:"quality,omitzero"`
 }
 
 // Action One step: the mouse, typed text, a key chord, a wait, or a page to open.
@@ -377,29 +377,29 @@ type Action struct {
 	// Type `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load.
 	Type string `json:"type"`
 	// X Pixels from the left edge. At least 0. At most 16384.
-	X *int64 `json:"x,omitempty"`
+	X *int64 `json:"x,omitzero"`
 	// Y Pixels from the top edge. At least 0. At most 16384.
-	Y *int64 `json:"y,omitempty"`
+	Y *int64 `json:"y,omitzero"`
 	// ToX A drag's end. At least 0. At most 16384.
-	ToX *int64 `json:"toX,omitempty"`
+	ToX *int64 `json:"toX,omitzero"`
 	// ToY A drag's end. At least 0. At most 16384.
-	ToY *int64 `json:"toY,omitempty"`
+	ToY *int64 `json:"toY,omitzero"`
 	// Button The mouse button. Default: "left".
-	Button *string `json:"button,omitempty"`
+	Button *string `json:"button,omitzero"`
 	// Count 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
-	Count *int64 `json:"count,omitempty"`
+	Count *int64 `json:"count,omitzero"`
 	// Dx Wheel clicks to the right (negative: left). At least -100. At most 100.
-	Dx *int64 `json:"dx,omitempty"`
+	Dx *int64 `json:"dx,omitzero"`
 	// Dy Wheel clicks down (negative: up). At least -100. At most 100.
-	Dy *int64 `json:"dy,omitempty"`
+	Dy *int64 `json:"dy,omitzero"`
 	// Text What a `type` types: any Unicode, new lines too. At most 8192 characters.
-	Text *string `json:"text,omitempty"`
+	Text *string `json:"text,omitzero"`
 	// Keys For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`). At most 1000 characters.
-	Keys *string `json:"keys,omitempty"`
+	Keys *string `json:"keys,omitzero"`
 	// Ms A wait's milliseconds. At least 0. At most 10000.
-	Ms *int64 `json:"ms,omitempty"`
+	Ms *int64 `json:"ms,omitzero"`
 	// Url The page a `goto` opens: `https://example.com`. At most 8192 characters.
-	Url *string `json:"url,omitempty"`
+	Url *string `json:"url,omitzero"`
 }
 
 // ActRequest Steps of the mouse and keyboard, run in order as one command.
@@ -411,17 +411,17 @@ type ActRequest struct {
 // RunStep One step: the call's name and its own input, exactly one of these.
 type RunStep struct {
 	// Exec A command, as exec takes it; its text alone is its `cmd`.
-	Exec *ExecRequest `json:"exec,omitempty"`
+	Exec *ExecRequest `json:"exec,omitzero"`
 	// RunCode Code, as runCode takes it; its text alone is its `code`.
-	RunCode *RunCode `json:"runCode,omitempty"`
+	RunCode *RunCode `json:"runCode,omitzero"`
 	// Read A file's bytes, as read takes it; its text alone is its `path`.
-	Read *RunRead `json:"read,omitempty"`
+	Read *RunRead `json:"read,omitzero"`
 	// Write A file written, as write takes it.
-	Write *RunWrite `json:"write,omitempty"`
+	Write *RunWrite `json:"write,omitzero"`
 	// Screenshot The screen, as screenshot takes it.
-	Screenshot *RunScreenshot `json:"screenshot,omitempty"`
+	Screenshot *RunScreenshot `json:"screenshot,omitzero"`
 	// Act Mouse and keyboard steps, as act takes them.
-	Act *ActRequest `json:"act,omitempty"`
+	Act *ActRequest `json:"act,omitzero"`
 }
 
 // RunRequest A run: a create's settings, then its steps.
@@ -430,21 +430,21 @@ type RunRequest struct {
 	// Steps The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
 	Steps []RunStep `json:"steps"`
 	// Keep Keep it once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
-	Keep *bool `json:"keep,omitempty"`
+	Keep *bool `json:"keep,omitzero"`
 	// Preview Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false.
-	Preview *bool `json:"preview,omitempty"`
+	Preview *bool `json:"preview,omitzero"`
 }
 
 // RunMachine What a run made, as it was when the run ended.
 type RunMachine struct {
 	// ID Its ID; none in a preview.
-	ID *string `json:"id,omitempty"`
+	ID *string `json:"id,omitzero"`
 	// Object Its product's kind.
-	Object *string `json:"object,omitempty"`
+	Object *string `json:"object,omitzero"`
 	// State `running`, or `deleted` once the run deleted it.
-	State *string `json:"state,omitempty"`
+	State *string `json:"state,omitzero"`
 	// Url The link that opens its port, when it serves one, while it is kept.
-	Url *string `json:"url,omitempty"`
+	Url *string `json:"url,omitzero"`
 }
 
 // Process A process.
@@ -456,13 +456,13 @@ type Process struct {
 	// State Where it is.
 	State string `json:"state"`
 	// ExitCode Its exit code once it exited; negative when a signal ended it.
-	ExitCode *int64 `json:"exitCode,omitempty"`
+	ExitCode *int64 `json:"exitCode,omitzero"`
 	// Reason Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended.
-	Reason *string `json:"reason,omitempty"`
+	Reason *string `json:"reason,omitzero"`
 	// Command The command it runs.
 	Command string `json:"command"`
 	// Cwd The directory it runs in.
-	Cwd *string `json:"cwd,omitempty"`
+	Cwd *string `json:"cwd,omitzero"`
 	// Pty It runs on a terminal.
 	Pty bool `json:"pty"`
 	// StdinOpen Its standard input is open for writeProcess.
@@ -474,45 +474,45 @@ type Process struct {
 	// StartedAt When it started.
 	StartedAt string `json:"startedAt"`
 	// EndedAt When it ended.
-	EndedAt *string `json:"endedAt,omitempty"`
+	EndedAt *string `json:"endedAt,omitzero"`
 	// TimeoutSeconds Seconds it may run before it is killed.
-	TimeoutSeconds *float64 `json:"timeoutSeconds,omitempty"`
+	TimeoutSeconds *float64 `json:"timeoutSeconds,omitzero"`
 	// OutputBytes Bytes of output it has written: the cursor past its last.
 	OutputBytes int64 `json:"outputBytes"`
 	// FirstOffset The oldest byte of its output still kept.
 	FirstOffset int64 `json:"firstOffset"`
 	// Stdout What it wrote to standard output, as UTF-8: given once an exec waited for its end.
-	Stdout *string `json:"stdout,omitempty"`
+	Stdout *string `json:"stdout,omitzero"`
 	// Stderr What it wrote to standard error, as UTF-8: given once an exec waited for its end.
-	Stderr *string `json:"stderr,omitempty"`
+	Stderr *string `json:"stderr,omitzero"`
 	// StdoutTruncated stdout holds only part of what it wrote (its first 1 MiB).
-	StdoutTruncated *bool `json:"stdoutTruncated,omitempty"`
+	StdoutTruncated *bool `json:"stdoutTruncated,omitzero"`
 	// StderrTruncated stderr holds only part of what it wrote (its first 1 MiB).
-	StderrTruncated *bool `json:"stderrTruncated,omitempty"`
+	StderrTruncated *bool `json:"stderrTruncated,omitzero"`
 	// DurationSeconds How long it ran, in seconds, to the millisecond, once it ended.
-	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
+	DurationSeconds *float64 `json:"durationSeconds,omitzero"`
 	// Env The environment variables its call added, while it runs. Given by listProcesses alone.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 }
 
 // CodeForms A value, in each form it was given.
 type CodeForms struct {
 	// Text As plain text (`text/plain`).
-	Text *string `json:"text,omitempty"`
+	Text *string `json:"text,omitzero"`
 	// Html As HTML (`text/html`): a table, for a `DataFrame`.
-	Html *string `json:"html,omitempty"`
+	Html *string `json:"html,omitzero"`
 	// Markdown As Markdown (`text/markdown`).
-	Markdown *string `json:"markdown,omitempty"`
+	Markdown *string `json:"markdown,omitzero"`
 	// Json As JSON text (`application/json`).
-	Json *string `json:"json,omitempty"`
+	Json *string `json:"json,omitzero"`
 	// Png As a PNG image (`image/png`): a chart.
-	Png *string `json:"png,omitempty"`
+	Png *string `json:"png,omitzero"`
 	// Jpeg As a JPEG image (`image/jpeg`).
-	Jpeg *string `json:"jpeg,omitempty"`
+	Jpeg *string `json:"jpeg,omitzero"`
 	// Svg As an SVG image (`image/svg+xml`).
-	Svg *string `json:"svg,omitempty"`
+	Svg *string `json:"svg,omitzero"`
 	// Latex As LaTeX (`text/latex`).
-	Latex *string `json:"latex,omitempty"`
+	Latex *string `json:"latex,omitzero"`
 }
 
 // CodeResult One value a cell returned or displayed, in each form it gave.
@@ -541,7 +541,7 @@ type CodeRun struct {
 	// Status `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept.
 	Status string `json:"status"`
 	// ExecutionCount Its number in its context, as a notebook counts cells.
-	ExecutionCount *int64 `json:"executionCount,omitempty"`
+	ExecutionCount *int64 `json:"executionCount,omitzero"`
 	// Stdout What it printed.
 	Stdout string `json:"stdout"`
 	// Stderr What it wrote to standard error.
@@ -549,7 +549,7 @@ type CodeRun struct {
 	// Results The values it returned and displayed, in order.
 	Results []CodeResult `json:"results"`
 	// Error The exception it raised.
-	Error *CodeError `json:"error,omitempty"`
+	Error *CodeError `json:"error,omitzero"`
 	// Started Whether its context's kernel was started for it: its first cell, or one after the kernel ended.
 	Started bool `json:"started"`
 	// DurationSeconds How long it ran, in seconds.
@@ -559,11 +559,11 @@ type CodeRun struct {
 // RunBytes A file's bytes as a step answers them.
 type RunBytes struct {
 	// Text As text, when they are UTF-8 with no NUL character.
-	Text *string `json:"text,omitempty"`
+	Text *string `json:"text,omitzero"`
 	// Data In base64, when they are not text.
-	Data *string `json:"data,omitempty"`
+	Data *string `json:"data,omitzero"`
 	// ContentType Their media type (`image/png`).
-	ContentType *string `json:"contentType,omitempty"`
+	ContentType *string `json:"contentType,omitzero"`
 }
 
 // FileWritten A file written.
@@ -573,9 +573,9 @@ type FileWritten struct {
 	// Size Its size in bytes, after the write.
 	Size int64 `json:"size"`
 	// Sha256 Its SHA-256 in hex: given for a file written whole.
-	Sha256 *string `json:"sha256,omitempty"`
+	Sha256 *string `json:"sha256,omitzero"`
 	// Offset Where the bytes were written: given for a write at an offset.
-	Offset *int64 `json:"offset,omitempty"`
+	Offset *int64 `json:"offset,omitzero"`
 }
 
 // Point A point on the screen, in pixels from its top left corner.
@@ -601,37 +601,37 @@ type Acted struct {
 	// Screen The screen's size.
 	Screen ScreenSize `json:"screen"`
 	// Url The address a browser's page is at.
-	Url *string `json:"url,omitempty"`
+	Url *string `json:"url,omitzero"`
 	// Title Its title.
-	Title *string `json:"title,omitempty"`
+	Title *string `json:"title,omitzero"`
 }
 
 // RunAnswer One step's answer: the call's name and exactly that call's answer.
 type RunAnswer struct {
 	// Exec exec's answer: the process, its exit code and its output.
-	Exec *Process `json:"exec,omitempty"`
+	Exec *Process `json:"exec,omitzero"`
 	// RunCode runCode's answer.
-	RunCode *CodeRun `json:"runCode,omitempty"`
+	RunCode *CodeRun `json:"runCode,omitzero"`
 	// Read read's answer: the file's bytes.
-	Read *RunBytes `json:"read,omitempty"`
+	Read *RunBytes `json:"read,omitzero"`
 	// Write write's answer.
-	Write *FileWritten `json:"write,omitempty"`
+	Write *FileWritten `json:"write,omitzero"`
 	// Screenshot screenshot's answer: the image's bytes.
-	Screenshot *RunBytes `json:"screenshot,omitempty"`
+	Screenshot *RunBytes `json:"screenshot,omitzero"`
 	// Act act's answer.
-	Act *Acted `json:"act,omitempty"`
+	Act *Acted `json:"act,omitzero"`
 }
 
 // RunError A step's error: the call's own, as that call answers it.
 type RunError struct {
 	// Step The step, from 0; none for the run's own (its create's).
-	Step *int64 `json:"step,omitempty"`
+	Step *int64 `json:"step,omitzero"`
 	// Code The error's code, as the call answered it.
 	Code string `json:"code"`
 	// Message Why.
 	Message string `json:"message"`
 	// RequestID The call's request id.
-	RequestID *string `json:"requestId,omitempty"`
+	RequestID *string `json:"requestId,omitzero"`
 }
 
 // Run A run's answer: what it made and each step's answer, in order.
@@ -639,15 +639,15 @@ type Run struct {
 	// Object Always `run`.
 	Object string `json:"object"`
 	// Machine What it made; none when its create failed (its `error` says why).
-	Machine *RunMachine `json:"machine,omitempty"`
+	Machine *RunMachine `json:"machine,omitzero"`
 	// Steps Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
 	Steps []RunAnswer `json:"steps"`
 	// Error The call's error that stopped the run, naming its step; none when every step answered.
-	Error *RunError `json:"error,omitempty"`
+	Error *RunError `json:"error,omitzero"`
 	// Preview True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent.
-	Preview *bool `json:"preview,omitempty"`
+	Preview *bool `json:"preview,omitzero"`
 	// EndedAt When its last step answered; none while it runs (read it again with `wait` for its end).
-	EndedAt *string `json:"endedAt,omitempty"`
+	EndedAt *string `json:"endedAt,omitzero"`
 }
 
 // RunEvent One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with what it made as the run left it; `error` for a call's error, then `end`.
@@ -656,15 +656,15 @@ type RunEvent struct {
 	// Type `machine`, `stdout`, `stderr`, `step`, `end` or `error`.
 	Type string `json:"type"`
 	// Step `stdout`, `stderr`, `step` and `error`: the step, from 0.
-	Step *int64 `json:"step,omitempty"`
+	Step *int64 `json:"step,omitzero"`
 	// Data `stdout` and `stderr`: the output, as text.
-	Data *string `json:"data,omitempty"`
+	Data *string `json:"data,omitzero"`
 	// Machine `machine` and `end`: what it made.
-	Machine *RunMachine `json:"machine,omitempty"`
+	Machine *RunMachine `json:"machine,omitzero"`
 	// Error `error`: the call's error.
-	Error *RunError `json:"error,omitempty"`
+	Error *RunError `json:"error,omitzero"`
 	// EndedAt `end`: when its last step answered, as the run's own `endedAt`.
-	EndedAt *string `json:"endedAt,omitempty"`
+	EndedAt *string `json:"endedAt,omitzero"`
 }
 
 // ExecEventError A failed read of an exec's events: the error the API would have answered, and where to follow on from.
@@ -672,13 +672,13 @@ type ExecEventError struct {
 	// Code The error's code.
 	Code string `json:"code"`
 	// Message What went wrong.
-	Message *string `json:"message,omitempty"`
+	Message *string `json:"message,omitzero"`
 	// Status The status the API answered.
-	Status *int64 `json:"status,omitempty"`
+	Status *int64 `json:"status,omitzero"`
 	// ProcessID The process.
-	ProcessID *string `json:"processId,omitempty"`
+	ProcessID *string `json:"processId,omitzero"`
 	// Cursor The cursor to follow its output on from (processOutput).
-	Cursor *int64 `json:"cursor,omitempty"`
+	Cursor *int64 `json:"cursor,omitzero"`
 }
 
 // ExecEvent One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processOutput from `cursor`) or `error`.
@@ -686,33 +686,33 @@ type ExecEvent struct {
 	// Type `start`, `stdout`, `stderr`, `truncated`, `exit`, `continue` or `error`.
 	Type string `json:"type"`
 	// ProcessID The process: `start` and `continue`.
-	ProcessID *string `json:"processId,omitempty"`
+	ProcessID *string `json:"processId,omitzero"`
 	// Replayed `start`: this Idempotency-Key ran it before, and these are that run's events again.
-	Replayed *bool `json:"replayed,omitempty"`
+	Replayed *bool `json:"replayed,omitzero"`
 	// Data `stdout` and `stderr`: the output, as text.
-	Data *string `json:"data,omitempty"`
+	Data *string `json:"data,omitzero"`
 	// Base64 `stdout` and `stderr`: the output's bytes, in base64, with outputEncoding `base64`.
-	Base64 *string `json:"base64,omitempty"`
+	Base64 *string `json:"base64,omitzero"`
 	// Offset `stdout` and `stderr`: where in the process's output these bytes start.
-	Offset *int64 `json:"offset,omitempty"`
+	Offset *int64 `json:"offset,omitzero"`
 	// DroppedBytes `truncated`: how many bytes were dropped.
-	DroppedBytes *int64 `json:"droppedBytes,omitempty"`
+	DroppedBytes *int64 `json:"droppedBytes,omitzero"`
 	// ResumeAt `truncated`: where the output read on from.
-	ResumeAt *int64 `json:"resumeAt,omitempty"`
+	ResumeAt *int64 `json:"resumeAt,omitzero"`
 	// ExitCode `exit`: its exit code.
-	ExitCode *int64 `json:"exitCode,omitempty"`
+	ExitCode *int64 `json:"exitCode,omitzero"`
 	// State `exit`: how it ended.
-	State *string `json:"state,omitempty"`
+	State *string `json:"state,omitzero"`
 	// TimedOut `exit`: it was stopped at its timeout.
-	TimedOut *bool `json:"timedOut,omitempty"`
+	TimedOut *bool `json:"timedOut,omitzero"`
 	// DurationSeconds `exit`: how long it ran.
-	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
+	DurationSeconds *float64 `json:"durationSeconds,omitzero"`
 	// Reason `exit`: why it ended, when its machine's memory was full.
-	Reason *string `json:"reason,omitempty"`
+	Reason *string `json:"reason,omitzero"`
 	// Cursor `continue`: the cursor to follow its output on from (processOutput).
-	Cursor *int64 `json:"cursor,omitempty"`
+	Cursor *int64 `json:"cursor,omitzero"`
 	// Error `error`: what failed.
-	Error *ExecEventError `json:"error,omitempty"`
+	Error *ExecEventError `json:"error,omitzero"`
 }
 
 // OutputChunk Some of a process's output.
@@ -724,7 +724,7 @@ type OutputChunk struct {
 	// Text It, as text.
 	Text string `json:"text"`
 	// Base64 It, as bytes, when the process answers base64.
-	Base64 *string `json:"base64,omitempty"`
+	Base64 *string `json:"base64,omitzero"`
 }
 
 // ProcessOutput A process's output after a cursor.
@@ -738,17 +738,17 @@ type ProcessOutput struct {
 	// DroppedBytes How many bytes were dropped.
 	DroppedBytes int64 `json:"droppedBytes"`
 	// Process The process.
-	Process *Process `json:"process,omitempty"`
+	Process *Process `json:"process,omitzero"`
 }
 
 // ProcessInput Input to send a process.
 type ProcessInput struct {
 	// Data The bytes.
-	Data *string `json:"data,omitempty"`
+	Data *string `json:"data,omitzero"`
 	// Offset Bytes of input sent before these (its stdinOffset): a resend is then never taken twice. They go after every other write when omitted.
-	Offset *int64 `json:"offset,omitempty"`
+	Offset *int64 `json:"offset,omitzero"`
 	// Eof Close its input after these (^D on a terminal).
-	Eof *bool `json:"eof,omitempty"`
+	Eof *bool `json:"eof,omitzero"`
 }
 
 // ProcessWritten Input a process took.
@@ -756,13 +756,13 @@ type ProcessWritten struct {
 	// Offset Bytes of input it has taken in all.
 	Offset int64 `json:"offset"`
 	// Process The process.
-	Process *Process `json:"process,omitempty"`
+	Process *Process `json:"process,omitzero"`
 }
 
 // ProcessSignal A signal to send a process and its group.
 type ProcessSignal struct {
 	// Signal The signal; SIGTERM when omitted.
-	Signal *string `json:"signal,omitempty"`
+	Signal *string `json:"signal,omitzero"`
 }
 
 // ProcessList Its processes, newest first.
@@ -776,7 +776,7 @@ type FileRemove struct {
 	// Path Its path.
 	Path string `json:"path"`
 	// Recursive A directory with its contents; refused for a directory with contents when omitted.
-	Recursive *bool `json:"recursive,omitempty"`
+	Recursive *bool `json:"recursive,omitzero"`
 }
 
 // FileRemoved A file, a link or a directory removed.
@@ -794,23 +794,23 @@ type FileInfo struct {
 	// Exists Something is there.
 	Exists bool `json:"exists"`
 	// Name Its last part.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Type What it is: `file`, `directory`, `symlink` or `other`.
-	Type *string `json:"type,omitempty"`
+	Type *string `json:"type,omitzero"`
 	// Size Its size in bytes.
-	Size *int64 `json:"size,omitempty"`
+	Size *int64 `json:"size,omitzero"`
 	// Mode Its permissions, in octal (`0644`).
-	Mode *string `json:"mode,omitempty"`
+	Mode *string `json:"mode,omitzero"`
 	// ModifiedAt When it last changed.
-	ModifiedAt *string `json:"modifiedAt,omitempty"`
+	ModifiedAt *string `json:"modifiedAt,omitzero"`
 	// Uid Its owner's user ID.
-	Uid *int64 `json:"uid,omitempty"`
+	Uid *int64 `json:"uid,omitzero"`
 	// Gid Its group's ID.
-	Gid *int64 `json:"gid,omitempty"`
+	Gid *int64 `json:"gid,omitzero"`
 	// SymlinkTarget Where a link points.
-	SymlinkTarget *string `json:"symlinkTarget,omitempty"`
+	SymlinkTarget *string `json:"symlinkTarget,omitzero"`
 	// Sha256 A file's SHA-256 in hex, read from its bytes: given when asked (`sha256=true`).
-	Sha256 *string `json:"sha256,omitempty"`
+	Sha256 *string `json:"sha256,omitzero"`
 }
 
 // FileList What a directory holds, in path order.
@@ -826,9 +826,9 @@ type FileEvent struct {
 	// Type `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here, its new name said as `create`; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last.
 	Type string `json:"type"`
 	// Path The path changed; `start`: the folder watched.
-	Path *string `json:"path,omitempty"`
+	Path *string `json:"path,omitzero"`
 	// Error `error`: why the watch ended.
-	Error *ExecEventError `json:"error,omitempty"`
+	Error *ExecEventError `json:"error,omitzero"`
 }
 
 // FolderUnpacked A folder unpacked.
@@ -844,9 +844,9 @@ type FolderUploadBegin struct {
 	// Path The folder, such as `/workspace/app`, a relative one as in a command: made with its parents.
 	Path string `json:"path"`
 	// Gzip The archive is gzip-compressed (`.tar.gz`). Default: false.
-	Gzip *bool `json:"gzip,omitempty"`
+	Gzip *bool `json:"gzip,omitzero"`
 	// User Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
-	User *string `json:"user,omitempty"`
+	User *string `json:"user,omitzero"`
 }
 
 // FolderUpload A folder upload begun: its parts go to it in order, then its commit.
@@ -878,7 +878,7 @@ type FileMkdir struct {
 	// Path Its path.
 	Path string `json:"path"`
 	// Parents Its parents are made too; true when omitted.
-	Parents *bool `json:"parents,omitempty"`
+	Parents *bool `json:"parents,omitzero"`
 }
 
 // FileMade A directory made.
@@ -896,11 +896,11 @@ type FileRename struct {
 	// To Where it goes.
 	To string `json:"to"`
 	// Overwrite Replace what is at `to`; refused 409 when something is there and this is omitted.
-	Overwrite *bool `json:"overwrite,omitempty"`
+	Overwrite *bool `json:"overwrite,omitzero"`
 	// Sha256 The file's SHA-256 in hex: only a file whose bytes hash to it moves. With it, a rename sent again after it moved returns the same answer.
-	Sha256 *string `json:"sha256,omitempty"`
+	Sha256 *string `json:"sha256,omitzero"`
 	// Size The file's size in bytes: only a file of this size moves. A part never written reads as zeros, so sha256 is what proves every byte came. At least 0.
-	Size *int64 `json:"size,omitempty"`
+	Size *int64 `json:"size,omitzero"`
 }
 
 // FileRenamed A file, a link or a directory moved.
@@ -910,9 +910,9 @@ type FileRenamed struct {
 	// To Where it is now.
 	To string `json:"to"`
 	// Size Its size in bytes: given for a move checked by sha256.
-	Size *int64 `json:"size,omitempty"`
+	Size *int64 `json:"size,omitzero"`
 	// Sha256 Its SHA-256 in hex: given for a move checked by sha256.
-	Sha256 *string `json:"sha256,omitempty"`
+	Sha256 *string `json:"sha256,omitzero"`
 }
 
 // FileLinkCreate A file link to make: an expiring address for one file of it (or, with `archive`, a folder) that anyone may open with no API key.
@@ -920,17 +920,17 @@ type FileLinkCreate struct {
 	// Path The file's absolute path in it. For GET it must exist when the link is made.
 	Path string `json:"path"`
 	// Method `GET` (default): a download link. `PUT`: an upload link; the request's body becomes the file.
-	Method *string `json:"method,omitempty"`
+	Method *string `json:"method,omitzero"`
 	// ExpiresInSeconds How long the link works, in seconds. At least 60. At most 604800. Default: 3600.
-	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitempty"`
+	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitzero"`
 	// Filename Download as this name (`Content-Disposition: attachment`). Without it a picture, video, sound or plain text shows in the browser; anything else downloads.
-	Filename *string `json:"filename,omitempty"`
+	Filename *string `json:"filename,omitzero"`
 	// MaxBytes PUT only: the largest body the link takes, in bytes; 5 GiB by default and at most. At least 0. At most 5368709120.
-	MaxBytes *int64 `json:"maxBytes,omitempty"`
+	MaxBytes *int64 `json:"maxBytes,omitzero"`
 	// Wake false: a paused one is not woken for the link, which answers 409 `sandbox_paused`. Unset or true: it is woken.
-	Wake *bool `json:"wake,omitempty"`
+	Wake *bool `json:"wake,omitzero"`
 	// Archive GET only: `path` is a folder, downloaded as a `.tar.gz`. Default: false.
-	Archive *bool `json:"archive,omitempty"`
+	Archive *bool `json:"archive,omitzero"`
 }
 
 // FileLink A file link.
@@ -946,11 +946,11 @@ type FileLink struct {
 	// ExpiresAt When it stops working.
 	ExpiresAt string `json:"expiresAt"`
 	// Filename The name it downloads as.
-	Filename *string `json:"filename,omitempty"`
+	Filename *string `json:"filename,omitzero"`
 	// MaxBytes The largest body an upload link takes.
-	MaxBytes *int64 `json:"maxBytes,omitempty"`
+	MaxBytes *int64 `json:"maxBytes,omitzero"`
 	// Archive It downloads a folder as a `.tar.gz`.
-	Archive *bool `json:"archive,omitempty"`
+	Archive *bool `json:"archive,omitzero"`
 }
 
 // FileLinksRevoked Its file links ended.
@@ -975,27 +975,27 @@ type MetricPoint struct {
 	// CpuPercent Its CPU, as a percent of all its vCPUs (0 to 100).
 	CpuPercent float64 `json:"cpuPercent"`
 	// CpuCores The same as a number of cores.
-	CpuCores *float64 `json:"cpuCores,omitempty"`
+	CpuCores *float64 `json:"cpuCores,omitzero"`
 	// CpuPeakPercent Its busiest minute, as a percent of all its vCPUs.
-	CpuPeakPercent *float64 `json:"cpuPeakPercent,omitempty"`
+	CpuPeakPercent *float64 `json:"cpuPeakPercent,omitzero"`
 	// CpuWaitPercent Percent of the last 10 seconds some task of it waited for a CPU.
-	CpuWaitPercent *float64 `json:"cpuWaitPercent,omitempty"`
+	CpuWaitPercent *float64 `json:"cpuWaitPercent,omitzero"`
 	// MemoryStallPercent Percent of the last 10 seconds some task of it waited for memory.
-	MemoryStallPercent *float64 `json:"memoryStallPercent,omitempty"`
+	MemoryStallPercent *float64 `json:"memoryStallPercent,omitzero"`
 	// MemoryBytes Memory it holds, in bytes: its resident memory on its host.
 	MemoryBytes int64 `json:"memoryBytes"`
 	// MemoryPeakBytes The most memory it has held, in bytes; for a step, its highest minute's average.
-	MemoryPeakBytes *int64 `json:"memoryPeakBytes,omitempty"`
+	MemoryPeakBytes *int64 `json:"memoryPeakBytes,omitzero"`
 	// Samples How many measures it is made of: two reads for the reading now; for a step, the minutes the host measured it in.
 	Samples int64 `json:"samples"`
 	// DiskReadBytesPerSecond Bytes its disks read a second.
-	DiskReadBytesPerSecond *float64 `json:"diskReadBytesPerSecond,omitempty"`
+	DiskReadBytesPerSecond *float64 `json:"diskReadBytesPerSecond,omitzero"`
 	// DiskWriteBytesPerSecond Bytes its disks wrote a second.
-	DiskWriteBytesPerSecond *float64 `json:"diskWriteBytesPerSecond,omitempty"`
+	DiskWriteBytesPerSecond *float64 `json:"diskWriteBytesPerSecond,omitzero"`
 	// DiskReadOpsPerSecond Reads its disks completed a second.
-	DiskReadOpsPerSecond *float64 `json:"diskReadOpsPerSecond,omitempty"`
+	DiskReadOpsPerSecond *float64 `json:"diskReadOpsPerSecond,omitzero"`
 	// DiskWriteOpsPerSecond Writes its disks completed a second.
-	DiskWriteOpsPerSecond *float64 `json:"diskWriteOpsPerSecond,omitempty"`
+	DiskWriteOpsPerSecond *float64 `json:"diskWriteOpsPerSecond,omitzero"`
 }
 
 // MetricsBase Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state, including paused and stopped. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`.
@@ -1017,7 +1017,7 @@ type MetricsBase struct {
 	// DiskLimitBytes Its disk, in bytes.
 	DiskLimitBytes int64 `json:"diskLimitBytes"`
 	// Latest The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute).
-	Latest *MetricPoint `json:"latest,omitempty"`
+	Latest *MetricPoint `json:"latest,omitzero"`
 	// Points The window's steps, oldest first, each averaged over the time it ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading.
 	Points []MetricPoint `json:"points"`
 }
@@ -1032,25 +1032,25 @@ type SandboxMetrics struct {
 // ForkRequest Copies of it to make, as it is now.
 type ForkRequest struct {
 	// Count How many copies to make. At least 1. At most 100. Default: 1.
-	Count *int64 `json:"count,omitempty"`
+	Count *int64 `json:"count,omitzero"`
 	// Name Its name, for a fork of one.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Labels Labels each copy gets.
-	Labels map[string]string `json:"labels,omitempty"`
+	Labels map[string]string `json:"labels,omitzero"`
 	// Secrets The secrets each copy gets, by name: only these, never one its source may not use; its source's when omitted. At most 64 items.
-	Secrets []string `json:"secrets,omitempty"`
+	Secrets []string `json:"secrets,omitzero"`
 	// MaxCost The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses, as a create's maxCost. When omitted, the least of its key's caps and its source's maxCost.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 	// IdlePauseSeconds Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 60 for a sandbox. At least 0. At most 86400.
-	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
+	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
 	// Vcpu The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's, and a number naming one with under 1 or over 8 GB of it per vCPU is refused, naming the numbers that fit. A copy naming none is its source as it is. At least 1. At most 32.
-	Vcpu *int64 `json:"vcpu,omitempty"`
+	Vcpu *int64 `json:"vcpu,omitzero"`
 	// DeleteAfterSeconds Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000.
-	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 	// At A past second: each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now.
-	At *string `json:"at,omitempty"`
+	At *string `json:"at,omitzero"`
 }
 
 // Forked The copies a fork made, each running.
@@ -1068,17 +1068,17 @@ type RestoreRequest struct {
 // SnapshotRequest A snapshot of it to take.
 type SnapshotRequest struct {
 	// Name Its name, unique among the project's snapshots.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
-	Labels map[string]string `json:"labels,omitempty"`
+	Labels map[string]string `json:"labels,omitzero"`
 	// Image Keeps its disk alone, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. Its memory is not kept; name is ignored.
-	Image *string `json:"image,omitempty"`
+	Image *string `json:"image,omitzero"`
 	// Start With image: the command each one created from the image starts at every fresh boot; its own when omitted.
-	Start *MachineStart `json:"start,omitempty"`
+	Start *MachineStart `json:"start,omitzero"`
 	// DeleteAfterSeconds Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
-	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 }
 
 // SnapshotSchedule A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted.
@@ -1096,7 +1096,7 @@ type Stored struct {
 	// Object Its kind: `snapshot`, `image` or `volume`.
 	Object string `json:"object"`
 	// Name Its name in its project.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// State Where it is.
 	State string `json:"state"`
 	// Labels Its labels.
@@ -1106,81 +1106,81 @@ type Stored struct {
 	// StoredBytes What it holds now, in bytes.
 	StoredBytes int64 `json:"storedBytes"`
 	// ParentID What it was made from (what a snapshot was taken of, an image's base), if anything.
-	ParentID *string `json:"parentId,omitempty"`
+	ParentID *string `json:"parentId,omitzero"`
 	// AttachedTo What it is attached to now, if any.
-	AttachedTo *string `json:"attachedTo,omitempty"`
+	AttachedTo *string `json:"attachedTo,omitzero"`
 	// CreatedAt When it was made.
-	CreatedAt *string `json:"createdAt,omitempty"`
+	CreatedAt *string `json:"createdAt,omitzero"`
 	// Version An image's version of its name: each build or keep of a name is its next.
-	Version *int64 `json:"version,omitempty"`
+	Version *int64 `json:"version,omitzero"`
 	// UploadTo Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
-	UploadTo *string `json:"uploadTo,omitempty"`
+	UploadTo *string `json:"uploadTo,omitzero"`
 	// Tags An image's tags, each `name:tag`.
-	Tags []string `json:"tags,omitempty"`
+	Tags []string `json:"tags,omitzero"`
 	// Error Why an image's build failed.
-	Error *string `json:"error,omitempty"`
+	Error *string `json:"error,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
-	DeleteAt *string `json:"deleteAt,omitempty"`
+	DeleteAt *string `json:"deleteAt,omitzero"`
 	// DeleteWaitsFor Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
-	DeleteWaitsFor *string `json:"deleteWaitsFor,omitempty"`
+	DeleteWaitsFor *string `json:"deleteWaitsFor,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 	// SnapshotSchedule A volume's snapshot schedule; none: off.
-	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitempty"`
+	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
 }
 
 // MachineUpdate A change to its settings: each field left out stays as it is.
 type MachineUpdate struct {
 	// Name Its name, unique in its project.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Labels Its labels, in place of its own; those under `runtime.` are kept.
-	Labels map[string]string `json:"labels,omitempty"`
+	Labels map[string]string `json:"labels,omitzero"`
 	// IdlePauseSeconds Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means almost no CPU, nothing sent, no API call or door open in it (a command counts while its call waits on it), and no outbound connection it opened still open.
-	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
+	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
 	// Vcpu Its vCPUs, grown while it runs; a running one's vCPUs only grow. Its size after is held to 1 to 8 GB of memory per vCPU and at least the least memory the price card sells, and refused out of it, naming the nearest sizes in it. At least 1. At most 32.
-	Vcpu *int64 `json:"vcpu,omitempty"`
+	Vcpu *int64 `json:"vcpu,omitzero"`
 	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells, grown while it runs; a running one's memory only grows. At least 0.
-	MemoryGb *float64 `json:"memoryGB,omitempty"`
+	MemoryGb *float64 `json:"memoryGB,omitzero"`
 	// DiskGb Its disk in GB (10^9 bytes), at most 8 GB per GB of memory; a disk only grows, its file system with it. One that runs grows at its next wake: until then its answer's `refused.diskGB` says so. Pause it, and once it is `paused` the next call wakes it grown, its programs running on. At least 1.
-	DiskGb *float64 `json:"diskGB,omitempty"`
+	DiskGb *float64 `json:"diskGB,omitzero"`
 	// User Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Running ones keep theirs.
-	User *string `json:"user,omitempty"`
+	User *string `json:"user,omitzero"`
 	// Env Environment variables to set, each over its own value, the others kept: the update answers once a running one holds the change (a paused one is given it at its wake), so each process, command and terminal it starts after the answer has them; processes already running keep the environment they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 	// RemoveEnv Names of environment variables to take out, the same way: gone from the next process it starts; processes already running keep them.
-	RemoveEnv []string `json:"removeEnv,omitempty"`
+	RemoveEnv []string `json:"removeEnv,omitzero"`
 	// MaxCost The most it may cost in all, in US dollars (`"5.00"`), in place of its own: one paused at its old maxCost wakes at its next call under a higher one.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 	// AutoWake Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`.
-	AutoWake *bool `json:"autoWake,omitempty"`
+	AutoWake *bool `json:"autoWake,omitzero"`
 	// DeleteAfterSeconds Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
-	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// Files Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256.
-	Files map[string]string `json:"files,omitempty"`
+	Files map[string]string `json:"files,omitzero"`
 	// Restart true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written.
-	Restart *bool `json:"restart,omitempty"`
+	Restart *bool `json:"restart,omitzero"`
 	// DeleteProtection true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 	// Start Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then.
-	Start *MachineStart `json:"start,omitempty"`
+	Start *MachineStart `json:"start,omitzero"`
 	// Secrets The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items.
-	Secrets []string `json:"secrets,omitempty"`
+	Secrets []string `json:"secrets,omitzero"`
 	// Doors Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items.
-	Doors []Door `json:"doors,omitempty"`
+	Doors []Door `json:"doors,omitzero"`
 	// Source The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds.
-	Source *RepoSource `json:"source,omitempty"`
+	Source *RepoSource `json:"source,omitzero"`
 	// RestoreHistoryDays Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
-	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
+	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitzero"`
 	// Schedule Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
-	Schedule *Schedule `json:"schedule,omitempty"`
+	Schedule *Schedule `json:"schedule,omitzero"`
 	// Run A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
-	Run *SandboxRun `json:"run,omitempty"`
+	Run *SandboxRun `json:"run,omitzero"`
 	// Image The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused on anything but a cron job.
-	Image *string `json:"image,omitempty"`
+	Image *string `json:"image,omitzero"`
 	// Volumes Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
-	Volumes []VolumeMount `json:"volumes,omitempty"`
+	Volumes []VolumeMount `json:"volumes,omitzero"`
 }
 
 // CodeEvent One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`.
@@ -1189,27 +1189,27 @@ type CodeEvent struct {
 	// Type `start`, `stdout`, `stderr`, `result`, `end` or `error`.
 	Type string `json:"type"`
 	// Context `start`: the context it runs in.
-	Context *string `json:"context,omitempty"`
+	Context *string `json:"context,omitzero"`
 	// Language `start`: its language.
-	Language *string `json:"language,omitempty"`
+	Language *string `json:"language,omitzero"`
 	// Started `start`: whether its context's kernel was started for it.
-	Started *bool `json:"started,omitempty"`
+	Started *bool `json:"started,omitzero"`
 	// Data `stdout` and `stderr`: what it printed, as text.
-	Data *string `json:"data,omitempty"`
+	Data *string `json:"data,omitzero"`
 	// Main `result`: whether the value, whose forms are beside this, is the cell's own rather than a display.
-	Main *bool `json:"main,omitempty"`
+	Main *bool `json:"main,omitzero"`
 	// Status `end`: how it ended, as a run's `status`.
-	Status *string `json:"status,omitempty"`
+	Status *string `json:"status,omitzero"`
 	// ExecutionCount `end`: its number in its context, as a notebook counts cells.
-	ExecutionCount *int64 `json:"executionCount,omitempty"`
+	ExecutionCount *int64 `json:"executionCount,omitzero"`
 	// DurationSeconds `end`: how long it ran, in seconds.
-	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
+	DurationSeconds *float64 `json:"durationSeconds,omitzero"`
 	// Error `end`: the exception it raised.
-	Error *CodeError `json:"error,omitempty"`
+	Error *CodeError `json:"error,omitzero"`
 	// Code `error`: the code of the API's error that kept it from its end.
-	Code *string `json:"code,omitempty"`
+	Code *string `json:"code,omitzero"`
 	// Message `error`: what went wrong.
-	Message *string `json:"message,omitempty"`
+	Message *string `json:"message,omitzero"`
 }
 
 // SandboxGetRunQuery is what GetRun takes in its query.

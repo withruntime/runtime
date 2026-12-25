@@ -21,13 +21,13 @@ type Event struct {
 	// ResourceID The ID of the resource it happened to.
 	ResourceID string `json:"resourceId"`
 	// State The resource's state after it, when it says one.
-	State *string `json:"state,omitempty"`
+	State *string `json:"state,omitzero"`
 	// Reason Why, when it says why: what woke it (`woken`: `resume`, `call`, `door`, `network` or `runtime`), a stop's, a failure's, a pause Runtime made (one that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`), or how its start's ready check went at a boot or wake and how long it waited (`ready`: `timeout in 30000 ms`); on a cron job (`job.run_failed`, `job.run_missed`), which run failed and its last lines, or which of its times made no run and why.
-	Reason *string `json:"reason,omitempty"`
+	Reason *string `json:"reason,omitzero"`
 	// ExitCode The exit code of a run or a start that ended.
-	ExitCode *int64 `json:"exitCode,omitempty"`
+	ExitCode *int64 `json:"exitCode,omitzero"`
 	// PausedAt When the resource's pause began (or its run ended), on an event of it paused or stopped.
-	PausedAt *string `json:"pausedAt,omitempty"`
+	PausedAt *string `json:"pausedAt,omitzero"`
 	// CreatedAt When it happened.
 	CreatedAt string `json:"createdAt"`
 }

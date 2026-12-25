@@ -28,7 +28,7 @@ type Limit struct {
 	// Unit What `max` and `used` count.
 	Unit string `json:"unit"`
 	// Max The most it may hold; none for no limit.
-	Max *int64 `json:"max,omitempty"`
+	Max *int64 `json:"max,omitzero"`
 	// Used What it holds now.
 	Used int64 `json:"used"`
 }
@@ -40,9 +40,9 @@ type KeyUsage struct {
 	// Name Its name.
 	Name string `json:"name"`
 	// AgentID The agent or CI pipeline it acts as.
-	AgentID *string `json:"agentId,omitempty"`
+	AgentID *string `json:"agentId,omitzero"`
 	// AccountID The person it acts as or for.
-	AccountID *string `json:"accountId,omitempty"`
+	AccountID *string `json:"accountId,omitzero"`
 	// DaySpent What its calls committed in the last 24 hours, in US dollars, as its spend caps count it.
 	DaySpent string `json:"daySpent"`
 	// PeriodSpent What its calls committed this month (UTC), in US dollars.
@@ -74,7 +74,7 @@ type UsageHour struct {
 	// Charged What it costs on the price card, before any credit, in US dollars.
 	Charged string `json:"charged"`
 	// Quantity With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
-	Quantity *string `json:"quantity,omitempty"`
+	Quantity *string `json:"quantity,omitzero"`
 }
 
 // ProductLine One meter's part of one product's month: a quantity at the card's rate.
@@ -98,15 +98,15 @@ type ProductLine struct {
 // KeySpend What one key, or what was made with no key, used this month.
 type KeySpend struct {
 	// KeyID The key everything it counts, storage included, was made with. Omitted for what was made with no key (signed in to the console), and for `others`.
-	KeyID *string `json:"keyId,omitempty"`
+	KeyID *string `json:"keyId,omitzero"`
 	// Name The key's name.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// AccountID The person the key acts for, or who made it signed in to the console.
-	AccountID *string `json:"accountId,omitempty"`
+	AccountID *string `json:"accountId,omitzero"`
 	// Email That person's email address.
-	Email *string `json:"email,omitempty"`
+	Email *string `json:"email,omitzero"`
 	// AgentID The agent or CI pipeline the key acts as.
-	AgentID *string `json:"agentId,omitempty"`
+	AgentID *string `json:"agentId,omitzero"`
 	// Source `key`: one key's. `console`: made signed in, with no key. `others`: keys the caller may not see, together. `unknown`: made by something deleted too long ago to name.
 	Source string `json:"source"`
 	// Charged Charged this month at the card's rates, in US dollars.
@@ -134,17 +134,17 @@ type Usage struct {
 	// Limits Every limit it is held to, with what it uses of each now: the figures a create past one is refused by.
 	Limits []Limit `json:"limits"`
 	// SpendCap The org's own cap on a month's charges, in US dollars.
-	SpendCap *string `json:"spendCap,omitempty"`
+	SpendCap *string `json:"spendCap,omitzero"`
 	// Key One key's spend, when the call names it (`key`).
-	Key *KeyUsage `json:"key,omitempty"`
+	Key *KeyUsage `json:"key,omitzero"`
 	// KeySpendCap The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it.
-	KeySpendCap *KeySpendCap `json:"keySpendCap,omitempty"`
+	KeySpendCap *KeySpendCap `json:"keySpendCap,omitzero"`
 	// Hours With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
-	Hours []UsageHour `json:"hours,omitempty"`
+	Hours []UsageHour `json:"hours,omitzero"`
 	// Lines With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
-	Lines []ProductLine `json:"lines,omitempty"`
+	Lines []ProductLine `json:"lines,omitzero"`
 	// Keys With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.
-	Keys []KeySpend `json:"keys,omitempty"`
+	Keys []KeySpend `json:"keys,omitzero"`
 }
 
 // UsageLine One meter of one hour of something you run, a disk or an address, as measured, at the card's price.
@@ -186,23 +186,23 @@ type UsageExport struct {
 	// Until The range's end, exclusive (UTC).
 	Until string `json:"until"`
 	// FinalThrough Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
-	FinalThrough *string `json:"finalThrough,omitempty"`
+	FinalThrough *string `json:"finalThrough,omitzero"`
 	// Items Each meter of each resource's hour.
 	Items []UsageLine `json:"items"`
 	// Next Pass as cursor, with the same range, for the next page; none on the last.
-	Next *string `json:"next,omitempty"`
+	Next *string `json:"next,omitzero"`
 	// Cursor The cursor this page was asked from; none on the first page.
-	Cursor *string `json:"cursor,omitempty"`
+	Cursor *string `json:"cursor,omitzero"`
 }
 
 // UsageFollow Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start.
 type UsageFollow struct {
 	// State What the last follow answered as its state, as it answered it; none on the first follow.
-	State *string `json:"state,omitempty"`
+	State *string `json:"state,omitzero"`
 	// Since On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted.
-	Since *string `json:"since,omitempty"`
+	Since *string `json:"since,omitzero"`
 	// Limit At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100.
-	Limit *int64 `json:"limit,omitempty"`
+	Limit *int64 `json:"limit,omitzero"`
 }
 
 // UsageIncrease What one line of usage cost since the last follow.

@@ -92,8 +92,8 @@ module Withruntime
         "endpoint" => self.endpoint,
         "gatewayPublicKey" => self.gateway_public_key,
         "rate" => self.rate,
-        "peers" => self.peers&.map { |i| i&.to_wire },
-        "members" => self.members&.map { |i| i&.to_wire },
+        "peers" => self.peers,
+        "members" => self.members,
       }.compact
     end
   end
@@ -138,8 +138,8 @@ module Withruntime
         "endpoint" => self.endpoint,
         "gatewayPublicKey" => self.gateway_public_key,
         "rate" => self.rate,
-        "peers" => self.peers&.map { |i| i&.to_wire },
-        "members" => self.members&.map { |i| i&.to_wire },
+        "peers" => self.peers,
+        "members" => self.members,
         "id" => self.id,
         "object" => self.object,
         "state" => self.state,

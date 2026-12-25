@@ -119,8 +119,8 @@ module Withruntime
         "spent" => self.spent,
         "madeWith" => self.made_with,
         "deletedAt" => self.deleted_at,
-        "stillWorking" => self.still_working&.to_wire,
-        "github" => self.github&.to_wire,
+        "stillWorking" => self.still_working,
+        "github" => self.github,
       }.compact
     end
   end
@@ -218,8 +218,8 @@ module Withruntime
         "spendCap" => self.spend_cap,
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
         "userCode" => self.user_code,
-        "authorization" => self.authorization&.to_wire,
-        "github" => self.github&.to_wire,
+        "authorization" => self.authorization,
+        "github" => self.github,
       }.compact
     end
   end
@@ -291,8 +291,8 @@ module Withruntime
         "spent" => self.spent,
         "madeWith" => self.made_with,
         "deletedAt" => self.deleted_at,
-        "stillWorking" => self.still_working&.to_wire,
-        "github" => self.github&.to_wire,
+        "stillWorking" => self.still_working,
+        "github" => self.github,
         "secret" => self.secret,
         "redirectTo" => self.redirect_to,
       }.compact

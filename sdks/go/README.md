@@ -11,7 +11,7 @@ The client is generated from the API's OpenAPI description, so every product and
 go get withruntime.com/go/v2
 ```
 
-Go 1.23 or later. The module has no dependencies outside the standard library.
+Go 1.24.0 or later. The module has no dependencies outside the standard library.
 
 ## Authentication
 

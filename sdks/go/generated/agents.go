@@ -15,7 +15,7 @@ type AgentTool struct {
 	// Name The tool's name, as its harness names it (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of one of its MCP servers.
 	Name string `json:"name"`
 	// Policy `allow` (it runs), `ask` (it waits for an answer to its ask), or `deny` (it never runs); `allow` when omitted. Default: "allow".
-	Policy *string `json:"policy,omitempty"`
+	Policy *string `json:"policy,omitzero"`
 }
 
 // McpServer An MCP server an agent's sessions connect to. Its credentials are a secret whose hosts name its URL's host.
@@ -29,35 +29,35 @@ type McpServer struct {
 // AgentSettings An agent's settings: what each of its sessions is made with.
 type AgentSettings struct {
 	// Harness The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted. Default: "claude-code".
-	Harness *string `json:"harness,omitempty"`
+	Harness *string `json:"harness,omitzero"`
 	// Image The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`.
-	Image *string `json:"image,omitempty"`
+	Image *string `json:"image,omitzero"`
 	// Model The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted.
-	Model *string `json:"model,omitempty"`
+	Model *string `json:"model,omitzero"`
 	// Accounts The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit. At least 1 item. At most 16 items.
-	Accounts []string `json:"accounts,omitempty"`
+	Accounts []string `json:"accounts,omitzero"`
 	// Instructions The instructions each session starts with: its system prompt.
-	Instructions *string `json:"instructions,omitempty"`
+	Instructions *string `json:"instructions,omitzero"`
 	// Tools Each tool's policy, by name; a tool none names is allowed. At most 128 items.
-	Tools []AgentTool `json:"tools,omitempty"`
+	Tools []AgentTool `json:"tools,omitzero"`
 	// McpServers The MCP servers each session connects to. At most 32 items.
-	McpServers []McpServer `json:"mcpServers,omitempty"`
+	McpServers []McpServer `json:"mcpServers,omitzero"`
 	// Secrets The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
-	Secrets []string `json:"secrets,omitempty"`
+	Secrets []string `json:"secrets,omitzero"`
 	// Vcpu Each session's vCPUs. At least 1. At most 32. Default: 2.
-	Vcpu *int64 `json:"vcpu,omitempty"`
+	Vcpu *int64 `json:"vcpu,omitzero"`
 	// MemoryGb Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4.
-	MemoryGb *float64 `json:"memoryGB,omitempty"`
+	MemoryGb *float64 `json:"memoryGB,omitzero"`
 	// DiskGb Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
-	DiskGb *float64 `json:"diskGB,omitempty"`
+	DiskGb *float64 `json:"diskGB,omitzero"`
 	// Network Where each session may connect out; the open internet behind its walls when omitted.
-	Network *NetworkRules `json:"network,omitempty"`
+	Network *NetworkRules `json:"network,omitzero"`
 	// IdlePauseSeconds Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300.
-	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitempty"`
+	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
 	// MaxCost The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 	// MaxConcurrent The most sessions open at once; a start past it is refused 429. At least 1. At most 10000.
-	MaxConcurrent *int64 `json:"maxConcurrent,omitempty"`
+	MaxConcurrent *int64 `json:"maxConcurrent,omitzero"`
 }
 
 // AgentInfo An agent: a stored, versioned definition its sessions are made from.
@@ -76,11 +76,11 @@ type AgentInfo struct {
 	// Labels Its labels.
 	Labels map[string]string `json:"labels"`
 	// CreatedAt When it was created.
-	CreatedAt *string `json:"createdAt,omitempty"`
+	CreatedAt *string `json:"createdAt,omitzero"`
 	// UpdatedAt When its current version was made.
-	UpdatedAt *string `json:"updatedAt,omitempty"`
+	UpdatedAt *string `json:"updatedAt,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // AgentGetQuery is what Get takes in its query.

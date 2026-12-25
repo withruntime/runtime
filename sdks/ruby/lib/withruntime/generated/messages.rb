@@ -65,7 +65,7 @@ module Withruntime
 
     def to_wire
       {
-        "messages" => self.messages&.map { |i| i&.to_wire },
+        "messages" => self.messages,
         "nextCursor" => self.next_cursor,
         "state" => self.state,
         "waitingOn" => self.waiting_on,

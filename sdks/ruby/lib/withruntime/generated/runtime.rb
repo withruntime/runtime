@@ -41,20 +41,30 @@ module Withruntime
   CARD_POLL_MS = 3000
   CARD_WAIT_MS = 900000
 
-  # An error the API returned: its body's code, message and request ID,
-  # where the code is explained (doc_url), the answer's status, and whether
-  # it is sent again (the spec's retries).
+  # An error the API returned: its body's code, message and request ID, what
+  # to do next (hint), the field it is about (param), its case's own fields
+  # (details), where the code is explained (doc_url), the answer's status,
+  # and whether it is sent again (the spec's retries).
   class ApiError < StandardError
-    attr_reader :code, :status, :request_id, :doc_url, :retryable, :retry_after_ms
+    attr_reader :code, :status, :request_id, :hint, :param, :details, :doc_url, :retryable, :retry_after_ms
 
-    def initialize(status:, code:, message:, request_id:, retry_after_ms:, doc_url: nil)
+    def initialize(status:, code:, message:, request_id:, retry_after_ms:, doc_url: nil, hint: nil, param: nil, details: nil)
       super(message.to_s)
       @code = code
+      @hint = hint
+      @param = param
+      @details = details
       @doc_url = doc_url
       @status = status
       @request_id = request_id
       @retry_after_ms = retry_after_ms
       @retryable = RETRIES.any? { |s, c, w| s == status && (c.nil? || c == code) && (!retry_after_ms.nil? || !w) }
+    end
+
+    # The error whose body is +body+, answered +status+; what the body leaves out is +message+ and +request_id+.
+    def self.of(status, body, message: nil, request_id: "", retry_after_ms: nil)
+      new(status: status, code: body["code"] || "http_#{status}", message: body["message"] || message, request_id: body["requestId"] || request_id,
+          retry_after_ms: retry_after_ms, doc_url: body["docUrl"], hint: body["hint"], param: body["param"], details: body["details"])
     end
   end
 
@@ -75,6 +85,15 @@ module Withruntime
 
   def self.page(h)
     Page.new(items: (h["items"] || []).map { |i| yield i }, next: h["next"])
+  end
+
+  # +v+ as the API reads it: each of this gem's shapes in it, however deep, by the API's own field names.
+  def self.wire(v)
+    case v
+    when Array then v.map { |i| wire(i) }
+    when Hash then v.transform_values { |i| wire(i) }
+    else v.respond_to?(:to_wire) ? wire(v.to_wire) : v
+    end
   end
 
   # A stream (the spec's +streams+): what a started thing writes, read on
@@ -202,7 +221,7 @@ module Withruntime
       how = f["folds"][type] || {}
       @ended = true if type == f["end"]
       if how["raise"]
-        raise ApiError.new(status: how["raise"], code: e["code"], message: e["message"], request_id: "", retry_after_ms: nil)
+        raise ApiError.of(how["raise"], e)
       end
       if how["set"]
         how["set"].each { |k| @answer[k] = e[k] if e.key?(k) }
@@ -417,7 +436,7 @@ module Withruntime
       if !data.nil?
         headers["content-type"] = "application/octet-stream"
       elsif !body.nil?
-        data = JSON.generate(body)
+        data = JSON.generate(Withruntime.wire(body))
         headers["content-type"] = "application/json"
       end
       attempt = 0
@@ -467,14 +486,8 @@ module Withruntime
         end
         err = {} unless err.is_a?(Hash)
         after = res["retry-after"].to_s
-        error = ApiError.new(
-          status: said ? (said["status"] || 503).to_i : code,
-          code: err["code"] || "http_#{code}",
-          message: err["message"] || res.body.to_s,
-          request_id: err["requestId"] || res["request-id"].to_s,
-          doc_url: err["docUrl"],
-          retry_after_ms: after.match?(/\A\d+\z/) ? after.to_i * 1000 : nil
-        )
+        error = ApiError.of(said ? (said["status"] || 503).to_i : code, err, message: res.body.to_s, request_id: res["request-id"].to_s,
+                                                                             retry_after_ms: after.match?(/\A\d+\z/) ? after.to_i * 1000 : nil)
         # A run whose answer a release cut goes on: followed on under the
         # same key, its retries counted afresh, so releases mid-run spend none.
         attempt = -1 if said && said["details"].is_a?(Hash) && said["details"]["reason"] == RUN_GOES_ON

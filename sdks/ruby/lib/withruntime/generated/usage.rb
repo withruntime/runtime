@@ -271,15 +271,15 @@ module Withruntime
         "spent" => self.spent,
         "available" => self.available,
         "periodSpent" => self.period_spent,
-        "meters" => self.meters&.map { |i| i&.to_wire },
+        "meters" => self.meters,
         "plan" => self.plan,
-        "limits" => self.limits&.map { |i| i&.to_wire },
+        "limits" => self.limits,
         "spendCap" => self.spend_cap,
-        "key" => self.key&.to_wire,
-        "keySpendCap" => self.key_spend_cap&.to_wire,
-        "hours" => self.hours&.map { |i| i&.to_wire },
-        "lines" => self.lines&.map { |i| i&.to_wire },
-        "keys" => self.keys&.map { |i| i&.to_wire },
+        "key" => self.key,
+        "keySpendCap" => self.key_spend_cap,
+        "hours" => self.hours,
+        "lines" => self.lines,
+        "keys" => self.keys,
       }.compact
     end
   end
@@ -367,7 +367,7 @@ module Withruntime
         "since" => self.since,
         "until" => self.until,
         "finalThrough" => self.final_through,
-        "items" => self.items&.map { |i| i&.to_wire },
+        "items" => self.items,
         "next" => self.next,
         "cursor" => self.cursor,
       }.compact
@@ -451,7 +451,7 @@ module Withruntime
 
     def to_wire
       {
-        "items" => self.items&.map { |i| i&.to_wire },
+        "items" => self.items,
         "state" => self.state,
         "more" => self.more,
       }.compact

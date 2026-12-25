@@ -13,45 +13,45 @@ import (
 // JobSecrets Which of its org's secrets each run gets, and under which variables.
 type JobSecrets struct {
 	// Only The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
-	Only []string `json:"only,omitempty"`
+	Only []string `json:"only,omitzero"`
 	// Env Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 }
 
 // JobSchedule When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two.
 type JobSchedule struct {
 	// At The one time it runs.
-	At *string `json:"at,omitempty"`
+	At *string `json:"at,omitzero"`
 	// Cron A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
-	Cron *string `json:"cron,omitempty"`
+	Cron *string `json:"cron,omitzero"`
 	// Timezone The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted.
-	Timezone *string `json:"timezone,omitempty"`
+	Timezone *string `json:"timezone,omitzero"`
 }
 
 // JobSettings A job's settings: what each of its runs is made with.
 type JobSettings struct {
 	// Schedule When it runs.
-	Schedule *JobSchedule `json:"schedule,omitempty"`
+	Schedule *JobSchedule `json:"schedule,omitzero"`
 	// Run The command each run runs; the run ends when it ends.
-	Run *SandboxRun `json:"run,omitempty"`
+	Run *SandboxRun `json:"run,omitzero"`
 	// Retry How a failed run is run again; never when omitted.
-	Retry *JobRetry `json:"retry,omitempty"`
+	Retry *JobRetry `json:"retry,omitzero"`
 	// Secrets Which of its org's secrets each run gets; every one whose scope admits it when omitted.
-	Secrets *JobSecrets `json:"secrets,omitempty"`
+	Secrets *JobSecrets `json:"secrets,omitzero"`
 	// Vcpu Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
-	Vcpu *int64 `json:"vcpu,omitempty"`
+	Vcpu *int64 `json:"vcpu,omitzero"`
 	// MemoryGb Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
-	MemoryGb *float64 `json:"memoryGB,omitempty"`
+	MemoryGb *float64 `json:"memoryGB,omitzero"`
 	// DiskGb Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-	DiskGb *float64 `json:"diskGB,omitempty"`
+	DiskGb *float64 `json:"diskGB,omitzero"`
 	// Image The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-	Image *string `json:"image,omitempty"`
+	Image *string `json:"image,omitzero"`
 	// User Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
-	User *string `json:"user,omitempty"`
+	User *string `json:"user,omitzero"`
 	// Volumes Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
-	Volumes []VolumeMount `json:"volumes,omitempty"`
+	Volumes []VolumeMount `json:"volumes,omitzero"`
 	// MaxCost The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 }
 
 // JobCreate A job to create: its schedule and run are required.
@@ -62,9 +62,9 @@ type JobCreate struct {
 	// Run The command each run runs; the run ends when it ends.
 	Run SandboxRun `json:"run"`
 	// Name Its name, unique in its project.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by; each run carries them.
-	Labels map[string]string `json:"labels,omitempty"`
+	Labels map[string]string `json:"labels,omitzero"`
 }
 
 // JobInfo A job.
@@ -75,21 +75,21 @@ type JobInfo struct {
 	// Object Always `job`.
 	Object string `json:"object"`
 	// Name Its name, unique in its project.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// State Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran).
 	State string `json:"state"`
 	// Labels Its labels.
 	Labels map[string]string `json:"labels"`
 	// NextRunAt When its next run is made, or its next retry; none when paused or finished.
-	NextRunAt *string `json:"nextRunAt,omitempty"`
+	NextRunAt *string `json:"nextRunAt,omitzero"`
 	// LastError Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
-	LastError *JobError `json:"lastError,omitempty"`
+	LastError *JobError `json:"lastError,omitzero"`
 	// CreatedAt When it was created.
-	CreatedAt *string `json:"createdAt,omitempty"`
+	CreatedAt *string `json:"createdAt,omitzero"`
 	// Revision Its revision, changed by every change to it.
-	Revision *int64 `json:"revision,omitempty"`
+	Revision *int64 `json:"revision,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // JobGetQuery is what Get takes in its query.

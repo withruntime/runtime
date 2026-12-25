@@ -19,11 +19,11 @@ type Member struct {
 	// Email The address they sign in with.
 	Email string `json:"email"`
 	// Role Their built-in role; none when they hold one of the organization's own roles.
-	Role *string `json:"role,omitempty"`
+	Role *string `json:"role,omitzero"`
 	// RoleID The organization's own role they hold, by its ID.
-	RoleID *string `json:"roleId,omitempty"`
+	RoleID *string `json:"roleId,omitzero"`
 	// ProjectID The one project their role is held to; none: the whole organization.
-	ProjectID *string `json:"projectId,omitempty"`
+	ProjectID *string `json:"projectId,omitzero"`
 	// Via How they came in: `invitation`, `sign-up` or `directory`. A directory's member is changed only by the directory.
 	Via string `json:"via"`
 	// TwoStep Whether their account signs in with a second step.
@@ -31,7 +31,7 @@ type Member struct {
 	// JoinedAt When they came in.
 	JoinedAt string `json:"joinedAt"`
 	// LastSignInAt When they last signed in to the console, while a session of theirs lasts.
-	LastSignInAt *string `json:"lastSignInAt,omitempty"`
+	LastSignInAt *string `json:"lastSignInAt,omitzero"`
 	// State `active`; `deleted`: a removal's answer.
 	State string `json:"state"`
 }
@@ -39,11 +39,11 @@ type Member struct {
 // MemberUpdate A member's new role: a built-in one or one of the organization's own, the whole organization or one project.
 type MemberUpdate struct {
 	// Role A built-in role.
-	Role *string `json:"role,omitempty"`
+	Role *string `json:"role,omitzero"`
 	// RoleID One of the organization's own roles, by its ID: an organization whose plan has custom roles.
-	RoleID *string `json:"roleId,omitempty"`
+	RoleID *string `json:"roleId,omitzero"`
 	// ProjectID The one project it is held to; none: the whole organization. One project: an organization whose plan has custom roles.
-	ProjectID *string `json:"projectId,omitempty"`
+	ProjectID *string `json:"projectId,omitzero"`
 }
 
 // MemberRemoved A member removed.
@@ -57,9 +57,9 @@ type MemberRemoved struct {
 	// DeletedAt When they were removed.
 	DeletedAt string `json:"deletedAt"`
 	// Email The address they signed in with.
-	Email *string `json:"email,omitempty"`
+	Email *string `json:"email,omitzero"`
 	// KeysRevoked How many API keys of theirs here the removal revoked.
-	KeysRevoked *int64 `json:"keysRevoked,omitempty"`
+	KeysRevoked *int64 `json:"keysRevoked,omitzero"`
 }
 
 // MemberListQuery is what List takes in its query.

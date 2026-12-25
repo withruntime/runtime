@@ -82,7 +82,7 @@ module Withruntime
 
     def to_wire
       {
-        "chunks" => self.chunks&.map { |i| i&.to_wire },
+        "chunks" => self.chunks,
         "nextCursor" => self.next_cursor,
         "truncated" => self.truncated,
         "complete" => self.complete,

@@ -13,17 +13,17 @@ import (
 // SecretScope Which of what you run may use a secret.
 type SecretScope struct {
 	// Projects What runs in these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items.
-	Projects []string `json:"projects,omitempty"`
+	Projects []string `json:"projects,omitzero"`
 	// LabelsAny What you run with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`.
-	LabelsAny []map[string]string `json:"labelsAny,omitempty"`
+	LabelsAny []map[string]string `json:"labelsAny,omitzero"`
 	// None `true`: none. Runtime alone uses the secret: nothing you run has it in its requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`.
-	None *bool `json:"none,omitempty"`
+	None *bool `json:"none,omitzero"`
 }
 
 // SecretRule Which requests to a secret's hosts may carry it.
 type SecretRule struct {
 	// Methods Only these methods (`POST`); every method when omitted.
-	Methods []string `json:"methods,omitempty"`
+	Methods []string `json:"methods,omitzero"`
 	// Paths Only these paths: exact (`/v1/chat/completions`), or a prefix ending in `/*`.
 	Paths []string `json:"paths"`
 }
@@ -37,7 +37,7 @@ type SecretGit struct {
 // SecretGraphql The GraphQL mutations a request carrying a secret may make.
 type SecretGraphql struct {
 	// Path The GraphQL endpoint's path; `/graphql` when omitted.
-	Path *string `json:"path,omitempty"`
+	Path *string `json:"path,omitzero"`
 	// Mutations Only these mutations, by name (at most 64); a request making any other is refused.
 	Mutations []string `json:"mutations"`
 }
@@ -45,35 +45,35 @@ type SecretGraphql struct {
 // SecretApi What API calls carrying a secret may do.
 type SecretApi struct {
 	// Graphql Its GraphQL mutations.
-	Graphql *SecretGraphql `json:"graphql,omitempty"`
+	Graphql *SecretGraphql `json:"graphql,omitzero"`
 }
 
 // SecretPolicies How a secret may be used, beyond its hosts: a request carries it only when every policy it holds allows it.
 type SecretPolicies struct {
 	// Rules Only requests one of these rules allows carry it; every request to its hosts when omitted. A set with its value and without rules removes them; one without its value keeps them, or narrows them to these.
-	Rules []SecretRule `json:"rules,omitempty"`
+	Rules []SecretRule `json:"rules,omitzero"`
 	// Git Its git pushes' branches. Only a set with the value changes it; one that leaves it out removes it.
-	Git *SecretGit `json:"git,omitempty"`
+	Git *SecretGit `json:"git,omitzero"`
 	// Api Its API calls' limits. Only a set with the value changes it; one that leaves it out removes it.
-	Api *SecretApi `json:"api,omitempty"`
+	Api *SecretApi `json:"api,omitzero"`
 }
 
 // SecretSettings A secret's settings: what it keeps beside its sealed value.
 type SecretSettings struct {
 	// Visible What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
-	Visible *bool `json:"visible,omitempty"`
+	Visible *bool `json:"visible,omitzero"`
 	// Hosts The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Required unless visible; refused when visible.
-	Hosts []string `json:"hosts,omitempty"`
+	Hosts []string `json:"hosts,omitzero"`
 	// Header The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
-	Header *string `json:"header,omitempty"`
+	Header *string `json:"header,omitzero"`
 	// Format The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
-	Format *string `json:"format,omitempty"`
+	Format *string `json:"format,omitzero"`
 	// EnvName The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
-	EnvName *string `json:"envName,omitempty"`
+	EnvName *string `json:"envName,omitzero"`
 	// Scope What may use it; everything the organization runs when omitted.
-	Scope *SecretScope `json:"scope,omitempty"`
+	Scope *SecretScope `json:"scope,omitzero"`
 	// Policies How it may be used. Hidden secrets only.
-	Policies *SecretPolicies `json:"policies,omitempty"`
+	Policies *SecretPolicies `json:"policies,omitzero"`
 }
 
 // SecretInfo A secret, without its value.
@@ -86,24 +86,24 @@ type SecretInfo struct {
 	// State `active` while requests carry it; `deleted` once deleted: a delete's answer.
 	State string `json:"state"`
 	// Placeholder What it reaches holds in the value's place; none when visible.
-	Placeholder *string `json:"placeholder,omitempty"`
+	Placeholder *string `json:"placeholder,omitzero"`
 	// Version Raised by each change.
 	Version int64 `json:"version"`
 	// ValueBytes Its value's length in bytes.
-	ValueBytes *int64 `json:"valueBytes,omitempty"`
+	ValueBytes *int64 `json:"valueBytes,omitzero"`
 	// UpdatedAt When it was last changed.
-	UpdatedAt *string `json:"updatedAt,omitempty"`
+	UpdatedAt *string `json:"updatedAt,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // SecretSet A secret to store or replace, or, without its value, to change.
 type SecretSet struct {
 	SecretSettings
 	// Value Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole, as its fields say. Without it, the set changes only the hosts, `policies.rules` and scope it names, and keeps the rest: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope, since what it reaches holds its value; any other field is refused 400.
-	Value *string `json:"value,omitempty"`
+	Value *string `json:"value,omitzero"`
 	// ExpectedVersion Replaced only from this version; 409 otherwise.
-	ExpectedVersion *int64 `json:"expectedVersion,omitempty"`
+	ExpectedVersion *int64 `json:"expectedVersion,omitzero"`
 }
 
 // SecretListQuery is what List takes in its query.

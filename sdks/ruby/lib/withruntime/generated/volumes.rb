@@ -20,7 +20,7 @@ module Withruntime
 
     def to_wire
       {
-        "snapshotSchedule" => self.snapshot_schedule&.to_wire,
+        "snapshotSchedule" => self.snapshot_schedule,
       }.compact
     end
   end
@@ -52,7 +52,7 @@ module Withruntime
 
     def to_wire
       {
-        "snapshotSchedule" => self.snapshot_schedule&.to_wire,
+        "snapshotSchedule" => self.snapshot_schedule,
         "name" => self.name,
         "labels" => self.labels,
         "sizeMiB" => self.size_mib,
@@ -104,7 +104,7 @@ module Withruntime
       {
         "deleteAfterSeconds" => self.delete_after_seconds,
         "deleteProtection" => self.delete_protection,
-        "snapshotSchedule" => self.snapshot_schedule&.to_wire,
+        "snapshotSchedule" => self.snapshot_schedule,
       }.compact
     end
   end

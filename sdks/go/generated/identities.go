@@ -25,7 +25,7 @@ type IdentityInfo struct {
 	// State `active`; `deleted` once deleted: a delete's answer.
 	State string `json:"state"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // IdentityListQuery is what List takes in its query.

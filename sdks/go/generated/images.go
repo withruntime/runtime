@@ -17,79 +17,79 @@ type ImageFile struct {
 	// Content Its content: UTF-8 text, or base64 when `encoding` says so.
 	Content string `json:"content"`
 	// Encoding `utf8` (the default) or `base64`.
-	Encoding *string `json:"encoding,omitempty"`
+	Encoding *string `json:"encoding,omitzero"`
 	// Mode Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511.
-	Mode *int64 `json:"mode,omitempty"`
+	Mode *int64 `json:"mode,omitzero"`
 }
 
 // ImageRecipe An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`.
 type ImageRecipe struct {
 	// Base The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`. What you make from the image runs as its base's `USER`, and as `root` when that names none, Runtime's own included: name `user: "runtime"` at its create to run as the sandbox's usual user.
-	Base *string `json:"base,omitempty"`
+	Base *string `json:"base,omitzero"`
 	// Apt Debian packages, each `name` or `name=version`. At most 500 items.
-	Apt []string `json:"apt,omitempty"`
+	Apt []string `json:"apt,omitzero"`
 	// Pip Python packages, each as pip takes one: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items.
-	Pip []string `json:"pip,omitempty"`
+	Pip []string `json:"pip,omitzero"`
 	// Npm npm packages, installed globally: `typescript`, `@scope/tool@1`. At most 500 items.
-	Npm []string `json:"npm,omitempty"`
+	Npm []string `json:"npm,omitzero"`
 	// Commands Shell commands, each run by `/bin/sh` in `workdir` after the packages and files. At most 500 items.
-	Commands []string `json:"commands,omitempty"`
+	Commands []string `json:"commands,omitzero"`
 	// Env Environment set before the packages; `$NAME` names its base's.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 	// Files Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items.
-	Files []ImageFile `json:"files,omitempty"`
+	Files []ImageFile `json:"files,omitzero"`
 	// Workdir Where its commands run and everything you run from it starts: `/workspace` by default.
-	Workdir *string `json:"workdir,omitempty"`
+	Workdir *string `json:"workdir,omitzero"`
 }
 
 // ImageBuild What an image's build runs on: a server of its own, deleted once the build ends.
 type ImageBuild struct {
 	// Vcpu Its vCPUs; a build server's default when omitted. At least 1. At most 8.
-	Vcpu *int64 `json:"vcpu,omitempty"`
+	Vcpu *int64 `json:"vcpu,omitzero"`
 	// MemoryGb Its memory in GB; a build server's default when omitted. At least 1. At most 16.
-	MemoryGb *float64 `json:"memoryGB,omitempty"`
+	MemoryGb *float64 `json:"memoryGB,omitzero"`
 	// DiskGb Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32.
-	DiskGb *float64 `json:"diskGB,omitempty"`
+	DiskGb *float64 `json:"diskGB,omitzero"`
 	// TimeoutSeconds Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800.
-	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 }
 
 // ImageCreate An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
 type ImageCreate struct {
 	// Name Its name, 1 to 128 letters, digits, `.`, `_` and `-`: each build of a name is its next version.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
-	Labels map[string]string `json:"labels,omitempty"`
+	Labels map[string]string `json:"labels,omitzero"`
 	// Tags Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items.
-	Tags []string `json:"tags,omitempty"`
+	Tags []string `json:"tags,omitzero"`
 	// Image An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
-	Image *string `json:"image,omitempty"`
+	Image *string `json:"image,omitzero"`
 	// PullSecret The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
-	PullSecret *string `json:"pullSecret,omitempty"`
+	PullSecret *string `json:"pullSecret,omitzero"`
 	// Dockerfile A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
-	Dockerfile *string `json:"dockerfile,omitempty"`
+	Dockerfile *string `json:"dockerfile,omitzero"`
 	// Recipe Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
-	Recipe *ImageRecipe `json:"recipe,omitempty"`
+	Recipe *ImageRecipe `json:"recipe,omitzero"`
 	// Files The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
-	Files []ImageFile `json:"files,omitempty"`
+	Files []ImageFile `json:"files,omitzero"`
 	// Context A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create: that call needs `builds:write`.
-	Context *string `json:"context,omitempty"`
+	Context *string `json:"context,omitzero"`
 	// DockerfilePath The Dockerfile's path in `context`; `Dockerfile` when omitted.
-	DockerfilePath *string `json:"dockerfilePath,omitempty"`
+	DockerfilePath *string `json:"dockerfilePath,omitzero"`
 	// Target The stage to build instead of the last.
-	Target *string `json:"target,omitempty"`
+	Target *string `json:"target,omitzero"`
 	// BuildArgs The Dockerfile's `ARG` values.
-	BuildArgs map[string]string `json:"buildArgs,omitempty"`
+	BuildArgs map[string]string `json:"buildArgs,omitzero"`
 	// Env Environment everything you run from it starts with, over the Dockerfile's `ENV`.
-	Env map[string]string `json:"env,omitempty"`
+	Env map[string]string `json:"env,omitzero"`
 	// Start What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
-	Start *MachineStart `json:"start,omitempty"`
+	Start *MachineStart `json:"start,omitzero"`
 	// Build What its build runs on.
-	Build *ImageBuild `json:"build,omitempty"`
+	Build *ImageBuild `json:"build,omitzero"`
 	// DeleteAfterSeconds Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone; one an App boots is deleted once none does. 0 or omitted: kept until deleted. At least 0. At most 315360000.
-	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 }
 
 // ImageLogLine One line of an image's build log.

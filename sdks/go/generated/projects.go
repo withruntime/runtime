@@ -13,15 +13,15 @@ import (
 // ProjectLimits A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's.
 type ProjectLimits struct {
 	// RunningVcpu The most vCPUs everything in it runs at once. At least 0.
-	RunningVcpu *int64 `json:"runningVcpu,omitempty"`
+	RunningVcpu *int64 `json:"runningVcpu,omitzero"`
 	// RunningMemoryGib The most memory everything in it holds at once, in GB (10^9 bytes). At least 0.
-	RunningMemoryGib *int64 `json:"runningMemoryGib,omitempty"`
+	RunningMemoryGib *int64 `json:"runningMemoryGib,omitzero"`
 	// MachineVcpu The most vCPUs any one thing in it has. At least 0.
-	MachineVcpu *int64 `json:"machineVcpu,omitempty"`
+	MachineVcpu *int64 `json:"machineVcpu,omitzero"`
 	// MachineMemoryGib The most memory any one thing in it has, in GB (10^9 bytes). At least 0.
-	MachineMemoryGib *int64 `json:"machineMemoryGib,omitempty"`
+	MachineMemoryGib *int64 `json:"machineMemoryGib,omitzero"`
 	// NewMachinesPerSecond The most it starts a second. At least 0.
-	NewMachinesPerSecond *int64 `json:"newMachinesPerSecond,omitempty"`
+	NewMachinesPerSecond *int64 `json:"newMachinesPerSecond,omitzero"`
 }
 
 // ProjectInfo A project: where everything you run, its storage, addresses and keys sit.
@@ -39,7 +39,7 @@ type ProjectInfo struct {
 	// State `active`; `deleted` once deleted: a delete's answer.
 	State string `json:"state"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 	// Limits Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's.
 	Limits ProjectLimits `json:"limits"`
 }
@@ -49,7 +49,7 @@ type ProjectCreate struct {
 	// Name Its name, unique in the organization. At least 1 character. At most 64 characters.
 	Name string `json:"name"`
 	// Limits Its own limits ([`ProjectLimits`]); none, its organization's.
-	Limits *ProjectLimits `json:"limits,omitempty"`
+	Limits *ProjectLimits `json:"limits,omitzero"`
 }
 
 // ProjectLimitsSet A project's own limits, set.

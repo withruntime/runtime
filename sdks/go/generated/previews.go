@@ -15,11 +15,11 @@ type PreviewCreate struct {
 	// Port The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535.
 	Port int64 `json:"port"`
 	// Visibility `private` (default): a token is needed. `public`: anyone with the address.
-	Visibility *string `json:"visibility,omitempty"`
+	Visibility *string `json:"visibility,omitzero"`
 	// EmbedOrigins The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site.
-	EmbedOrigins []string `json:"embedOrigins,omitempty"`
+	EmbedOrigins []string `json:"embedOrigins,omitzero"`
 	// TtlSeconds The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400.
-	TtlSeconds *int64 `json:"ttlSeconds,omitempty"`
+	TtlSeconds *int64 `json:"ttlSeconds,omitzero"`
 }
 
 // PreviewInfo A preview.
@@ -41,15 +41,15 @@ type PreviewInfo struct {
 	// State Where it is: `ready` once every serving host routes it.
 	State string `json:"state"`
 	// Token A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser.
-	Token *string `json:"token,omitempty"`
+	Token *string `json:"token,omitzero"`
 	// TokenExpiresAt When this answer's token stops working.
-	TokenExpiresAt *string `json:"tokenExpiresAt,omitempty"`
+	TokenExpiresAt *string `json:"tokenExpiresAt,omitzero"`
 	// EmbedOrigins The sites that may show it in an iframe; none for any site.
-	EmbedOrigins []string `json:"embedOrigins,omitempty"`
+	EmbedOrigins []string `json:"embedOrigins,omitzero"`
 	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // PreviewListQuery is what List takes in its query.

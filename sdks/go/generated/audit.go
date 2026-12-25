@@ -21,23 +21,23 @@ type AuditLine struct {
 	// Allowed Whether it was allowed.
 	Allowed bool `json:"allowed"`
 	// Reason Why it was refused, or what it changed, when it says.
-	Reason *string `json:"reason,omitempty"`
+	Reason *string `json:"reason,omitzero"`
 	// Target What it acted on: a resource's ID, when it names one.
-	Target *string `json:"target,omitempty"`
+	Target *string `json:"target,omitzero"`
 	// AccountID The person who asked, or for whom an agent asked.
-	AccountID *string `json:"accountId,omitempty"`
+	AccountID *string `json:"accountId,omitzero"`
 	// AgentID The agent or CI pipeline that asked.
-	AgentID *string `json:"agentId,omitempty"`
+	AgentID *string `json:"agentId,omitzero"`
 	// KeyID The key it was asked with; none for the console.
-	KeyID *string `json:"keyId,omitempty"`
+	KeyID *string `json:"keyId,omitzero"`
 	// ProjectID The project it acted in.
-	ProjectID *string `json:"projectId,omitempty"`
+	ProjectID *string `json:"projectId,omitzero"`
 	// Cost What it committed, in US dollars.
-	Cost *string `json:"cost,omitempty"`
+	Cost *string `json:"cost,omitzero"`
 	// Address The client address it came from.
-	Address *string `json:"address,omitempty"`
+	Address *string `json:"address,omitzero"`
 	// RequestID The request's ID.
-	RequestID *string `json:"requestId,omitempty"`
+	RequestID *string `json:"requestId,omitzero"`
 	// CreatedAt When it was asked.
 	CreatedAt string `json:"createdAt"`
 }

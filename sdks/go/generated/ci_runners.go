@@ -14,7 +14,7 @@ import (
 // CiConnect GitHub Actions jobs to run on Runtime.
 type CiConnect struct {
 	// Repository Not read: the repositories are the ones picked on GitHub's install page. At least 3 characters. At most 200 characters.
-	Repository *string `json:"repository,omitempty"`
+	Repository *string `json:"repository,omitzero"`
 }
 
 // CiNextStep What a person does to connect: open the page.
@@ -38,7 +38,7 @@ type CiConnection struct {
 	// Message What it tells a person.
 	Message string `json:"message"`
 	// Next GitHub's page to open.
-	Next *CiNextStep `json:"next,omitempty"`
+	Next *CiNextStep `json:"next,omitzero"`
 }
 
 // CiLastJob How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days.
@@ -48,11 +48,11 @@ type CiLastJob struct {
 	// EndedAt When its runner's run ended.
 	EndedAt string `json:"endedAt"`
 	// Seconds Its seconds, from GitHub's runner's start of the job to its end.
-	Seconds *int64 `json:"seconds,omitempty"`
+	Seconds *int64 `json:"seconds,omitzero"`
 	// Size Its runner size by its machine's whole shape: its `runs-on` label, else that shape (`1 vCPU, 4 GB`).
 	Size string `json:"size"`
 	// Step The step that failed, by its name on GitHub.
-	Step *string `json:"step,omitempty"`
+	Step *string `json:"step,omitzero"`
 }
 
 // CiPullRequest The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none.
@@ -60,19 +60,19 @@ type CiPullRequest struct {
 	// Repository The repository, `owner/name`.
 	Repository string `json:"repository"`
 	// Url The pull request's page on GitHub.
-	Url *string `json:"url,omitempty"`
+	Url *string `json:"url,omitzero"`
 	// Title Its title, which says the repository's own saving.
-	Title *string `json:"title,omitempty"`
+	Title *string `json:"title,omitzero"`
 	// Fault Why none was opened: `nothing` (no job's `runs-on` to move), `permissions` (the installation has not accepted the App's write permissions on GitHub) or `failed` (tried again).
-	Fault *string `json:"fault,omitempty"`
+	Fault *string `json:"fault,omitzero"`
 	// Waiting Whether a job of it waits on GitHub for a machine (an organization with no card: add one).
 	Waiting bool `json:"waiting"`
 	// LastJob How its last job on Runtime ended; none before its first.
-	LastJob *CiLastJob `json:"lastJob,omitempty"`
+	LastJob *CiLastJob `json:"lastJob,omitzero"`
 	// JobsToday Its jobs on Runtime that ended today (UTC); none before its first.
-	JobsToday *int64 `json:"jobsToday,omitempty"`
+	JobsToday *int64 `json:"jobsToday,omitzero"`
 	// MedianSeconds The median of its jobs' seconds over the 14 days their records are kept; none before its first.
-	MedianSeconds *int64 `json:"medianSeconds,omitempty"`
+	MedianSeconds *int64 `json:"medianSeconds,omitzero"`
 }
 
 // CiInstallation An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI runners.
@@ -88,7 +88,7 @@ type CiInstallation struct {
 	// PullRequests The pull request in each repository it reaches; empty while the first is being opened.
 	PullRequests []CiPullRequest `json:"pullRequests"`
 	// Fault Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub); or why its jobs run with no build cache: `no-cache` when its key lacks the cache's actions (a key made before 18 Dec: connect again).
-	Fault *string `json:"fault,omitempty"`
+	Fault *string `json:"fault,omitzero"`
 }
 
 // CiInstallationList Every installation of Runtime's GitHub App connected to this organization.

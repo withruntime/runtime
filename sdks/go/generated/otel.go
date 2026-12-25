@@ -15,9 +15,9 @@ type ExportCreate struct {
 	// Endpoint The OTLP/HTTP endpoint's base URL (https).
 	Endpoint string `json:"endpoint"`
 	// Headers Headers sent with each request (an API key), at most 16.
-	Headers map[string]string `json:"headers,omitempty"`
+	Headers map[string]string `json:"headers,omitzero"`
 	// Events The events to send it; `["*"]` (every one) when omitted.
-	Events []string `json:"events,omitempty"`
+	Events []string `json:"events,omitzero"`
 }
 
 // Export An OpenTelemetry export: the events as OTLP logs, sent by POST to `<endpoint>/v1/logs`.
@@ -37,7 +37,7 @@ type Export struct {
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // ExportListQuery is what List takes in its query.

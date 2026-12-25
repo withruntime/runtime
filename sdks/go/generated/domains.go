@@ -27,11 +27,11 @@ type DomainSettings struct {
 	// Token The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
 	Token string `json:"token"`
 	// VerifiedAt When the TXT record was last found to hold the token; none until it is.
-	VerifiedAt *string `json:"verifiedAt,omitempty"`
+	VerifiedAt *string `json:"verifiedAt,omitzero"`
 	// CheckedAt When the TXT record was last looked up.
-	CheckedAt *string `json:"checkedAt,omitempty"`
+	CheckedAt *string `json:"checkedAt,omitzero"`
 	// CheckError What the last lookup found wrong; none when it proved the name.
-	CheckError *string `json:"checkError,omitempty"`
+	CheckError *string `json:"checkError,omitzero"`
 }
 
 // DomainInfo A custom domain: your own hostname serving a port of anything you run.
@@ -52,9 +52,9 @@ type DomainInfo struct {
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
 	// Records The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
-	Records []map[string]string `json:"records,omitempty"`
+	Records []map[string]string `json:"records,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // DomainListQuery is what List takes in its query.

@@ -21,15 +21,15 @@ type KeysStillWorking struct {
 // KeyGitHubTrust The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
 type KeyGitHubTrust struct {
 	// Repository The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
-	Repository *string `json:"repository,omitempty"`
+	Repository *string `json:"repository,omitzero"`
 	// RepositoryID GitHub's number for the repository, which a rename keeps.
 	RepositoryID int64 `json:"repositoryId"`
 	// OwnerID GitHub's number for the account that owns it.
 	OwnerID int64 `json:"ownerId"`
 	// Workflow The workflow a job must run, as its path in the repository; any when omitted.
-	Workflow *string `json:"workflow,omitempty"`
+	Workflow *string `json:"workflow,omitzero"`
 	// Ref The ref a job must run on; any when omitted.
-	Ref *string `json:"ref,omitempty"`
+	Ref *string `json:"ref,omitzero"`
 }
 
 // Key An API key, without its secret.
@@ -43,33 +43,33 @@ type Key struct {
 	// State `active` while it works; `deleted` once revoked: a delete's answer.
 	State string `json:"state"`
 	// AccountID The person it acts as or for.
-	AccountID *string `json:"accountId,omitempty"`
+	AccountID *string `json:"accountId,omitzero"`
 	// AgentID The agent or CI pipeline it acts as.
-	AgentID *string `json:"agentId,omitempty"`
+	AgentID *string `json:"agentId,omitzero"`
 	// ProjectID The one project it acts in; every project its holder reaches when omitted.
-	ProjectID *string `json:"projectId,omitempty"`
+	ProjectID *string `json:"projectId,omitzero"`
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
 	// ExpiresAt When it stops working; never when omitted.
-	ExpiresAt *string `json:"expiresAt,omitempty"`
+	ExpiresAt *string `json:"expiresAt,omitzero"`
 	// LastUsedAt When it was last used.
-	LastUsedAt *string `json:"lastUsedAt,omitempty"`
+	LastUsedAt *string `json:"lastUsedAt,omitzero"`
 	// MaxCost The most one request made with it commits, in US dollars.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 	// SpendCap The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars.
-	SpendCap *string `json:"spendCap,omitempty"`
+	SpendCap *string `json:"spendCap,omitzero"`
 	// SpendCapWindowSeconds The rolling window spendCap counts over, in seconds.
-	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitempty"`
+	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitzero"`
 	// Spent What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
-	Spent *string `json:"spent,omitempty"`
+	Spent *string `json:"spent,omitzero"`
 	// MadeWith The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
-	MadeWith []string `json:"madeWith,omitempty"`
+	MadeWith []string `json:"madeWith,omitzero"`
 	// DeletedAt When it was revoked: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 	// StillWorking The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
-	StillWorking *KeysStillWorking `json:"stillWorking,omitempty"`
+	StillWorking *KeysStillWorking `json:"stillWorking,omitzero"`
 	// Github The GitHub Actions jobs that may assume it: such a key has no secret.
-	Github *KeyGitHubTrust `json:"github,omitempty"`
+	Github *KeyGitHubTrust `json:"github,omitzero"`
 }
 
 // KeyAuthorization An OAuth client's request for a key, as `/v2/oauth/authorize` received it.
@@ -81,7 +81,7 @@ type KeyAuthorization struct {
 	// CodeChallenge Its S256 `code_challenge`.
 	CodeChallenge string `json:"codeChallenge"`
 	// State Its `state`, sent back unchanged.
-	State *string `json:"state,omitempty"`
+	State *string `json:"state,omitzero"`
 }
 
 // KeyGitHub The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token.
@@ -89,9 +89,9 @@ type KeyGitHub struct {
 	// Repository The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does.
 	Repository string `json:"repository"`
 	// Workflow The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted.
-	Workflow *string `json:"workflow,omitempty"`
+	Workflow *string `json:"workflow,omitzero"`
 	// Ref The ref a job must run on (`refs/heads/main`); any when omitted.
-	Ref *string `json:"ref,omitempty"`
+	Ref *string `json:"ref,omitzero"`
 }
 
 // KeyCreate A key to make.
@@ -99,48 +99,48 @@ type KeyCreate struct {
 	// Name Its name. At least 1 character. At most 64 characters.
 	Name string `json:"name"`
 	// ProjectID Held to this one project; every project its holder reaches when omitted.
-	ProjectID *string `json:"projectId,omitempty"`
+	ProjectID *string `json:"projectId,omitzero"`
 	// AgentID One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted.
-	AgentID *string `json:"agentId,omitempty"`
+	AgentID *string `json:"agentId,omitzero"`
 	// Actions The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId.
-	Actions []string `json:"actions,omitempty"`
+	Actions []string `json:"actions,omitzero"`
 	// ExpiresInSeconds Seconds until it stops working; never when omitted. At least 60. At most 31536000.
-	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitempty"`
+	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitzero"`
 	// MaxCost The most one request made with it may commit, in US dollars (`"5.00"`): one asking more is refused 403, and a create that names no maxCost gets this one. Made with a key that has one, at most that key's.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 	// SpendCap The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, everything it counts that runs is paused within 2 seconds, and a create or resume is refused 403 until the window has room again. Made with a key that has one, at most that key's, and counted in it too.
-	SpendCap *string `json:"spendCap,omitempty"`
+	SpendCap *string `json:"spendCap,omitzero"`
 	// SpendCapWindowSeconds The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000.
-	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitempty"`
+	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitzero"`
 	// UserCode The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer.
-	UserCode *string `json:"userCode,omitempty"`
+	UserCode *string `json:"userCode,omitzero"`
 	// Authorization An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
-	Authorization *KeyAuthorization `json:"authorization,omitempty"`
+	Authorization *KeyAuthorization `json:"authorization,omitzero"`
 	// Github The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
-	Github *KeyGitHub `json:"github,omitempty"`
+	Github *KeyGitHub `json:"github,omitzero"`
 }
 
 // KeyCreated A key just made, with its secret: shown this once, never again.
 type KeyCreated struct {
 	Key
 	// Secret The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
-	Secret *string `json:"secret,omitempty"`
+	Secret *string `json:"secret,omitzero"`
 	// RedirectTo For an OAuth client's key: where to send the person, with the code the client exchanges for it.
-	RedirectTo *string `json:"redirectTo,omitempty"`
+	RedirectTo *string `json:"redirectTo,omitzero"`
 }
 
 // KeyUpdate A change to a key: each field left out stays as it is.
 type KeyUpdate struct {
 	// Name Its name. At least 1 character. At most 64 characters.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 	// MaxCost The most one request made with it may commit, in US dollars (`"5.00"`). Never more than a key it was made with, nor than the key that changes it: a key never raises its own caps.
-	MaxCost *string `json:"maxCost,omitempty"`
+	MaxCost *string `json:"maxCost,omitzero"`
 	// SpendCap The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it.
-	SpendCap *string `json:"spendCap,omitempty"`
+	SpendCap *string `json:"spendCap,omitzero"`
 	// SpendCapWindowSeconds The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
-	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitempty"`
+	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitzero"`
 	// Remove Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with and of its holder's grants.
-	Remove []string `json:"remove,omitempty"`
+	Remove []string `json:"remove,omitzero"`
 }
 
 // KeyListQuery is what List takes in its query.

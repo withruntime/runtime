@@ -17,7 +17,7 @@ type PortCreate struct {
 	// Port The port to carry to, 1 to 65535.
 	Port int64 `json:"port"`
 	// Protocol `tcp`, the only one a public port carries: any other is refused, never made as TCP.
-	Protocol *string `json:"protocol,omitempty"`
+	Protocol *string `json:"protocol,omitzero"`
 }
 
 // PortSettings A public TCP port's settings, as it keeps them.
@@ -48,7 +48,7 @@ type Port struct {
 	// CreatedAt When it was opened.
 	CreatedAt string `json:"createdAt"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // PortListQuery is what List takes in its query.

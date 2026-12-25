@@ -25,15 +25,15 @@ type RoleInfo struct {
 	// State `active`; `deleted` once deleted: a delete's answer.
 	State string `json:"state"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // RoleActionsChange A change to a role's actions: the actions to add and the actions to remove, in one step. Each is `product:action`, `product:*` or `*`.
 type RoleActionsChange struct {
 	// Add The actions to add. One the role already holds as written is left as it is. At most 100 items.
-	Add []string `json:"add,omitempty"`
+	Add []string `json:"add,omitzero"`
 	// Remove The actions to remove, each as the role holds it. One the role does not hold is ignored. At most 100 items.
-	Remove []string `json:"remove,omitempty"`
+	Remove []string `json:"remove,omitzero"`
 }
 
 // RoleListQuery is what List takes in its query.

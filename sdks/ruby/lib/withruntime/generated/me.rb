@@ -78,7 +78,7 @@ module Withruntime
         "role" => self.role,
         "scope" => self.scope,
         "billing" => self.billing,
-        "start" => self.start&.to_wire,
+        "start" => self.start,
       }.compact
     end
   end

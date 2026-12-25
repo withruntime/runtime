@@ -73,7 +73,7 @@ module Withruntime
         "repository" => self.repository,
         "status" => self.status,
         "message" => self.message,
-        "next" => self.next&.to_wire,
+        "next" => self.next,
       }.compact
     end
   end
@@ -140,7 +140,7 @@ module Withruntime
         "title" => self.title,
         "fault" => self.fault,
         "waiting" => self.waiting,
-        "lastJob" => self.last_job&.to_wire,
+        "lastJob" => self.last_job,
         "jobsToday" => self.jobs_today,
         "medianSeconds" => self.median_seconds,
       }.compact
@@ -174,7 +174,7 @@ module Withruntime
         "account" => self.account,
         "keyId" => self.key_id,
         "connectedAt" => self.connected_at,
-        "pullRequests" => self.pull_requests&.map { |i| i&.to_wire },
+        "pullRequests" => self.pull_requests,
         "fault" => self.fault,
       }.compact
     end
@@ -193,7 +193,7 @@ module Withruntime
 
     def to_wire
       {
-        "items" => self.items&.map { |i| i&.to_wire },
+        "items" => self.items,
       }.compact
     end
   end

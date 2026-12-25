@@ -10,13 +10,13 @@ import (
 // Start How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card.
 type Start struct {
 	// Agent The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
-	Agent *string `json:"agent,omitempty"`
+	Agent *string `json:"agent,omitzero"`
 	// Connected An agent signed in: a key its sign-in made is live.
 	Connected bool `json:"connected"`
 	// Asked Something you run was refused 402 `card_required` for the organization at least once.
 	Asked bool `json:"asked"`
 	// Landing The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first.
-	Landing *string `json:"landing,omitempty"`
+	Landing *string `json:"landing,omitzero"`
 }
 
 // Me Who is calling: the key, the agent it is, the org it acts for, and what admits it.
@@ -32,19 +32,19 @@ type Me struct {
 	// KeyID The key's ID.
 	KeyID string `json:"keyId"`
 	// AgentID Who the key acts as: an agent, a CI pipeline, a team or a person, by its ID.
-	AgentID *string `json:"agentId,omitempty"`
+	AgentID *string `json:"agentId,omitzero"`
 	// ProjectID The project the call acts in.
 	ProjectID string `json:"projectId"`
 	// ProjectName The project's name.
-	ProjectName *string `json:"projectName,omitempty"`
+	ProjectName *string `json:"projectName,omitzero"`
 	// Role The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role.
-	Role *string `json:"role,omitempty"`
+	Role *string `json:"role,omitzero"`
 	// Scope What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
 	Scope string `json:"scope"`
 	// Billing How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
-	Billing *string `json:"billing,omitempty"`
+	Billing *string `json:"billing,omitzero"`
 	// Start How far its start has come.
-	Start *Start `json:"start,omitempty"`
+	Start *Start `json:"start,omitzero"`
 }
 
 // MeClient Who is calling: the key, the organization it acts for, its project, and the role that admits it.

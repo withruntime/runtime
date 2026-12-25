@@ -174,11 +174,11 @@ module Withruntime
         "cron" => self.cron,
         "at" => self.at,
         "timezone" => self.timezone,
-        "retry" => self.retry&.to_wire,
+        "retry" => self.retry,
         "paused" => self.paused,
-        "volumes" => self.volumes&.map { |i| i&.to_wire },
+        "volumes" => self.volumes,
         "nextRunAt" => self.next_run_at,
-        "lastError" => self.last_error&.to_wire,
+        "lastError" => self.last_error,
       }.compact
     end
   end
@@ -277,7 +277,7 @@ module Withruntime
       {
         "allowOutbound" => self.allow_outbound,
         "denyOutbound" => self.deny_outbound,
-        "headers" => self.headers&.map { |i| i&.to_wire },
+        "headers" => self.headers,
       }.compact
     end
   end
@@ -325,12 +325,12 @@ module Withruntime
         "cpu" => self.cpu,
         "image" => self.image,
         "secrets" => self.secrets,
-        "start" => self.start&.to_wire,
+        "start" => self.start,
         "user" => self.user,
-        "doors" => self.doors&.map { |i| i&.to_wire },
-        "schedule" => self.schedule&.to_wire,
+        "doors" => self.doors,
+        "schedule" => self.schedule,
         "copies" => self.copies,
-        "source" => self.source&.to_wire,
+        "source" => self.source,
         "makePassword" => self.make_password,
       }.compact
     end
@@ -413,16 +413,16 @@ module Withruntime
         "cpu" => self.cpu,
         "image" => self.image,
         "secrets" => self.secrets,
-        "start" => self.start&.to_wire,
+        "start" => self.start,
         "user" => self.user,
-        "doors" => self.doors&.map { |i| i&.to_wire },
-        "schedule" => self.schedule&.to_wire,
+        "doors" => self.doors,
+        "schedule" => self.schedule,
         "copies" => self.copies,
-        "source" => self.source&.to_wire,
+        "source" => self.source,
         "makePassword" => self.make_password,
         "networks" => self.networks,
-        "volumes" => self.volumes&.map { |i| i&.to_wire },
-        "run" => self.run&.to_wire,
+        "volumes" => self.volumes,
+        "run" => self.run,
         "name" => self.name,
         "labels" => self.labels,
         "getOrCreate" => self.get_or_create,
@@ -430,7 +430,7 @@ module Withruntime
         "idlePauseSeconds" => self.idle_pause_seconds,
         "from" => self.from,
         "snapshot" => self.snapshot,
-        "network" => self.network&.to_wire,
+        "network" => self.network,
         "env" => self.env,
         "autoWake" => self.auto_wake,
         "deleteAfterSeconds" => self.delete_after_seconds,
@@ -626,13 +626,13 @@ module Withruntime
         "image" => self.image,
         "secrets" => self.secrets,
         "user" => self.user,
-        "doors" => self.doors&.map { |i| i&.to_wire },
+        "doors" => self.doors,
         "copies" => self.copies,
-        "source" => self.source&.to_wire,
+        "source" => self.source,
         "makePassword" => self.make_password,
         "id" => self.id,
-        "schedule" => self.schedule&.to_wire,
-        "run" => self.run&.to_wire,
+        "schedule" => self.schedule,
+        "run" => self.run,
         "object" => self.object,
         "name" => self.name,
         "state" => self.state,
@@ -649,8 +649,8 @@ module Withruntime
         "endedAt" => self.ended_at,
         "lastLines" => self.last_lines,
         "pausedAt" => self.paused_at,
-        "start" => self.start&.to_wire,
-        "ready" => self.ready&.to_wire,
+        "start" => self.start,
+        "ready" => self.ready,
         "refused" => self.refused,
         "password" => self.password,
         "connectionString" => self.connection_string,
@@ -658,7 +658,7 @@ module Withruntime
         "cdpUrl" => self.cdp_url,
         "deleteAt" => self.delete_at,
         "deleteProtection" => self.delete_protection,
-        "v1Limit" => self.v1_limit&.to_wire,
+        "v1Limit" => self.v1_limit,
       }.compact
     end
   end
@@ -726,7 +726,7 @@ module Withruntime
         "wait" => self.wait,
         "stdinOpen" => self.stdin_open,
         "outputEncoding" => self.output_encoding,
-        "pty" => self.pty&.to_wire,
+        "pty" => self.pty,
         "user" => self.user,
       }.compact
     end
@@ -892,7 +892,7 @@ module Withruntime
 
     def to_wire
       {
-        "actions" => self.actions&.map { |i| i&.to_wire },
+        "actions" => self.actions,
       }.compact
     end
   end
@@ -920,12 +920,12 @@ module Withruntime
 
     def to_wire
       {
-        "exec" => self.exec&.to_wire,
-        "runCode" => self.run_code&.to_wire,
-        "read" => self.read&.to_wire,
-        "write" => self.write&.to_wire,
-        "screenshot" => self.screenshot&.to_wire,
-        "act" => self.act&.to_wire,
+        "exec" => self.exec,
+        "runCode" => self.run_code,
+        "read" => self.read,
+        "write" => self.write,
+        "screenshot" => self.screenshot,
+        "act" => self.act,
       }.compact
     end
   end
@@ -1009,29 +1009,29 @@ module Withruntime
         "cpu" => self.cpu,
         "image" => self.image,
         "secrets" => self.secrets,
-        "start" => self.start&.to_wire,
+        "start" => self.start,
         "user" => self.user,
-        "doors" => self.doors&.map { |i| i&.to_wire },
-        "schedule" => self.schedule&.to_wire,
+        "doors" => self.doors,
+        "schedule" => self.schedule,
         "copies" => self.copies,
-        "source" => self.source&.to_wire,
+        "source" => self.source,
         "makePassword" => self.make_password,
         "networks" => self.networks,
-        "volumes" => self.volumes&.map { |i| i&.to_wire },
+        "volumes" => self.volumes,
         "name" => self.name,
         "labels" => self.labels,
         "maxCost" => self.max_cost,
         "idlePauseSeconds" => self.idle_pause_seconds,
         "from" => self.from,
         "snapshot" => self.snapshot,
-        "network" => self.network&.to_wire,
+        "network" => self.network,
         "env" => self.env,
         "autoWake" => self.auto_wake,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "files" => self.files,
         "deleteProtection" => self.delete_protection,
         "restoreHistoryDays" => self.restore_history_days,
-        "steps" => self.steps&.map { |i| i&.to_wire },
+        "steps" => self.steps,
         "keep" => self.keep,
         "preview" => self.preview,
       }.compact
@@ -1288,8 +1288,8 @@ module Withruntime
         "executionCount" => self.execution_count,
         "stdout" => self.stdout,
         "stderr" => self.stderr,
-        "results" => self.results&.map { |i| i&.to_wire },
-        "error" => self.error&.to_wire,
+        "results" => self.results,
+        "error" => self.error,
         "started" => self.started,
         "durationSeconds" => self.duration_seconds,
       }.compact
@@ -1408,8 +1408,8 @@ module Withruntime
 
     def to_wire
       {
-        "cursor" => self.cursor&.to_wire,
-        "screen" => self.screen&.to_wire,
+        "cursor" => self.cursor,
+        "screen" => self.screen,
         "url" => self.url,
         "title" => self.title,
       }.compact
@@ -1439,12 +1439,12 @@ module Withruntime
 
     def to_wire
       {
-        "exec" => self.exec&.to_wire,
-        "runCode" => self.run_code&.to_wire,
-        "read" => self.read&.to_wire,
-        "write" => self.write&.to_wire,
-        "screenshot" => self.screenshot&.to_wire,
-        "act" => self.act&.to_wire,
+        "exec" => self.exec,
+        "runCode" => self.run_code,
+        "read" => self.read,
+        "write" => self.write,
+        "screenshot" => self.screenshot,
+        "act" => self.act,
       }.compact
     end
   end
@@ -1500,9 +1500,9 @@ module Withruntime
     def to_wire
       {
         "object" => self.object,
-        "machine" => self.machine&.to_wire,
-        "steps" => self.steps&.map { |i| i&.to_wire },
-        "error" => self.error&.to_wire,
+        "machine" => self.machine,
+        "steps" => self.steps,
+        "error" => self.error,
         "preview" => self.preview,
         "endedAt" => self.ended_at,
       }.compact
@@ -1544,17 +1544,17 @@ module Withruntime
 
     def to_wire
       {
-        "exec" => self.exec&.to_wire,
-        "runCode" => self.run_code&.to_wire,
-        "read" => self.read&.to_wire,
-        "write" => self.write&.to_wire,
-        "screenshot" => self.screenshot&.to_wire,
-        "act" => self.act&.to_wire,
+        "exec" => self.exec,
+        "runCode" => self.run_code,
+        "read" => self.read,
+        "write" => self.write,
+        "screenshot" => self.screenshot,
+        "act" => self.act,
         "type" => self.type,
         "step" => self.step,
         "data" => self.data,
-        "machine" => self.machine&.to_wire,
-        "error" => self.error&.to_wire,
+        "machine" => self.machine,
+        "error" => self.error,
         "endedAt" => self.ended_at,
       }.compact
     end
@@ -1645,7 +1645,7 @@ module Withruntime
         "durationSeconds" => self.duration_seconds,
         "reason" => self.reason,
         "cursor" => self.cursor,
-        "error" => self.error&.to_wire,
+        "error" => self.error,
       }.compact
     end
   end
@@ -1698,11 +1698,11 @@ module Withruntime
 
     def to_wire
       {
-        "chunks" => self.chunks&.map { |i| i&.to_wire },
+        "chunks" => self.chunks,
         "nextCursor" => self.next_cursor,
         "truncated" => self.truncated,
         "droppedBytes" => self.dropped_bytes,
-        "process" => self.process&.to_wire,
+        "process" => self.process,
       }.compact
     end
   end
@@ -1747,7 +1747,7 @@ module Withruntime
     def to_wire
       {
         "offset" => self.offset,
-        "process" => self.process&.to_wire,
+        "process" => self.process,
       }.compact
     end
   end
@@ -1783,7 +1783,7 @@ module Withruntime
 
     def to_wire
       {
-        "items" => self.items&.map { |i| i&.to_wire },
+        "items" => self.items,
       }.compact
     end
   end
@@ -1893,7 +1893,7 @@ module Withruntime
 
     def to_wire
       {
-        "items" => self.items&.map { |i| i&.to_wire },
+        "items" => self.items,
         "truncated" => self.truncated,
       }.compact
     end
@@ -1918,7 +1918,7 @@ module Withruntime
       {
         "type" => self.type,
         "path" => self.path,
-        "error" => self.error&.to_wire,
+        "error" => self.error,
       }.compact
     end
   end
@@ -2247,7 +2247,7 @@ module Withruntime
       {
         "allowOutbound" => self.allow_outbound,
         "denyOutbound" => self.deny_outbound,
-        "headers" => self.headers&.map { |i| i&.to_wire },
+        "headers" => self.headers,
         "id" => self.id,
       }.compact
     end
@@ -2346,8 +2346,8 @@ module Withruntime
         "vcpu" => self.vcpu,
         "memoryLimitBytes" => self.memory_limit_bytes,
         "diskLimitBytes" => self.disk_limit_bytes,
-        "latest" => self.latest&.to_wire,
-        "points" => self.points&.map { |i| i&.to_wire },
+        "latest" => self.latest,
+        "points" => self.points,
       }.compact
     end
   end
@@ -2393,8 +2393,8 @@ module Withruntime
         "vcpu" => self.vcpu,
         "memoryLimitBytes" => self.memory_limit_bytes,
         "diskLimitBytes" => self.disk_limit_bytes,
-        "latest" => self.latest&.to_wire,
-        "points" => self.points&.map { |i| i&.to_wire },
+        "latest" => self.latest,
+        "points" => self.points,
         "id" => self.id,
       }.compact
     end
@@ -2458,7 +2458,7 @@ module Withruntime
 
     def to_wire
       {
-        "sandboxes" => self.sandboxes&.map { |i| i&.to_wire },
+        "sandboxes" => self.sandboxes,
       }.compact
     end
   end
@@ -2507,7 +2507,7 @@ module Withruntime
         "name" => self.name,
         "labels" => self.labels,
         "image" => self.image,
-        "start" => self.start&.to_wire,
+        "start" => self.start,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "deleteProtection" => self.delete_protection,
       }.compact
@@ -2602,7 +2602,7 @@ module Withruntime
         "deleteAt" => self.delete_at,
         "deleteWaitsFor" => self.delete_waits_for,
         "deleteProtection" => self.delete_protection,
-        "snapshotSchedule" => self.snapshot_schedule&.to_wire,
+        "snapshotSchedule" => self.snapshot_schedule,
       }.compact
     end
   end
@@ -2681,15 +2681,15 @@ module Withruntime
         "files" => self.files,
         "restart" => self.restart,
         "deleteProtection" => self.delete_protection,
-        "start" => self.start&.to_wire,
+        "start" => self.start,
         "secrets" => self.secrets,
-        "doors" => self.doors&.map { |i| i&.to_wire },
-        "source" => self.source&.to_wire,
+        "doors" => self.doors,
+        "source" => self.source,
         "restoreHistoryDays" => self.restore_history_days,
-        "schedule" => self.schedule&.to_wire,
-        "run" => self.run&.to_wire,
+        "schedule" => self.schedule,
+        "run" => self.run,
         "image" => self.image,
-        "volumes" => self.volumes&.map { |i| i&.to_wire },
+        "volumes" => self.volumes,
       }.compact
     end
   end
@@ -2762,7 +2762,7 @@ module Withruntime
         "status" => self.status,
         "executionCount" => self.execution_count,
         "durationSeconds" => self.duration_seconds,
-        "error" => self.error&.to_wire,
+        "error" => self.error,
         "code" => self.code,
         "message" => self.message,
       }.compact

@@ -84,16 +84,16 @@ module Withruntime
 
     def to_wire
       {
-        "schedule" => self.schedule&.to_wire,
-        "run" => self.run&.to_wire,
-        "retry" => self.retry&.to_wire,
-        "secrets" => self.secrets&.to_wire,
+        "schedule" => self.schedule,
+        "run" => self.run,
+        "retry" => self.retry,
+        "secrets" => self.secrets,
         "vcpu" => self.vcpu,
         "memoryGB" => self.memory_gb,
         "diskGB" => self.disk_gb,
         "image" => self.image,
         "user" => self.user,
-        "volumes" => self.volumes&.map { |i| i&.to_wire },
+        "volumes" => self.volumes,
         "maxCost" => self.max_cost,
       }.compact
     end
@@ -136,17 +136,17 @@ module Withruntime
 
     def to_wire
       {
-        "retry" => self.retry&.to_wire,
-        "secrets" => self.secrets&.to_wire,
+        "retry" => self.retry,
+        "secrets" => self.secrets,
         "vcpu" => self.vcpu,
         "memoryGB" => self.memory_gb,
         "diskGB" => self.disk_gb,
         "image" => self.image,
         "user" => self.user,
-        "volumes" => self.volumes&.map { |i| i&.to_wire },
+        "volumes" => self.volumes,
         "maxCost" => self.max_cost,
-        "schedule" => self.schedule&.to_wire,
-        "run" => self.run&.to_wire,
+        "schedule" => self.schedule,
+        "run" => self.run,
         "name" => self.name,
         "labels" => self.labels,
       }.compact
@@ -206,16 +206,16 @@ module Withruntime
 
     def to_wire
       {
-        "schedule" => self.schedule&.to_wire,
-        "run" => self.run&.to_wire,
-        "retry" => self.retry&.to_wire,
-        "secrets" => self.secrets&.to_wire,
+        "schedule" => self.schedule,
+        "run" => self.run,
+        "retry" => self.retry,
+        "secrets" => self.secrets,
         "vcpu" => self.vcpu,
         "memoryGB" => self.memory_gb,
         "diskGB" => self.disk_gb,
         "image" => self.image,
         "user" => self.user,
-        "volumes" => self.volumes&.map { |i| i&.to_wire },
+        "volumes" => self.volumes,
         "maxCost" => self.max_cost,
         "id" => self.id,
         "object" => self.object,
@@ -223,7 +223,7 @@ module Withruntime
         "state" => self.state,
         "labels" => self.labels,
         "nextRunAt" => self.next_run_at,
-        "lastError" => self.last_error&.to_wire,
+        "lastError" => self.last_error,
         "createdAt" => self.created_at,
         "revision" => self.revision,
         "deletedAt" => self.deleted_at,

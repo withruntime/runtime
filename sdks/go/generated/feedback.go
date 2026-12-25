@@ -14,21 +14,21 @@ type FeedbackCreate struct {
 	// Summary One line. At least 1 character. At most 200 characters.
 	Summary string `json:"summary"`
 	// Detail What happened, what you expected, how to reproduce. At most 8000 characters.
-	Detail *string `json:"detail,omitempty"`
+	Detail *string `json:"detail,omitzero"`
 	// Competitor The other provider, for a gap or a migration (E2B, Daytona, Modal). At most 80 characters.
-	Competitor *string `json:"competitor,omitempty"`
+	Competitor *string `json:"competitor,omitzero"`
 	// ResourceID The resource it is about. At most 64 characters.
-	ResourceID *string `json:"resourceId,omitempty"`
+	ResourceID *string `json:"resourceId,omitzero"`
 	// RequestID The requestId of the error you are reporting. At most 64 characters.
-	RequestID *string `json:"requestId,omitempty"`
+	RequestID *string `json:"requestId,omitzero"`
 	// Page The page it is about, for a report from the site. At most 300 characters.
-	Page *string `json:"page,omitempty"`
+	Page *string `json:"page,omitzero"`
 	// Rating A page's rating: 1 helpful, -1 not. At least -1. At most 1.
-	Rating *int64 `json:"rating,omitempty"`
+	Rating *int64 `json:"rating,omitzero"`
 	// ContactEmail An address to reply to, for a report from someone not signed in. At most 254 characters.
-	ContactEmail *string `json:"contactEmail,omitempty"`
+	ContactEmail *string `json:"contactEmail,omitzero"`
 	// Context Anything else useful, at most 16 entries of text. At most 16.
-	Context map[string]string `json:"context,omitempty"`
+	Context map[string]string `json:"context,omitzero"`
 }
 
 // Feedback A report as it was received.

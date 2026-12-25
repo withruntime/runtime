@@ -25,7 +25,7 @@ type TunnelPeer struct {
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
 	// RotatedAt When its key was last replaced.
-	RotatedAt *string `json:"rotatedAt,omitempty"`
+	RotatedAt *string `json:"rotatedAt,omitzero"`
 }
 
 // TunnelMember The address of one thing you run in a tunnel's subnet.
@@ -45,7 +45,7 @@ type TunnelSettings struct {
 	// Endpoint Where peers send WireGuard: address:port.
 	Endpoint string `json:"endpoint"`
 	// GatewayPublicKey The gateway's WireGuard public key; none until the gateway has made its pair.
-	GatewayPublicKey *string `json:"gatewayPublicKey,omitempty"`
+	GatewayPublicKey *string `json:"gatewayPublicKey,omitzero"`
 	// Rate Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
 	Rate string `json:"rate"`
 	// Peers The org's own computers and routers on it.

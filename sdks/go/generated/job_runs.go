@@ -29,17 +29,17 @@ type JobRunInfo struct {
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
 	// StartedAt When its command started, as its server said it; none until then, nor when its end was the first word of it.
-	StartedAt *string `json:"startedAt,omitempty"`
+	StartedAt *string `json:"startedAt,omitzero"`
 	// LateMs How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
-	LateMs *int64 `json:"lateMs,omitempty"`
+	LateMs *int64 `json:"lateMs,omitzero"`
 	// EndedAt When its command ended.
-	EndedAt *string `json:"endedAt,omitempty"`
+	EndedAt *string `json:"endedAt,omitzero"`
 	// ExitCode Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
-	ExitCode *int64 `json:"exitCode,omitempty"`
+	ExitCode *int64 `json:"exitCode,omitzero"`
 	// Succeeded It ended with exit code 0.
 	Succeeded bool `json:"succeeded"`
 	// OutputBytes How many bytes its command wrote, stdout and stderr together.
-	OutputBytes *int64 `json:"outputBytes,omitempty"`
+	OutputBytes *int64 `json:"outputBytes,omitzero"`
 }
 
 // JobRunOutput A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept.

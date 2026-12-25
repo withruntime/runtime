@@ -19,13 +19,13 @@ type Invitation struct {
 	// Email The address it was sent to: the only one its link signs in.
 	Email string `json:"email"`
 	// Role The built-in role it gives; none when it gives one of the organization's own.
-	Role *string `json:"role,omitempty"`
+	Role *string `json:"role,omitzero"`
 	// RoleID The organization's own role it gives, by its ID.
-	RoleID *string `json:"roleId,omitempty"`
+	RoleID *string `json:"roleId,omitzero"`
 	// ProjectID The one project its role is held to; none: the whole organization.
-	ProjectID *string `json:"projectId,omitempty"`
+	ProjectID *string `json:"projectId,omitzero"`
 	// InvitedBy Who sent it, by their account's ID.
-	InvitedBy *string `json:"invitedBy,omitempty"`
+	InvitedBy *string `json:"invitedBy,omitzero"`
 	// CreatedAt When it was sent.
 	CreatedAt string `json:"createdAt"`
 	// ExpiresAt When its link stops working.
@@ -33,9 +33,9 @@ type Invitation struct {
 	// State `pending`; `deleted`: a cancel's answer.
 	State string `json:"state"`
 	// Link Its link, shown once, in a create's answer: the address it was sent to signs in through it to join.
-	Link *string `json:"link,omitempty"`
+	Link *string `json:"link,omitzero"`
 	// Emailed Whether it was emailed: false when the address asked for no email from Runtime, or the mail did not go. Its link then is the way to send it. A create's answer.
-	Emailed *bool `json:"emailed,omitempty"`
+	Emailed *bool `json:"emailed,omitzero"`
 }
 
 // InvitationCreate People to invite, each into the same role.
@@ -43,11 +43,11 @@ type InvitationCreate struct {
 	// Emails Their addresses, 1 to 50. One already invited is sent again: a new link and 7 more days, the old link dead. At least 1 item. At most 50 items.
 	Emails []string `json:"emails"`
 	// Role The built-in role they join in.
-	Role *string `json:"role,omitempty"`
+	Role *string `json:"role,omitzero"`
 	// RoleID One of the organization's own roles, by its ID, in place of a built-in one: an organization whose plan has custom roles.
-	RoleID *string `json:"roleId,omitempty"`
+	RoleID *string `json:"roleId,omitzero"`
 	// ProjectID The one project their role is held to; none: the whole organization. One project: an organization whose plan has custom roles.
-	ProjectID *string `json:"projectId,omitempty"`
+	ProjectID *string `json:"projectId,omitzero"`
 }
 
 // InvitationsSent What one create sent.
@@ -67,7 +67,7 @@ type InvitationCancelled struct {
 	// DeletedAt When it was cancelled.
 	DeletedAt string `json:"deletedAt"`
 	// Email The address it was sent to.
-	Email *string `json:"email,omitempty"`
+	Email *string `json:"email,omitzero"`
 }
 
 // InvitationToken An invitation's link, by its token.
@@ -85,13 +85,13 @@ type InvitationShown struct {
 	// Email The address it was sent to: the only one that joins by it.
 	Email string `json:"email"`
 	// Role The built-in role it gives; none when it gives one of the organization's own.
-	Role *string `json:"role,omitempty"`
+	Role *string `json:"role,omitzero"`
 	// RoleName The name of the organization's own role it gives.
-	RoleName *string `json:"roleName,omitempty"`
+	RoleName *string `json:"roleName,omitzero"`
 	// ProjectName The name of the one project its role is held to.
-	ProjectName *string `json:"projectName,omitempty"`
+	ProjectName *string `json:"projectName,omitzero"`
 	// InvitedBy Who sent it: their address.
-	InvitedBy *string `json:"invitedBy,omitempty"`
+	InvitedBy *string `json:"invitedBy,omitzero"`
 	// ExpiresAt When its link stops working.
 	ExpiresAt string `json:"expiresAt"`
 }
@@ -103,7 +103,7 @@ type InvitationAccepted struct {
 	// OrgName
 	OrgName string `json:"orgName"`
 	// Role The built-in role they hold there; none when it is one of the organization's own.
-	Role *string `json:"role,omitempty"`
+	Role *string `json:"role,omitzero"`
 }
 
 // InvitationListQuery is what List takes in its query.

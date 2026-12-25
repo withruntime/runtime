@@ -13,9 +13,9 @@ type SessionCreate struct {
 	// MachineID What it reaches (anything you run), by its ID.
 	MachineID string `json:"machineId"`
 	// ExpiresInSeconds Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400.
-	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitempty"`
+	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitzero"`
 	// Name Its name: your own handle for it, such as the user it is for. At least 1 character. At most 64 characters.
-	Name *string `json:"name,omitempty"`
+	Name *string `json:"name,omitzero"`
 }
 
 // Session A session: a token for one thing you run, for a frontend.
@@ -29,9 +29,9 @@ type Session struct {
 	// Name Its name, as its maker gave it.
 	Name string `json:"name"`
 	// AccountID The person it acts as or for.
-	AccountID *string `json:"accountId,omitempty"`
+	AccountID *string `json:"accountId,omitzero"`
 	// AgentID The agent or CI pipeline it acts as.
-	AgentID *string `json:"agentId,omitempty"`
+	AgentID *string `json:"agentId,omitzero"`
 	// State `active` while it works; `deleted` once ended: a delete's answer.
 	State string `json:"state"`
 	// CreatedAt When it was made.
@@ -39,7 +39,7 @@ type Session struct {
 	// ExpiresAt When it stops working: its own end, or the end of the key that made it, the sooner.
 	ExpiresAt string `json:"expiresAt"`
 	// DeletedAt When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // SessionCreated A session just made, with its token: shown this once, never again.

@@ -170,8 +170,9 @@ public final class Transport {
     }
   }
 
-  /** An error the API returned: its body's code, message and requestId, the answer's status, and
-   * whether it is sent again (the spec's retries) after retryAfterMs (its Retry-After). */
+  /** An error the API returned: its body's code, message and requestId, what to do next (hint), the field it is about
+   * (param), its case's own fields (details) and where the code is explained (docUrl), each null where the body has none;
+   * the answer's status, and whether it is sent again (the spec's retries) after retryAfterMs (its Retry-After). */
   public static final class ApiException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     public final String code;
@@ -179,33 +180,39 @@ public final class Transport {
     public final String requestId;
     public final boolean retryable;
     public final Long retryAfterMs;
-    /** A stream's ERROR frame's details (the hand-written stream runtime's); null for an HTTP answer. */
+    public final String hint;
+    public final String param;
+    public final String docUrl;
     public final transient Map<String, Object> details;
 
     public ApiException(String code, int status, String message, String requestId, boolean retryable, Long retryAfterMs) {
-      this(code, status, message, requestId, retryable, retryAfterMs, null);
+      this(answered(Map.of(), code, status, message, requestId, retryable, retryAfterMs));
     }
 
-    private ApiException(String code, int status, String message, String requestId, boolean retryable, Long retryAfterMs, Map<String, Object> details) {
-      super(message);
-      this.code = code;
-      this.status = status;
-      this.requestId = requestId;
-      this.retryable = retryable;
-      this.retryAfterMs = retryAfterMs;
-      this.details = details;
-    }
-
-    /** An error from a map of its fields; the hand-written stream runtime makes them from the wire's ERROR frames. */
+    /** An error from its body's fields and its answer's: an HTTP answer's ({@link #answered}) and a stream's are both made here. */
     public ApiException(Map<String, Object> e) {
-      this(
-          KitJson.asString(e.get("code")),
-          KitJson.asLong(e.get("status")) == null ? 0 : KitJson.asLong(e.get("status")).intValue(),
-          KitJson.asString(e.get("message")),
-          KitJson.asString(e.get("requestId")),
-          Boolean.TRUE.equals(e.get("retryable")),
-          KitJson.asLong(e.get("retryAfterMs")),
-          e.get("details") instanceof Map ? KitJson.object(e.get("details")) : null);
+      super(KitJson.asString(e.get("message")));
+      this.code = KitJson.asString(e.get("code"));
+      this.status = KitJson.asLong(e.get("status")) == null ? 0 : KitJson.asLong(e.get("status")).intValue();
+      this.requestId = KitJson.asString(e.get("requestId"));
+      this.retryable = Boolean.TRUE.equals(e.get("retryable"));
+      this.retryAfterMs = KitJson.asLong(e.get("retryAfterMs"));
+      this.hint = KitJson.asString(e.get("hint"));
+      this.param = KitJson.asString(e.get("param"));
+      this.docUrl = KitJson.asString(e.get("docUrl"));
+      this.details = e.get("details") instanceof Map ? KitJson.object(e.get("details")) : null;
+    }
+
+    /** The body {@code err} with what its answer says beside it. */
+    static Map<String, Object> answered(Map<String, Object> err, String code, int status, String message, String requestId, boolean retryable, Long retryAfterMs) {
+      Map<String, Object> e = new LinkedHashMap<>(err);
+      e.put("code", code);
+      e.put("status", status);
+      e.put("message", message);
+      e.put("requestId", requestId);
+      e.put("retryable", retryable);
+      e.put("retryAfterMs", retryAfterMs);
+      return e;
     }
   }
 
@@ -491,7 +498,7 @@ public final class Transport {
           ? KitJson.asString(err.get("requestId"))
           : res.headers().firstValue("request-id").orElse("");
       Long after = retryAfterMs(res);
-      ApiException e = new ApiException(code, status, message, requestId, retries(status, code, after != null), after);
+      ApiException e = new ApiException(ApiException.answered(err, code, status, message, requestId, retries(status, code, after != null), after));
       // A run whose answer a release cut goes on: followed on under the same key, its retries
       // counted afresh, so releases mid-run spend none.
       if (said != null && said.get("details") instanceof Map

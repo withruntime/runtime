@@ -13,9 +13,9 @@ import (
 // StoredUpdate A change to a snapshot, an image version or a volume: each field left out stays as it is.
 type StoredUpdate struct {
 	// DeleteAfterSeconds Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
-	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
+	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
-	DeleteProtection *bool `json:"deleteProtection,omitempty"`
+	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 }
 
 // SnapshotListQuery is what List takes in its query.

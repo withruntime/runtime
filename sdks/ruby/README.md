@@ -91,14 +91,14 @@ runtime object. The [docs](https://withruntime.com/docs) give each product its A
 ## Errors
 
 Every error the API returns is raised as a `Withruntime::ApiError` with `code`, `message`, `status`,
-`request_id`, `retryable` and `retry_after_ms`:
+`request_id`, `hint` (what to do next), `param`, `details`, `retryable` and `retry_after_ms`:
 
 ```ruby
 begin
   runtime.sandboxes.get("sbx_missing")
 rescue Withruntime::ApiError => e
   raise unless e.status == 404
-  puts e.code, e.request_id
+  puts e.code, e.hint, e.request_id
 end
 ```
 

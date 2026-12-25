@@ -15,7 +15,7 @@ type WebhookCreate struct {
 	// Url The https URL to send each event to.
 	Url string `json:"url"`
 	// Events The events to send it, at most 32; `["*"]` (every one) when omitted.
-	Events []string `json:"events,omitempty"`
+	Events []string `json:"events,omitzero"`
 }
 
 // Webhook A webhook: a signed POST to your URL for each event it names.
@@ -33,9 +33,9 @@ type Webhook struct {
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
 	// Secret Its signing secret (`whsec_...`): returned when it is made, and never again.
-	Secret *string `json:"secret,omitempty"`
+	Secret *string `json:"secret,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
-	DeletedAt *string `json:"deletedAt,omitempty"`
+	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
 // WebhookListQuery is what List takes in its query.

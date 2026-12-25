@@ -16,7 +16,7 @@ type JobRunPage struct {
 	// Items Each run.
 	Items []JobRunInfo `json:"items"`
 	// Next The cursor of the page after it; none on the last.
-	Next *string `json:"next,omitempty"`
+	Next *string `json:"next,omitzero"`
 }
 
 // CronJobGetRunQuery is what GetRun takes in its query.

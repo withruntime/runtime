@@ -18,15 +18,15 @@ type Message struct {
 	// At When it was written.
 	At string `json:"at"`
 	// From Who it is from: `user`, the agent, a tool's name, or the session or key that sent it.
-	From *string `json:"from,omitempty"`
+	From *string `json:"from,omitzero"`
 	// Text Its text: what was said, a tool's input or result as JSON, or an error's message.
-	Text *string `json:"text,omitempty"`
+	Text *string `json:"text,omitzero"`
 	// Ref A tool call's or an ask's ID, which its result or answer names.
-	Ref *string `json:"ref,omitempty"`
+	Ref *string `json:"ref,omitzero"`
 	// Choices An ask's choices.
-	Choices []string `json:"choices,omitempty"`
+	Choices []string `json:"choices,omitzero"`
 	// State A `state` message's new state.
-	State *string `json:"state,omitempty"`
+	State *string `json:"state,omitzero"`
 }
 
 // SessionMessages A session's messages after a cursor, and where its conversation is.
@@ -38,9 +38,9 @@ type SessionMessages struct {
 	// State The conversation's state: `working`, `waiting`, `idle` or `ended`.
 	State string `json:"state"`
 	// WaitingOn What it waits on, while `waiting`: an ask's ID, or a tool's name.
-	WaitingOn *string `json:"waitingOn,omitempty"`
+	WaitingOn *string `json:"waitingOn,omitzero"`
 	// Account The model account its turns use now, by secret name.
-	Account *string `json:"account,omitempty"`
+	Account *string `json:"account,omitzero"`
 }
 
 // MessageReadQuery is what Read takes in its query.
