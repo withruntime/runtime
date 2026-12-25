@@ -16,24 +16,33 @@ const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_K
 const ADDRESS = /(^|_)(AUTH|BASE|APP|SITE|SERVER|PUBLIC|ROOT|WEB)_UR[LI]$/;
 const LOCAL = /^\w+(?:\+\w+)?:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(\/.*)?$/;
 
+/** The file of settings that `file` is its project's example of (`api/.env.example`, `env.sample`), where it is one. */
+export function exampleOf(file: string): string | undefined {
+  const [is, at = "", of = "", rest, more = ""] = /^(.*\/)?(?:([\w-]+)\.|\.)?env((?:\.[\w-]+)*?)[.-](?:example|sample|template|dist)(\.(?:local|production|development|docker|test))?$/.exec(file) ?? [];
+  return is ? `${at}${of}.env${rest}${more}` : /(^|\/)(example|sample)\.env$/.test(file) ? file.replace(/[^/]*$/, ".env") : undefined;
+}
+
 /** The names and values an environment's file holds. */
 const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/gm)].map(([, k, v]) => [k!, v!.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2")] as const);
+
+/** The names a project's own settings, `text`, give a value: any but an address on its author's computer. */
+export const ownOf = (text: string) => pairs(text).filter(([, v]) => v && !LOCAL.test(v)).map(([k]) => k);
 
 /** What the project in `files` reads and nothing sets: `set` names what its machine's own environment holds. */
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = []): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = its(/^(?!.*(^|\/)(tests?|e2e|__tests__|docs|examples?)\/).*(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma)$/);
-  const example = new Map(pairs(its(/^\.?env\.(example|sample|template|dist|local\.example|example\.local)$|^\.env-(example|sample)$/)));
+  const example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
   const packages = its(/^(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml)$/);
   // One that falls back on SQLite runs without.
   const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !(URL_OF.test(name!) && /sqlite/i.test(after!))).map(([, name]) => name!));
-  const rails = /^\s*gem ["']rails["']/m.test(packages);
-  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
+  const laravel = files.includes("artisan"), rails = /^\s*gem ["']rails["']/m.test(packages);
+  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
   // Its own .env counts, but for an address on its author's computer.
-  const held = new Set([...set, ...pairs(its(/^\.env(\.local|\.production)?$/)).filter(([, v]) => v && !LOCAL.test(v)).map(([k]) => k)]);
+  const held = new Set([...set, ...ownOf(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f)).map(read).join("\n"))]);
   // A settings class says no name in its code, and its example does.
   const wants = [...new Set([...reads, ...example.keys()])].filter((k) => !held.has(k));
-  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k)), addresses: {}, others: [] };
+  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || (laravel && k === "APP_KEY")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   // A Postgres on a private network speaks no TLS: code that insists on it is told what it lacks.
   const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);

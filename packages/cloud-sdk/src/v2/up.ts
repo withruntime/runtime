@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { called, parse } from "./cli.js";
-import { needsOf } from "./needs.js";
+import { exampleOf, needsOf, ownOf } from "./needs.js";
 import { BUILT, DJANGO, projectOf } from "./project.js";
 import { commandsOf, document } from "./table.js";
 
@@ -29,7 +29,9 @@ const BUILDS = { vcpu: 2, memoryGB: 4 };
 const MACHINES_OWN = /(^|\/)(node_modules|\.git|\.venv|venv|__pycache__|\.next)\//;
 
 /** What a project that reads nothing it lacks is given: no variable, and no database. */
-const NONE: { env?: Record<string, string> | undefined; given: boolean } = { given: false };
+const NONE: { asks?: string | undefined; env?: Record<string, string> | undefined; given: boolean; inside: string[] } = { given: false, inside: [] };
+/** A machine's own variables, beside those its `/etc/environment` holds: none of what it was given. */
+const MACHINES = /^(PATH|HOME|USER|LOGNAME|SHELL|SHLVL|PWD|OLDPWD|LANG|LC_\w+|TERM|HOSTNAME|_|RUNTIME_(ADDR|ID|MEMBERS|ID_TOKEN_REQUEST_(TOKEN|URL)))$/;
 
 /** The settings `up` gives a Django project, beside its own. */
 const SETTINGS = "runtime_settings.py";
@@ -168,13 +170,13 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     if (Object.keys(settings).length) await call("update", { id: made["id"], ...settings, ...(settings["labels"] ? { labels } : {}) });
   }
   const id = made["id"], database = `${name}-db`;
-  const { env, given } = kind === "app" || (kind === "compose" && project.text) ? await wants() : NONE;
+  const { asks, env, given, inside } = kind === "app" || (kind === "compose" && project.text) ? await wants() : NONE;
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
    * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */
   async function wants(): Promise<typeof NONE> {
     const all = needsOf(own, read);
-    if (![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
-    const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0)', database] }))["stdout"]).split("\n");
+    if (kind === "app" && ![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
+    const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
     const needs = needsOf(own, read, said), env: Record<string, string> = {}, names = Object.keys(needs.database);
     if (names.length) {
       const db = (verb: string, args: Thing) => callRoute(t, routes[`postgres.${verb}`]!, args) as Promise<Thing>;
@@ -189,11 +191,15 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
       }
       for (const [k, value] of Object.entries(needs.database)) env[k] = value(database);
     }
-    for (const k of needs.secrets) env[k] = randomBytes(32).toString("base64url");
+    for (const k of needs.secrets) env[k] = k === "APP_KEY" ? `base64:${randomBytes(32).toString("base64")}` : randomBytes(32).toString("base64url");
     if (made!["url"]) for (const [k, path] of Object.entries(needs.addresses)) env[k] = `${new URL(String(made!["url"])).origin}${path}`;
     if (Object.keys(env).length) say(`${name}: set ${Object.keys(env).join(", ")}, as nothing here did.`);
-    if (needs.others.length) say(`It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${product} update ${name} --env ${needs.others[0]}=...`);
-    return { env: Object.keys(env).length ? env : undefined, given: names.length > 0 || said.some((l) => l.startsWith("=")) };
+    const asks = needs.others.length ? `It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${kind === "compose" ? `up ${dir} --name ${name}` : `${product} update ${name}`} --env ${needs.others[0]}=...` : undefined;
+    // All its machine was given, now or before, its one container gets too, by name; but what its own .env sets. Before
+    // (25 Dec), what this up gave alone: from the second on, its container was made again with no database's address.
+    const its = new Set([...said.filter((l) => l.startsWith("-")).map((l) => l.slice(1)), ...(own.includes(".env") ? ownOf(read(".env")) : [])]);
+    const inside = [...new Set([...said.filter((k) => /^[A-Za-z_]\w*$/.test(k) && !MACHINES.test(k) && !its.has(k)), ...Object.keys(asked["env"] ?? {}), ...Object.keys(env)])];
+    return { asks, inside, env: Object.keys(env).length ? env : undefined, given: names.length > 0 || said.some((l) => l.startsWith("=")) };
   }
   const user = kind === "compose" ? { user: "root" } : {};
   // Sent and built aside: a build in the folder being served takes away what still answers from it.
@@ -201,7 +207,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   // What is written there beside the folder's own files: the Compose file it does not have, a Django project's settings
   // with the address it has here; and an app's Procfile, whose write begins its new version, so one that needs none is
   // given an empty one.
-  const aside: Record<string, string> = kind === "compose" && project.text ? { "compose.yaml": project.text.replace(/^    environment:\n/m, `$&${Object.keys(env ?? {}).map((k) => `      ${k}:\n`).join("")}`) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, new URL(String(made["url"])).hostname) } : {};
+  const aside: Record<string, string> = kind === "compose" && project.text ? { "compose.yaml": project.text.replace(/^    environment:\n/m, `$&${inside.filter((k) => !project.text!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, new URL(String(made["url"])).hostname) } : {};
   const beside = { Procfile: kind === "app" && project.web ? `web: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : sent.includes("Procfile") ? readFileSync(join(dir, "Procfile"), "utf8") : "\n" };
   const tar = execFileSync("tar", ["-czf", "-", "-C", dir, "--null", "-T", "-"], { input: sent.join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
@@ -212,7 +218,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   say(`${name}: ${sent.length} files sent`);
 
   // The addresses alone go to standard output, so a build's lines go to the other.
-  const run = async (script: string) => ((await called(t, routes, `${product}.exec`, { id, ...user, cwd: at, env, cmd: ["bash", "-c", script, PUT] })) as Thing)["exitCode"];
+  const run = async (script: string) => ((await called(t, routes, `${product}.exec`, { id, ...user, cwd: at, env: env && { ...(asked["env"] as Thing | undefined), ...env }, cmd: ["bash", "-c", script, PUT] })) as Thing)["exitCode"];
   const putIn = (...args: string[]) => `python3 -I -c "$0" ${args[0]} ${args[1]} "${args[2] ?? ""}" "npx withruntime ${product} exec ${name}${kind === "compose" ? " --user root" : ""}" ${args.slice(3).join(" ")}`;
   // What the last one sent and this one did not goes, so no build sees it.
   const gone = `if [ -f ${at}.sent ]; then LC_ALL=C comm -23 <(LC_ALL=C sort ${at}.sent) <(LC_ALL=C sort ${at}.sent.new) | tr '\\n' '\\0' | (cd ${at} && xargs -0r rm -f --); fi; mv ${at}.sent.new ${at}.sent`;
@@ -225,6 +231,10 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     ? putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")
     : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, project.build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);
+  if (asks) say(asks);
+  // Settings the folder leaves out of git, by the example it has of them: said where the start failed, since many start without.
+  const lacks = code === 0 || project?.kind !== "compose" ? [] : own.filter((f) => exampleOf(f) && !existsSync(join(dir, exampleOf(f)!)));
+  if (lacks.length) say(`It has an example of settings, and not the file itself. If that is why: ${lacks.slice(0, 3).map((f) => `cp ${f} ${exampleOf(f)}`).join(" && ")}, set your own values, and run this again`);
   if (code !== 0) return Number(code ?? 1);
 
   if (kind === "compose") {

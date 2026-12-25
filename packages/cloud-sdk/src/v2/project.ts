@@ -15,6 +15,14 @@ const DEV = /^(npx |bunx )?(vite(?! preview)|react-scripts start|vue-cli-service
 /** Webpack 4 and older hash by an OpenSSL call that Node has refused since 17, unless told: asked of the one installed, for this build alone. */
 export const OLD = `{ [ "$(node -p 'parseInt(require("webpack/package.json").version)' 2>/dev/null || echo 5)" -ge 5 ] || export NODE_OPTIONS=--openssl-legacy-provider; }`;
 
+/** What writes a `lock` too old for bun again, its versions kept, by its own manager: pnpm's 5 (by way of 8) and 6, and npm's 1. bun
+ * passes each over for the newest of everything. pnpm stops at a project that names another version of it, so that is put aside. */
+const upgraded = (lock: string): string | undefined => {
+  if (/"lockfileVersion": 1\b/.test(lock)) return "{ npm install --package-lock-only --ignore-scripts --legacy-peer-deps || true; }";
+  const by = { "5": [8, 9], "6": [9] }[/^lockfileVersion: ['"]?([56])/m.exec(lock)?.[1] ?? ""];
+  return by && `{ cp package.json /tmp/package.json && npm pkg delete engines packageManager${by.map((v) => ` && npx -y pnpm@${v} install --lockfile-only --ignore-scripts`).join("")}; mv /tmp/package.json package.json; }`;
+};
+
 /** What `command` runs of a package's own: its `scripts` it names, and the one file it hands to node. */
 const runsOf = (command: string, scripts: Record<string, string>, files: string[], read: (file: string) => string, deep = 5): string =>
   [command, ...[...command.matchAll(/\b(?:npm|yarn|pnpm|bun) run ([\w:.-]+)/g)].map(([, name]) => (deep && scripts[name!] ? runsOf(scripts[name!]!, scripts, files, read, deep - 1) : "")),
@@ -26,8 +34,9 @@ const service = (build: string, port: string): Project => ({ kind: "compose", te
 /** The same of an image made of `lines`, which stand in the Compose text and in no file of the folder's. */
 const image = (lines: string[], port = "8080") => service(`build:\n      context: .\n      dockerfile_inline: |\n${lines.map((l) => `        ${l.replaceAll("$", "$$$$")}`).join("\n")}`, port);
 
-/** PHP's own server hands out any file of its folder: a hidden one (a .env) is answered 404. */
-const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)#", $p)) { http_response_code(404); return true; } return false;' > /router.php`;
+/** PHP's own server hands out any file of its folder: a hidden one (a .env) is answered 404. And its
+ * code is told what its door was asked by, or its page asks for its own styles by http, which a browser refuses. */
+const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)#", $p)) { http_response_code(404); return true; } return false;' > /router.php && echo '<?php if (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") $_SERVER["HTTPS"] = "on";' > /https.php`;
 
 /** By the file that tells it: how its image is made, what goes before its Procfile's `web:` (none: that one names a
  * path of its host's), and the start it has without. */
@@ -35,7 +44,7 @@ const OTHERS: [string, string[], string | undefined, string][] = [
   ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", "RUN go build -o /bin/app $(go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1)"], undefined, "/bin/app"],
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "RUN cargo build --release && cp $(find target/release -maxdepth 1 -type f -executable | head -1) /bin/app"], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile; fi"], "if [ -f bin/rails ] && [ -n \"$DATABASE_URL\" ]; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
-  ["composer.json", ["FROM composer:2", "WORKDIR /app", "COPY . .", "RUN composer install --no-dev --ignore-platform-reqs", HIDDEN], undefined, "php -S 0.0.0.0:$PORT -t $(for d in public web .; do [ ! -f $d/index.php ] || break; done; echo $d) /router.php"],
+  ["composer.json", ["FROM composer:2", "WORKDIR /app", "COPY . .", "RUN composer install --no-dev --ignore-platform-reqs", `RUN if grep -q '"build"' package.json 2> /dev/null; then apk add --no-cache nodejs npm && npm install && npm run build; fi`, HIDDEN], undefined, "if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; php -d auto_prepend_file=/https.php -S 0.0.0.0:$PORT -t $(for d in public web .; do [ ! -f $d/index.php ] || break; done; echo $d) /router.php"],
 ];
 
 /** The Ruby a folder names, as its official image's tag: exactly that one, or the newest its `~>` or `>=` takes; 3 when none can be read. */
@@ -66,9 +75,9 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
     return service("build: .", port ?? "8080");
   }
   const web = /^web:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1];
-  // A language the machine does not hold comes with its own official image.
+  // A language the machine does not hold comes with its own official image. Laravel's package.json only builds its pages' assets.
   const other = OTHERS.find(([file]) => has(file));
-  if (other && !has("package.json")) return image([...other[1].map((l) => l.replace("RUBY", rubyOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3]}`]);
+  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")))) return image([...other[1].map((l) => l.replace("RUBY", rubyOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3]}`]);
   if (has("package.json")) return nodeOf(files, read, web !== undefined);
   const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f)), its: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read);
   // A Django project says its settings' module in its manage.py; one with a place for its static files has them put there,
@@ -90,12 +99,13 @@ function nodeOf(files: string[], read: (file: string) => string, named: boolean)
   const code = files.filter((f) => /^(src\/)?(index|server|app|main)\.[cm]?[jt]s$/.test(f)).map(read).join("\n");
   const uses = (name: string) => name in { ...p.dependencies, ...p.devDependencies };
   // bun puts a yarn.lock's packages where some do not find each other (24 Dec: Create React App's ajv).
-  const install = /^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : "bun install";
+  const newer = first("bun.lock", "bun.lockb", "yarn.lock") ? undefined : upgraded(text("pnpm-lock.yaml") || text("package-lock.json"));
+  const install = /^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : newer ? `${newer} && bun install` : "bun install";
   const svelte = uses("@sveltejs/adapter-auto");
   // SvelteKit's automatic adapter makes a Node server where it is told this, as Google's builder tells it.
   // A site made for a folder of another address (GitHub Pages') has one of its own here.
   const root = p.homepage && uses("react-scripts") ? ["PUBLIC_URL=/ ", ""] : /\bvite build$/.test(p.scripts?.["build"] ?? "") && /\bbase:\s*["'`]\/[\w-]/.test(text("vite.config.js", "vite.config.ts", "vite.config.mjs")) ? ["", " -- --base=/"] : ["", ""];
-  const build = p.scripts?.["build"] ? `${install} && ${OLD} && ${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}` : undefined;
+  const build = !p.scripts?.["build"] ? newer : `${install} && ${OLD} && ${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
   const start = p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "";
   // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
   const dev = DEV.test(start ?? "") || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
@@ -107,14 +117,14 @@ function nodeOf(files: string[], read: (file: string) => string, named: boolean)
   const own = !named && !/\benv\b.*\bPORT\b|\bPORT\b.*\benv\b/.test(code) && /^(?!.*PORT)(node|bun|tsx|ts-node|nodemon)\b/.test(start ?? "node") && /^\d{4,5}$/.exec(/^\d/.test(at) ? at : (new RegExp(`\\b${at}\\s*[:=]\\s*(\\d+)`).exec(code)?.[1] ?? ""))?.[0];
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   const run = main && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
-  if (own && (start || run)) return image(["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${build ?? install}`, `CMD ${start ? "npm start" : run}`], own);
+  if (own && (start || run)) return image(["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`, `CMD ${start ? "npm start" : run}`], own);
   if (named || (start && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(migrate && { migrate }) };
   const app = (web: string): Project => ({ kind: "app", build, web, ...(migrate && { migrate }) });
   if (uses("next") && !/output:\s*["']export/.test(text("next.config.js", "next.config.mjs", "next.config.ts"))) return app("node_modules/.bin/next start");
   if (uses("nuxt")) return app("node .output/server/index.mjs");
   if (uses("@astrojs/node")) return app("HOST=0.0.0.0 node dist/server/entry.mjs");
   if (svelte || uses("@sveltejs/adapter-node")) return app("node build");
-  if (build && !first("server.js", "server.ts")) return { kind: "site", build };
+  if (p.scripts?.["build"] && !first("server.js", "server.ts")) return { kind: "site", build };
   return run ? app(run) : first("index.html") ? { kind: "site" } : undefined;
 }
 
