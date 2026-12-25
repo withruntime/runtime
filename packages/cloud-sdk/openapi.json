@@ -143634,7 +143634,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -144066,7 +144066,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -145250,7 +145250,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,

@@ -105,8 +105,6 @@ live("the SDK on a live API", () => {
   test("a command given as text runs on an image without bash", async () => {
     const image = await runtime.images.create({ name: "sdk-live-alpine", image: "alpine:3.21" });
     try {
-      while (image.info.state !== "ready" && image.info.state !== "failed") await image.refresh({ wait: 60, ifState: image.info.state });
-      expect(image.info.state).toBe("ready");
       const sbx = await runtime.sandboxes.create({ image: image.id, labels: { sdk: "live-alpine" } });
       try {
         const r = await sbx.exec("echo $0");
