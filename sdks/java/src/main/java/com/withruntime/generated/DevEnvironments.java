@@ -43,7 +43,6 @@ import com.withruntime.generated.Sandboxes.ProcessList;
 import com.withruntime.generated.Sandboxes.FileRemoved;
 import com.withruntime.generated.Sandboxes.FileInfo;
 import com.withruntime.generated.Sandboxes.FileList;
-import com.withruntime.generated.Sandboxes.FileEvent;
 import com.withruntime.generated.Sandboxes.FolderUnpacked;
 import com.withruntime.generated.Sandboxes.FolderUpload;
 import com.withruntime.generated.Sandboxes.FolderUploadReceived;
@@ -346,6 +345,32 @@ public final class DevEnvironments {
       if (limit != null) q.put("limit", String.valueOf(limit));
       if (hidden != null) q.put("hidden", String.valueOf(hidden));
       if (glob != null) q.put("glob", String.valueOf(glob));
+      return q;
+    }
+  }
+
+  /** What watchFiles takes in its query. */
+  public static final class DevEnvironmentWatchFilesQuery {
+    /** The folder; a relative one is from its user's home. */
+    public String path;
+
+    /** Watch every folder under it too, those made later among them. Default: false. */
+    public Boolean recursive;
+
+    public DevEnvironmentWatchFilesQuery path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    public DevEnvironmentWatchFilesQuery recursive(Boolean v) {
+      this.recursive = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (path != null) q.put("path", String.valueOf(path));
+      if (recursive != null) q.put("recursive", String.valueOf(recursive));
       return q;
     }
   }
@@ -674,6 +699,16 @@ public final class DevEnvironments {
   @Deprecated
   public FileList listFiles(String id, DevEnvironmentListFilesQuery query, Transport.RequestOptions opts) {
     return FileList.of(t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /**
+   * Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   *
+   * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+   */
+  @Deprecated
+  public void watchFiles(String id, DevEnvironmentWatchFilesQuery query, Transport.RequestOptions opts) {
+    t.request("GET", "/v2/dev-environments/" + Transport.path(id) + "/watch", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
   /**

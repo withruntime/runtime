@@ -137,6 +137,12 @@ module Withruntime
       FileList.from(@transport.request("GET", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/files/list", query: { "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, idempotent: true))
     end
 
+    # Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+    def watch_files(id, path:, recursive: nil)
+      sent = ->(key, events) { @transport.request("GET", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/watch", query: { "path" => path, "recursive" => recursive }, idempotency_key: key, idempotent: true, events: events) }
+      EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}'), FileEvent.method(:from), ->(_) {})
+    end
+
     # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused one is woken first.
     def download_folder(id, path:, gzip: nil, user: nil, exclude: nil)
       @transport.request("GET", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, raw: true, idempotent: true)

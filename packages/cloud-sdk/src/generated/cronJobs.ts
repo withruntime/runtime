@@ -169,6 +169,14 @@ export type CronJobListFilesQuery = {
   glob?: string;
 };
 
+/** What watchFiles takes in its query. */
+export type CronJobWatchFilesQuery = {
+  /** The folder; a relative one is from its user's home. */
+  path: string;
+  /** Watch every folder under it too, those made later among them. Default: false. */
+  recursive?: boolean;
+};
+
 /** What downloadFolder takes in its query. */
 export type CronJobDownloadFolderQuery = {
   /** The folder, such as `/workspace/app`; a relative one is from its user's home. */
@@ -346,6 +354,15 @@ export class CronJobs {
   /** Lists a directory's entries in path order, to a depth. */
   listFiles(id: string, query: CronJobListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.transport.request<FileList>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
+  }
+
+  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  watchFiles(id: string, query: CronJobWatchFilesQuery & RequestOptions, options?: RequestOptions): EventStream<FileEvent, void> {
+    return new EventStream<FileEvent, void>(
+      (o) => this.transport.request<unknown>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/watch`, { query: { ...query }, options: o, idempotent: true, events: true }),
+      {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."},
+      options,
+    );
   }
 
   /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused one is woken first. */

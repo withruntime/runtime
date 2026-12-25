@@ -40,7 +40,6 @@ import type { ProcessList } from "./sandboxes.js";
 import type { FileRemoved } from "./sandboxes.js";
 import type { FileInfo } from "./sandboxes.js";
 import type { FileList } from "./sandboxes.js";
-import type { FileEvent } from "./sandboxes.js";
 import type { FolderUnpacked } from "./sandboxes.js";
 import type { FolderUpload } from "./sandboxes.js";
 import type { FolderUploadReceived } from "./sandboxes.js";
@@ -135,6 +134,14 @@ export type NotebookListFilesQuery = {
   hidden?: boolean;
   /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
   glob?: string;
+};
+
+/** What watchFiles takes in its query. */
+export type NotebookWatchFilesQuery = {
+  /** The folder; a relative one is from its user's home. */
+  path: string;
+  /** Watch every folder under it too, those made later among them. Default: false. */
+  recursive?: boolean;
 };
 
 /** What downloadFolder takes in its query. */
@@ -375,6 +382,24 @@ export class NotebookProcesses {
   }
 }
 
+/** A notebook's watch. */
+export class NotebookWatch {
+  readonly #c: Notebooks;
+  readonly #id: string;
+  constructor(client: Notebooks, id: string) {
+    this.#c = client;
+    this.#id = id;
+  }
+
+  /**
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   */
+  files(path: string, query: Omit<NotebookWatchFilesQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<void> {
+    return this.#c.watchFiles(this.#id, { ...query, path: path } as NotebookWatchFilesQuery, options);
+  }
+}
+
 /** A notebook's network. */
 export class NotebookNetwork {
   readonly #c: Notebooks;
@@ -409,6 +434,7 @@ export class Notebook {
   readonly run: NotebookRun;
   readonly files: NotebookFiles;
   readonly processes: NotebookProcesses;
+  readonly watch: NotebookWatch;
   readonly network: NotebookNetwork;
 
   constructor(client: Notebooks, info: SandboxInfo) {
@@ -417,6 +443,7 @@ export class Notebook {
     this.run = new NotebookRun(client, info.id);
     this.files = new NotebookFiles(client, info.id);
     this.processes = new NotebookProcesses(client, info.id);
+    this.watch = new NotebookWatch(client, info.id);
     this.network = new NotebookNetwork(client, info.id);
   }
 
@@ -732,17 +759,17 @@ export class Notebook {
     return this.#c.act(this.id, options);
   }
 
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  runCodeStream(options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+    return this.#c.runCodeStream(this.id, options);
+  }
+
   /**
    * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   runCode(options?: RequestOptions): Promise<CodeRun> {
     return this.#c.runCode(this.id, options);
-  }
-
-  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
-  runCodeStream(options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
-    return this.#c.runCodeStream(this.id, options);
   }
 
   /** Deletes it when the `await using` block that holds it ends. */
@@ -917,6 +944,14 @@ export class Notebooks {
    */
   listFiles(id: string, query: NotebookListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.transport.request<FileList>("GET", `/v2/notebooks/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
+  }
+
+  /**
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   */
+  watchFiles(id: string, query: NotebookWatchFilesQuery & RequestOptions, options?: RequestOptions): Promise<void> {
+    return this.transport.request<void>("GET", `/v2/notebooks/${encodeURIComponent(id)}/watch`, { query: { ...query }, options, idempotent: true });
   }
 
   /**

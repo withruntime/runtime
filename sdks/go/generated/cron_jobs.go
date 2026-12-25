@@ -204,6 +204,23 @@ func (q CronJobListFilesQuery) values() url.Values {
 	return v
 }
 
+// CronJobWatchFilesQuery is what WatchFiles takes in its query.
+type CronJobWatchFilesQuery struct {
+	// Path The folder; a relative one is from its user's home.
+	Path string
+	// Recursive Watch every folder under it too, those made later among them. Default: false.
+	Recursive *bool
+}
+
+func (q CronJobWatchFilesQuery) values() url.Values {
+	v := url.Values{}
+	v.Set("path", q.Path)
+	if q.Recursive != nil {
+		v.Set("recursive", strconv.FormatBool(*q.Recursive))
+	}
+	return v
+}
+
 // CronJobDownloadFolderQuery is what DownloadFolder takes in its query.
 type CronJobDownloadFolderQuery struct {
 	// Path The folder, such as `/workspace/app`; a relative one is from its user's home.
@@ -552,6 +569,14 @@ func (c *CronJobs) ListFiles(ctx context.Context, id string, q CronJobListFilesQ
 		return nil, err
 	}
 	return out, nil
+}
+
+// WatchFiles Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+func (c *CronJobs) WatchFiles(id string, q CronJobWatchFilesQuery, opts *RequestOptions) *EventStream[FileEvent, struct{}] {
+	return newEventStream[FileEvent, struct{}](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "GET", "/v2/cron-jobs/"+url.PathEscape(id)+"/watch", q.values(), nil, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}`, opts)
 }
 
 // DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused one is woken first.

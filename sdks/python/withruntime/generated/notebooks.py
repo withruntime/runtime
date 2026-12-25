@@ -48,7 +48,6 @@ from .sandboxes import ProcessList
 from .sandboxes import FileRemoved
 from .sandboxes import FileInfo
 from .sandboxes import FileList
-from .sandboxes import FileEvent
 from .sandboxes import FolderUnpacked
 from .sandboxes import FolderUpload
 from .sandboxes import FolderUploadReceived
@@ -239,6 +238,21 @@ class NotebookProcesses:
         return self._c.list_processes(self._id)
 
 
+class NotebookWatch:
+    """A notebook's watch."""
+
+    def __init__(self, client: "Notebooks", id: str) -> None:
+        self._c = client
+        self._id = id
+
+    def files(self, path: str, *, recursive: Optional[bool] = None) -> None:
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """
+        return self._c.watch_files(self._id, recursive=recursive, path=path)
+
+
 class NotebookNetwork:
     """A notebook's network."""
 
@@ -271,6 +285,7 @@ class Notebook:
         self.run = NotebookRun(client, info.id)
         self.files = NotebookFiles(client, info.id)
         self.processes = NotebookProcesses(client, info.id)
+        self.watch = NotebookWatch(client, info.id)
         self.network = NotebookNetwork(client, info.id)
 
     @property
@@ -578,16 +593,16 @@ class Notebook:
         """
         return self._c.act(self.id, idempotency_key=idempotency_key)
 
+    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
+
     def run_code(self, *, idempotency_key: Optional[str] = None) -> CodeRun:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
         return self._c.run_code(self.id, idempotency_key=idempotency_key)
-
-    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
-        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
-        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
 
     def __enter__(self) -> "Notebook":
         return self
@@ -759,6 +774,14 @@ class Notebooks:
         """
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         return FileList.from_dict(self._transport.request("GET", f"/v2/notebooks/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
+
+    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> None:
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        return self._transport.request("GET", f"/v2/notebooks/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotent=True)
 
     def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1097,6 +1120,21 @@ class AsyncNotebookProcesses:
         return await self._c.list_processes(self._id)
 
 
+class AsyncNotebookWatch:
+    """A notebook's watch."""
+
+    def __init__(self, client: "AsyncNotebooks", id: str) -> None:
+        self._c = client
+        self._id = id
+
+    async def files(self, path: str, *, recursive: Optional[bool] = None) -> None:
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """
+        return await self._c.watch_files(self._id, recursive=recursive, path=path)
+
+
 class AsyncNotebookNetwork:
     """A notebook's network."""
 
@@ -1129,6 +1167,7 @@ class AsyncNotebook:
         self.run = AsyncNotebookRun(client, info.id)
         self.files = AsyncNotebookFiles(client, info.id)
         self.processes = AsyncNotebookProcesses(client, info.id)
+        self.watch = AsyncNotebookWatch(client, info.id)
         self.network = AsyncNotebookNetwork(client, info.id)
 
     @property
@@ -1436,16 +1475,16 @@ class AsyncNotebook:
         """
         return await self._c.act(self.id, idempotency_key=idempotency_key)
 
+    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
+
     async def run_code(self, *, idempotency_key: Optional[str] = None) -> CodeRun:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
         return await self._c.run_code(self.id, idempotency_key=idempotency_key)
-
-    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
-        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
-        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
 
     async def __aenter__(self) -> "AsyncNotebook":
         return self
@@ -1618,6 +1657,14 @@ class AsyncNotebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         return FileList.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
+    async def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> None:
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        return await self._transport.request("GET", f"/v2/notebooks/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotent=True)
+
     async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
@@ -1784,4 +1831,4 @@ class AsyncNotebooks:
                 CodeRun.from_dict, idempotency_key)
 
 
-__all__ = ["Notebooks", "Notebook", "NotebookRun", "NotebookFiles", "NotebookProcesses", "NotebookNetwork", "AsyncNotebooks", "AsyncNotebook", "AsyncNotebookRun", "AsyncNotebookFiles", "AsyncNotebookProcesses", "AsyncNotebookNetwork"]
+__all__ = ["Notebooks", "Notebook", "NotebookRun", "NotebookFiles", "NotebookProcesses", "NotebookWatch", "NotebookNetwork", "AsyncNotebooks", "AsyncNotebook", "AsyncNotebookRun", "AsyncNotebookFiles", "AsyncNotebookProcesses", "AsyncNotebookWatch", "AsyncNotebookNetwork"]

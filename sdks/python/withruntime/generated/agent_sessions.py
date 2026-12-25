@@ -231,6 +231,11 @@ class AgentSessions:
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return FileList.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
+    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> EventStream[FileEvent, None]:
+        """Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said."""
+        return EventStream(lambda key: self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}, FileEvent.from_dict,
+                lambda _: None)
+
     def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
@@ -559,6 +564,11 @@ class AsyncAgentSessions:
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return FileList.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
+
+    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> AsyncEventStream[FileEvent, None]:
+        """Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said."""
+        return AsyncEventStream(lambda key: self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}, FileEvent.from_dict,
+                lambda _: None)
 
     async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.

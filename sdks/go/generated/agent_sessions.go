@@ -196,6 +196,23 @@ func (q AgentSessionListFilesQuery) values() url.Values {
 	return v
 }
 
+// AgentSessionWatchFilesQuery is what WatchFiles takes in its query.
+type AgentSessionWatchFilesQuery struct {
+	// Path The folder; a relative one is from its user's home.
+	Path string
+	// Recursive Watch every folder under it too, those made later among them. Default: false.
+	Recursive *bool
+}
+
+func (q AgentSessionWatchFilesQuery) values() url.Values {
+	v := url.Values{}
+	v.Set("path", q.Path)
+	if q.Recursive != nil {
+		v.Set("recursive", strconv.FormatBool(*q.Recursive))
+	}
+	return v
+}
+
 // AgentSessionDownloadFolderQuery is what DownloadFolder takes in its query.
 type AgentSessionDownloadFolderQuery struct {
 	// Path The folder, such as `/workspace/app`; a relative one is from its user's home.
@@ -511,6 +528,14 @@ func (c *AgentSessions) ListFiles(ctx context.Context, id string, q AgentSession
 		return nil, err
 	}
 	return out, nil
+}
+
+// WatchFiles Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+func (c *AgentSessions) WatchFiles(id string, q AgentSessionWatchFilesQuery, opts *RequestOptions) *EventStream[FileEvent, struct{}] {
+	return newEventStream[FileEvent, struct{}](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "GET", "/v2/agent-sessions/"+url.PathEscape(id)+"/watch", q.values(), nil, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}`, opts)
 }
 
 // DownloadFolder Deprecated: agents are not offered. Returns 404: there is no such agent or session.

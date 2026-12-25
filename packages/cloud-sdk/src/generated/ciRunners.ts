@@ -245,6 +245,14 @@ export type CiRunnerListFilesQuery = {
   glob?: string;
 };
 
+/** What watchFiles takes in its query. */
+export type CiRunnerWatchFilesQuery = {
+  /** The folder; a relative one is from its user's home. */
+  path: string;
+  /** Watch every folder under it too, those made later among them. Default: false. */
+  recursive?: boolean;
+};
+
 /** What downloadFolder takes in its query. */
 export type CiRunnerDownloadFolderQuery = {
   /** The folder, such as `/workspace/app`; a relative one is from its user's home. */
@@ -692,6 +700,11 @@ export class CiRunner {
     return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
   }
 
+  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  watchFiles(path: string, query: Omit<CiRunnerWatchFilesQuery, "path"> & RequestOptions = {}, options?: RequestOptions): EventStream<FileEvent, void> {
+    return this.#c.watchFiles(this.id, { ...query, path: path } as CiRunnerWatchFilesQuery, options);
+  }
+
   /** Returns a CI runner's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
   metrics(query: CiRunnerMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.#c.metrics(this.id, query, options);
@@ -729,14 +742,14 @@ export class CiRunner {
     return this.#c.act(this.id, { ...input, actions: actions } as ActRequest, options);
   }
 
-  /** Runs a cell of Python, JavaScript, TypeScript or bash in a CI runner as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
-  runCode(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): Promise<CodeRun> {
-    return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
-  }
-
   /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
   runCodeStream(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
     return this.#c.runCodeStream(this.id, { ...input, code: code } as RunCode, options);
+  }
+
+  /** Runs a cell of Python, JavaScript, TypeScript or bash in a CI runner as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
+  runCode(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): Promise<CodeRun> {
+    return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
   }
 
   /** Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`. */
@@ -873,6 +886,15 @@ export class CiRunners {
   /** Lists a directory's entries in path order, to a depth. */
   listFiles(id: string, query: CiRunnerListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.transport.request<FileList>("GET", `/v2/ci-runners/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
+  }
+
+  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  watchFiles(id: string, query: CiRunnerWatchFilesQuery & RequestOptions, options?: RequestOptions): EventStream<FileEvent, void> {
+    return new EventStream<FileEvent, void>(
+      (o) => this.transport.request<unknown>("GET", `/v2/ci-runners/${encodeURIComponent(id)}/watch`, { query: { ...query }, options: o, idempotent: true, events: true }),
+      {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."},
+      options,
+    );
   }
 
   /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a CI runner. A paused one is woken first. */

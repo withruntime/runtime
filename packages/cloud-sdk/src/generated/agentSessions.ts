@@ -137,6 +137,14 @@ export type AgentSessionListFilesQuery = {
   glob?: string;
 };
 
+/** What watchFiles takes in its query. */
+export type AgentSessionWatchFilesQuery = {
+  /** The folder; a relative one is from its user's home. */
+  path: string;
+  /** Watch every folder under it too, those made later among them. Default: false. */
+  recursive?: boolean;
+};
+
 /** What downloadFolder takes in its query. */
 export type AgentSessionDownloadFolderQuery = {
   /** The folder, such as `/workspace/app`; a relative one is from its user's home. */
@@ -343,6 +351,15 @@ export class AgentSessions {
    */
   listFiles(id: string, query: AgentSessionListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.transport.request<FileList>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
+  }
+
+  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  watchFiles(id: string, query: AgentSessionWatchFilesQuery & RequestOptions, options?: RequestOptions): EventStream<FileEvent, void> {
+    return new EventStream<FileEvent, void>(
+      (o) => this.transport.request<unknown>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/watch`, { query: { ...query }, options: o, idempotent: true, events: true }),
+      {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."},
+      options,
+    );
   }
 
   /**

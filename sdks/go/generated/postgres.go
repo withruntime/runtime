@@ -196,6 +196,23 @@ func (q PostgresListFilesQuery) values() url.Values {
 	return v
 }
 
+// PostgresWatchFilesQuery is what WatchFiles takes in its query.
+type PostgresWatchFilesQuery struct {
+	// Path The folder; a relative one is from its user's home.
+	Path string
+	// Recursive Watch every folder under it too, those made later among them. Default: false.
+	Recursive *bool
+}
+
+func (q PostgresWatchFilesQuery) values() url.Values {
+	v := url.Values{}
+	v.Set("path", q.Path)
+	if q.Recursive != nil {
+		v.Set("recursive", strconv.FormatBool(*q.Recursive))
+	}
+	return v
+}
+
 // PostgresDownloadFolderQuery is what DownloadFolder takes in its query.
 type PostgresDownloadFolderQuery struct {
 	// Path The folder, such as `/workspace/app`; a relative one is from its user's home.
@@ -477,6 +494,14 @@ func (c *Postgres) ListFiles(ctx context.Context, id string, q PostgresListFiles
 		return nil, err
 	}
 	return out, nil
+}
+
+// WatchFiles Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+func (c *Postgres) WatchFiles(id string, q PostgresWatchFilesQuery, opts *RequestOptions) *EventStream[FileEvent, struct{}] {
+	return newEventStream[FileEvent, struct{}](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/watch", q.values(), nil, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}`, opts)
 }
 
 // DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a Postgres database. A paused one is woken first.
@@ -956,6 +981,16 @@ func (s *PostgresMachine) Exec(ctx context.Context, cmd string, in *ExecRequest,
 	return s.c.Exec(ctx, s.Info.ID, b, opts)
 }
 
+// WatchFiles Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+func (s *PostgresMachine) WatchFiles(path string, q *PostgresWatchFilesQuery, opts *RequestOptions) *EventStream[FileEvent, struct{}] {
+	var qb PostgresWatchFilesQuery
+	if q != nil {
+		qb = *q
+	}
+	qb.Path = path
+	return s.c.WatchFiles(s.Info.ID, qb, opts)
+}
+
 // Metrics Returns a Postgres database's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
 func (s *PostgresMachine) Metrics(ctx context.Context, q *PostgresMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	var qb PostgresMetricsQuery
@@ -1031,16 +1066,6 @@ func (s *PostgresMachine) Act(ctx context.Context, actions []Action, in *ActRequ
 	return s.c.Act(ctx, s.Info.ID, b, opts)
 }
 
-// RunCode Runs a cell of Python, JavaScript, TypeScript or bash in a Postgres database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
-func (s *PostgresMachine) RunCode(ctx context.Context, code string, in *RunCode, opts *RequestOptions) (*CodeRun, error) {
-	var b RunCode
-	if in != nil {
-		b = *in
-	}
-	b.Code = code
-	return s.c.RunCode(ctx, s.Info.ID, b, opts)
-}
-
 // RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
 func (s *PostgresMachine) RunCodeStream(code string, in *RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
 	var b RunCode
@@ -1049,6 +1074,16 @@ func (s *PostgresMachine) RunCodeStream(code string, in *RunCode, opts *RequestO
 	}
 	b.Code = code
 	return s.c.RunCodeStream(s.Info.ID, b, opts)
+}
+
+// RunCode Runs a cell of Python, JavaScript, TypeScript or bash in a Postgres database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
+func (s *PostgresMachine) RunCode(ctx context.Context, code string, in *RunCode, opts *RequestOptions) (*CodeRun, error) {
+	var b RunCode
+	if in != nil {
+		b = *in
+	}
+	b.Code = code
+	return s.c.RunCode(ctx, s.Info.ID, b, opts)
 }
 
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code.

@@ -177,6 +177,21 @@ module Withruntime
     end
   end
 
+  # A devenvironment's watch.
+  class DevEnvironmentWatch
+    def initialize(client, id)
+      @c = client
+      @id = id
+    end
+
+    # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    def files(path, recursive: nil)
+      @c.watch_files(@id, path: path, recursive: recursive)
+    end
+  end
+
   # A devenvironment's network.
   class DevEnvironmentNetwork
     def initialize(client, id)
@@ -202,7 +217,7 @@ module Withruntime
   # One of devEnvironments: Deprecated: dev environments were removed. Run VS Code on a sandbox instead.
   class DevEnvironment
     # What it was when last read, and what is under it.
-    attr_reader :info, :run, :files, :processes, :network
+    attr_reader :info, :run, :files, :processes, :watch, :network
 
     def initialize(client, info)
       @c = client
@@ -210,6 +225,7 @@ module Withruntime
       @run = DevEnvironmentRun.new(client, info.id)
       @files = DevEnvironmentFiles.new(client, info.id)
       @processes = DevEnvironmentProcesses.new(client, info.id)
+      @watch = DevEnvironmentWatch.new(client, info.id)
       @network = DevEnvironmentNetwork.new(client, info.id)
     end
 
@@ -496,16 +512,16 @@ module Withruntime
       @c.act(@info.id, idempotency_key: idempotency_key)
     end
 
+    # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+    def run_code_stream(idempotency_key: nil)
+      @c.run_code_stream(@info.id, idempotency_key: idempotency_key)
+    end
+
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     #
     # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def run_code(idempotency_key: nil)
       @c.run_code(@info.id, idempotency_key: idempotency_key)
-    end
-
-    # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
-    def run_code_stream(idempotency_key: nil)
-      @c.run_code_stream(@info.id, idempotency_key: idempotency_key)
     end
   end
 
@@ -673,6 +689,14 @@ module Withruntime
     def list_files(id, path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
       Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       FileList.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/files/list", query: { "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, idempotent: true))
+    end
+
+    # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    #
+    # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+    def watch_files(id, path:, recursive: nil)
+      Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
+      @transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/watch", query: { "path" => path, "recursive" => recursive }, idempotent: true)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.

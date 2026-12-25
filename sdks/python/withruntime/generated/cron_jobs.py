@@ -202,6 +202,11 @@ class CronJobs:
         """Lists a directory's entries in path order, to a depth."""
         return FileList.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
+    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> EventStream[FileEvent, None]:
+        """Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said."""
+        return EventStream(lambda key: self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}, FileEvent.from_dict,
+                lambda _: None)
+
     def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused one is woken first."""
         return self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
@@ -394,6 +399,11 @@ class AsyncCronJobs:
     async def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Lists a directory's entries in path order, to a depth."""
         return FileList.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
+
+    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> AsyncEventStream[FileEvent, None]:
+        """Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said."""
+        return AsyncEventStream(lambda key: self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}, FileEvent.from_dict,
+                lambda _: None)
 
     async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a cron job. A paused one is woken first."""

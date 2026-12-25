@@ -350,6 +350,32 @@ public final class AgentSessions {
     }
   }
 
+  /** What watchFiles takes in its query. */
+  public static final class AgentSessionWatchFilesQuery {
+    /** The folder; a relative one is from its user's home. */
+    public String path;
+
+    /** Watch every folder under it too, those made later among them. Default: false. */
+    public Boolean recursive;
+
+    public AgentSessionWatchFilesQuery path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    public AgentSessionWatchFilesQuery recursive(Boolean v) {
+      this.recursive = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (path != null) q.put("path", String.valueOf(path));
+      if (recursive != null) q.put("recursive", String.valueOf(recursive));
+      return q;
+    }
+  }
+
   /** What downloadFolder takes in its query. */
   public static final class AgentSessionDownloadFolderQuery {
     /** The folder, such as `/workspace/app`; a relative one is from its user's home. */
@@ -674,6 +700,12 @@ public final class AgentSessions {
   @Deprecated
   public FileList listFiles(String id, AgentSessionListFilesQuery query, Transport.RequestOptions opts) {
     return FileList.of(t.request("GET", "/v2/agent-sessions/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  public EventStream<FileEvent, Void> watchFiles(String id, AgentSessionWatchFilesQuery query, Transport.RequestOptions opts) {
+    return new EventStream<>(key -> t.requestEvents("GET", "/v2/agent-sessions/" + Transport.path(id) + "/watch", query == null ? null : query.query(), null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
+        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"error\",\"begin\":{},\"folds\":{},\"cut\":\"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it.\"}", FileEvent::of, whole -> null, opts);
   }
 
   /**

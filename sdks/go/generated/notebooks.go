@@ -196,6 +196,23 @@ func (q NotebookListFilesQuery) values() url.Values {
 	return v
 }
 
+// NotebookWatchFilesQuery is what WatchFiles takes in its query.
+type NotebookWatchFilesQuery struct {
+	// Path The folder; a relative one is from its user's home.
+	Path string
+	// Recursive Watch every folder under it too, those made later among them. Default: false.
+	Recursive *bool
+}
+
+func (q NotebookWatchFilesQuery) values() url.Values {
+	v := url.Values{}
+	v.Set("path", q.Path)
+	if q.Recursive != nil {
+		v.Set("recursive", strconv.FormatBool(*q.Recursive))
+	}
+	return v
+}
+
 // NotebookDownloadFolderQuery is what DownloadFolder takes in its query.
 type NotebookDownloadFolderQuery struct {
 	// Path The folder, such as `/workspace/app`; a relative one is from its user's home.
@@ -511,6 +528,13 @@ func (c *Notebooks) ListFiles(ctx context.Context, id string, q NotebookListFile
 		return nil, err
 	}
 	return out, nil
+}
+
+// WatchFiles Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (c *Notebooks) WatchFiles(ctx context.Context, id string, q NotebookWatchFilesQuery, opts *RequestOptions) error {
+	return c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/watch", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
 // DownloadFolder Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -939,6 +963,24 @@ func (g *NotebookProcesses) List(ctx context.Context, opts *RequestOptions) (*Pr
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
 
+// NotebookWatch is a notebook's watch.
+type NotebookWatch struct {
+	c  *Notebooks
+	id string
+}
+
+// Files Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+//
+// Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+func (g *NotebookWatch) Files(ctx context.Context, path string, q *NotebookWatchFilesQuery, opts *RequestOptions) error {
+	var qb NotebookWatchFilesQuery
+	if q != nil {
+		qb = *q
+	}
+	qb.Path = path
+	return g.c.WatchFiles(ctx, g.id, qb, opts)
+}
+
 // NotebookNetwork is a notebook's network.
 type NotebookNetwork struct {
 	c  *Notebooks
@@ -967,11 +1009,12 @@ type Notebook struct {
 	Run       *NotebookRun
 	Files     *NotebookFiles
 	Processes *NotebookProcesses
+	Watch     *NotebookWatch
 	Network   *NotebookNetwork
 }
 
 func newNotebook(c *Notebooks, info *SandboxInfo) *Notebook {
-	return &Notebook{c: c, Info: info, Run: &NotebookRun{c: c, id: info.ID}, Files: &NotebookFiles{c: c, id: info.ID}, Processes: &NotebookProcesses{c: c, id: info.ID}, Network: &NotebookNetwork{c: c, id: info.ID}}
+	return &Notebook{c: c, Info: info, Run: &NotebookRun{c: c, id: info.ID}, Files: &NotebookFiles{c: c, id: info.ID}, Processes: &NotebookProcesses{c: c, id: info.ID}, Watch: &NotebookWatch{c: c, id: info.ID}, Network: &NotebookNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.
@@ -1098,14 +1141,14 @@ func (s *Notebook) Act(ctx context.Context, opts *RequestOptions) (*Acted, error
 	return s.c.Act(ctx, s.Info.ID, opts)
 }
 
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (s *Notebook) RunCodeStream(opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	return s.c.RunCodeStream(s.Info.ID, opts)
+}
+
 // RunCode Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 //
 // Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (s *Notebook) RunCode(ctx context.Context, opts *RequestOptions) (*CodeRun, error) {
 	return s.c.RunCode(ctx, s.Info.ID, opts)
-}
-
-// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
-func (s *Notebook) RunCodeStream(opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
-	return s.c.RunCodeStream(s.Info.ID, opts)
 }

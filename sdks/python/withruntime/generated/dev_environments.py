@@ -48,7 +48,6 @@ from .sandboxes import ProcessList
 from .sandboxes import FileRemoved
 from .sandboxes import FileInfo
 from .sandboxes import FileList
-from .sandboxes import FileEvent
 from .sandboxes import FolderUnpacked
 from .sandboxes import FolderUpload
 from .sandboxes import FolderUploadReceived
@@ -239,6 +238,21 @@ class DevEnvironmentProcesses:
         return self._c.list_processes(self._id)
 
 
+class DevEnvironmentWatch:
+    """A devenvironment's watch."""
+
+    def __init__(self, client: "DevEnvironments", id: str) -> None:
+        self._c = client
+        self._id = id
+
+    def files(self, path: str, *, recursive: Optional[bool] = None) -> None:
+        """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+
+        Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+        """
+        return self._c.watch_files(self._id, recursive=recursive, path=path)
+
+
 class DevEnvironmentNetwork:
     """A devenvironment's network."""
 
@@ -271,6 +285,7 @@ class DevEnvironment:
         self.run = DevEnvironmentRun(client, info.id)
         self.files = DevEnvironmentFiles(client, info.id)
         self.processes = DevEnvironmentProcesses(client, info.id)
+        self.watch = DevEnvironmentWatch(client, info.id)
         self.network = DevEnvironmentNetwork(client, info.id)
 
     @property
@@ -578,16 +593,16 @@ class DevEnvironment:
         """
         return self._c.act(self.id, idempotency_key=idempotency_key)
 
+    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
+
     def run_code(self, *, idempotency_key: Optional[str] = None) -> CodeRun:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         return self._c.run_code(self.id, idempotency_key=idempotency_key)
-
-    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
-        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
-        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
 
     def __enter__(self) -> "DevEnvironment":
         return self
@@ -759,6 +774,14 @@ class DevEnvironments:
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return FileList.from_dict(self._transport.request("GET", f"/v2/dev-environments/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
+
+    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> None:
+        """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+
+        Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+        """
+        deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
+        return self._transport.request("GET", f"/v2/dev-environments/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotent=True)
 
     def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1097,6 +1120,21 @@ class AsyncDevEnvironmentProcesses:
         return await self._c.list_processes(self._id)
 
 
+class AsyncDevEnvironmentWatch:
+    """A devenvironment's watch."""
+
+    def __init__(self, client: "AsyncDevEnvironments", id: str) -> None:
+        self._c = client
+        self._id = id
+
+    async def files(self, path: str, *, recursive: Optional[bool] = None) -> None:
+        """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+
+        Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+        """
+        return await self._c.watch_files(self._id, recursive=recursive, path=path)
+
+
 class AsyncDevEnvironmentNetwork:
     """A devenvironment's network."""
 
@@ -1129,6 +1167,7 @@ class AsyncDevEnvironment:
         self.run = AsyncDevEnvironmentRun(client, info.id)
         self.files = AsyncDevEnvironmentFiles(client, info.id)
         self.processes = AsyncDevEnvironmentProcesses(client, info.id)
+        self.watch = AsyncDevEnvironmentWatch(client, info.id)
         self.network = AsyncDevEnvironmentNetwork(client, info.id)
 
     @property
@@ -1436,16 +1475,16 @@ class AsyncDevEnvironment:
         """
         return await self._c.act(self.id, idempotency_key=idempotency_key)
 
+    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
+
     async def run_code(self, *, idempotency_key: Optional[str] = None) -> CodeRun:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         return await self._c.run_code(self.id, idempotency_key=idempotency_key)
-
-    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
-        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
-        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
 
     async def __aenter__(self) -> "AsyncDevEnvironment":
         return self
@@ -1618,6 +1657,14 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return FileList.from_dict(await self._transport.request("GET", f"/v2/dev-environments/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
 
+    async def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> None:
+        """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+
+        Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+        """
+        deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
+        return await self._transport.request("GET", f"/v2/dev-environments/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotent=True)
+
     async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
@@ -1784,4 +1831,4 @@ class AsyncDevEnvironments:
                 CodeRun.from_dict, idempotency_key)
 
 
-__all__ = ["DevEnvironments", "DevEnvironment", "DevEnvironmentRun", "DevEnvironmentFiles", "DevEnvironmentProcesses", "DevEnvironmentNetwork", "AsyncDevEnvironments", "AsyncDevEnvironment", "AsyncDevEnvironmentRun", "AsyncDevEnvironmentFiles", "AsyncDevEnvironmentProcesses", "AsyncDevEnvironmentNetwork"]
+__all__ = ["DevEnvironments", "DevEnvironment", "DevEnvironmentRun", "DevEnvironmentFiles", "DevEnvironmentProcesses", "DevEnvironmentWatch", "DevEnvironmentNetwork", "AsyncDevEnvironments", "AsyncDevEnvironment", "AsyncDevEnvironmentRun", "AsyncDevEnvironmentFiles", "AsyncDevEnvironmentProcesses", "AsyncDevEnvironmentWatch", "AsyncDevEnvironmentNetwork"]

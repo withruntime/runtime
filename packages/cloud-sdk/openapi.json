@@ -2934,7 +2934,7 @@
     "/v2/sandboxes/{id}/watch": {
       "get": {
         "operationId": "sandboxes.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a sandbox pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a sandbox are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a sandbox pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a sandbox are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "sandboxes"
         ],
@@ -9042,7 +9042,7 @@
     "/v2/functions/{id}/watch": {
       "get": {
         "operationId": "functions.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a function pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a function are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a function pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a function are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "functions"
         ],
@@ -15720,7 +15720,7 @@
     "/v2/web-services/{id}/watch": {
       "get": {
         "operationId": "webServices.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a web service pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a web service are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a web service pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a web service are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "webServices"
         ],
@@ -21828,7 +21828,7 @@
     "/v2/workers/{id}/watch": {
       "get": {
         "operationId": "workers.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a worker pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a worker are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a worker pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a worker are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "workers"
         ],
@@ -27936,7 +27936,7 @@
     "/v2/sites/{id}/watch": {
       "get": {
         "operationId": "sites.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a site pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a site are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a site pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a site are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "sites"
         ],
@@ -34044,7 +34044,7 @@
     "/v2/ci-runners/{id}/watch": {
       "get": {
         "operationId": "ciRunners.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a CI runner pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a CI runner are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a CI runner pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a CI runner are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "ciRunners"
         ],
@@ -40381,7 +40381,7 @@
     "/v2/browsers/{id}/watch": {
       "get": {
         "operationId": "browsers.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a browser pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a browser are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a browser pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a browser are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "browsers"
         ],
@@ -46489,7 +46489,7 @@
     "/v2/desktops/{id}/watch": {
       "get": {
         "operationId": "desktops.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a desktop pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a desktop are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a desktop pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a desktop are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "desktops"
         ],
@@ -52605,16 +52605,18 @@
             }
           },
           "200": {
-            "description": "Its events, one JSON object a line.",
+            "description": "Its bytes.",
             "content": {
-              "application/x-ndjson": {
+              "application/octet-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileEvent"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           }
         },
+        "x-mcp-tool": "runtime_notebooks_watch_files",
         "x-idempotent": true,
         "deprecated": true
       }
@@ -58434,16 +58436,18 @@
             }
           },
           "200": {
-            "description": "Its events, one JSON object a line.",
+            "description": "Its bytes.",
             "content": {
-              "application/x-ndjson": {
+              "application/octet-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileEvent"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           }
         },
+        "x-mcp-tool": "runtime_dev_environments_watch_files",
         "x-idempotent": true,
         "deprecated": true
       }
@@ -64255,7 +64259,7 @@
     "/v2/containers/{id}/watch": {
       "get": {
         "operationId": "containers.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a container pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a container are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a container pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a container are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "containers"
         ],
@@ -70363,7 +70367,7 @@
     "/v2/builds/{id}/watch": {
       "get": {
         "operationId": "builds.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a build pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a build are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a build pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a build are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "builds"
         ],
@@ -78068,7 +78072,7 @@
     "/v2/cron-jobs/{id}/watch": {
       "get": {
         "operationId": "cronJobs.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a cron job pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a cron job are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a cron job pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a cron job are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "cronJobs"
         ],
@@ -84908,7 +84912,7 @@
     "/v2/postgres/{id}/watch": {
       "get": {
         "operationId": "postgres.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a Postgres database pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a Postgres database are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a Postgres database pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a Postgres database are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "postgres"
         ],
@@ -91016,7 +91020,7 @@
     "/v2/mysql/{id}/watch": {
       "get": {
         "operationId": "mysql.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a MySQL database pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a MySQL database are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a MySQL database pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a MySQL database are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "mysql"
         ],
@@ -97124,7 +97128,7 @@
     "/v2/key-value-stores/{id}/watch": {
       "get": {
         "operationId": "keyValueStores.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a key-value store pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a key-value store are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a key-value store pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a key-value store are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "keyValueStores"
         ],
@@ -103232,7 +103236,7 @@
     "/v2/document-databases/{id}/watch": {
       "get": {
         "operationId": "documentDatabases.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a document database pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a document database are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a document database pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a document database are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "documentDatabases"
         ],
@@ -109340,7 +109344,7 @@
     "/v2/search/{id}/watch": {
       "get": {
         "operationId": "search.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a search engine pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a search engine are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a search engine pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a search engine are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "search"
         ],
@@ -115448,7 +115452,7 @@
     "/v2/queues/{id}/watch": {
       "get": {
         "operationId": "queues.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a queue pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a queue are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a queue pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a queue are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "queues"
         ],
@@ -121556,7 +121560,7 @@
     "/v2/streams/{id}/watch": {
       "get": {
         "operationId": "streams.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a stream pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a stream are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a stream pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a stream are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "streams"
         ],
@@ -127664,7 +127668,7 @@
     "/v2/analytics-databases/{id}/watch": {
       "get": {
         "operationId": "analyticsDatabases.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or an analytics database pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in an analytics database are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or an analytics database pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in an analytics database are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -133772,7 +133776,7 @@
     "/v2/workflows/{id}/watch": {
       "get": {
         "operationId": "workflows.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a workflow engine pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a workflow engine are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or a workflow engine pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in a workflow engine are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "workflows"
         ],
@@ -139880,7 +139884,7 @@
     "/v2/auth/{id}/watch": {
       "get": {
         "operationId": "auth.watchFiles",
-        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or an auth server pauses. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in an auth server are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
+        "summary": "Watches a folder: answers each change to its files as it happens, as NDJSON events, until the caller leaves or an auth server pauses; a blank line every 20 seconds says a quiet one is still open. An open watch does not keep an idle one from pausing. Its permission is `watch`: a key that names `read` alone is refused. Changes made in an auth server are said; those another makes on a mount they share, or under a mount made after the watch began, are not.",
         "tags": [
           "auth"
         ],

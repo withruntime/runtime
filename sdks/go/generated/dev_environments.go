@@ -196,6 +196,23 @@ func (q DevEnvironmentListFilesQuery) values() url.Values {
 	return v
 }
 
+// DevEnvironmentWatchFilesQuery is what WatchFiles takes in its query.
+type DevEnvironmentWatchFilesQuery struct {
+	// Path The folder; a relative one is from its user's home.
+	Path string
+	// Recursive Watch every folder under it too, those made later among them. Default: false.
+	Recursive *bool
+}
+
+func (q DevEnvironmentWatchFilesQuery) values() url.Values {
+	v := url.Values{}
+	v.Set("path", q.Path)
+	if q.Recursive != nil {
+		v.Set("recursive", strconv.FormatBool(*q.Recursive))
+	}
+	return v
+}
+
 // DevEnvironmentDownloadFolderQuery is what DownloadFolder takes in its query.
 type DevEnvironmentDownloadFolderQuery struct {
 	// Path The folder, such as `/workspace/app`; a relative one is from its user's home.
@@ -511,6 +528,13 @@ func (c *DevEnvironments) ListFiles(ctx context.Context, id string, q DevEnviron
 		return nil, err
 	}
 	return out, nil
+}
+
+// WatchFiles Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+//
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+func (c *DevEnvironments) WatchFiles(ctx context.Context, id string, q DevEnvironmentWatchFilesQuery, opts *RequestOptions) error {
+	return c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/watch", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
 // DownloadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -939,6 +963,24 @@ func (g *DevEnvironmentProcesses) List(ctx context.Context, opts *RequestOptions
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
 
+// DevEnvironmentWatch is a devenvironment's watch.
+type DevEnvironmentWatch struct {
+	c  *DevEnvironments
+	id string
+}
+
+// Files Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+//
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+func (g *DevEnvironmentWatch) Files(ctx context.Context, path string, q *DevEnvironmentWatchFilesQuery, opts *RequestOptions) error {
+	var qb DevEnvironmentWatchFilesQuery
+	if q != nil {
+		qb = *q
+	}
+	qb.Path = path
+	return g.c.WatchFiles(ctx, g.id, qb, opts)
+}
+
 // DevEnvironmentNetwork is a devenvironment's network.
 type DevEnvironmentNetwork struct {
 	c  *DevEnvironments
@@ -967,11 +1009,12 @@ type DevEnvironment struct {
 	Run       *DevEnvironmentRun
 	Files     *DevEnvironmentFiles
 	Processes *DevEnvironmentProcesses
+	Watch     *DevEnvironmentWatch
 	Network   *DevEnvironmentNetwork
 }
 
 func newDevEnvironment(c *DevEnvironments, info *SandboxInfo) *DevEnvironment {
-	return &DevEnvironment{c: c, Info: info, Run: &DevEnvironmentRun{c: c, id: info.ID}, Files: &DevEnvironmentFiles{c: c, id: info.ID}, Processes: &DevEnvironmentProcesses{c: c, id: info.ID}, Network: &DevEnvironmentNetwork{c: c, id: info.ID}}
+	return &DevEnvironment{c: c, Info: info, Run: &DevEnvironmentRun{c: c, id: info.ID}, Files: &DevEnvironmentFiles{c: c, id: info.ID}, Processes: &DevEnvironmentProcesses{c: c, id: info.ID}, Watch: &DevEnvironmentWatch{c: c, id: info.ID}, Network: &DevEnvironmentNetwork{c: c, id: info.ID}}
 }
 
 // ID is its id.
@@ -1098,14 +1141,14 @@ func (s *DevEnvironment) Act(ctx context.Context, opts *RequestOptions) (*Acted,
 	return s.c.Act(ctx, s.Info.ID, opts)
 }
 
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (s *DevEnvironment) RunCodeStream(opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	return s.c.RunCodeStream(s.Info.ID, opts)
+}
+
 // RunCode Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 //
 // Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 func (s *DevEnvironment) RunCode(ctx context.Context, opts *RequestOptions) (*CodeRun, error) {
 	return s.c.RunCode(ctx, s.Info.ID, opts)
-}
-
-// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
-func (s *DevEnvironment) RunCodeStream(opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
-	return s.c.RunCodeStream(s.Info.ID, opts)
 }
