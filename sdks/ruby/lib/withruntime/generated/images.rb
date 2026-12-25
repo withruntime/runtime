@@ -101,7 +101,7 @@ module Withruntime
   end
 
   # An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
-  # - +name+: Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version.
+  # - +name+: Its name, 1 to 128 letters, digits, `.`, `_` and `-`: each build of a name is its next version.
   # - +labels+: Labels to find it by.
   # - +tags+: Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items.
   # - +image+: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.

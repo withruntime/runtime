@@ -54,7 +54,7 @@ export interface ImageBuild {
 
 /** An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. Give exactly one of `image`, `dockerfile`, `recipe` and `context`. */
 export interface ImageCreate {
-  /** Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version. */
+  /** Its name, 1 to 128 letters, digits, `.`, `_` and `-`: each build of a name is its next version. */
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;

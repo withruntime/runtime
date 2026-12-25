@@ -12,7 +12,9 @@ const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|S
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
 const CLIENT = /["'\s/](pg|postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"/;
 /** What signs a session or a token, for which any random value is right: never a key that encrypts what is kept. */
-const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
+const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
+/** Where a project keeps what is about it, not it. */
+export const ASIDE = /(^|\/)(tests?|e2e|__tests__|docs|examples?)\//;
 const ADDRESS = /(^|_)(AUTH|BASE|APP|SITE|SERVER|PUBLIC|ROOT|WEB)_UR[LI]$/;
 const LOCAL = /^\w+(?:\+\w+)?:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(\/.*)?$/;
 
@@ -28,10 +30,13 @@ const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_
 /** The names a project's own settings, `text`, give a value: any but an address on its author's computer. */
 export const ownOf = (text: string) => pairs(text).filter(([, v]) => v && !LOCAL.test(v)).map(([k]) => k);
 
+/** The names a Compose file, `text`, will not start without a value of (`${X:?why}`). */
+export const insistsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/(?<!\$)(?:\$\$)*\$\{(\w+):?\?/g)].map(([, k]) => k!))];
+
 /** What the project in `files` reads and nothing sets: `set` names what its machine's own environment holds. */
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = []): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
-  const code = its(/^(?!.*(^|\/)(tests?|e2e|__tests__|docs|examples?)\/).*(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma)$/);
+  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma)$/.test(f)).map(read).join("\n");
   const example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
   const packages = its(/^(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml)$/);
   // One that falls back on SQLite runs without.

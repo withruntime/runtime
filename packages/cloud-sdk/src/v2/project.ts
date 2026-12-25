@@ -1,6 +1,8 @@
 /* What a folder is, read from its own files ([`projectOf`]). Its packages and the start it names are runtime-app's, in
    the machine; only a start it does not name is told here, as the `web:` line its author would write. */
 
+import { ASIDE } from "./needs.js";
+
 /** A folder as `up` runs it. `compose`: Docker's Compose (`text` for one that has none, only a Dockerfile). `site`: its
  * files served as they are, or the folder its `build` (its packages, dev ones too, then its own script) writes. `app`:
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
@@ -79,7 +81,9 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
   const other = OTHERS.find(([file]) => has(file));
   if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")))) return image([...other[1].map((l) => l.replace("RUBY", rubyOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3]}`]);
   if (has("package.json")) return nodeOf(files, read, web !== undefined);
-  const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f)), its: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read);
+  // A folder with packages of its own is a project of its own ([`inside`]), not one of this one's.
+  const apart = files.filter((f) => /\/(requirements\.txt|pyproject\.toml)$/.test(f)).map((f) => f.replace(/[^/]*$/, ""));
+  const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f) && !apart.some((d) => f.startsWith(d))), its: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read);
   // A Django project says its settings' module in its manage.py; one with a place for its static files has them put there,
   // as every host of Django does, or its pages end in an error.
   const django = /DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']/.exec(has("manage.py") ? read("manage.py") : "")?.[1];
@@ -90,6 +94,17 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
   if (web) return { kind: "app" };
   if (python.length) return its;
   return has("index.html") ? { kind: "site" } : undefined;
+}
+
+/** The folders of a project, to two deep, that run by themselves, where its own top says nothing: each by the file that names its
+ * packages or its image, the outermost of each branch. None of its tests, documents or examples, and none whose Compose file reaches out of it. */
+export function inside(files: string[], read: (file: string) => string): string[] {
+  const at = [...new Set(files.filter((f) => !ASIDE.test(f)).flatMap((f) => /^((?:[^/]+\/){1,2})((docker-)?compose\.ya?ml|Dockerfile|Procfile|package\.json|requirements\.txt|pyproject\.toml|manage\.py|go\.mod|Cargo\.toml|Gemfile|composer\.json)$/.exec(f)?.[1] ?? []))].sort();
+  const runs = at.filter((d) => {
+    const own = files.filter((f) => f.startsWith(d)).map((f) => f.slice(d.length)), its = projectOf(own, (f) => read(d + f));
+    return its && !(its.kind === "site" && !its.build) && !(its.kind === "compose" && !its.text && own.some((f) => /^(docker-)?compose\.ya?ml$/.test(f) && /(^|[\s"':=])\.\.([/"'\s,}\]]|$)/m.test(read(d + f))));
+  });
+  return runs.filter((d) => !runs.some((o) => o !== d && d.startsWith(o))).map((d) => d.slice(0, -1));
 }
 
 function nodeOf(files: string[], read: (file: string) => string, named: boolean): Project | undefined {

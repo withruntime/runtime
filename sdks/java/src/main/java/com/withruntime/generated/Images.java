@@ -223,7 +223,7 @@ public final class Images {
 
   /** An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. */
   public static final class ImageCreate {
-    /** Its name, 1 to 64 of `a-z`, `0-9`, `.`, `_` and `-`: each build of a name is its next version. */
+    /** Its name, 1 to 128 letters, digits, `.`, `_` and `-`: each build of a name is its next version. */
     public String name;
 
     /** Labels to find it by. */
