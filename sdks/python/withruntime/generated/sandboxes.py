@@ -662,8 +662,8 @@ class SandboxInfo:
     id: str
     #: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
     object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]
-    #: Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set.
-    state: Literal["starting", "running", "paused", "deleted", "error", "unknown"]
+    #: Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
+    state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]
     #: Its labels.
     labels: Dict[str, str]
     #: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
@@ -744,7 +744,7 @@ class SandboxInfo:
         return cls(
             id=d["id"],
             object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth",)),
-            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)),
+            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)),
             labels=d["labels"],
             vcpu=d.get("vcpu"),
             memory_gb=d.get("memoryGB"),
@@ -2819,7 +2819,7 @@ class MetricsBase:
     """Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state, including paused and stopped. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`."""
 
     #: Its state.
-    state: Literal["starting", "running", "paused", "deleted", "error", "unknown"]
+    state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]
     #: The window asked for.
     range: Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]
     #: The window's step, in seconds.
@@ -2842,7 +2842,7 @@ class MetricsBase:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MetricsBase":
         return cls(
-            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)),
+            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)),
             range=open_enum(d["range"], ("15m", "1h", "6h", "24h", "7d", "30d",)),
             step_seconds=d["stepSeconds"],
             since=d["since"],
@@ -2875,7 +2875,7 @@ class SandboxMetrics:
     """Its metrics."""
 
     #: Its state.
-    state: Literal["starting", "running", "paused", "deleted", "error", "unknown"]
+    state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]
     #: The window asked for.
     range: Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]
     #: The window's step, in seconds.
@@ -2900,7 +2900,7 @@ class SandboxMetrics:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxMetrics":
         return cls(
-            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)),
+            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)),
             range=open_enum(d["range"], ("15m", "1h", "6h", "24h", "7d", "30d",)),
             step_seconds=d["stepSeconds"],
             since=d["since"],
@@ -3621,8 +3621,8 @@ class Sandbox:
         return self.info.name
 
     @property
-    def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set."""
+    def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
+        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
         return self.info.state
 
     @property
@@ -4263,8 +4263,8 @@ class AsyncSandbox:
         return self.info.name
 
     @property
-    def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set."""
+    def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
+        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
         return self.info.state
 
     @property

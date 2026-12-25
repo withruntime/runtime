@@ -250,7 +250,7 @@ type SandboxInfo struct {
 	Object string `json:"object"`
 	// Name Its name, unique in its project.
 	Name *string `json:"name,omitempty"`
-	// State Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set.
+	// State Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
 	State string `json:"state"`
 	// Labels Its labels.
 	Labels map[string]string `json:"labels"`

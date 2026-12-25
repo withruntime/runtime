@@ -241,8 +241,8 @@ export interface SandboxInfo extends SandboxSettings {
   object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
-  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set. */
-  state: "starting" | "running" | "paused" | "deleted" | "error" | (string & {});
+  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+  state: "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;
   /** When it was created. */
@@ -988,7 +988,7 @@ export interface MetricPoint {
 /** Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state, including paused and stopped. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`. */
 export interface MetricsBase {
   /** Its state. */
-  state: "starting" | "running" | "paused" | "deleted" | "error" | (string & {});
+  state: "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {});
   /** The window asked for. */
   range: "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | (string & {});
   /** The window's step, in seconds. */
@@ -1607,8 +1607,8 @@ export class Sandbox {
     return this.info.name;
   }
 
-  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set. */
-  get state(): "starting" | "running" | "paused" | "deleted" | "error" | (string & {}) {
+  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+  get state(): "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {}) {
     return this.info.state;
   }
 

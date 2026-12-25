@@ -536,8 +536,8 @@ class CiRunner:
         return self.info.name
 
     @property
-    def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set."""
+    def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
+        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
         return self.info.state
 
     @property
@@ -1171,8 +1171,8 @@ class AsyncCiRunner:
         return self.info.name
 
     @property
-    def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set."""
+    def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
+        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
         return self.info.state
 
     @property

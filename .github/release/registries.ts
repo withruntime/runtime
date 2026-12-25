@@ -104,7 +104,7 @@ async function mcpVersions(fetcher: Fetch): Promise<string[] | { unread: string 
       if (!Array.isArray(servers)) return { unread: `${url} answered something else` };
       for (const s of servers) {
         // The registry's answer since its 2025-12 schema wraps each in
-        // `server`; before, the fields were at the top.
+        // `server`.
         const server = s?.server ?? s;
         const status = s?._meta?.["io.modelcontextprotocol.registry/official"]?.status;
         if (server?.name === MCP_NAME && typeof server.version === "string" && status !== "deprecated" && status !== "deleted")
