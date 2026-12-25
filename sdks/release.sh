@@ -32,11 +32,8 @@ check() {
 build_one() {
   local out=$1 p=$2 tmp; tmp=$(mktemp -d)
     case $p in
-      # As the npm job builds it: the mirror's workspace installed at its root, then the
-      # package's own build; a tree with no workspace around it installs in the package.
-      js) if [ -f "$out/package.json" ]; then (cd "$out" && bun install --silent >/dev/null); \
-          else (cd "$out/packages/cloud-sdk" && bun install --silent >/dev/null); fi
-          (cd "$out/packages/cloud-sdk" && bun run --silent build \
+      # As the npm job builds it.
+      js) (cd "$out/packages/cloud-sdk" && npm ci --silent --no-workspaces --ignore-scripts && npm run --silent --no-workspaces build \
             && node -e 'import("./dist/v2/index.js").then(m => { if (!m.Runtime) process.exit(1) })' \
             && npm pack --silent --dry-run >/dev/null)
           say "npm withruntime $(node -p 'require(process.argv[1]).version' "$out/packages/cloud-sdk/package.json"): built" ;;
