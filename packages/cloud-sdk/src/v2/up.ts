@@ -314,20 +314,24 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     // Live is that it answers, as a web service's is. Before (25 Dec), Docker's word that it began was enough: of 27 public
     // projects that began, 11 answered nothing and `up` ended as a success.
     let look: { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string } = { left: {}, quiet: [], ps: "" };
+    // Each link once, the moment its service answers: one that waits for its settings held back another's for 60 s (25 Dec).
+    const linked = new Set<number>(), slow: Record<string, string> = {};
+    const share = async (its: typeof ports, print = true) => {
+      for (const { service, port } of its.filter((p) => !linked.has(p.port))) {
+        const p = (await callRoute(t, routes["previews.create"]!, { id, port })) as Thing, url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
+        linked.add(port);
+        if (print) process.stdout.write(`${service} ${url}\n`);
+        else slow[service] = `${slow[service] ?? ""} ${url}`;
+      }
+    };
     for (let left = ANSWERS_WITHIN_S; ports.length && left > 0; left -= 5) {
       look = JSON.parse(String((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...ports.map((p) => `${p.service}:${p.port}`)] }))["stdout"])) as typeof look;
+      await share(ports.filter((p) => !look.left[p.service]));
       const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops").map(([service]) => service);
       if (!waits.length) break;
       if (left === ANSWERS_WITHIN_S) say(`${name}: ${waits.join(", ")} began and does not answer yet; waiting up to ${ANSWERS_WITHIN_S} s`);
     }
-    const slow: Record<string, string> = {};
-    for (const { service, port } of ports) {
-      const state = look.left[service]?.[0];
-      if (state && state !== "starts") continue;
-      const p = (await callRoute(t, routes["previews.create"]!, { id, port })) as Thing, url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
-      if (state) slow[service] = `${slow[service] ?? ""} ${url}`;
-      else process.stdout.write(`${service} ${url}\n`);
-    }
+    await share(ports.filter((p) => look.left[p.service]?.[0] === "starts"), false);
     if (!ports.length) say(`${name} runs, and its Compose file publishes no port, so it has no address: publish one (ports: ["8080:8080"]) and run this again.`);
     if (kept.length) say(`Not shared, as its Compose file keeps them on its own machine: ${kept.map((p) => `${p.service} ${p.port}`).join(", ")}`);
     if (look.quiet.length) say(`Nothing answers at port ${look.quiet.join(", ")} yet, which its services publish too.`);
