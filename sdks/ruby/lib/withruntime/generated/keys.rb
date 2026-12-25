@@ -5,6 +5,27 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
+  # The keys made with a deleted key that still work.
+  # - +count+: How many.
+  # - +ids+: Their IDs, newest first, at most 100.
+  KeysStillWorking = Struct.new(:count, :ids, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        count: h["count"],
+        ids: h["ids"],
+      )
+    end
+
+    def to_wire
+      {
+        "count" => self.count,
+        "ids" => self.ids,
+      }.compact
+    end
+  end
+
   # The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
   # - +repository+: The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
   # - +repository_id+: GitHub's number for the repository, which a rename keeps.
@@ -50,9 +71,11 @@ module Withruntime
   # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds.
   # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
+  # - +made_with+: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
+  # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
-  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :deleted_at, :github, keyword_init: true) do
+  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :github, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -71,7 +94,9 @@ module Withruntime
         spend_cap: h["spendCap"],
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
         spent: h["spent"],
+        made_with: h["madeWith"],
         deleted_at: h["deletedAt"],
+        still_working: KeysStillWorking.from(h["stillWorking"]),
         github: KeyGitHubTrust.from(h["github"]),
       )
     end
@@ -92,7 +117,9 @@ module Withruntime
         "spendCap" => self.spend_cap,
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
         "spent" => self.spent,
+        "madeWith" => self.made_with,
         "deletedAt" => self.deleted_at,
+        "stillWorking" => self.still_working&.to_wire,
         "github" => self.github&.to_wire,
       }.compact
     end
@@ -212,11 +239,13 @@ module Withruntime
   # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds.
   # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
+  # - +made_with+: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
+  # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   # - +secret+: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
   # - +redirect_to+: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
-  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :deleted_at, :github, :secret, :redirect_to, keyword_init: true) do
+  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :github, :secret, :redirect_to, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -235,7 +264,9 @@ module Withruntime
         spend_cap: h["spendCap"],
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
         spent: h["spent"],
+        made_with: h["madeWith"],
         deleted_at: h["deletedAt"],
+        still_working: KeysStillWorking.from(h["stillWorking"]),
         github: KeyGitHubTrust.from(h["github"]),
         secret: h["secret"],
         redirect_to: h["redirectTo"],
@@ -258,7 +289,9 @@ module Withruntime
         "spendCap" => self.spend_cap,
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
         "spent" => self.spent,
+        "madeWith" => self.made_with,
         "deletedAt" => self.deleted_at,
+        "stillWorking" => self.still_working&.to_wire,
         "github" => self.github&.to_wire,
         "secret" => self.secret,
         "redirectTo" => self.redirect_to,
@@ -324,9 +357,14 @@ module Withruntime
       Key.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "remove" => remove }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
     def delete(id, idempotency_key: nil)
       Key.from(@transport.request("DELETE", "/v2/keys/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+    end
+
+    # Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+    def delete_with_made(id, idempotency_key: nil)
+      Key.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:deleteWithMade", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

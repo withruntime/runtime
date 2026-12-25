@@ -15,6 +15,30 @@ from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport,
 
 @told
 @dataclass
+class KeysStillWorking:
+    """The keys made with a deleted key that still work."""
+
+    #: How many.
+    count: int
+    #: Their IDs, newest first, at most 100.
+    ids: List[str]
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "KeysStillWorking":
+        return cls(
+            count=d["count"],
+            ids=d["ids"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "count": self.count,
+            "ids": self.ids,
+        })
+
+
+@told
+@dataclass
 class KeyGitHubTrust:
     """The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers."""
 
@@ -82,8 +106,12 @@ class Key:
     spend_cap_window_seconds: Optional[int] = None
     #: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
     spent: Optional[str] = None
+    #: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
+    made_with: Optional[List[str]] = None
     #: When it was revoked: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    #: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
+    still_working: Optional["KeysStillWorking"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None
 
@@ -104,7 +132,9 @@ class Key:
             spend_cap=d.get("spendCap"),
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
             spent=d.get("spent"),
+            made_with=d["madeWith"] if d.get("madeWith") is not None else None,
             deleted_at=d.get("deletedAt"),
+            still_working=KeysStillWorking.from_dict(d["stillWorking"]) if d.get("stillWorking") is not None else None,
             github=KeyGitHubTrust.from_dict(d["github"]) if d.get("github") is not None else None,
         )
 
@@ -124,7 +154,9 @@ class Key:
             "spendCap": self.spend_cap,
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
             "spent": self.spent,
+            "madeWith": self.made_with,
             "deletedAt": self.deleted_at,
+            "stillWorking": self.still_working,
             "github": self.github,
         })
 
@@ -282,8 +314,12 @@ class KeyCreated:
     spend_cap_window_seconds: Optional[int] = None
     #: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
     spent: Optional[str] = None
+    #: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
+    made_with: Optional[List[str]] = None
     #: When it was revoked: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    #: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
+    still_working: Optional["KeysStillWorking"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None
     #: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
@@ -308,7 +344,9 @@ class KeyCreated:
             spend_cap=d.get("spendCap"),
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
             spent=d.get("spent"),
+            made_with=d["madeWith"] if d.get("madeWith") is not None else None,
             deleted_at=d.get("deletedAt"),
+            still_working=KeysStillWorking.from_dict(d["stillWorking"]) if d.get("stillWorking") is not None else None,
             github=KeyGitHubTrust.from_dict(d["github"]) if d.get("github") is not None else None,
             secret=d.get("secret"),
             redirect_to=d.get("redirectTo"),
@@ -330,7 +368,9 @@ class KeyCreated:
             "spendCap": self.spend_cap,
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
             "spent": self.spent,
+            "madeWith": self.made_with,
             "deletedAt": self.deleted_at,
+            "stillWorking": self.still_working,
             "github": self.github,
             "secret": self.secret,
             "redirectTo": self.redirect_to,
@@ -397,8 +437,12 @@ class Keys:
         return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "remove": remove}), idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
-        """Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does."""
+        """Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does."""
         return Key.from_dict(self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+
+    def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
+        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
 
 
 @told
@@ -425,8 +469,12 @@ class AsyncKeys:
         return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "remove": remove}), idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
-        """Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does."""
+        """Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does."""
         return Key.from_dict(await self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
+    async def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
+        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
 
-__all__ = ["KeyGitHubTrust", "Key", "KeyAuthorization", "KeyGitHub", "KeyCreate", "KeyCreated", "KeyUpdate", "Keys", "AsyncKeys"]
+
+__all__ = ["KeysStillWorking", "KeyGitHubTrust", "Key", "KeyAuthorization", "KeyGitHub", "KeyCreate", "KeyCreated", "KeyUpdate", "Keys", "AsyncKeys"]

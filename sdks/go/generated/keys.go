@@ -10,6 +10,14 @@ import (
 	"strconv"
 )
 
+// KeysStillWorking The keys made with a deleted key that still work.
+type KeysStillWorking struct {
+	// Count How many.
+	Count int64 `json:"count"`
+	// Ids Their IDs, newest first, at most 100.
+	Ids []string `json:"ids"`
+}
+
 // KeyGitHubTrust The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
 type KeyGitHubTrust struct {
 	// Repository The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
@@ -54,8 +62,12 @@ type Key struct {
 	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitempty"`
 	// Spent What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
 	Spent *string `json:"spent,omitempty"`
+	// MadeWith The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
+	MadeWith []string `json:"madeWith,omitempty"`
 	// DeletedAt When it was revoked: a delete's answer, its state `deleted`.
 	DeletedAt *string `json:"deletedAt,omitempty"`
+	// StillWorking The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
+	StillWorking *KeysStillWorking `json:"stillWorking,omitempty"`
 	// Github The GitHub Actions jobs that may assume it: such a key has no secret.
 	Github *KeyGitHubTrust `json:"github,omitempty"`
 }
@@ -199,10 +211,19 @@ func (c *Keys) Update(ctx context.Context, id string, in KeyUpdate, opts *Reques
 	return out, nil
 }
 
-// Delete Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
 func (c *Keys) Delete(ctx context.Context, id string, opts *RequestOptions) (*Key, error) {
 	out := new(Key)
 	if err := c.t.Do(ctx, "DELETE", "/v2/keys/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeleteWithMade Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+func (c *Keys) DeleteWithMade(ctx context.Context, id string, opts *RequestOptions) (*Key, error) {
+	out := new(Key)
+	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":deleteWithMade", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil

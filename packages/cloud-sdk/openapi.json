@@ -146638,7 +146638,7 @@
     "/v2/keys/{id}": {
       "delete": {
         "operationId": "keys.delete",
-        "summary": "Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.",
+        "summary": "Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.",
         "tags": [
           "keys"
         ],
@@ -146771,6 +146771,145 @@
           }
         },
         "x-mcp-tool": "runtime_keys_delete",
+        "x-idempotent": true
+      }
+    },
+    "/v2/keys/{id}:deleteWithMade": {
+      "post": {
+        "operationId": "keys.deleteWithMade",
+        "summary": "Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.",
+        "tags": [
+          "keys"
+        ],
+        "x-action": "keys:delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Its ID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "An error: invalid_request.",
+            "x-error-codes": [
+              "invalid_request"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An error: unauthorized.",
+            "x-error-codes": [
+              "unauthorized"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An error: forbidden.",
+            "x-error-codes": [
+              "forbidden"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "An error: not_found.",
+            "x-error-codes": [
+              "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An error: conflict.",
+            "x-error-codes": [
+              "conflict"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "An error: rate_limited.",
+            "x-error-codes": [
+              "rate_limited"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An error: internal.",
+            "x-error-codes": [
+              "internal"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "An error: unavailable.",
+            "x-error-codes": [
+              "unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "An API key, without its secret.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Key"
+                }
+              }
+            }
+          }
+        },
+        "x-mcp-tool": "runtime_keys_delete_with_made",
         "x-idempotent": true
       }
     },
@@ -159675,6 +159814,27 @@
           "token"
         ]
       },
+      "KeysStillWorking": {
+        "type": "object",
+        "description": "The keys made with a deleted key that still work.",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "How many."
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Their IDs, newest first, at most 100."
+          }
+        },
+        "required": [
+          "count",
+          "ids"
+        ]
+      },
       "KeyGitHubTrust": {
         "type": "object",
         "description": "The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.",
@@ -159781,10 +159941,20 @@
             "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,9})?$",
             "description": "What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only."
           },
+          "madeWith": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in."
+          },
           "deletedAt": {
             "type": "string",
             "format": "date-time",
             "description": "When it was revoked: a delete's answer, its state `deleted`."
+          },
+          "stillWorking": {
+            "$ref": "#/components/schemas/KeysStillWorking"
           },
           "github": {
             "$ref": "#/components/schemas/KeyGitHubTrust"
@@ -159987,10 +160157,20 @@
             "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,9})?$",
             "description": "What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only."
           },
+          "madeWith": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in."
+          },
           "deletedAt": {
             "type": "string",
             "format": "date-time",
             "description": "When it was revoked: a delete's answer, its state `deleted`."
+          },
+          "stillWorking": {
+            "$ref": "#/components/schemas/KeysStillWorking"
           },
           "github": {
             "$ref": "#/components/schemas/KeyGitHubTrust"
