@@ -5,7 +5,8 @@
 //                                               due=<its line> on stdout (for $GITHUB_OUTPUT); exit 1 refuses
 //   node .github/release/cli.ts decide <target> version=X and do=publish|skip on stdout, from DUE (the record's
 //                                               due line); exit 1 refuses
-//   node .github/release/cli.ts wait <target>   until the registry lists DUE's version of it
+//   node .github/release/cli.ts wait [target]   until the registry lists DUE's version of it; none named: every one of
+//                                               DUE's, the last step of the line's release (sdks.rs)
 //
 // and on the line, from its checkout of the landed commit, before and after export.sh writes the copy
 // (runtime-line sdks, facts/line/line/src/sdks.rs):
@@ -148,15 +149,18 @@ if (command === "record") {
   );
   console.log(`version=${version}\ndo=${d.do}`);
 } else if (command === "wait") {
-  const t = target(arg);
-  const version = dueVersion(t) ?? refuse(`the release names no version of ${t}`);
-  for (let i = 0; ; i++) {
-    const published = await REGISTRIES[t].read(fetch);
-    if (Array.isArray(published) && published.includes(version)) break;
-    if (i >= 600) refuse(`${REGISTRIES[t].label} does not list ${version} after 20 minutes`);
-    console.error(`Waiting for ${REGISTRIES[t].label} to list ${version}...`);
-    await new Promise((r) => setTimeout(r, 2_000));
-  }
+  const due = [...dueOf(process.env.DUE ?? "")].map(([t, v]) => [target(t), v] as const).filter(([t]) => (arg ? t === target(arg) : !REGISTRIES[t].withheld));
+  if (arg && !due.length) refuse(`the release names no version of ${arg}`);
+  const lists = process.env.SDK_REGISTRY_LISTS ? (JSON.parse(process.env.SDK_REGISTRY_LISTS) as Record<string, string[]>) : undefined;
+  const lacks = await Promise.all(due.map(async ([t, version]) => {
+    for (let i = lists ? 600 : 0; ; i++) {
+      const listed = lists ? (lists[t] ?? []) : await REGISTRIES[t].read(fetch);
+      if (Array.isArray(listed) && listed.includes(version)) return [];
+      if (i >= 600) return [`${REGISTRIES[t].label} does not list ${version}`];
+      await new Promise((r) => setTimeout(r, 2_000));
+    }
+  }));
+  if (lacks.flat().length) refuse(`after 20 minutes ${lacks.flat().join("; ")}`);
 } else if (command === "next") {
   const mirror = arg ?? refuse("next MIRROR SPEC");
   const specAt = arg2 ?? refuse("next MIRROR SPEC");

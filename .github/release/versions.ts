@@ -15,8 +15,8 @@
 // - One line: js, Python, Ruby and Java share one version, the highest of their counts ([`LINE`]); each ships only
 //   when its own code changed, so one unchanged skips a number (Marc, 5 Dec: "only when things change"); Go keeps its own.
 // - Due: only a package whose tree differs from that release's, its version lines aside: nothing changed, nothing
-//   published (an upload that failed is its run's to rerun, never a new version of the same code: on 29 Nov one
-//   failing run per landing sent 0.34.21 to 0.34.55).
+//   published. An upload that failed leaves it due, so the next landing tags the same code again at the same number
+//   (counted from tags, one failing run per landing sent 0.34.21 to 0.34.55 on 29 Nov).
 //
 // Node runs this file in the mirror with its types stripped, so it imports nothing and uses no syntax that has to be
 // compiled.
