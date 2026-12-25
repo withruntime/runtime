@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class SessionCreate:
     """A session to make."""
@@ -40,6 +41,7 @@ class SessionCreate:
         })
 
 
+@told
 @dataclass
 class Session:
     """A session: a token for one thing you run, for a frontend."""
@@ -95,6 +97,7 @@ class Session:
         })
 
 
+@told
 @dataclass
 class SessionCreated:
     """A session just made, with its token: shown this once, never again."""
@@ -154,6 +157,7 @@ class SessionCreated:
         })
 
 
+@told
 class Sessions:
     """A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key."""
 
@@ -169,6 +173,7 @@ class Sessions:
         return Session.from_dict(self._transport.request("DELETE", f"/v2/sessions/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncSessions:
     """A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key."""
 

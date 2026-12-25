@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import Door
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
@@ -69,6 +69,7 @@ from .sandboxes import Stored
 from .sandboxes import CodeEvent
 
 
+@told
 class AgentSessions:
     """A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken."""
 
@@ -403,6 +404,7 @@ class AgentSessions:
                 CodeRun.from_dict, idempotency_key)
 
 
+@told
 class AsyncAgentSessions:
     """A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken."""
 

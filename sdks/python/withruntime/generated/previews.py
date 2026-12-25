@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class PreviewCreate:
     """A preview of what its path names to create, or its visibility and sites to change."""
@@ -44,6 +45,7 @@ class PreviewCreate:
         })
 
 
+@told
 @dataclass
 class PreviewInfo:
     """A preview."""
@@ -111,6 +113,7 @@ class PreviewInfo:
         })
 
 
+@told
 class Preview:
     """One of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public."""
 
@@ -214,6 +217,7 @@ class Preview:
         self.delete()
 
 
+@told
 class Previews:
     """A port of anything you run at a public HTTPS address: private with a signed token, or public."""
 
@@ -245,6 +249,7 @@ class Previews:
         return PreviewInfo.from_dict(self._transport.request("DELETE", f"/v2/previews/{quote(name, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncPreview:
     """One of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public."""
 
@@ -348,6 +353,7 @@ class AsyncPreview:
         await self.delete()
 
 
+@told
 class AsyncPreviews:
     """A port of anything you run at a public HTTPS address: private with a signed token, or public."""
 

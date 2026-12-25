@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import HostHeaders
 from .sandboxes import NetworkRules
 from .sandboxes import Door
@@ -28,6 +28,7 @@ from .sandboxes import SandboxSettings
 from .sandboxes import SandboxInfo
 
 
+@told
 @dataclass
 class AgentTool:
     """A tool's policy in an agent's sessions."""
@@ -51,6 +52,7 @@ class AgentTool:
         })
 
 
+@told
 @dataclass
 class McpServer:
     """An MCP server an agent's sessions connect to. Its credentials are a secret whose hosts name its URL's host."""
@@ -74,6 +76,7 @@ class McpServer:
         })
 
 
+@told
 @dataclass
 class AgentSettings:
     """An agent's settings: what each of its sessions is made with."""
@@ -149,6 +152,7 @@ class AgentSettings:
         })
 
 
+@told
 @dataclass
 class AgentInfo:
     """An agent: a stored, versioned definition its sessions are made from."""
@@ -260,6 +264,7 @@ class AgentInfo:
         })
 
 
+@told
 class Agent:
     """One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on."""
 
@@ -438,6 +443,7 @@ class Agent:
         self.delete()
 
 
+@told
 class Agents:
     """A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on."""
 
@@ -493,6 +499,7 @@ class Agents:
         return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agents/{quote(id, safe='')}:start", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncAgent:
     """One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on."""
 
@@ -671,6 +678,7 @@ class AsyncAgent:
         await self.delete()
 
 
+@told
 class AsyncAgents:
     """A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on."""
 

@@ -10,11 +10,12 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 
 
+@told
 @dataclass
 class StoredUpdate:
     """A change to a snapshot, an image version or a volume: each field left out stays as it is."""
@@ -38,6 +39,7 @@ class StoredUpdate:
         })
 
 
+@told
 class Snapshot:
     """One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume."""
 
@@ -166,6 +168,7 @@ class Snapshot:
         self.delete()
 
 
+@told
 class Snapshots:
     """The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume."""
 
@@ -189,6 +192,7 @@ class Snapshots:
         return Stored.from_dict(self._transport.request("POST", f"/v2/snapshots/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncSnapshot:
     """One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume."""
 
@@ -317,6 +321,7 @@ class AsyncSnapshot:
         await self.delete()
 
 
+@told
 class AsyncSnapshots:
     """The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume."""
 

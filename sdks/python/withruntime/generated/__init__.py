@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Union
 
 from ._runtime import (API_VERSION, MAX_RETRIES, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream,
-                       Page, RuntimeApiError, Stream, StreamCutError, Transport, route_call, routes_of)
+                       Page, RuntimeApiError, Stream, StreamCutError, Transport, route_call, routes_of, told)
 from ._runtime import InvalidRequestError, UnauthorizedError, PaymentRequiredError, CardRequiredError, ForbiddenError, LimitExceededError, NotFoundError, MethodNotAllowedError, AlreadyExistsError, ConflictError, TooLargeError, RateLimitedError, InternalError, ApiNotImplementedError, UnavailableError, CapacityUnavailableError, ApiTimeoutError
 from ._routes import ROUTES
 from .sandboxes import MachineStart, Door, JobRetry, VolumeMount, JobError, Schedule, RepoSource, SandboxRun, HostHeaders, NetworkRules, SandboxSettings, SandboxCreate, MachineStartState, MachineReady, V1Limit, SandboxInfo, Terminal, ExecRequest, RunCode, RunRead, RunWrite, RunScreenshot, Action, ActRequest, RunStep, RunRequest, RunMachine, Process, CodeForms, CodeResult, CodeError, CodeRun, RunBytes, FileWritten, Point, ScreenSize, Acted, RunAnswer, RunError, Run, RunEvent, ExecEventError, ExecEvent, OutputChunk, ProcessOutput, ProcessInput, ProcessWritten, ProcessSignal, ProcessList, FileRemove, FileRemoved, FileInfo, FileList, FileEvent, FolderUnpacked, FolderUploadBegin, FolderUpload, FolderUploadReceived, FolderUploadAborted, FileMkdir, FileMade, FileRename, FileRenamed, FileLinkCreate, FileLink, FileLinksRevoked, SandboxNetwork, MetricPoint, MetricsBase, SandboxMetrics, ForkRequest, Forked, RestoreRequest, SnapshotRequest, SnapshotSchedule, Stored, MachineUpdate, CodeEvent, Sandboxes, Sandbox, AsyncSandboxes, AsyncSandbox
@@ -67,6 +67,7 @@ from .otel import ExportCreate, Export, Otel, AsyncOtel
 from .feedback import FeedbackCreate, Feedback, FeedbackClient, AsyncFeedbackClient
 
 
+@told
 class Runtime:
     """Every product's client over one transport."""
 
@@ -160,6 +161,7 @@ class Runtime:
             self.call("sandboxes.delete", {"id": a0["id"]})
 
 
+@told
 class AsyncRuntime:
     """Every product's client over one transport."""
 

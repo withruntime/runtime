@@ -10,6 +10,8 @@ import concurrent.futures
 import contextlib
 import dataclasses
 import datetime
+import difflib
+import inspect
 import json
 import os
 import socket
@@ -107,6 +109,84 @@ def deprecated(message: str) -> None:
     while frame.f_back is not None and frame.f_code.co_filename.startswith(_PACKAGE):
         frame, level = frame.f_back, level + 1
     warnings.warn(message, DeprecationWarning, stacklevel=level)
+
+
+# Another cloud's word, in lower case, for a parameter of ours: ours, in the order asked for, and what else to say.
+_ELSEWHERE: Dict[str, Tuple[Tuple[str, ...], str]] = {
+    "cpus": (("vcpu",), ""),
+    "cpu": (("vcpu",), ""),
+    "timeout": (("timeout_seconds", "delete_after_seconds",), ", in seconds"),
+    "timeoutms": (("timeout_seconds", "delete_after_seconds",), ", in seconds"),
+    "lifetime": (("delete_after_seconds",), ", in seconds"),
+    "lifetimeseconds": (("delete_after_seconds",), ""),
+    "ttl": (("delete_after_seconds",), ", in seconds"),
+    "envvars": (("env",), ""),
+    "template": (("from_",), ""),
+    "background": (("wait",), "=False"),
+}
+
+C_ = TypeVar("C_", bound=type)
+
+
+def _plain(name: str) -> str:
+    return name.replace("_", "").lower()
+
+
+def _meant(name: str, known: Sequence[str]) -> str:
+    """What to write for ``name``, which is none of ``known``: ours for another cloud's word, else the nearest, else each."""
+    ours, also = _ELSEWHERE.get(_plain(name), ((), ""))
+    near = next((o + also for o in ours if o in known), None) or next((k for k in known if _plain(k) == _plain(name)), None)
+    near = near or next(iter(difflib.get_close_matches(name, known, 1, 0.75)), None)
+    return f"did you mean {near}" if near else "it has " + ", ".join(known)
+
+
+def _unknown(f: Any, given: Dict[str, Any]) -> None:
+    code = f.__code__
+    known = code.co_varnames[1:code.co_argcount + code.co_kwonlyargcount]
+    for k in given:
+        if k not in known:
+            raise TypeError(f"{f.__qualname__}() got an unexpected keyword argument '{k}'; {_meant(k, known)}") from None
+
+
+def _worded(f: Any) -> Any:
+    # Asked only of a call that failed: a call that works pays nothing for it, nor does the import.
+    if f.__code__.co_flags & inspect.CO_COROUTINE:
+        async def call(*args: Any, **given: Any) -> Any:
+            try:
+                return await f(*args, **given)
+            except TypeError:
+                _unknown(f, given)
+                raise
+    else:
+        def call(*args: Any, **given: Any) -> Any:
+            try:
+                return f(*args, **given)
+            except TypeError:
+                _unknown(f, given)
+                raise
+    call.__name__, call.__qualname__, call.__doc__, call.__module__ = f.__name__, f.__qualname__, f.__doc__, f.__module__
+    call.__annotations__ = f.__annotations__  # what `typing.get_type_hints` reads: an agent's tool made of it
+    call.__wrapped__ = f  # type: ignore[attr-defined]
+    return call
+
+
+def _missing(self: Any, name: str) -> Any:
+    said = f"'{type(self).__name__}' object has no attribute '{name}'"
+    if not name.startswith("_"):
+        said += "; " + _meant(name, [n for n in dir(self) if not n.startswith("_")])
+    raise AttributeError(said)
+
+
+def told(cls: C_) -> C_:
+    """A client's or a handle's class, its unknown keyword or attribute answered with what to write instead: Python's own
+    words name only the wrong one. Set as it runs, so a type checker still refuses each."""
+    for name, f in list(vars(cls).items()):
+        if name.startswith("_"):
+            continue
+        if inspect.isfunction(f) and f.__code__.co_kwonlyargcount:
+            setattr(cls, name, _worded(f))
+    setattr(cls, "__getattr__", _missing)
+    return cls
 
 
 def open_enum(value: Any, known: Tuple[str, ...]) -> Any:

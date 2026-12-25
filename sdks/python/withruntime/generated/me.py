@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class Start:
     """How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card."""
@@ -44,6 +45,7 @@ class Start:
         })
 
 
+@told
 @dataclass
 class Me:
     """Who is calling: the key, the agent it is, the org it acts for, and what admits it."""
@@ -107,6 +109,7 @@ class Me:
         })
 
 
+@told
 class MeClient:
     """Who is calling: the key, the organization it acts for, its project, and the role that admits it."""
 
@@ -118,6 +121,7 @@ class MeClient:
         return Me.from_dict(self._transport.request("GET", f"/v2/me", idempotent=True))
 
 
+@told
 class AsyncMeClient:
     """Who is calling: the key, the organization it acts for, its project, and the role that admits it."""
 

@@ -10,13 +10,14 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
 from .sandboxes import SandboxRun
 from .sandboxes import JobError
 
 
+@told
 @dataclass
 class JobSecrets:
     """Which of its org's secrets each run gets, and under which variables."""
@@ -40,6 +41,7 @@ class JobSecrets:
         })
 
 
+@told
 @dataclass
 class JobSchedule:
     """When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two."""
@@ -67,6 +69,7 @@ class JobSchedule:
         })
 
 
+@told
 @dataclass
 class JobSettings:
     """A job's settings: what each of its runs is made with."""
@@ -126,6 +129,7 @@ class JobSettings:
         })
 
 
+@told
 @dataclass
 class JobCreate:
     """A job to create: its schedule and run are required."""
@@ -193,6 +197,7 @@ class JobCreate:
         })
 
 
+@told
 @dataclass
 class JobInfo:
     """A job."""
@@ -292,6 +297,7 @@ class JobInfo:
         })
 
 
+@told
 class Job:
     """One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept."""
 
@@ -467,6 +473,7 @@ class Job:
         self.delete()
 
 
+@told
 class Jobs:
     """Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept."""
 
@@ -538,6 +545,7 @@ class Jobs:
         return JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:run", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncJob:
     """One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept."""
 
@@ -713,6 +721,7 @@ class AsyncJob:
         await self.delete()
 
 
+@told
 class AsyncJobs:
     """Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept."""
 

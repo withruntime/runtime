@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class Event:
     """A lifecycle event: what changed, as a webhook is sent it."""
@@ -64,6 +65,7 @@ class Event:
         })
 
 
+@told
 class Events:
     """What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days."""
 
@@ -75,6 +77,7 @@ class Events:
         return page(self._transport.request("GET", f"/v2/events", query={"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, idempotent=True), Event.from_dict, lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id))
 
 
+@told
 class AsyncEvents:
     """What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days."""
 

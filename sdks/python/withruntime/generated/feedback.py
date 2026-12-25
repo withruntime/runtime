@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class FeedbackCreate:
     """A report to send."""
@@ -68,6 +69,7 @@ class FeedbackCreate:
         })
 
 
+@told
 @dataclass
 class Feedback:
     """A report as it was received."""
@@ -103,6 +105,7 @@ class Feedback:
         })
 
 
+@told
 class FeedbackClient:
     """A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read."""
 
@@ -114,6 +117,7 @@ class FeedbackClient:
         return Feedback.from_dict(self._transport.request("POST", f"/v2/feedback", body=compact({"kind": kind, "summary": summary, "detail": detail, "competitor": competitor, "resourceId": resource_id, "requestId": request_id, "page": page, "rating": rating, "contactEmail": contact_email, "context": context}), idempotency_key=idempotency_key))
 
 
+@told
 class AsyncFeedbackClient:
     """A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read."""
 

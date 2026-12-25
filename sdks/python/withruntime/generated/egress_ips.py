@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class EgressIpSettings:
     """A static egress IP's settings. Static egress IPs are no longer offered, and none is ever returned."""
@@ -36,6 +37,7 @@ class EgressIpSettings:
         })
 
 
+@told
 @dataclass
 class EgressIp:
     """A static egress IP, no longer offered: `GET /v2/egress-ips` always answers an empty page."""
@@ -83,6 +85,7 @@ class EgressIp:
         })
 
 
+@told
 class EgressIps:
     """Deprecated: static egress IPs are no longer offered, and the list is always empty."""
 
@@ -98,6 +101,7 @@ class EgressIps:
         return page(self._transport.request("GET", f"/v2/egress-ips", query={"cursor": cursor, "limit": limit}, idempotent=True), EgressIp.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
 
+@told
 class AsyncEgressIps:
     """Deprecated: static egress IPs are no longer offered, and the list is always empty."""
 

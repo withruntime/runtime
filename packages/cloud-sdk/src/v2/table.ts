@@ -36,6 +36,8 @@ export interface Command {
   /** Its positional arguments: its path's parts, in order. */
   args: string[];
   flags: Flag[];
+  /** The one field it takes bare, after its path's (the spec's `Verb::bare`). */
+  bare?: string;
   /** Its body is the bytes on standard input. */
   stdin: boolean;
   shortcut?: Shortcut;
@@ -136,6 +138,7 @@ export function commandsOf(doc: Json): Command[] {
         doc: str(op["summary"]) ?? "",
         args: params.filter((p) => p["in"] === "path").map(named),
         flags,
+        bare: str(op["x-bare"]),
         stdin: "application/octet-stream" in content,
       });
     }
@@ -151,6 +154,7 @@ export function commandsOf(doc: Json): Command[] {
       doc: s.description,
       args: [],
       flags: flagsOf(doc, obj(input["properties"]), strs(input["required"]), []),
+      bare: str(obj(v)["bare"]),
       stdin: false,
       shortcut: s,
     });

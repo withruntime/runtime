@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class WebhookCreate:
     """A webhook to make."""
@@ -36,6 +37,7 @@ class WebhookCreate:
         })
 
 
+@told
 @dataclass
 class Webhook:
     """A webhook: a signed POST to your URL for each event it names."""
@@ -83,6 +85,7 @@ class Webhook:
         })
 
 
+@told
 class Webhooks:
     """A signed POST to your URL for each event it names."""
 
@@ -102,6 +105,7 @@ class Webhooks:
         return Webhook.from_dict(self._transport.request("DELETE", f"/v2/webhooks/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncWebhooks:
     """A signed POST to your URL for each event it names."""
 

@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class DomainCreate:
     """A custom domain to add, or to point at something else you run or another port."""
@@ -40,6 +41,7 @@ class DomainCreate:
         })
 
 
+@told
 @dataclass
 class DomainSettings:
     """A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts."""
@@ -75,6 +77,7 @@ class DomainSettings:
         })
 
 
+@told
 @dataclass
 class DomainInfo:
     """A custom domain: your own hostname serving a port of anything you run."""
@@ -146,6 +149,7 @@ class DomainInfo:
         })
 
 
+@told
 class Domain:
     """One of domains: Your own hostname serving a port of anything you run, with HTTPS."""
 
@@ -255,6 +259,7 @@ class Domain:
         self.delete()
 
 
+@told
 class Domains:
     """Your own hostname serving a port of anything you run, with HTTPS."""
 
@@ -282,6 +287,7 @@ class Domains:
         return DomainInfo.from_dict(self._transport.request("DELETE", f"/v2/domains/{quote(hostname, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncDomain:
     """One of domains: Your own hostname serving a port of anything you run, with HTTPS."""
 
@@ -391,6 +397,7 @@ class AsyncDomain:
         await self.delete()
 
 
+@told
 class AsyncDomains:
     """Your own hostname serving a port of anything you run, with HTTPS."""
 

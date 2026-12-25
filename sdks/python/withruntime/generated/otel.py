@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class ExportCreate:
     """An OpenTelemetry export to make."""
@@ -40,6 +41,7 @@ class ExportCreate:
         })
 
 
+@told
 @dataclass
 class Export:
     """An OpenTelemetry export: the events as OTLP logs, sent by POST to `<endpoint>/v1/logs`."""
@@ -87,6 +89,7 @@ class Export:
         })
 
 
+@told
 class Otel:
     """The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint."""
 
@@ -106,6 +109,7 @@ class Otel:
         return Export.from_dict(self._transport.request("DELETE", f"/v2/otel/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncOtel:
     """The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint."""
 

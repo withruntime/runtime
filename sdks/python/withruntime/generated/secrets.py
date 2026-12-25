@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class SecretScope:
     """Which of what you run may use a secret."""
@@ -40,6 +41,7 @@ class SecretScope:
         })
 
 
+@told
 @dataclass
 class SecretRule:
     """Which requests to a secret's hosts may carry it."""
@@ -63,6 +65,7 @@ class SecretRule:
         })
 
 
+@told
 @dataclass
 class SecretGit:
     """What a git push carrying a secret may update."""
@@ -82,6 +85,7 @@ class SecretGit:
         })
 
 
+@told
 @dataclass
 class SecretGraphql:
     """The GraphQL mutations a request carrying a secret may make."""
@@ -105,6 +109,7 @@ class SecretGraphql:
         })
 
 
+@told
 @dataclass
 class SecretApi:
     """What API calls carrying a secret may do."""
@@ -124,6 +129,7 @@ class SecretApi:
         })
 
 
+@told
 @dataclass
 class SecretPolicies:
     """How a secret may be used, beyond its hosts: a request carries it only when every policy it holds allows it."""
@@ -151,6 +157,7 @@ class SecretPolicies:
         })
 
 
+@told
 @dataclass
 class SecretSettings:
     """A secret's settings: what it keeps beside its sealed value."""
@@ -194,6 +201,7 @@ class SecretSettings:
         })
 
 
+@told
 @dataclass
 class SecretInfo:
     """A secret, without its value."""
@@ -269,6 +277,7 @@ class SecretInfo:
         })
 
 
+@told
 @dataclass
 class SecretSet:
     """A secret to store or replace, or, without its value, to change."""
@@ -320,6 +329,7 @@ class SecretSet:
         })
 
 
+@told
 class Secret:
     """One of secrets: A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>."""
 
@@ -428,6 +438,7 @@ class Secret:
         self.delete()
 
 
+@told
 class Secrets:
     """A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>."""
 
@@ -451,6 +462,7 @@ class Secrets:
         return SecretInfo.from_dict(self._transport.request("DELETE", f"/v2/secrets/{quote(name, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncSecret:
     """One of secrets: A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>."""
 
@@ -559,6 +571,7 @@ class AsyncSecret:
         await self.delete()
 
 
+@told
 class AsyncSecrets:
     """A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>."""
 

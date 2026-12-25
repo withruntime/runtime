@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import Door
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
@@ -68,6 +68,7 @@ from .sandboxes import Stored
 from .sandboxes import CodeEvent
 
 
+@told
 class DevEnvironmentRun:
     """A devenvironment's run."""
 
@@ -83,6 +84,7 @@ class DevEnvironmentRun:
         return self._c.get_run(self._id, wait=wait)
 
 
+@told
 class DevEnvironmentFiles:
     """A devenvironment's files."""
 
@@ -118,12 +120,12 @@ class DevEnvironmentFiles:
         """
         return self._c.stat(self._id, sha256=sha256, path=path)
 
-    def list(self, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        return self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
+        return self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path)
 
     def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -196,6 +198,7 @@ class DevEnvironmentFiles:
         return self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class DevEnvironmentProcesses:
     """A devenvironment's processes."""
 
@@ -239,6 +242,7 @@ class DevEnvironmentProcesses:
         return self._c.list_processes(self._id)
 
 
+@told
 class DevEnvironmentWatch:
     """A devenvironment's watch."""
 
@@ -254,6 +258,7 @@ class DevEnvironmentWatch:
         return self._c.watch_files(self._id, recursive=recursive, path=path)
 
 
+@told
 class DevEnvironmentNetwork:
     """A devenvironment's network."""
 
@@ -276,6 +281,7 @@ class DevEnvironmentNetwork:
         return self._c.set_network(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class DevEnvironment:
     """One of devEnvironments: Deprecated: dev environments were removed. Run VS Code on a sandbox instead."""
 
@@ -455,6 +461,11 @@ class DevEnvironment:
         return self.info.password
 
     @property
+    def connection_string(self) -> Optional[str]:
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        return self.info.connection_string
+
+    @property
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -613,6 +624,7 @@ class DevEnvironment:
         self.delete()
 
 
+@told
 class DevEnvironments:
     """Deprecated: dev environments were removed. Run VS Code on a sandbox instead."""
 
@@ -950,6 +962,7 @@ class DevEnvironments:
                 CodeRun.from_dict, idempotency_key)
 
 
+@told
 class AsyncDevEnvironmentRun:
     """A devenvironment's run."""
 
@@ -965,6 +978,7 @@ class AsyncDevEnvironmentRun:
         return await self._c.get_run(self._id, wait=wait)
 
 
+@told
 class AsyncDevEnvironmentFiles:
     """A devenvironment's files."""
 
@@ -1000,12 +1014,12 @@ class AsyncDevEnvironmentFiles:
         """
         return await self._c.stat(self._id, sha256=sha256, path=path)
 
-    async def list(self, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    async def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        return await self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
+        return await self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path)
 
     async def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1078,6 +1092,7 @@ class AsyncDevEnvironmentFiles:
         return await self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncDevEnvironmentProcesses:
     """A devenvironment's processes."""
 
@@ -1121,6 +1136,7 @@ class AsyncDevEnvironmentProcesses:
         return await self._c.list_processes(self._id)
 
 
+@told
 class AsyncDevEnvironmentWatch:
     """A devenvironment's watch."""
 
@@ -1136,6 +1152,7 @@ class AsyncDevEnvironmentWatch:
         return await self._c.watch_files(self._id, recursive=recursive, path=path)
 
 
+@told
 class AsyncDevEnvironmentNetwork:
     """A devenvironment's network."""
 
@@ -1158,6 +1175,7 @@ class AsyncDevEnvironmentNetwork:
         return await self._c.set_network(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncDevEnvironment:
     """One of devEnvironments: Deprecated: dev environments were removed. Run VS Code on a sandbox instead."""
 
@@ -1337,6 +1355,11 @@ class AsyncDevEnvironment:
         return self.info.password
 
     @property
+    def connection_string(self) -> Optional[str]:
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        return self.info.connection_string
+
+    @property
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -1495,6 +1518,7 @@ class AsyncDevEnvironment:
         await self.delete()
 
 
+@told
 class AsyncDevEnvironments:
     """Deprecated: dev environments were removed. Run VS Code on a sandbox instead."""
 

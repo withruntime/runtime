@@ -10,12 +10,13 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .snapshots import StoredUpdate
 
 
+@told
 @dataclass
 class VolumeSettings:
     """A volume's settings."""
@@ -35,6 +36,7 @@ class VolumeSettings:
         })
 
 
+@told
 @dataclass
 class VolumeCreate:
     """A volume to create: an empty disk, formatted ext4 at its first mount. Give exactly one of `sizeMiB` and `from`."""
@@ -82,6 +84,7 @@ class VolumeCreate:
         })
 
 
+@told
 @dataclass
 class VolumeSnapshot:
     """A volume's snapshot to keep."""
@@ -105,6 +108,7 @@ class VolumeSnapshot:
         })
 
 
+@told
 @dataclass
 class VolumeUpdate:
     """A change to a volume: each field left out stays as it is."""
@@ -132,6 +136,7 @@ class VolumeUpdate:
         })
 
 
+@told
 class Volume:
     """One of volumes: A disk that outlives what it is attached to."""
 
@@ -271,6 +276,7 @@ class Volume:
         self.delete()
 
 
+@told
 class Volumes:
     """A disk that outlives what it is attached to."""
 
@@ -302,6 +308,7 @@ class Volumes:
         return Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "snapshotSchedule": snapshot_schedule}), idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncVolume:
     """One of volumes: A disk that outlives what it is attached to."""
 
@@ -441,6 +448,7 @@ class AsyncVolume:
         await self.delete()
 
 
+@told
 class AsyncVolumes:
     """A disk that outlives what it is attached to."""
 

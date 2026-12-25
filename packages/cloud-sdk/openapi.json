@@ -445,6 +445,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -1314,6 +1315,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -1475,7 +1477,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "sandboxes.write",
@@ -1663,6 +1666,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -2594,6 +2598,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -2748,7 +2753,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/sandboxes/{id}/files/list": {
@@ -2928,7 +2934,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/sandboxes/{id}/watch": {
@@ -3072,7 +3079,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/sandboxes/{id}/files/archive": {
@@ -3249,7 +3257,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "sandboxes.uploadFolder",
@@ -3418,6 +3427,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -3567,6 +3577,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -4195,6 +4206,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -4492,6 +4504,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -5346,6 +5359,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -5958,6 +5972,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -6111,6 +6126,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -6553,6 +6569,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -7422,6 +7439,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -7583,7 +7601,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "functions.write",
@@ -7771,6 +7790,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -8702,6 +8722,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -8856,7 +8877,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/functions/{id}/files/list": {
@@ -9036,7 +9058,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/functions/{id}/watch": {
@@ -9180,7 +9203,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/functions/{id}/files/archive": {
@@ -9357,7 +9381,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "functions.uploadFolder",
@@ -9526,6 +9551,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -9675,6 +9701,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -10303,6 +10330,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -10600,6 +10628,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -11454,6 +11483,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -12066,6 +12096,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -12219,6 +12250,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -13231,6 +13263,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -14100,6 +14133,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -14261,7 +14295,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "webServices.write",
@@ -14449,6 +14484,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -15380,6 +15416,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -15534,7 +15571,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/web-services/{id}/files/list": {
@@ -15714,7 +15752,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/web-services/{id}/watch": {
@@ -15858,7 +15897,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/web-services/{id}/files/archive": {
@@ -16035,7 +16075,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "webServices.uploadFolder",
@@ -16204,6 +16245,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -16353,6 +16395,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -16981,6 +17024,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -17278,6 +17322,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -18132,6 +18177,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -18744,6 +18790,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -18897,6 +18944,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -19339,6 +19387,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -20208,6 +20257,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -20369,7 +20419,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "workers.write",
@@ -20557,6 +20608,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -21488,6 +21540,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -21642,7 +21695,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/workers/{id}/files/list": {
@@ -21822,7 +21876,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/workers/{id}/watch": {
@@ -21966,7 +22021,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/workers/{id}/files/archive": {
@@ -22143,7 +22199,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "workers.uploadFolder",
@@ -22312,6 +22369,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -22461,6 +22519,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -23089,6 +23148,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -23386,6 +23446,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -24240,6 +24301,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -24852,6 +24914,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -25005,6 +25068,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -25447,6 +25511,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -26316,6 +26381,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -26477,7 +26543,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "sites.write",
@@ -26665,6 +26732,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -27596,6 +27664,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -27750,7 +27819,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/sites/{id}/files/list": {
@@ -27930,7 +28000,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/sites/{id}/watch": {
@@ -28074,7 +28145,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/sites/{id}/files/archive": {
@@ -28251,7 +28323,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "sites.uploadFolder",
@@ -28420,6 +28493,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -28569,6 +28643,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -29197,6 +29272,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -29494,6 +29570,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -30348,6 +30425,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -30960,6 +31038,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -31113,6 +31192,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -31555,6 +31635,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -32424,6 +32505,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -32585,7 +32667,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "ciRunners.write",
@@ -32773,6 +32856,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -33704,6 +33788,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -33858,7 +33943,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/ci-runners/{id}/files/list": {
@@ -34038,7 +34124,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/ci-runners/{id}/watch": {
@@ -34182,7 +34269,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/ci-runners/{id}/files/archive": {
@@ -34359,7 +34447,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "ciRunners.uploadFolder",
@@ -34528,6 +34617,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -34677,6 +34767,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -35305,6 +35396,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -35602,6 +35694,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -36456,6 +36549,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -37068,6 +37162,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -37221,6 +37316,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -37892,6 +37988,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -38761,6 +38858,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -38922,7 +39020,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "browsers.write",
@@ -39110,6 +39209,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -40041,6 +40141,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -40195,7 +40296,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/browsers/{id}/files/list": {
@@ -40375,7 +40477,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/browsers/{id}/watch": {
@@ -40519,7 +40622,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/browsers/{id}/files/archive": {
@@ -40696,7 +40800,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "browsers.uploadFolder",
@@ -40865,6 +40970,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -41014,6 +41120,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -41642,6 +41749,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -41939,6 +42047,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -42793,6 +42902,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -43405,6 +43515,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -43558,6 +43669,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -44000,6 +44112,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -44869,6 +44982,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -45030,7 +45144,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "desktops.write",
@@ -45218,6 +45333,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -46149,6 +46265,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -46303,7 +46420,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/desktops/{id}/files/list": {
@@ -46483,7 +46601,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/desktops/{id}/watch": {
@@ -46627,7 +46746,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/desktops/{id}/files/archive": {
@@ -46804,7 +46924,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "desktops.uploadFolder",
@@ -46973,6 +47094,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -47122,6 +47244,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -47750,6 +47873,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -48047,6 +48171,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -48901,6 +49026,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -49513,6 +49639,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -49666,6 +49793,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -51071,7 +51199,8 @@
         },
         "x-mcp-tool": "runtime_notebooks_read",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "notebooks.write",
@@ -51246,7 +51375,8 @@
         },
         "x-mcp-tool": "runtime_notebooks_write",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/notebooks/{id}/processes/{process}/output": {
@@ -52290,7 +52420,8 @@
         },
         "x-mcp-tool": "runtime_notebooks_stat",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/notebooks/{id}/files/list": {
@@ -52471,7 +52602,8 @@
         },
         "x-mcp-tool": "runtime_notebooks_list_files",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/notebooks/{id}/watch": {
@@ -52618,7 +52750,8 @@
         },
         "x-mcp-tool": "runtime_notebooks_watch_files",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/notebooks/{id}/files/archive": {
@@ -52783,7 +52916,8 @@
         },
         "x-mcp-tool": "runtime_notebooks_download_folder",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "notebooks.uploadFolder",
@@ -52939,7 +53073,8 @@
         },
         "x-mcp-tool": "runtime_notebooks_upload_folder",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/notebooks/{id}/files/archive/uploads": {
@@ -56902,7 +57037,8 @@
         },
         "x-mcp-tool": "runtime_dev_environments_read",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "devEnvironments.write",
@@ -57077,7 +57213,8 @@
         },
         "x-mcp-tool": "runtime_dev_environments_write",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/dev-environments/{id}/processes/{process}/output": {
@@ -58121,7 +58258,8 @@
         },
         "x-mcp-tool": "runtime_dev_environments_stat",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/dev-environments/{id}/files/list": {
@@ -58302,7 +58440,8 @@
         },
         "x-mcp-tool": "runtime_dev_environments_list_files",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/dev-environments/{id}/watch": {
@@ -58449,7 +58588,8 @@
         },
         "x-mcp-tool": "runtime_dev_environments_watch_files",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/dev-environments/{id}/files/archive": {
@@ -58614,7 +58754,8 @@
         },
         "x-mcp-tool": "runtime_dev_environments_download_folder",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "devEnvironments.uploadFolder",
@@ -58770,7 +58911,8 @@
         },
         "x-mcp-tool": "runtime_dev_environments_upload_folder",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "path"
       }
     },
     "/v2/dev-environments/{id}/files/archive/uploads": {
@@ -61770,6 +61912,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -62639,6 +62782,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -62800,7 +62944,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "containers.write",
@@ -62988,6 +63133,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -63919,6 +64065,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -64073,7 +64220,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/containers/{id}/files/list": {
@@ -64253,7 +64401,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/containers/{id}/watch": {
@@ -64397,7 +64546,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/containers/{id}/files/archive": {
@@ -64574,7 +64724,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "containers.uploadFolder",
@@ -64743,6 +64894,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -64892,6 +65044,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -65520,6 +65673,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -65817,6 +65971,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -66671,6 +66826,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -67283,6 +67439,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -67436,6 +67593,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -67878,6 +68036,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -68747,6 +68906,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -68908,7 +69068,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "builds.write",
@@ -69096,6 +69257,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -70027,6 +70189,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -70181,7 +70344,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/builds/{id}/files/list": {
@@ -70361,7 +70525,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/builds/{id}/watch": {
@@ -70505,7 +70670,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/builds/{id}/files/archive": {
@@ -70682,7 +70848,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "builds.uploadFolder",
@@ -70851,6 +71018,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -71000,6 +71168,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -71628,6 +71797,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -71925,6 +72095,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -72779,6 +72950,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -73391,6 +73563,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -73544,6 +73717,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -74853,7 +75027,8 @@
         },
         "x-mcp-tool": "runtime_job_runs_list",
         "x-idempotent": true,
-        "deprecated": true
+        "deprecated": true,
+        "x-bare": "job"
       }
     },
     "/v2/job-runs/{id}": {
@@ -75583,6 +75758,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -76452,6 +76628,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -76613,7 +76790,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "cronJobs.write",
@@ -76801,6 +76979,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -77732,6 +77911,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -77886,7 +78066,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/cron-jobs/{id}/files/list": {
@@ -78066,7 +78247,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/cron-jobs/{id}/watch": {
@@ -78210,7 +78392,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/cron-jobs/{id}/files/archive": {
@@ -78387,7 +78570,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "cronJobs.uploadFolder",
@@ -78556,6 +78740,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -78705,6 +78890,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -79333,6 +79519,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -79630,6 +79817,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -80484,6 +80672,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -81096,6 +81285,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -81249,6 +81439,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -82423,6 +82614,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -83292,6 +83484,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -83453,7 +83646,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "postgres.write",
@@ -83641,6 +83835,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -84572,6 +84767,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -84726,7 +84922,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/postgres/{id}/files/list": {
@@ -84906,7 +85103,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/postgres/{id}/watch": {
@@ -85050,7 +85248,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/postgres/{id}/files/archive": {
@@ -85227,7 +85426,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "postgres.uploadFolder",
@@ -85396,6 +85596,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -85545,6 +85746,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -86173,6 +86375,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -86470,6 +86673,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -87324,6 +87528,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -87936,6 +88141,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -88089,6 +88295,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -88531,6 +88738,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -89400,6 +89608,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -89561,7 +89770,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "mysql.write",
@@ -89749,6 +89959,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -90680,6 +90891,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -90834,7 +91046,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/mysql/{id}/files/list": {
@@ -91014,7 +91227,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/mysql/{id}/watch": {
@@ -91158,7 +91372,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/mysql/{id}/files/archive": {
@@ -91335,7 +91550,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "mysql.uploadFolder",
@@ -91504,6 +91720,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -91653,6 +91870,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -92281,6 +92499,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -92578,6 +92797,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -93432,6 +93652,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -94044,6 +94265,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -94197,6 +94419,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -94639,6 +94862,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -95508,6 +95732,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -95669,7 +95894,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "keyValueStores.write",
@@ -95857,6 +96083,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -96788,6 +97015,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -96942,7 +97170,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/key-value-stores/{id}/files/list": {
@@ -97122,7 +97351,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/key-value-stores/{id}/watch": {
@@ -97266,7 +97496,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/key-value-stores/{id}/files/archive": {
@@ -97443,7 +97674,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "keyValueStores.uploadFolder",
@@ -97612,6 +97844,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -97761,6 +97994,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -98389,6 +98623,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -98686,6 +98921,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -99540,6 +99776,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -100152,6 +100389,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -100305,6 +100543,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -100747,6 +100986,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -101616,6 +101856,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -101777,7 +102018,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "documentDatabases.write",
@@ -101965,6 +102207,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -102896,6 +103139,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -103050,7 +103294,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/document-databases/{id}/files/list": {
@@ -103230,7 +103475,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/document-databases/{id}/watch": {
@@ -103374,7 +103620,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/document-databases/{id}/files/archive": {
@@ -103551,7 +103798,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "documentDatabases.uploadFolder",
@@ -103720,6 +103968,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -103869,6 +104118,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -104497,6 +104747,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -104794,6 +105045,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -105648,6 +105900,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -106260,6 +106513,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -106413,6 +106667,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -106855,6 +107110,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -107724,6 +107980,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -107885,7 +108142,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "search.write",
@@ -108073,6 +108331,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -109004,6 +109263,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -109158,7 +109418,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/search/{id}/files/list": {
@@ -109338,7 +109599,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/search/{id}/watch": {
@@ -109482,7 +109744,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/search/{id}/files/archive": {
@@ -109659,7 +109922,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "search.uploadFolder",
@@ -109828,6 +110092,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -109977,6 +110242,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -110605,6 +110871,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -110902,6 +111169,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -111756,6 +112024,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -112368,6 +112637,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -112521,6 +112791,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -112963,6 +113234,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -113832,6 +114104,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -113993,7 +114266,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "queues.write",
@@ -114181,6 +114455,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -115112,6 +115387,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -115266,7 +115542,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/queues/{id}/files/list": {
@@ -115446,7 +115723,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/queues/{id}/watch": {
@@ -115590,7 +115868,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/queues/{id}/files/archive": {
@@ -115767,7 +116046,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "queues.uploadFolder",
@@ -115936,6 +116216,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -116085,6 +116366,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -116713,6 +116995,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -117010,6 +117293,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -117864,6 +118148,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -118476,6 +118761,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -118629,6 +118915,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -119071,6 +119358,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -119940,6 +120228,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -120101,7 +120390,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "streams.write",
@@ -120289,6 +120579,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -121220,6 +121511,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -121374,7 +121666,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/streams/{id}/files/list": {
@@ -121554,7 +121847,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/streams/{id}/watch": {
@@ -121698,7 +121992,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/streams/{id}/files/archive": {
@@ -121875,7 +122170,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "streams.uploadFolder",
@@ -122044,6 +122340,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -122193,6 +122490,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -122821,6 +123119,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -123118,6 +123417,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -123972,6 +124272,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -124584,6 +124885,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -124737,6 +125039,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -125179,6 +125482,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -126048,6 +126352,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -126209,7 +126514,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "analyticsDatabases.write",
@@ -126397,6 +126703,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -127328,6 +127635,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -127482,7 +127790,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/analytics-databases/{id}/files/list": {
@@ -127662,7 +127971,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/analytics-databases/{id}/watch": {
@@ -127806,7 +128116,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/analytics-databases/{id}/files/archive": {
@@ -127983,7 +128294,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "analyticsDatabases.uploadFolder",
@@ -128152,6 +128464,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -128301,6 +128614,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -128929,6 +129243,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -129226,6 +129541,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -130080,6 +130396,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -130692,6 +131009,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -130845,6 +131163,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -131287,6 +131606,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -132156,6 +132476,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -132317,7 +132638,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "workflows.write",
@@ -132505,6 +132827,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -133436,6 +133759,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -133590,7 +133914,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/workflows/{id}/files/list": {
@@ -133770,7 +134095,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/workflows/{id}/watch": {
@@ -133914,7 +134240,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/workflows/{id}/files/archive": {
@@ -134091,7 +134418,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "workflows.uploadFolder",
@@ -134260,6 +134588,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -134409,6 +134738,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -135037,6 +135367,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -135334,6 +135665,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -136188,6 +136520,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -136800,6 +137133,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -136953,6 +137287,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -137395,6 +137730,7 @@
         },
         "x-mcp-tool": "runtime_run",
         "x-idempotent": true,
+        "x-bare": "steps",
         "x-runs": {
           "field": ""
         },
@@ -138264,6 +138600,7 @@
         },
         "x-mcp-tool": "runtime_product_exec",
         "x-idempotent": true,
+        "x-bare": "cmd",
         "x-runs": {
           "field": "timeoutSeconds"
         },
@@ -138425,7 +138762,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_read",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "auth.write",
@@ -138613,6 +138951,7 @@
         },
         "x-mcp-tool": "runtime_product_write",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -139544,6 +139883,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_remove",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -139698,7 +140038,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_stat",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/auth/{id}/files/list": {
@@ -139878,7 +140219,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_list_files",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/auth/{id}/watch": {
@@ -140022,7 +140364,8 @@
             }
           }
         },
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       }
     },
     "/v2/auth/{id}/files/archive": {
@@ -140199,7 +140542,8 @@
           }
         },
         "x-mcp-tool": "runtime_product_download_folder",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "path"
       },
       "put": {
         "operationId": "auth.uploadFolder",
@@ -140368,6 +140712,7 @@
         },
         "x-mcp-tool": "runtime_product_upload_folder",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -140517,6 +140862,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_begin_folder_upload",
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -141145,6 +141491,7 @@
         },
         "x-mcp-tool": "runtime_product_mkdir",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -141442,6 +141789,7 @@
         },
         "x-mcp-tool": "runtime_product_link",
         "x-idempotent": true,
+        "x-bare": "path",
         "requestBody": {
           "required": true,
           "content": {
@@ -142296,6 +142644,7 @@
         },
         "x-mcp-tool": "runtime_product_restore",
         "x-idempotent": true,
+        "x-bare": "at",
         "requestBody": {
           "required": true,
           "content": {
@@ -142908,6 +143257,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_act",
+        "x-bare": "actions",
         "requestBody": {
           "required": true,
           "content": {
@@ -143061,6 +143411,7 @@
           }
         },
         "x-mcp-tool": "runtime_product_run_code",
+        "x-bare": "code",
         "requestBody": {
           "required": true,
           "content": {
@@ -145575,6 +145926,7 @@
         },
         "x-mcp-tool": "runtime_sessions_create",
         "x-idempotent": true,
+        "x-bare": "machineId",
         "requestBody": {
           "required": true,
           "content": {
@@ -145981,6 +146333,7 @@
         },
         "x-mcp-tool": "runtime_keys_create",
         "x-idempotent": true,
+        "x-bare": "name",
         "requestBody": {
           "required": true,
           "content": {
@@ -146676,6 +147029,7 @@
         },
         "x-mcp-tool": "runtime_projects_create",
         "x-idempotent": true,
+        "x-bare": "name",
         "requestBody": {
           "required": true,
           "content": {
@@ -147108,6 +147462,7 @@
         },
         "x-mcp-tool": "runtime_projects_limits",
         "x-idempotent": true,
+        "x-bare": "limits",
         "requestBody": {
           "required": true,
           "content": {
@@ -147257,6 +147612,7 @@
         },
         "x-mcp-tool": "runtime_projects_update",
         "x-idempotent": true,
+        "x-bare": "name",
         "requestBody": {
           "required": true,
           "content": {
@@ -147829,6 +148185,7 @@
         },
         "x-mcp-tool": "runtime_identities_update",
         "x-idempotent": true,
+        "x-bare": "name",
         "requestBody": {
           "required": true,
           "content": {
@@ -148550,6 +148907,7 @@
         },
         "x-mcp-tool": "runtime_roles_update",
         "x-idempotent": true,
+        "x-bare": "name",
         "requestBody": {
           "required": true,
           "content": {
@@ -149498,6 +149856,7 @@
         },
         "x-mcp-tool": "runtime_invitations_create",
         "x-idempotent": true,
+        "x-bare": "emails",
         "requestBody": {
           "required": true,
           "content": {
@@ -149763,6 +150122,7 @@
         },
         "x-mcp-tool": "runtime_invitations_show",
         "x-idempotent": true,
+        "x-bare": "token",
         "requestBody": {
           "required": true,
           "content": {
@@ -149888,6 +150248,7 @@
           }
         },
         "x-mcp-tool": "runtime_invitations_accept",
+        "x-bare": "token",
         "requestBody": {
           "required": true,
           "content": {
@@ -150464,6 +150825,7 @@
         },
         "x-mcp-tool": "runtime_previews_create",
         "x-idempotent": true,
+        "x-bare": "port",
         "requestBody": {
           "required": true,
           "content": {
@@ -150622,7 +150984,8 @@
           }
         },
         "x-mcp-tool": "runtime_previews_list",
-        "x-idempotent": true
+        "x-idempotent": true,
+        "x-bare": "sandboxId"
       }
     },
     "/v2/previews/{name}": {
@@ -152701,6 +153064,7 @@
         },
         "x-mcp-tool": "runtime_networks_create",
         "x-idempotent": true,
+        "x-bare": "name",
         "requestBody": {
           "required": true,
           "content": {
@@ -153256,6 +153620,7 @@
         },
         "x-mcp-tool": "runtime_webhooks_create",
         "x-idempotent": true,
+        "x-bare": "url",
         "requestBody": {
           "required": true,
           "content": {
@@ -153820,6 +154185,7 @@
         },
         "x-mcp-tool": "runtime_otel_create",
         "x-idempotent": true,
+        "x-bare": "endpoint",
         "requestBody": {
           "required": true,
           "content": {
@@ -155132,6 +155498,10 @@
           "password": {
             "type": "string",
             "description": "A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here."
+          },
+          "connectionString": {
+            "type": "string",
+            "description": "Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."
           },
           "url": {
             "type": "string",
@@ -162337,6 +162707,7 @@
     {
       "name": "run",
       "description": "Runs a command in a new sandbox and deletes the sandbox after, whether the command succeeded or not. Returns the command's result.",
+      "bare": "cmd",
       "inputSchema": {
         "type": "object",
         "properties": {

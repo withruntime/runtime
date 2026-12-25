@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class KeyGitHubTrust:
     """The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers."""
@@ -48,6 +49,7 @@ class KeyGitHubTrust:
         })
 
 
+@told
 @dataclass
 class Key:
     """An API key, without its secret."""
@@ -127,6 +129,7 @@ class Key:
         })
 
 
+@told
 @dataclass
 class KeyAuthorization:
     """An OAuth client's request for a key, as `/v2/oauth/authorize` received it."""
@@ -158,6 +161,7 @@ class KeyAuthorization:
         })
 
 
+@told
 @dataclass
 class KeyGitHub:
     """The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token."""
@@ -185,6 +189,7 @@ class KeyGitHub:
         })
 
 
+@told
 @dataclass
 class KeyCreate:
     """A key to make."""
@@ -244,6 +249,7 @@ class KeyCreate:
         })
 
 
+@told
 @dataclass
 class KeyCreated:
     """A key just made, with its secret: shown this once, never again."""
@@ -331,6 +337,7 @@ class KeyCreated:
         })
 
 
+@told
 @dataclass
 class KeyUpdate:
     """A change to a key: each field left out stays as it is."""
@@ -366,6 +373,7 @@ class KeyUpdate:
         })
 
 
+@told
 class Keys:
     """An API key: what a program, an agent or a CI pipeline calls the API with, acting as the person or agent who made it and never reaching more. Its secret is shown once, when it is made."""
 
@@ -393,6 +401,7 @@ class Keys:
         return Key.from_dict(self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncKeys:
     """An API key: what a program, an agent or a CI pipeline calls the API with, acting as the person or agent who made it and never reaching more. Its secret is shown once, when it is made."""
 

@@ -10,10 +10,11 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .projects import Rename
 
 
+@told
 @dataclass
 class IdentityInfo:
     """An agent or CI pipeline: who a key acts as, besides a person."""
@@ -57,6 +58,7 @@ class IdentityInfo:
         })
 
 
+@told
 class Identity:
     """One of identities: An agent or CI pipeline: who a key acts as besides a person, holding grants of its own."""
 
@@ -125,6 +127,7 @@ class Identity:
         self.delete()
 
 
+@told
 class Identities:
     """An agent or CI pipeline: who a key acts as besides a person, holding grants of its own."""
 
@@ -148,6 +151,7 @@ class Identities:
         return IdentityInfo.from_dict(self._transport.request("DELETE", f"/v2/identities/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncIdentity:
     """One of identities: An agent or CI pipeline: who a key acts as besides a person, holding grants of its own."""
 
@@ -216,6 +220,7 @@ class AsyncIdentity:
         await self.delete()
 
 
+@told
 class AsyncIdentities:
     """An agent or CI pipeline: who a key acts as besides a person, holding grants of its own."""
 

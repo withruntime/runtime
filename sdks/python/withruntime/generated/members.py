@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class Member:
     """A person who holds a role in the organization."""
@@ -72,6 +73,7 @@ class Member:
         })
 
 
+@told
 @dataclass
 class MemberUpdate:
     """A member's new role: a built-in one or one of the organization's own, the whole organization or one project. Give exactly one of `role` and `roleId`."""
@@ -99,6 +101,7 @@ class MemberUpdate:
         })
 
 
+@told
 @dataclass
 class MemberRemoved:
     """A member removed."""
@@ -138,6 +141,7 @@ class MemberRemoved:
         })
 
 
+@told
 class Members:
     """A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation."""
 
@@ -157,6 +161,7 @@ class Members:
         return MemberRemoved.from_dict(self._transport.request("DELETE", f"/v2/members/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncMembers:
     """A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation."""
 

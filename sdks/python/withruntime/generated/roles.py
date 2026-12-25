@@ -10,10 +10,11 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .projects import Rename
 
 
+@told
 @dataclass
 class RoleInfo:
     """One of the organization's own roles: the actions a grant of it allows."""
@@ -57,6 +58,7 @@ class RoleInfo:
         })
 
 
+@told
 @dataclass
 class RoleActionsChange:
     """A change to a role's actions: the actions to add and the actions to remove, in one step. Each is `product:action`, `product:*` or `*`."""
@@ -80,6 +82,7 @@ class RoleActionsChange:
         })
 
 
+@told
 class Role:
     """One of roles: One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here."""
 
@@ -148,6 +151,7 @@ class Role:
         self.delete()
 
 
+@told
 class Roles:
     """One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here."""
 
@@ -175,6 +179,7 @@ class Roles:
         return RoleInfo.from_dict(self._transport.request("DELETE", f"/v2/roles/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncRole:
     """One of roles: One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here."""
 
@@ -243,6 +248,7 @@ class AsyncRole:
         await self.delete()
 
 
+@told
 class AsyncRoles:
     """One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here."""
 

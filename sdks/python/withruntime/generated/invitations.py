@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class Invitation:
     """An invitation to join the organization."""
@@ -76,6 +77,7 @@ class Invitation:
         })
 
 
+@told
 @dataclass
 class InvitationCreate:
     """People to invite, each into the same role. Give exactly one of `role` and `roleId`."""
@@ -107,6 +109,7 @@ class InvitationCreate:
         })
 
 
+@told
 @dataclass
 class InvitationsSent:
     """What one create sent."""
@@ -126,6 +129,7 @@ class InvitationsSent:
         })
 
 
+@told
 @dataclass
 class InvitationCancelled:
     """An invitation cancelled."""
@@ -161,6 +165,7 @@ class InvitationCancelled:
         })
 
 
+@told
 @dataclass
 class InvitationToken:
     """An invitation's link, by its token."""
@@ -180,6 +185,7 @@ class InvitationToken:
         })
 
 
+@told
 @dataclass
 class InvitationShown:
     """What an invitation's link says before anyone signs in."""
@@ -227,6 +233,7 @@ class InvitationShown:
         })
 
 
+@told
 @dataclass
 class InvitationAccepted:
     """The organization a person joined."""
@@ -254,6 +261,7 @@ class InvitationAccepted:
         })
 
 
+@told
 class Invitations:
     """An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days."""
 
@@ -281,6 +289,7 @@ class Invitations:
         return InvitationAccepted.from_dict(self._transport.request("POST", f"/v2/invitations:accept", body=compact({"token": token}), idempotency_key=idempotency_key))
 
 
+@told
 class AsyncInvitations:
     """An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days."""
 

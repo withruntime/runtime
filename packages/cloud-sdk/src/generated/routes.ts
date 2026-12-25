@@ -8,3 +8,6 @@ export const ROUTES: Record<string, Route> = {"sandboxes.create":{"method":"POST
 
 /** Every stream ([`Stream`]): its verbs by name on any product that has both, and its fields. */
 export const STREAMS = [{"start":"exec","read":"processOutput","startWith":{"wait":false},"of":{"part":"process","field":"id"},"cursor":"cursor","wait":"waitSeconds","waitMost":8.0,"next":"nextCursor","items":"chunks","thing":"process","running":{"field":"state","value":"running"},"end":"outputBytes"}];
+
+/** Another cloud's word for a field of ours: ours, in the order asked for, and what else to say of it. */
+export const ELSEWHERE: Record<string, [string[], string]> = {"cpus":[["vcpu"],""],"cpu":[["vcpu"],""],"timeout":[["timeoutSeconds","deleteAfterSeconds"],", in seconds"],"timeoutMs":[["timeoutSeconds","deleteAfterSeconds"],", in seconds"],"lifetime":[["deleteAfterSeconds"],", in seconds"],"lifetimeSeconds":[["deleteAfterSeconds"],""],"ttl":[["deleteAfterSeconds"],", in seconds"],"envVars":[["env"],""],"template":[["from"],""],"background":[["wait"],": false"]};

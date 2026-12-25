@@ -253,8 +253,8 @@ export class AnalyticsDatabaseFiles {
   }
 
   /** Lists a directory's entries in path order, to a depth. */
-  list(query: AnalyticsDatabaseListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
-    return this.#c.listFiles(this.#id, query, options);
+  list(query: string | AnalyticsDatabaseListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
+    return this.#c.listFiles(this.#id, typeof query === "string" ? { path: query } : query, options);
   }
 
   /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in an analytics database. A paused one is woken first. */
@@ -547,6 +547,11 @@ export class AnalyticsDatabase {
     return this.info.password;
   }
 
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+  get connectionString(): string | undefined {
+    return this.info.connectionString;
+  }
+
   /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
   get url(): string | undefined {
     return this.info.url;
@@ -750,6 +755,7 @@ export class AnalyticsDatabases {
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   exec(id: string, input: ExecRequest, options?: RequestOptions): Promise<Process> {
+    if (input.stream) return Promise.reject(new TypeError("exec answers once it ends: for its output as it comes, use execStream"));
     return this.transport.request<Process>("POST", `/v2/analytics-databases/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds });
   }
 

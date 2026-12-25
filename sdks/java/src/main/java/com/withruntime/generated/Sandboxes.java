@@ -1319,6 +1319,9 @@ public final class Sandboxes {
     /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here. */
     public String password;
 
+    /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here. */
+    public String connectionString;
+
     /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
     public String url;
 
@@ -1504,6 +1507,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox connectionString(String v) {
+      this.connectionString = v;
+      return this;
+    }
+
     public Sandbox url(String v) {
       this.url = v;
       return this;
@@ -1566,6 +1574,7 @@ public final class Sandboxes {
       o.ready = (m.get("ready") == null ? null : MachineReady.of(m.get("ready")));
       o.refused = KitJson.asStringMap(m.get("refused"));
       o.password = KitJson.asString(m.get("password"));
+      o.connectionString = KitJson.asString(m.get("connectionString"));
       o.url = KitJson.asString(m.get("url"));
       o.cdpUrl = KitJson.asString(m.get("cdpUrl"));
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
@@ -1610,6 +1619,7 @@ public final class Sandboxes {
       if (ready != null) m.put("ready", ready.toMap());
       if (refused != null) m.put("refused", refused);
       if (password != null) m.put("password", password);
+      if (connectionString != null) m.put("connectionString", connectionString);
       if (url != null) m.put("url", url);
       if (cdpUrl != null) m.put("cdpUrl", cdpUrl);
       if (deleteAt != null) m.put("deleteAt", deleteAt);
@@ -6841,6 +6851,7 @@ public final class Sandboxes {
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
+    if (input != null && Boolean.TRUE.equals(input.stream)) throw new IllegalArgumentException("exec answers once it ends: for its output as it comes, set wait to false and read processOutput");
     return Process.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
   }
 

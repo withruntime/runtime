@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class TunnelPeer:
     """One of the org's own computers or routers on a tunnel."""
@@ -56,6 +57,7 @@ class TunnelPeer:
         })
 
 
+@told
 @dataclass
 class TunnelMember:
     """The address of one thing you run in a tunnel's subnet."""
@@ -79,6 +81,7 @@ class TunnelMember:
         })
 
 
+@told
 @dataclass
 class TunnelSettings:
     """A WireGuard tunnel's settings, as it keeps them; its gateway's private key is kept sealed and never answered."""
@@ -122,6 +125,7 @@ class TunnelSettings:
         })
 
 
+@told
 @dataclass
 class Tunnel:
     """A WireGuard tunnel from the org's own network into everything it runs."""
@@ -185,6 +189,7 @@ class Tunnel:
         })
 
 
+@told
 class Tunnels:
     """Deprecated: WireGuard tunnels are no longer offered, and the list is always empty."""
 
@@ -200,6 +205,7 @@ class Tunnels:
         return page(self._transport.request("GET", f"/v2/tunnels", query={"cursor": cursor, "limit": limit}, idempotent=True), Tunnel.from_dict, lambda c: self.list(cursor=c, limit=limit))
 
 
+@told
 class AsyncTunnels:
     """Deprecated: WireGuard tunnels are no longer offered, and the list is always empty."""
 

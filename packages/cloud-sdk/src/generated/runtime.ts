@@ -646,6 +646,13 @@ function retryAfter(res: Response): number | undefined {
   return Number.isFinite(s) && s >= 0 ? s * 1000 : undefined;
 }
 
+/** A value as a call to `path` carries it: a function is refused by its field's name, where JSON leaves it out in
+ * silence. Before (25 Dec), `exec(cmd, { onStdout })` ran the command and never called it. */
+function carried(field: string, value: unknown, path: string): unknown {
+  if (typeof value !== "function") return value;
+  throw new TypeError(`${field} is a function, which a call cannot send${path.split("?")[0]!.endsWith(":exec") ? ": for a command's output as it comes, use execStream" : ""}`);
+}
+
 /** HTTP, retries and errors, shared by every product's client. */
 export class Transport {
   readonly baseUrl: string;
@@ -717,8 +724,8 @@ export class Transport {
       const url = new URL(base + path);
       // A list's parameter, once for each item.
       for (const [k, v] of Object.entries((init.query ?? {}) as Query))
-        if (Array.isArray(v)) for (const x of v) url.searchParams.append(k, String(x));
-        else if (v !== undefined) url.searchParams.set(k, String(v));
+        if (Array.isArray(v)) for (const x of v) url.searchParams.append(k, String(carried(k, x, path)));
+        else if (v !== undefined) url.searchParams.set(k, String(carried(k, v, path)));
       return url;
     };
     const headers: Record<string, string> = {
@@ -737,7 +744,7 @@ export class Transport {
       body = init.data;
       headers["content-type"] = "application/octet-stream";
     } else if (init.body !== undefined) {
-      body = JSON.stringify(init.body);
+      body = JSON.stringify(init.body, (k, v: unknown) => carried(k, v, path));
       headers["content-type"] = "application/json";
     }
     let carded = false;

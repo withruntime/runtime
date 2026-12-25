@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import MachineStart
 from .sandboxes import Door
 from .sandboxes import JobRetry
@@ -93,6 +93,7 @@ from .job_runs import JobRunInfo
 from .job_runs import JobRunOutput
 
 
+@told
 @dataclass
 class JobRunPage:
     """A page of runs: a cron job's, or every cron job's."""
@@ -116,6 +117,7 @@ class JobRunPage:
         })
 
 
+@told
 class CronJobs:
     """A command run on a schedule; each run boots fresh. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime Cloud's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds."""
 
@@ -161,6 +163,8 @@ class CronJobs:
 
     def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        if stream:
+            raise TypeError("exec answers once it ends: for its output as it comes, use exec_stream")
         return Process.from_dict(self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     def read(self, id: str, *, path: str) -> bytes:
@@ -314,6 +318,7 @@ class CronJobs:
         return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}/runs/{quote(run, safe='')}/output", query={"cursor": cursor, "maxBytes": max_bytes}, idempotent=True))
 
 
+@told
 class AsyncCronJobs:
     """A command run on a schedule; each run boots fresh. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime Cloud's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds."""
 
@@ -359,6 +364,8 @@ class AsyncCronJobs:
 
     async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        if stream:
+            raise TypeError("exec answers once it ends: for its output as it comes, use exec_stream")
         return Process.from_dict(await self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     async def read(self, id: str, *, path: str) -> bytes:

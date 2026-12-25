@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class NetworkCreate:
     """A private network to make."""
@@ -36,6 +37,7 @@ class NetworkCreate:
         })
 
 
+@told
 @dataclass
 class NetworkSettings:
     """A private network's settings, as it keeps them."""
@@ -55,6 +57,7 @@ class NetworkSettings:
         })
 
 
+@told
 @dataclass
 class Network:
     """A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP."""
@@ -98,6 +101,7 @@ class Network:
         })
 
 
+@told
 @dataclass
 class NetworkUpdate:
     """A change to a private network: each field left out stays as it is."""
@@ -121,6 +125,7 @@ class NetworkUpdate:
         })
 
 
+@told
 class Networks:
     """A private network: its members reach each other by name, over TCP."""
 
@@ -144,6 +149,7 @@ class Networks:
         return Network.from_dict(self._transport.request("DELETE", f"/v2/networks/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncNetworks:
     """A private network: its members reach each other by name, over TCP."""
 

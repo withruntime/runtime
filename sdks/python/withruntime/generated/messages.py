@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class Message:
     """One entry of a session's conversation, in the order the harness wrote it."""
@@ -60,6 +61,7 @@ class Message:
         })
 
 
+@told
 @dataclass
 class SessionMessages:
     """A session's messages after a cursor, and where its conversation is."""
@@ -95,6 +97,7 @@ class SessionMessages:
         })
 
 
+@told
 class Messages:
     """A session's conversation with its harness. Not offered: a read is an ended conversation with none, and a send is refused."""
 
@@ -118,6 +121,7 @@ class Messages:
         return Message.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/messages", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncMessages:
     """A session's conversation with its harness. Not offered: a read is an ended conversation with none, and a send is refused."""
 

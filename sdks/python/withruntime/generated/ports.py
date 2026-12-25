@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class PortCreate:
     """A public TCP port to open."""
@@ -40,6 +41,7 @@ class PortCreate:
         })
 
 
+@told
 @dataclass
 class PortSettings:
     """A public TCP port's settings, as it keeps them."""
@@ -59,6 +61,7 @@ class PortSettings:
         })
 
 
+@told
 @dataclass
 class Port:
     """A public TCP port: raw TCP from a public address and port to a port of anything you run."""
@@ -118,6 +121,7 @@ class Port:
         })
 
 
+@told
 class Ports:
     """A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP."""
 
@@ -137,6 +141,7 @@ class Ports:
         return Port.from_dict(self._transport.request("DELETE", f"/v2/ports/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncPorts:
     """A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP."""
 

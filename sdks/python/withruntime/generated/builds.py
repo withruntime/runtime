@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import MachineStart
 from .sandboxes import Door
 from .sandboxes import JobRetry
@@ -91,6 +91,7 @@ from .sandboxes import MachineUpdate
 from .sandboxes import CodeEvent
 
 
+@told
 class BuildRun:
     """A build's run."""
 
@@ -103,6 +104,7 @@ class BuildRun:
         return self._c.get_run(self._id, wait=wait)
 
 
+@told
 class BuildFiles:
     """A build's files."""
 
@@ -126,9 +128,9 @@ class BuildFiles:
         """Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too."""
         return self._c.stat(self._id, sha256=sha256, path=path)
 
-    def list(self, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Lists a directory's entries in path order, to a depth."""
-        return self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
+        return self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path)
 
     def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a build. A paused one is woken first."""
@@ -171,6 +173,7 @@ class BuildFiles:
         return self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class BuildProcesses:
     """A build's processes."""
 
@@ -199,6 +202,7 @@ class BuildProcesses:
         return self._c.list_processes(self._id)
 
 
+@told
 class BuildNetwork:
     """A build's network."""
 
@@ -215,6 +219,7 @@ class BuildNetwork:
         return self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, headers=headers, idempotency_key=idempotency_key)
 
 
+@told
 class Build:
     """One of builds: An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds."""
 
@@ -393,6 +398,11 @@ class Build:
         return self.info.password
 
     @property
+    def connection_string(self) -> Optional[str]:
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        return self.info.connection_string
+
+    @property
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -527,6 +537,7 @@ class Build:
         self.delete()
 
 
+@told
 class Builds:
     """An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds."""
 
@@ -572,6 +583,8 @@ class Builds:
 
     def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        if stream:
+            raise TypeError("exec answers once it ends: for its output as it comes, use exec_stream")
         return Process.from_dict(self._transport.request("POST", f"/v2/builds/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     def read(self, id: str, *, path: str) -> bytes:
@@ -705,6 +718,7 @@ class Builds:
                 CodeRun.from_dict, idempotency_key)
 
 
+@told
 class AsyncBuildRun:
     """A build's run."""
 
@@ -717,6 +731,7 @@ class AsyncBuildRun:
         return await self._c.get_run(self._id, wait=wait)
 
 
+@told
 class AsyncBuildFiles:
     """A build's files."""
 
@@ -740,9 +755,9 @@ class AsyncBuildFiles:
         """Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too."""
         return await self._c.stat(self._id, sha256=sha256, path=path)
 
-    async def list(self, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    async def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Lists a directory's entries in path order, to a depth."""
-        return await self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
+        return await self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path)
 
     async def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a build. A paused one is woken first."""
@@ -785,6 +800,7 @@ class AsyncBuildFiles:
         return await self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncBuildProcesses:
     """A build's processes."""
 
@@ -813,6 +829,7 @@ class AsyncBuildProcesses:
         return await self._c.list_processes(self._id)
 
 
+@told
 class AsyncBuildNetwork:
     """A build's network."""
 
@@ -829,6 +846,7 @@ class AsyncBuildNetwork:
         return await self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, headers=headers, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncBuild:
     """One of builds: An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds."""
 
@@ -1007,6 +1025,11 @@ class AsyncBuild:
         return self.info.password
 
     @property
+    def connection_string(self) -> Optional[str]:
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        return self.info.connection_string
+
+    @property
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -1141,6 +1164,7 @@ class AsyncBuild:
         await self.delete()
 
 
+@told
 class AsyncBuilds:
     """An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds."""
 
@@ -1186,6 +1210,8 @@ class AsyncBuilds:
 
     async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        if stream:
+            raise TypeError("exec answers once it ends: for its output as it comes, use exec_stream")
         return Process.from_dict(await self._transport.request("POST", f"/v2/builds/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     async def read(self, id: str, *, path: str) -> bytes:

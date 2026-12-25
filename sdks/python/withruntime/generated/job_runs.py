@@ -10,10 +10,11 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import OutputChunk
 
 
+@told
 @dataclass
 class JobRunInfo:
     """One run of a job: a fresh copy of it made at one of its times, deleted when its command ended."""
@@ -85,6 +86,7 @@ class JobRunInfo:
         })
 
 
+@told
 @dataclass
 class JobRunOutput:
     """A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept."""
@@ -116,6 +118,7 @@ class JobRunOutput:
         })
 
 
+@told
 class JobRun:
     """One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
 
@@ -213,6 +216,7 @@ class JobRun:
         return self._c.output(self.id, cursor=cursor, max_bytes=max_bytes)
 
 
+@told
 class JobRuns:
     """Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
 
@@ -244,6 +248,7 @@ class JobRuns:
         return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}/output", query={"cursor": cursor, "maxBytes": max_bytes}, idempotent=True))
 
 
+@told
 class AsyncJobRun:
     """One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
 
@@ -341,6 +346,7 @@ class AsyncJobRun:
         return await self._c.output(self.id, cursor=cursor, max_bytes=max_bytes)
 
 
+@told
 class AsyncJobRuns:
     """Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
 

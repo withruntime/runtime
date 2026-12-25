@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class MeterUse:
     """One meter's use and charges this month."""
@@ -44,6 +45,7 @@ class MeterUse:
         })
 
 
+@told
 @dataclass
 class Limit:
     """One limit the org is held to, and what it uses of it now."""
@@ -75,6 +77,7 @@ class Limit:
         })
 
 
+@told
 @dataclass
 class KeyUsage:
     """One key's spend and what its holder runs: a coordinator reads what each worker's key spent."""
@@ -122,6 +125,7 @@ class KeyUsage:
         })
 
 
+@told
 @dataclass
 class KeySpendCap:
     """The spend cap a key's creates are held to, and what is left under it."""
@@ -153,6 +157,7 @@ class KeySpendCap:
         })
 
 
+@told
 @dataclass
 class UsageHour:
     """One product's use in one hour, at the card's prices."""
@@ -184,6 +189,7 @@ class UsageHour:
         })
 
 
+@told
 @dataclass
 class ProductLine:
     """One meter's part of one product's month: a quantity at the card's rate."""
@@ -227,6 +233,7 @@ class ProductLine:
         })
 
 
+@told
 @dataclass
 class KeySpend:
     """What one key, or what was made with no key, used this month."""
@@ -270,6 +277,7 @@ class KeySpend:
         })
 
 
+@told
 @dataclass
 class Usage:
     """What the org has used and has left, at the card's prices."""
@@ -345,6 +353,7 @@ class Usage:
         })
 
 
+@told
 @dataclass
 class UsageLine:
     """One meter of one hour of something you run, a disk or an address, as measured, at the card's price."""
@@ -416,6 +425,7 @@ class UsageLine:
         })
 
 
+@told
 @dataclass
 class UsageExport:
     """The organization's measured usage in a time range, oldest hour first."""
@@ -455,6 +465,7 @@ class UsageExport:
         })
 
 
+@told
 @dataclass
 class UsageFollow:
     """Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start."""
@@ -482,6 +493,7 @@ class UsageFollow:
         })
 
 
+@told
 @dataclass
 class UsageIncrease:
     """What one line of usage cost since the last follow."""
@@ -525,6 +537,7 @@ class UsageIncrease:
         })
 
 
+@told
 @dataclass
 class UsageFollowed:
     """The organization's usage since the last follow: each line's increase, once, and the state to follow from next."""
@@ -552,6 +565,7 @@ class UsageFollowed:
         })
 
 
+@told
 class UsageClient:
     """What the organization has used and has left at the price card's rates, and its plan's limits."""
 
@@ -571,6 +585,7 @@ class UsageClient:
         return UsageFollowed.from_dict(self._transport.request("POST", f"/v2/usage:follow", body=compact({"state": state, "since": since, "limit": limit}), idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncUsageClient:
     """What the organization has used and has left at the price card's rates, and its plan's limits."""
 

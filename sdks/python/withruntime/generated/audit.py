@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class AuditLine:
     """One line of the audit log: a call Access judged, allowed or refused."""
@@ -84,6 +85,7 @@ class AuditLine:
         })
 
 
+@told
 class Audit:
     """The organization's audit log: every write and every refused call, with who asked, from where, and what it committed. On the Scale and Enterprise plans."""
 
@@ -95,6 +97,7 @@ class Audit:
         return page(self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), AuditLine.from_dict, lambda c: self.list(cursor=c, limit=limit, action=action))
 
 
+@told
 class AsyncAudit:
     """The organization's audit log: every write and every refused call, with who asked, from where, and what it committed. On the Scale and Enterprise plans."""
 

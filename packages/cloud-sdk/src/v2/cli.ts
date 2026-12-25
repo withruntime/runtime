@@ -11,7 +11,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { STREAMS } from "../generated/routes.js";
+import { ELSEWHERE, STREAMS } from "../generated/routes.js";
 import { Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
@@ -179,6 +179,15 @@ function given(f: Flag, raw: string, was?: unknown): unknown {
   return [...((was as unknown[] | undefined) ?? []), ...items];
 }
 
+/** What to write for `name`, no flag of `c`: ours for another cloud's word ([`ELSEWHERE`]). */
+function meant(c: Command, name: string): string {
+  const [ours, also] = Object.entries(ELSEWHERE).find(([w]) => kebab(w) === kebab(name))?.[1] ?? [[], ""];
+  const f = ours.map((o) => c.flags.find((x) => x.field === o)).find(Boolean);
+  if (f) return `; did you mean --${f.flag}${also.replace(":", "")}`;
+  // `--sandbox ID`: what it is of is no flag.
+  return c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "";
+}
+
 /** Where parse keeps --from-file's path until the secret is read. */
 const FROM_FILE = "\u0000fromFile";
 
@@ -242,7 +251,7 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
     if (!f && name === "json") throw new Error(`${c.name} has no flag --json: its answer is JSON already (a command's output is printed as it comes, a file's bytes as they are).`);
     if (!f)
       throw new Error(
-        `${c.name} has no flag --${name}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`,
+        `${c.name} has no flag --${name}${meant(c, name)}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`,
       );
     // A boolean flag alone is true; it takes the next argument only when that is true or false.
     const raw =
@@ -258,10 +267,11 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
     const program = commands.length === 1 ? json(commands[0]!) : commands;
     args[command.field] = Array.isArray(program) && program.length && program.every((p) => typeof p === "string") ? program : commands[0];
   }
-  // A command whose path names nothing takes its one required field bare (`runtime ciRunners connect acme/api`).
-  const sole = c.flags.filter((f) => f.required && !f.secret && !f.command);
-  if (c.args.length === 0 && positional.length === 1 && sole.length === 1 && args[sole[0]!.field] === undefined) {
-    args[sole[0]!.field] = given(sole[0]!, positional.pop()!);
+  // The one field its verb takes bare, after its path's (`runtime sandboxes read ID /etc/hosts`); a command's text a shell line.
+  const bare = c.flags.find((f) => f.field === c.bare);
+  if (bare && positional.length === c.args.length + 1 && args[bare.field] === undefined) {
+    const text = positional.pop()!;
+    args[bare.field] = bare.command ? text : given(bare, text);
   }
   if (positional.length > c.args.length) {
     // A shortcut's command after its flags, without `--`.
@@ -269,7 +279,7 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
       args[command.field] = positional;
     } else {
       throw new Error(
-        `${c.name} takes ${c.args.length} argument(s): ${c.args.join(", ") || "none"}.`,
+        `${c.name} takes ${[...c.args, ...(bare ? [bare.field] : [])].join(", ") || "nothing"}, and no other argument${bare?.command ? ": put a command of several words after --" : ": every other field is a flag"}. runtime ${c.product} ${c.verb} --help lists them.`,
       );
     }
   } else {
@@ -401,6 +411,9 @@ const printed = new WeakSet<object>();
  * verb's own call. 15 Dec: `runtime sandboxes exec` waited whole and printed nothing until its end, so an agent ran a
  * 10-minute build with wait false into a log and read the log's tail 44 times. */
 export async function called(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>): Promise<unknown> {
+  // It streams whenever it may: `--stream` asks for what it does.
+  const { stream: _, ...rest } = args;
+  if (STREAMS.some((s) => s.start === name.split(".")[1])) args = rest;
   const run = streamOf(t, routes, name, args);
   return run ? written(run) : callRoute(t, routes[name]!, args);
 }
@@ -508,7 +521,8 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
     commands.find((x) => !x.shortcut && x.product === first && x.verb === second);
   if (!c) {
     const own = first === undefined ? undefined : verbs(commands, first);
-    throw new Error(own ? `runtime ${first} ${second ? `has no verb ${second}` : "needs a verb"}.\n\n${own}` : `runtime: no command ${first}. runtime --help lists them.`);
+    const near = first && (commands.find((x) => x.product.startsWith(first))?.product ?? (commands.some((x) => x.name === `sandboxes.${first}`) ? `sandboxes ${first}` : undefined));
+    throw new Error(own ? `runtime ${first} ${second ? `has no verb ${second}` : "needs a verb"}.\n\n${own}` : `runtime: no command ${first}${near ? `; did you mean ${near}` : ""}. runtime --help lists them.`);
   }
   return { c, rest: argv.slice(c.shortcut ? 1 : 2) };
 }

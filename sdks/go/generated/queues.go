@@ -5,6 +5,7 @@ package generated
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"net/url"
 	"strconv"
@@ -399,6 +400,9 @@ func (c *Queues) Resume(ctx context.Context, id string, opts *RequestOptions) (*
 
 // Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs.
 func (c *Queues) Exec(ctx context.Context, id string, in ExecRequest, opts *RequestOptions) (*Process, error) {
+	if in.Stream != nil && *in.Stream {
+		return nil, errors.New("Exec answers once it ends: for its output as it comes, use ExecStream")
+	}
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/queues/"+url.PathEscape(id)+":exec", nil, in, Call{Idempotent: true, Runs: true, RunsSeconds: in.TimeoutSeconds}, opts, out); err != nil {
 		return nil, err

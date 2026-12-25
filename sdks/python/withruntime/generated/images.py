@@ -10,13 +10,14 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import MachineStart
 from .snapshots import StoredUpdate
 
 
+@told
 @dataclass
 class ImageFile:
     """A file of an image build's context, sent inline."""
@@ -48,6 +49,7 @@ class ImageFile:
         })
 
 
+@told
 @dataclass
 class ImageRecipe:
     """An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`."""
@@ -95,6 +97,7 @@ class ImageRecipe:
         })
 
 
+@told
 @dataclass
 class ImageBuild:
     """What an image's build runs on: a server of its own, deleted once the build ends."""
@@ -126,6 +129,7 @@ class ImageBuild:
         })
 
 
+@told
 @dataclass
 class ImageCreate:
     """An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. Give exactly one of `image`, `dockerfile`, `recipe` and `context`."""
@@ -209,6 +213,7 @@ class ImageCreate:
         })
 
 
+@told
 @dataclass
 class ImageLogLine:
     """One line of an image's build log."""
@@ -240,6 +245,7 @@ class ImageLogLine:
         })
 
 
+@told
 @dataclass
 class ImageLogs:
     """An image's build log after a line."""
@@ -275,6 +281,7 @@ class ImageLogs:
         })
 
 
+@told
 class Image:
     """One of images: What anything you run boots: a root filesystem, its environment and its start."""
 
@@ -413,6 +420,7 @@ class Image:
         self.delete()
 
 
+@told
 class Images:
     """What anything you run boots: a root filesystem, its environment and its start."""
 
@@ -444,6 +452,7 @@ class Images:
         return Stored.from_dict(self._transport.request("POST", f"/v2/images/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncImage:
     """One of images: What anything you run boots: a root filesystem, its environment and its start."""
 
@@ -582,6 +591,7 @@ class AsyncImage:
         await self.delete()
 
 
+@told
 class AsyncImages:
     """What anything you run boots: a root filesystem, its environment and its start."""
 

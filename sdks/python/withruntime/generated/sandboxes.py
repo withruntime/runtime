@@ -10,13 +10,14 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .previews import AsyncPreview, AsyncPreviews, Preview, PreviewCreate, PreviewInfo, Previews
 
 
+@told
 @dataclass
 class MachineStart:
     """A command it starts at every fresh boot."""
@@ -60,6 +61,7 @@ class MachineStart:
         })
 
 
+@told
 @dataclass
 class Door:
     """A door: a port in it reached from the internet."""
@@ -95,6 +97,7 @@ class Door:
         })
 
 
+@told
 @dataclass
 class JobRetry:
     """How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout."""
@@ -118,6 +121,7 @@ class JobRetry:
         })
 
 
+@told
 @dataclass
 class VolumeMount:
     """A volume attached at a create or an update, mounted read-write in what it is attached to, one at a time; detached when that is deleted or an update names it no more, holding every write made to it, synced or not."""
@@ -141,6 +145,7 @@ class VolumeMount:
         })
 
 
+@told
 @dataclass
 class JobError:
     """Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off."""
@@ -176,6 +181,7 @@ class JobError:
         })
 
 
+@told
 @dataclass
 class Schedule:
     """When it runs on its own: at each time of its `cron`, or once at `at`; one of the two."""
@@ -223,6 +229,7 @@ class Schedule:
         })
 
 
+@told
 @dataclass
 class RepoSource:
     """The repository it is built from."""
@@ -254,6 +261,7 @@ class RepoSource:
         })
 
 
+@told
 @dataclass
 class SandboxRun:
     """A command it runs once it starts: when the command ends, it stops."""
@@ -285,6 +293,7 @@ class SandboxRun:
         })
 
 
+@told
 @dataclass
 class HostHeaders:
     """One host's headers."""
@@ -308,6 +317,7 @@ class HostHeaders:
         })
 
 
+@told
 @dataclass
 class NetworkRules:
     """Where it may connect out, past the walls each one has."""
@@ -335,6 +345,7 @@ class NetworkRules:
         })
 
 
+@told
 @dataclass
 class SandboxSettings:
     """Its settings: what a create sets on it."""
@@ -402,6 +413,7 @@ class SandboxSettings:
         })
 
 
+@told
 @dataclass
 class SandboxCreate:
     """What to create."""
@@ -537,6 +549,7 @@ class SandboxCreate:
         })
 
 
+@told
 @dataclass
 class MachineStartState:
     """Its start as it runs it, and how it went in this life."""
@@ -592,6 +605,7 @@ class MachineStartState:
         })
 
 
+@told
 @dataclass
 class MachineReady:
     """How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went."""
@@ -615,6 +629,7 @@ class MachineReady:
         })
 
 
+@told
 @dataclass
 class V1Limit:
     """A time limit a v1 call set (1.0's `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: v2 sets none."""
@@ -638,6 +653,7 @@ class V1Limit:
         })
 
 
+@told
 @dataclass
 class SandboxInfo:
     """It, as it is now: its ID, state, settings and size."""
@@ -710,6 +726,8 @@ class SandboxInfo:
     refused: Optional[Dict[str, str]] = None
     #: A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here.
     password: Optional[str] = None
+    #: Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here.
+    connection_string: Optional[str] = None
     #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
     url: Optional[str] = None
     #: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
@@ -758,6 +776,7 @@ class SandboxInfo:
             ready=MachineReady.from_dict(d["ready"]) if d.get("ready") is not None else None,
             refused=d.get("refused"),
             password=d.get("password"),
+            connection_string=d.get("connectionString"),
             url=d.get("url"),
             cdp_url=d.get("cdpUrl"),
             delete_at=d.get("deleteAt"),
@@ -801,6 +820,7 @@ class SandboxInfo:
             "ready": self.ready,
             "refused": self.refused,
             "password": self.password,
+            "connectionString": self.connection_string,
             "url": self.url,
             "cdpUrl": self.cdp_url,
             "deleteAt": self.delete_at,
@@ -809,6 +829,7 @@ class SandboxInfo:
         })
 
 
+@told
 @dataclass
 class Terminal:
     """A terminal's size."""
@@ -832,6 +853,7 @@ class Terminal:
         })
 
 
+@told
 @dataclass
 class ExecRequest:
     """A command to run: to its end, or started and answered at once (`wait: false`)."""
@@ -891,6 +913,7 @@ class ExecRequest:
         })
 
 
+@told
 @dataclass
 class RunCode:
     """A cell to run."""
@@ -922,6 +945,7 @@ class RunCode:
         })
 
 
+@told
 @dataclass
 class RunRead:
     """A file a step reads."""
@@ -941,6 +965,7 @@ class RunRead:
         })
 
 
+@told
 @dataclass
 class RunWrite:
     """A file a step writes, whole."""
@@ -972,6 +997,7 @@ class RunWrite:
         })
 
 
+@told
 @dataclass
 class RunScreenshot:
     """The screen a step reads."""
@@ -995,6 +1021,7 @@ class RunScreenshot:
         })
 
 
+@told
 @dataclass
 class Action:
     """One step of an act: a mouse move, click, drag or scroll, typed text, a key chord, or a wait."""
@@ -1058,6 +1085,7 @@ class Action:
         })
 
 
+@told
 @dataclass
 class ActRequest:
     """Steps of the mouse and keyboard, run in order as one command."""
@@ -1077,6 +1105,7 @@ class ActRequest:
         })
 
 
+@told
 @dataclass
 class RunStep:
     """One step: the call's name and its own input, exactly one of these."""
@@ -1116,6 +1145,7 @@ class RunStep:
         })
 
 
+@told
 @dataclass
 class RunRequest:
     """A run: a create's settings, then its steps."""
@@ -1255,6 +1285,7 @@ class RunRequest:
         })
 
 
+@told
 @dataclass
 class RunMachine:
     """What a run made, as it was when the run ended."""
@@ -1286,6 +1317,7 @@ class RunMachine:
         })
 
 
+@told
 @dataclass
 class Process:
     """A process."""
@@ -1385,6 +1417,7 @@ class Process:
         })
 
 
+@told
 @dataclass
 class CodeForms:
     """A value, in each form it was given."""
@@ -1432,6 +1465,7 @@ class CodeForms:
         })
 
 
+@told
 @dataclass
 class CodeResult:
     """One value a cell returned or displayed, in each form it gave."""
@@ -1483,6 +1517,7 @@ class CodeResult:
         })
 
 
+@told
 @dataclass
 class CodeError:
     """The exception a cell raised."""
@@ -1510,6 +1545,7 @@ class CodeError:
         })
 
 
+@told
 @dataclass
 class CodeRun:
     """A cell that ran."""
@@ -1565,6 +1601,7 @@ class CodeRun:
         })
 
 
+@told
 @dataclass
 class RunBytes:
     """A file's bytes as a step answers them."""
@@ -1592,6 +1629,7 @@ class RunBytes:
         })
 
 
+@told
 @dataclass
 class FileWritten:
     """A file written."""
@@ -1623,6 +1661,7 @@ class FileWritten:
         })
 
 
+@told
 @dataclass
 class Point:
     """A point on the screen, in pixels from its top left corner."""
@@ -1646,6 +1685,7 @@ class Point:
         })
 
 
+@told
 @dataclass
 class ScreenSize:
     """The screen's size, in pixels."""
@@ -1669,6 +1709,7 @@ class ScreenSize:
         })
 
 
+@told
 @dataclass
 class Acted:
     """The screen once an act's steps ran."""
@@ -1692,6 +1733,7 @@ class Acted:
         })
 
 
+@told
 @dataclass
 class RunAnswer:
     """One step's answer: the call's name and exactly that call's answer."""
@@ -1731,6 +1773,7 @@ class RunAnswer:
         })
 
 
+@told
 @dataclass
 class RunError:
     """A step's error: the call's own, as that call answers it."""
@@ -1762,6 +1805,7 @@ class RunError:
         })
 
 
+@told
 @dataclass
 class Run:
     """A run's answer: what it made and each step's answer, in order."""
@@ -1801,6 +1845,7 @@ class Run:
         })
 
 
+@told
 @dataclass
 class RunEvent:
     """One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with what it made as the run left it; `error` for a call's error, then `end`."""
@@ -1864,6 +1909,7 @@ class RunEvent:
         })
 
 
+@told
 @dataclass
 class ExecEventError:
     """A failed read of an exec's events: the error the API would have answered, and where to follow on from."""
@@ -1899,6 +1945,7 @@ class ExecEventError:
         })
 
 
+@told
 @dataclass
 class ExecEvent:
     """One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processes.output from `cursor`) or `error`."""
@@ -1970,6 +2017,7 @@ class ExecEvent:
         })
 
 
+@told
 @dataclass
 class OutputChunk:
     """Some of a process's output."""
@@ -2001,6 +2049,7 @@ class OutputChunk:
         })
 
 
+@told
 @dataclass
 class ProcessOutput:
     """A process's output after a cursor."""
@@ -2036,6 +2085,7 @@ class ProcessOutput:
         })
 
 
+@told
 @dataclass
 class ProcessInput:
     """Input to send a process."""
@@ -2063,6 +2113,7 @@ class ProcessInput:
         })
 
 
+@told
 @dataclass
 class ProcessWritten:
     """Input a process took."""
@@ -2086,6 +2137,7 @@ class ProcessWritten:
         })
 
 
+@told
 @dataclass
 class ProcessSignal:
     """A signal to send a process and its group."""
@@ -2105,6 +2157,7 @@ class ProcessSignal:
         })
 
 
+@told
 @dataclass
 class ProcessList:
     """Its processes, newest first."""
@@ -2124,6 +2177,7 @@ class ProcessList:
         })
 
 
+@told
 @dataclass
 class FileRemove:
     """A file, a link or a directory to remove."""
@@ -2147,6 +2201,7 @@ class FileRemove:
         })
 
 
+@told
 @dataclass
 class FileRemoved:
     """A file, a link or a directory removed."""
@@ -2170,6 +2225,7 @@ class FileRemoved:
         })
 
 
+@told
 @dataclass
 class FileInfo:
     """A path in it: what is there, if anything."""
@@ -2229,6 +2285,7 @@ class FileInfo:
         })
 
 
+@told
 @dataclass
 class FileList:
     """What a directory holds, in path order."""
@@ -2252,6 +2309,7 @@ class FileList:
         })
 
 
+@told
 @dataclass
 class FileEvent:
     """One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more."""
@@ -2279,6 +2337,7 @@ class FileEvent:
         })
 
 
+@told
 @dataclass
 class FolderUnpacked:
     """A folder unpacked."""
@@ -2302,6 +2361,7 @@ class FolderUnpacked:
         })
 
 
+@told
 @dataclass
 class FolderUploadBegin:
     """A folder upload to begin: a tar archive sent in parts, unpacked into a folder as they arrive."""
@@ -2329,6 +2389,7 @@ class FolderUploadBegin:
         })
 
 
+@told
 @dataclass
 class FolderUpload:
     """A folder upload begun: its parts go to it in order, then its commit."""
@@ -2360,6 +2421,7 @@ class FolderUpload:
         })
 
 
+@told
 @dataclass
 class FolderUploadReceived:
     """A folder upload's part taken."""
@@ -2379,6 +2441,7 @@ class FolderUploadReceived:
         })
 
 
+@told
 @dataclass
 class FolderUploadAborted:
     """A folder upload ended unfinished."""
@@ -2398,6 +2461,7 @@ class FolderUploadAborted:
         })
 
 
+@told
 @dataclass
 class FileMkdir:
     """A directory to make."""
@@ -2421,6 +2485,7 @@ class FileMkdir:
         })
 
 
+@told
 @dataclass
 class FileMade:
     """A directory made."""
@@ -2444,6 +2509,7 @@ class FileMade:
         })
 
 
+@told
 @dataclass
 class FileRename:
     """A file, a link or a directory to move."""
@@ -2479,6 +2545,7 @@ class FileRename:
         })
 
 
+@told
 @dataclass
 class FileRenamed:
     """A file, a link or a directory moved."""
@@ -2510,6 +2577,7 @@ class FileRenamed:
         })
 
 
+@told
 @dataclass
 class FileLinkCreate:
     """A file link to make: an expiring address for one file of it (or, with `archive`, a folder) that anyone may open with no API key."""
@@ -2553,6 +2621,7 @@ class FileLinkCreate:
         })
 
 
+@told
 @dataclass
 class FileLink:
     """A file link."""
@@ -2600,6 +2669,7 @@ class FileLink:
         })
 
 
+@told
 @dataclass
 class FileLinksRevoked:
     """Its file links ended."""
@@ -2623,6 +2693,7 @@ class FileLinksRevoked:
         })
 
 
+@told
 @dataclass
 class SandboxNetwork:
     """Where it may connect out."""
@@ -2654,6 +2725,7 @@ class SandboxNetwork:
         })
 
 
+@told
 @dataclass
 class MetricPoint:
     """Its CPU and memory as its host measures them from its own cgroup, never by a call into it, so reading them does not wake it or keep it awake. Either the current reading (over the host's last 5 seconds, with disk and pressure) or one step of a window (averaged over the time it ran in it)."""
@@ -2721,6 +2793,7 @@ class MetricPoint:
         })
 
 
+@told
 @dataclass
 class MetricsBase:
     """Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state, including paused and stopped. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`."""
@@ -2776,6 +2849,7 @@ class MetricsBase:
         })
 
 
+@told
 @dataclass
 class SandboxMetrics:
     """Its metrics."""
@@ -2835,6 +2909,7 @@ class SandboxMetrics:
         })
 
 
+@told
 @dataclass
 class ForkRequest:
     """Copies of it to make, as it is now."""
@@ -2890,6 +2965,7 @@ class ForkRequest:
         })
 
 
+@told
 @dataclass
 class Forked:
     """The copies a fork made, each running."""
@@ -2909,6 +2985,7 @@ class Forked:
         })
 
 
+@told
 @dataclass
 class RestoreRequest:
     """The second to restore it to."""
@@ -2928,6 +3005,7 @@ class RestoreRequest:
         })
 
 
+@told
 @dataclass
 class SnapshotRequest:
     """A snapshot of it to take."""
@@ -2967,6 +3045,7 @@ class SnapshotRequest:
         })
 
 
+@told
 @dataclass
 class SnapshotSchedule:
     """A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted."""
@@ -2990,6 +3069,7 @@ class SnapshotSchedule:
         })
 
 
+@told
 @dataclass
 class Stored:
     """Stored data: a snapshot, an image or a volume."""
@@ -3081,6 +3161,7 @@ class Stored:
         })
 
 
+@told
 @dataclass
 class MachineUpdate:
     """A change to its settings: each field left out stays as it is."""
@@ -3192,6 +3273,7 @@ class MachineUpdate:
         })
 
 
+@told
 @dataclass
 class CodeEvent:
     """One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`."""
@@ -3287,6 +3369,7 @@ class CodeEvent:
         })
 
 
+@told
 class SandboxRunCalls:
     """A sandbox's run."""
 
@@ -3299,6 +3382,7 @@ class SandboxRunCalls:
         return self._c.get_run(self._id, wait=wait)
 
 
+@told
 class SandboxFiles:
     """A sandbox's files."""
 
@@ -3322,9 +3406,9 @@ class SandboxFiles:
         """Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too."""
         return self._c.stat(self._id, sha256=sha256, path=path)
 
-    def list(self, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Lists a directory's entries in path order, to a depth."""
-        return self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
+        return self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path)
 
     def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a sandbox. A paused one is woken first."""
@@ -3367,6 +3451,7 @@ class SandboxFiles:
         return self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class SandboxProcesses:
     """A sandbox's processes."""
 
@@ -3395,6 +3480,7 @@ class SandboxProcesses:
         return self._c.list_processes(self._id)
 
 
+@told
 class SandboxNetworkCalls:
     """A sandbox's network."""
 
@@ -3411,6 +3497,7 @@ class SandboxNetworkCalls:
         return self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, headers=headers, idempotency_key=idempotency_key)
 
 
+@told
 class SandboxPreviews:
     """A sandbox's previews."""
 
@@ -3423,6 +3510,7 @@ class SandboxPreviews:
         return self._c.create(self._id, visibility=visibility, embed_origins=embed_origins, ttl_seconds=ttl_seconds, port=port, idempotency_key=idempotency_key)
 
 
+@told
 class Sandbox:
     """One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization."""
 
@@ -3603,6 +3691,11 @@ class Sandbox:
         return self.info.password
 
     @property
+    def connection_string(self) -> Optional[str]:
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        return self.info.connection_string
+
+    @property
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -3737,6 +3830,7 @@ class Sandbox:
         self.delete()
 
 
+@told
 class Sandboxes:
     """A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization."""
 
@@ -3782,6 +3876,8 @@ class Sandboxes:
 
     def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        if stream:
+            raise TypeError("exec answers once it ends: for its output as it comes, use exec_stream")
         return Process.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     def read(self, id: str, *, path: str) -> bytes:
@@ -3915,6 +4011,7 @@ class Sandboxes:
                 CodeRun.from_dict, idempotency_key)
 
 
+@told
 class AsyncSandboxRunCalls:
     """A sandbox's run."""
 
@@ -3927,6 +4024,7 @@ class AsyncSandboxRunCalls:
         return await self._c.get_run(self._id, wait=wait)
 
 
+@told
 class AsyncSandboxFiles:
     """A sandbox's files."""
 
@@ -3950,9 +4048,9 @@ class AsyncSandboxFiles:
         """Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too."""
         return await self._c.stat(self._id, sha256=sha256, path=path)
 
-    async def list(self, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    async def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Lists a directory's entries in path order, to a depth."""
-        return await self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
+        return await self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path)
 
     async def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> bytes:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a sandbox. A paused one is woken first."""
@@ -3995,6 +4093,7 @@ class AsyncSandboxFiles:
         return await self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncSandboxProcesses:
     """A sandbox's processes."""
 
@@ -4023,6 +4122,7 @@ class AsyncSandboxProcesses:
         return await self._c.list_processes(self._id)
 
 
+@told
 class AsyncSandboxNetworkCalls:
     """A sandbox's network."""
 
@@ -4039,6 +4139,7 @@ class AsyncSandboxNetworkCalls:
         return await self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, headers=headers, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncSandboxPreviews:
     """A sandbox's previews."""
 
@@ -4051,6 +4152,7 @@ class AsyncSandboxPreviews:
         return await self._c.create(self._id, visibility=visibility, embed_origins=embed_origins, ttl_seconds=ttl_seconds, port=port, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncSandbox:
     """One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization."""
 
@@ -4231,6 +4333,11 @@ class AsyncSandbox:
         return self.info.password
 
     @property
+    def connection_string(self) -> Optional[str]:
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        return self.info.connection_string
+
+    @property
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -4365,6 +4472,7 @@ class AsyncSandbox:
         await self.delete()
 
 
+@told
 class AsyncSandboxes:
     """A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization."""
 
@@ -4410,6 +4518,8 @@ class AsyncSandboxes:
 
     async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> Process:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs."""
+        if stream:
+            raise TypeError("exec answers once it ends: for its output as it comes, use exec_stream")
         return Process.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds))
 
     async def read(self, id: str, *, path: str) -> bytes:

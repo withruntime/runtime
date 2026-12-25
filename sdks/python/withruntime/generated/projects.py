@@ -10,9 +10,10 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 
 
+@told
 @dataclass
 class ProjectLimits:
     """A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's."""
@@ -48,6 +49,7 @@ class ProjectLimits:
         })
 
 
+@told
 @dataclass
 class ProjectInfo:
     """A project: where everything you run, its storage, addresses and keys sit."""
@@ -95,6 +97,7 @@ class ProjectInfo:
         })
 
 
+@told
 @dataclass
 class ProjectCreate:
     """A new project."""
@@ -118,6 +121,7 @@ class ProjectCreate:
         })
 
 
+@told
 @dataclass
 class ProjectLimitsSet:
     """A project's own limits, set."""
@@ -137,6 +141,7 @@ class ProjectLimitsSet:
         })
 
 
+@told
 @dataclass
 class Rename:
     """A new name; everything else stays as it is."""
@@ -156,6 +161,7 @@ class Rename:
         })
 
 
+@told
 class Project:
     """One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts."""
 
@@ -235,6 +241,7 @@ class Project:
         self.delete()
 
 
+@told
 class Projects:
     """A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts."""
 
@@ -266,6 +273,7 @@ class Projects:
         return ProjectInfo.from_dict(self._transport.request("DELETE", f"/v2/projects/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
 
+@told
 class AsyncProject:
     """One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts."""
 
@@ -345,6 +353,7 @@ class AsyncProject:
         await self.delete()
 
 
+@told
 class AsyncProjects:
     """A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts."""
 

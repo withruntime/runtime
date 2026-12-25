@@ -577,6 +577,7 @@ public final class Queues {
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
   public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
+    if (input != null && Boolean.TRUE.equals(input.stream)) throw new IllegalArgumentException("exec answers once it ends: for its output as it comes, set wait to false and read processOutput");
     return Process.of(t.request("POST", "/v2/queues/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
   }
 

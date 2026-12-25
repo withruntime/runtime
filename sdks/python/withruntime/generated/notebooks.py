@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
 from .sandboxes import Door
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
@@ -68,6 +68,7 @@ from .sandboxes import Stored
 from .sandboxes import CodeEvent
 
 
+@told
 class NotebookRun:
     """A notebook's run."""
 
@@ -83,6 +84,7 @@ class NotebookRun:
         return self._c.get_run(self._id, wait=wait)
 
 
+@told
 class NotebookFiles:
     """A notebook's files."""
 
@@ -118,12 +120,12 @@ class NotebookFiles:
         """
         return self._c.stat(self._id, sha256=sha256, path=path)
 
-    def list(self, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
-        return self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
+        return self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path)
 
     def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -196,6 +198,7 @@ class NotebookFiles:
         return self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class NotebookProcesses:
     """A notebook's processes."""
 
@@ -239,6 +242,7 @@ class NotebookProcesses:
         return self._c.list_processes(self._id)
 
 
+@told
 class NotebookWatch:
     """A notebook's watch."""
 
@@ -254,6 +258,7 @@ class NotebookWatch:
         return self._c.watch_files(self._id, recursive=recursive, path=path)
 
 
+@told
 class NotebookNetwork:
     """A notebook's network."""
 
@@ -276,6 +281,7 @@ class NotebookNetwork:
         return self._c.set_network(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class Notebook:
     """One of notebooks: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead."""
 
@@ -455,6 +461,11 @@ class Notebook:
         return self.info.password
 
     @property
+    def connection_string(self) -> Optional[str]:
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        return self.info.connection_string
+
+    @property
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -613,6 +624,7 @@ class Notebook:
         self.delete()
 
 
+@told
 class Notebooks:
     """Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead."""
 
@@ -950,6 +962,7 @@ class Notebooks:
                 CodeRun.from_dict, idempotency_key)
 
 
+@told
 class AsyncNotebookRun:
     """A notebook's run."""
 
@@ -965,6 +978,7 @@ class AsyncNotebookRun:
         return await self._c.get_run(self._id, wait=wait)
 
 
+@told
 class AsyncNotebookFiles:
     """A notebook's files."""
 
@@ -1000,12 +1014,12 @@ class AsyncNotebookFiles:
         """
         return await self._c.stat(self._id, sha256=sha256, path=path)
 
-    async def list(self, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    async def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
-        return await self._c.list_files(self._id, path=path, depth=depth, limit=limit, hidden=hidden, glob=glob)
+        return await self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path)
 
     async def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1078,6 +1092,7 @@ class AsyncNotebookFiles:
         return await self._c.revoke_links(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncNotebookProcesses:
     """A notebook's processes."""
 
@@ -1121,6 +1136,7 @@ class AsyncNotebookProcesses:
         return await self._c.list_processes(self._id)
 
 
+@told
 class AsyncNotebookWatch:
     """A notebook's watch."""
 
@@ -1136,6 +1152,7 @@ class AsyncNotebookWatch:
         return await self._c.watch_files(self._id, recursive=recursive, path=path)
 
 
+@told
 class AsyncNotebookNetwork:
     """A notebook's network."""
 
@@ -1158,6 +1175,7 @@ class AsyncNotebookNetwork:
         return await self._c.set_network(self._id, idempotency_key=idempotency_key)
 
 
+@told
 class AsyncNotebook:
     """One of notebooks: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead."""
 
@@ -1337,6 +1355,11 @@ class AsyncNotebook:
         return self.info.password
 
     @property
+    def connection_string(self) -> Optional[str]:
+        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here."""
+        return self.info.connection_string
+
+    @property
     def url(self) -> Optional[str]:
         """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create."""
         return self.info.url
@@ -1495,6 +1518,7 @@ class AsyncNotebook:
         await self.delete()
 
 
+@told
 class AsyncNotebooks:
     """Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead."""
 
