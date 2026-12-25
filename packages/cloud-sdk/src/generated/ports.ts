@@ -59,7 +59,7 @@ export class Ports {
     this.transport = transport;
   }
 
-  /** Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same one and port, it returns the same public port. */
+  /** Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port. */
   create(input: PortCreate, options?: RequestOptions): Promise<Port> {
     return this.transport.request<Port>("POST", `/v2/ports`, { body: input, options, idempotent: true });
   }

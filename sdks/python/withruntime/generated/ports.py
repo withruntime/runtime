@@ -125,7 +125,7 @@ class Ports:
         self._transport = transport
 
     def create(self, *, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Port:
-        """Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same one and port, it returns the same public port."""
+        """Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port."""
         return Port.from_dict(self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}), idempotency_key=idempotency_key, idempotent=True))
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Port]:
@@ -144,7 +144,7 @@ class AsyncPorts:
         self._transport = transport
 
     async def create(self, *, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Port:
-        """Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same one and port, it returns the same public port."""
+        """Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port."""
         return Port.from_dict(await self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}), idempotency_key=idempotency_key, idempotent=True))
 
     async def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Port]:

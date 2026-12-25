@@ -242,7 +242,7 @@ public final class Ports {
     }
   }
 
-  /** Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. Asked again for the same one and port, it returns the same public port. */
+  /** Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port. */
   public Port create(PortCreate input, Transport.RequestOptions opts) {
     return Port.of(t.request("POST", "/v2/ports", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
