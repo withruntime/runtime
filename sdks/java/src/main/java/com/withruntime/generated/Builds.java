@@ -575,7 +575,7 @@ public final class Builds {
     return Sandbox.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
+  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`. */
   public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
     if (input != null && Boolean.TRUE.equals(input.stream)) throw new IllegalArgumentException("exec answers once it ends: for its output as it comes, set wait to false and read processOutput");
     return Process.of(t.request("POST", "/v2/builds/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));

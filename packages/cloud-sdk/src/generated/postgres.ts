@@ -630,7 +630,7 @@ export class PostgresMachine {
     return this;
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
+  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`. */
   exec(cmd: string | string[], input: Omit<ExecRequest, "cmd"> = {}, options?: RequestOptions): Promise<Process> {
     return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
   }
@@ -771,7 +771,7 @@ export class Postgres {
     return this.transport.request<SandboxInfo>("POST", `/v2/postgres/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. */
+  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`. */
   exec(id: string, input: ExecRequest, options?: RequestOptions): Promise<Process> {
     if (input.stream) return Promise.reject(new TypeError("exec answers once it ends: for its output as it comes, use execStream"));
     return this.transport.request<Process>("POST", `/v2/postgres/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds });
