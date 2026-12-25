@@ -126,7 +126,7 @@ export type AgentSessionStatQuery = {
 
 /** What listFiles takes in its query. */
 export type AgentSessionListFilesQuery = {
-  /** The directory; a relative one is from its user's home. Default: ".". */
+  /** The directory; a relative one is as in a command. Default: ".". */
   path?: string;
   /** How deep to list. At least 1. At most 10. Default: 1. */
   depth?: number;
@@ -140,7 +140,7 @@ export type AgentSessionListFilesQuery = {
 
 /** What watchFiles takes in its query. */
 export type AgentSessionWatchFilesQuery = {
-  /** The folder; a relative one is from its user's home. */
+  /** The folder; a relative one is as in a command. */
   path: string;
   /** Watch every folder under it too, those made later among them. Default: false. */
   recursive?: boolean;
@@ -148,7 +148,7 @@ export type AgentSessionWatchFilesQuery = {
 
 /** What downloadFolder takes in its query. */
 export type AgentSessionDownloadFolderQuery = {
-  /** The folder, such as `/workspace/app`; a relative one is from its user's home. */
+  /** The folder, such as `/workspace/app`; a relative one is as in a command. */
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
@@ -160,7 +160,7 @@ export type AgentSessionDownloadFolderQuery = {
 
 /** What uploadFolder takes in its query. */
 export type AgentSessionUploadFolderQuery = {
-  /** The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents. */
+  /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
   path: string;
   /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
   user?: string;

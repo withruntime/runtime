@@ -8,7 +8,7 @@ require_relative "previews"
 module Withruntime
   # A command it starts at every fresh boot.
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
-  # - +cwd+: The directory it runs in: `/` when omitted (`/app` on a web service, a worker and a function); made when missing.
+  # - +cwd+: The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing.
   # - +env+: Environment variables to add.
   # - +user+: Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
   # - +ready_port+: A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535.
@@ -212,7 +212,7 @@ module Withruntime
 
   # A command it runs once it starts: when the command ends, it stops.
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
-  # - +cwd+: The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it.
+  # - +cwd+: The directory it runs in: its image's `WORKDIR` when omitted, else `/`, as a service runs, so a program that becomes its own user can reach it.
   # - +env+: Environment variables to add.
   # - +timeout_seconds+: Seconds it may run before it is stopped (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0.
   SandboxRun = Struct.new(:cmd, :cwd, :env, :timeout_seconds, keyword_init: true) do
@@ -364,7 +364,7 @@ module Withruntime
   # - +env+: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not.
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
   # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
-  # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+  # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
   SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :networks, :volumes, :run, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, keyword_init: true) do
@@ -443,7 +443,7 @@ module Withruntime
 
   # Its start as it runs it, and how it went in this life.
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
-  # - +cwd+: The directory it runs in: `/` when omitted (`/app` on a web service, a worker and a function); made when missing.
+  # - +cwd+: The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing.
   # - +user+: Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
   # - +ready_port+: A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535.
   # - +from+: Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for one made before 3 Dec 2026.
@@ -686,7 +686,7 @@ module Withruntime
 
   # A command to run: to its end, or started and answered at once (`wait: false`).
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`).
-  # - +cwd+: The directory it runs in; the user's home when omitted.
+  # - +cwd+: The directory it runs in; by default its image's `WORKDIR`, else the user's home.
   # - +env+: Environment variables to add.
   # - +stdin+: Bytes sent to its standard input, in base64.
   # - +timeout_seconds+: Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
@@ -956,7 +956,7 @@ module Withruntime
   # - +env+: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not.
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
   # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
-  # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+  # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
   # - +steps+: The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
@@ -1945,7 +1945,7 @@ module Withruntime
   end
 
   # A folder upload to begin: a tar archive sent in parts, unpacked into a folder as they arrive.
-  # - +path+: The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.
+  # - +path+: The folder, such as `/workspace/app`, a relative one as in a command: made with its parents.
   # - +gzip+: The archive is gzip-compressed (`.tar.gz`). Default: false.
   # - +user+: Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
   FolderUploadBegin = Struct.new(:path, :gzip, :user, keyword_init: true) do
@@ -2620,7 +2620,7 @@ module Withruntime
   # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`), in place of its own: one paused at its old maxCost wakes at its next call under a higher one.
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`.
   # - +delete_after_seconds+: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
-  # - +files+: Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256.
+  # - +files+: Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256.
   # - +restart+: true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written.
   # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
   # - +start+: Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then.

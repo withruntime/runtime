@@ -165,7 +165,7 @@ func (q SearchStatQuery) values() url.Values {
 
 // SearchListFilesQuery is what ListFiles takes in its query.
 type SearchListFilesQuery struct {
-	// Path The directory; a relative one is from its user's home. Default: ".".
+	// Path The directory; a relative one is as in a command. Default: ".".
 	Path *string
 	// Depth How deep to list. At least 1. At most 10. Default: 1.
 	Depth *int64
@@ -199,7 +199,7 @@ func (q SearchListFilesQuery) values() url.Values {
 
 // SearchWatchFilesQuery is what WatchFiles takes in its query.
 type SearchWatchFilesQuery struct {
-	// Path The folder; a relative one is from its user's home.
+	// Path The folder; a relative one is as in a command.
 	Path string
 	// Recursive Watch every folder under it too, those made later among them. Default: false.
 	Recursive *bool
@@ -216,7 +216,7 @@ func (q SearchWatchFilesQuery) values() url.Values {
 
 // SearchDownloadFolderQuery is what DownloadFolder takes in its query.
 type SearchDownloadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`; a relative one is from its user's home.
+	// Path The folder, such as `/workspace/app`; a relative one is as in a command.
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
@@ -243,7 +243,7 @@ func (q SearchDownloadFolderQuery) values() url.Values {
 
 // SearchUploadFolderQuery is what UploadFolder takes in its query.
 type SearchUploadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.
+	// Path The folder, such as `/workspace/app`, a relative one as in a command: made with its parents.
 	Path string
 	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string

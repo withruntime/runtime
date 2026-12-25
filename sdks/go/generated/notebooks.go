@@ -164,7 +164,7 @@ func (q NotebookStatQuery) values() url.Values {
 
 // NotebookListFilesQuery is what ListFiles takes in its query.
 type NotebookListFilesQuery struct {
-	// Path The directory; a relative one is from its user's home. Default: ".".
+	// Path The directory; a relative one is as in a command. Default: ".".
 	Path *string
 	// Depth How deep to list. At least 1. At most 10. Default: 1.
 	Depth *int64
@@ -198,7 +198,7 @@ func (q NotebookListFilesQuery) values() url.Values {
 
 // NotebookWatchFilesQuery is what WatchFiles takes in its query.
 type NotebookWatchFilesQuery struct {
-	// Path The folder; a relative one is from its user's home.
+	// Path The folder; a relative one is as in a command.
 	Path string
 	// Recursive Watch every folder under it too, those made later among them. Default: false.
 	Recursive *bool
@@ -215,7 +215,7 @@ func (q NotebookWatchFilesQuery) values() url.Values {
 
 // NotebookDownloadFolderQuery is what DownloadFolder takes in its query.
 type NotebookDownloadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`; a relative one is from its user's home.
+	// Path The folder, such as `/workspace/app`; a relative one is as in a command.
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
@@ -242,7 +242,7 @@ func (q NotebookDownloadFolderQuery) values() url.Values {
 
 // NotebookUploadFolderQuery is what UploadFolder takes in its query.
 type NotebookUploadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.
+	// Path The folder, such as `/workspace/app`, a relative one as in a command: made with its parents.
 	Path string
 	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string

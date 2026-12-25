@@ -122,7 +122,7 @@ export interface RunArgs {
   vcpu?: number;
   /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells; when omitted, 2 GB per vCPU it names, else 4. */
   memoryGB?: number;
-  /** The directory it runs in; the user's home when omitted. */
+  /** The directory it runs in; the image's WORKDIR, else home, when omitted. */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;

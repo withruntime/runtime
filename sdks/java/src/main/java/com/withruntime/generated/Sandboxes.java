@@ -20,7 +20,7 @@ public final class Sandboxes {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
     public Object cmd;
 
-    /** The directory it runs in: `/` when omitted (`/app` on a web service, a worker and a function); made when missing. */
+    /** The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing. */
     public String cwd;
 
     /** Environment variables to add. */
@@ -448,7 +448,7 @@ public final class Sandboxes {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
     public Object cmd;
 
-    /** The directory it runs in; `/` when omitted, as a service runs, so a program that becomes its own user can reach it. */
+    /** The directory it runs in: its image's `WORKDIR` when omitted, else `/`, as a service runs, so a program that becomes its own user can reach it. */
     public String cwd;
 
     /** Environment variables to add. */
@@ -802,7 +802,7 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
+    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
@@ -1038,7 +1038,7 @@ public final class Sandboxes {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
     public Object cmd;
 
-    /** The directory it runs in: `/` when omitted (`/app` on a web service, a worker and a function); made when missing. */
+    /** The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing. */
     public String cwd;
 
     /** Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`. */
@@ -1668,7 +1668,7 @@ public final class Sandboxes {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). */
     public Object cmd;
 
-    /** The directory it runs in; the user's home when omitted. */
+    /** The directory it runs in; by default its image's `WORKDIR`, else the user's home. */
     public String cwd;
 
     /** Environment variables to add. */
@@ -2272,7 +2272,7 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
+    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
@@ -4497,7 +4497,7 @@ public final class Sandboxes {
 
   /** A folder upload to begin: a tar archive sent in parts, unpacked into a folder as they arrive. */
   public static final class FolderUploadBegin {
-    /** The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents. */
+    /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
     public String path;
 
     /** The archive is gzip-compressed (`.tar.gz`). Default: false. */
@@ -5987,7 +5987,7 @@ public final class Sandboxes {
     /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256. */
+    /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written. */
@@ -6646,7 +6646,7 @@ public final class Sandboxes {
 
   /** What listFiles takes in its query. */
   public static final class SandboxListFilesQuery {
-    /** The directory; a relative one is from its user's home. Default: ".". */
+    /** The directory; a relative one is as in a command. Default: ".". */
     public String path;
 
     /** How deep to list. At least 1. At most 10. Default: 1. */
@@ -6699,7 +6699,7 @@ public final class Sandboxes {
 
   /** What watchFiles takes in its query. */
   public static final class SandboxWatchFilesQuery {
-    /** The folder; a relative one is from its user's home. */
+    /** The folder; a relative one is as in a command. */
     public String path;
 
     /** Watch every folder under it too, those made later among them. Default: false. */
@@ -6725,7 +6725,7 @@ public final class Sandboxes {
 
   /** What downloadFolder takes in its query. */
   public static final class SandboxDownloadFolderQuery {
-    /** The folder, such as `/workspace/app`; a relative one is from its user's home. */
+    /** The folder, such as `/workspace/app`; a relative one is as in a command. */
     public String path;
 
     /** Compress the archive with gzip. Default: false. */
@@ -6769,7 +6769,7 @@ public final class Sandboxes {
 
   /** What uploadFolder takes in its query. */
   public static final class SandboxUploadFolderQuery {
-    /** The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents. */
+    /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
     public String path;
 
     /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */

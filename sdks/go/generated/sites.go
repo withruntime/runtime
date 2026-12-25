@@ -165,7 +165,7 @@ func (q SiteStatQuery) values() url.Values {
 
 // SiteListFilesQuery is what ListFiles takes in its query.
 type SiteListFilesQuery struct {
-	// Path The directory; a relative one is from its user's home. Default: ".".
+	// Path The directory; a relative one is as in a command. Default: ".".
 	Path *string
 	// Depth How deep to list. At least 1. At most 10. Default: 1.
 	Depth *int64
@@ -199,7 +199,7 @@ func (q SiteListFilesQuery) values() url.Values {
 
 // SiteWatchFilesQuery is what WatchFiles takes in its query.
 type SiteWatchFilesQuery struct {
-	// Path The folder; a relative one is from its user's home.
+	// Path The folder; a relative one is as in a command.
 	Path string
 	// Recursive Watch every folder under it too, those made later among them. Default: false.
 	Recursive *bool
@@ -216,7 +216,7 @@ func (q SiteWatchFilesQuery) values() url.Values {
 
 // SiteDownloadFolderQuery is what DownloadFolder takes in its query.
 type SiteDownloadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`; a relative one is from its user's home.
+	// Path The folder, such as `/workspace/app`; a relative one is as in a command.
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
@@ -243,7 +243,7 @@ func (q SiteDownloadFolderQuery) values() url.Values {
 
 // SiteUploadFolderQuery is what UploadFolder takes in its query.
 type SiteUploadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`, a relative one from its user's home: made with its parents.
+	// Path The folder, such as `/workspace/app`, a relative one as in a command: made with its parents.
 	Path string
 	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
 	User *string

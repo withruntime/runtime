@@ -63,7 +63,7 @@ type RunArgs struct {
 	Vcpu *int64 `json:"vcpu,omitempty"`
 	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells; when omitted, 2 GB per vCPU it names, else 4.
 	MemoryGb *float64 `json:"memoryGB,omitempty"`
-	// Cwd The directory it runs in; the user's home when omitted.
+	// Cwd The directory it runs in; the image's WORKDIR, else home, when omitted.
 	Cwd *string `json:"cwd,omitempty"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitempty"`
