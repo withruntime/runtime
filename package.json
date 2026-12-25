@@ -4,5 +4,5 @@
   "workspaces": [
     "packages/*"
   ],
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.0"
 }
