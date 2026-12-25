@@ -199,7 +199,7 @@ func (c *Keys) Update(ctx context.Context, id string, in KeyUpdate, opts *Reques
 	return out, nil
 }
 
-// Delete Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
 func (c *Keys) Delete(ctx context.Context, id string, opts *RequestOptions) (*Key, error) {
 	out := new(Key)
 	if err := c.t.Do(ctx, "DELETE", "/v2/keys/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {

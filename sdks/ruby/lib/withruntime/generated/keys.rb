@@ -324,7 +324,7 @@ module Withruntime
       Key.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "remove" => remove }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
     def delete(id, idempotency_key: nil)
       Key.from(@transport.request("DELETE", "/v2/keys/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
