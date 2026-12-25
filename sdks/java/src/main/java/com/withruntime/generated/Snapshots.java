@@ -65,7 +65,7 @@ public final class Snapshots {
     /** Only those taken of what has this ID; a deleted one's snapshots too. */
     public String sandbox;
 
-    /** Only those taken of this volume, by its ID; a deleted one's snapshots too. */
+    /** Only those taken of this volume, by its name or ID; a deleted one's, by its ID. */
     public String volume;
 
     /** Where the page starts: a page's `next`. */

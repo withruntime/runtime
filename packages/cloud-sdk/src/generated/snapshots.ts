@@ -24,7 +24,7 @@ export type SnapshotListQuery = {
   label?: string[];
   /** Only those taken of what has this ID; a deleted one's snapshots too. */
   sandbox?: string;
-  /** Only those taken of this volume, by its ID; a deleted one's snapshots too. */
+  /** Only those taken of this volume, by its name or ID; a deleted one's, by its ID. */
   volume?: string;
   /** The most items the page holds. At least 1. At most 200. Default: 50. */
   limit?: number;

@@ -30,7 +30,7 @@ module Withruntime
   # - +name+: Its name in its project. Two volumes may share a name: then give its ID.
   # - +labels+: Labels to find it by.
   # - +size_mib+: Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600.
-  # - +from+: A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
+  # - +from+: A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
   # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
   # - +scratch+: Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
@@ -65,7 +65,7 @@ module Withruntime
   end
 
   # A volume's snapshot to keep.
-  # - +name+: Its name, unique among the project's snapshots.
+  # - +name+: Its name: a call may name it by it, or by its ID where two share one.
   # - +labels+: Labels to find it by.
   VolumeSnapshot = Struct.new(:name, :labels, keyword_init: true) do
     def self.from(h)
@@ -229,7 +229,7 @@ module Withruntime
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(name: nil, labels: nil, idempotency_key: nil)
       @info = @c.snapshot(@info.id, name: name, labels: labels, idempotency_key: idempotency_key)
       self
@@ -270,7 +270,7 @@ module Withruntime
       Stored.from(@transport.request("DELETE", "/v2/volumes/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(id, name: nil, labels: nil, idempotency_key: nil)
       Stored.from(@transport.request("POST", "/v2/volumes/#{URI.encode_www_form_component(id)}:snapshot", body: { "name" => name, "labels" => labels }.compact, idempotency_key: idempotency_key, idempotent: true))
     end

@@ -25,7 +25,7 @@ type VolumeCreate struct {
 	Labels map[string]string `json:"labels,omitempty"`
 	// SizeMib Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600.
 	SizeMib *int64 `json:"sizeMiB,omitempty"`
-	// From A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
+	// From A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
 	From *string `json:"from,omitempty"`
 	// DeleteAfterSeconds Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
@@ -37,7 +37,7 @@ type VolumeCreate struct {
 
 // VolumeSnapshot A volume's snapshot to keep.
 type VolumeSnapshot struct {
-	// Name Its name, unique among the project's snapshots.
+	// Name Its name: a call may name it by it, or by its ID where two share one.
 	Name *string `json:"name,omitempty"`
 	// Labels Labels to find it by.
 	Labels map[string]string `json:"labels,omitempty"`
@@ -152,7 +152,7 @@ func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (
 	return out, nil
 }
 
-// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Volumes) Snapshot(ctx context.Context, id string, in VolumeSnapshot, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -203,7 +203,7 @@ func (s *Volume) Delete(ctx context.Context, opts *RequestOptions) (*Stored, err
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (s *Volume) Snapshot(ctx context.Context, in *VolumeSnapshot, opts *RequestOptions) error {
 	var b VolumeSnapshot
 	if in != nil {

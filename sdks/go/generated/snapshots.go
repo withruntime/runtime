@@ -28,7 +28,7 @@ type SnapshotListQuery struct {
 	Label []string
 	// Sandbox Only those taken of what has this ID; a deleted one's snapshots too.
 	Sandbox *string
-	// Volume Only those taken of this volume, by its ID; a deleted one's snapshots too.
+	// Volume Only those taken of this volume, by its name or ID; a deleted one's, by its ID.
 	Volume *string
 	// Cursor Where the page starts: a page's `next`.
 	Cursor *string

@@ -49,7 +49,7 @@ class VolumeCreate:
     labels: Optional[Dict[str, str]] = None
     #: Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600.
     size_mib: Optional[int] = None
-    #: A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
+    #: A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
     from_: Optional[str] = None
     #: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
@@ -89,7 +89,7 @@ class VolumeCreate:
 class VolumeSnapshot:
     """A volume's snapshot to keep."""
 
-    #: Its name, unique among the project's snapshots.
+    #: Its name: a call may name it by it, or by its ID where two share one.
     name: Optional[str] = None
     #: Labels to find it by.
     labels: Optional[Dict[str, str]] = None
@@ -259,7 +259,7 @@ class Volume:
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "Volume":
-        """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         self.info = self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key)
         return self
 
@@ -300,7 +300,7 @@ class Volumes:
         return Stored.from_dict(self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels}), idempotency_key=idempotency_key, idempotent=True))
 
     def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> Stored:
@@ -431,7 +431,7 @@ class AsyncVolume:
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "AsyncVolume":
-        """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         self.info = await self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key)
         return self
 
@@ -472,7 +472,7 @@ class AsyncVolumes:
         return Stored.from_dict(await self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Stored:
-        """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels}), idempotency_key=idempotency_key, idempotent=True))
 
     async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> Stored:

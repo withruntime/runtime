@@ -143476,7 +143476,7 @@
             "name": "volume",
             "in": "query",
             "required": false,
-            "description": "Only those taken of this volume, by its ID; a deleted one's snapshots too.",
+            "description": "Only those taken of this volume, by its name or ID; a deleted one's, by its ID.",
             "schema": {
               "type": "string"
             }
@@ -143625,7 +143625,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Its ID.",
+            "description": "Its ID, or its name in the project.",
             "schema": {
               "type": "string"
             }
@@ -143769,7 +143769,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Its ID.",
+            "description": "Its ID, or its name in the project.",
             "schema": {
               "type": "string"
             }
@@ -143908,7 +143908,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Its ID.",
+            "description": "Its ID, or its name in the project.",
             "schema": {
               "type": "string"
             }
@@ -145241,7 +145241,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Its ID.",
+            "description": "Its ID, or its name in the project.",
             "schema": {
               "type": "string"
             }
@@ -145385,7 +145385,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Its ID.",
+            "description": "Its ID, or its name in the project.",
             "schema": {
               "type": "string"
             }
@@ -145514,7 +145514,7 @@
     "/v2/volumes/{id}:snapshot": {
       "post": {
         "operationId": "volumes.snapshot",
-        "summary": "Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "volumes"
         ],
@@ -145524,7 +145524,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Its ID.",
+            "description": "Its ID, or its name in the project.",
             "schema": {
               "type": "string"
             }
@@ -145673,7 +145673,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Its ID.",
+            "description": "Its ID, or its name in the project.",
             "schema": {
               "type": "string"
             }
@@ -155208,7 +155208,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder.",
             "maxProperties": 256
           },
           "deleteProtection": {
@@ -155276,7 +155276,7 @@
           },
           "processId": {
             "type": "string",
-            "description": "The process it runs in now, by the ID `processes.output` and `processes.get` take: another each time it is started again; none until its server says."
+            "description": "The process it runs in now, by the ID processOutput and listProcesses take: another each time it is started again; none until its server says."
           },
           "ends": {
             "type": "integer",
@@ -155640,12 +155640,12 @@
           },
           "wait": {
             "type": "boolean",
-            "description": "Wait for it to end and return it with its output. False returns it at once, running: read its output with processes.output, send it input with processes.write and signals with processes.signal.",
+            "description": "Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess.",
             "default": true
           },
           "stdinOpen": {
             "type": "boolean",
-            "description": "Keep its standard input open for processes.write; not with stdin, and not with a wait for its end."
+            "description": "Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end."
           },
           "outputEncoding": {
             "type": "string",
@@ -155653,7 +155653,7 @@
               "utf8",
               "base64"
             ],
-            "description": "How processes.output answers its output.",
+            "description": "How processOutput answers its output.",
             "default": "utf8"
           },
           "pty": {
@@ -156082,7 +156082,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder.",
             "maxProperties": 256
           },
           "deleteProtection": {
@@ -156183,7 +156183,7 @@
           },
           "stdinOpen": {
             "type": "boolean",
-            "description": "Its standard input is open for processes.write."
+            "description": "Its standard input is open for writeProcess."
           },
           "stdinOffset": {
             "type": "integer",
@@ -156711,7 +156711,7 @@
           },
           "cursor": {
             "type": "integer",
-            "description": "The cursor to follow its output on from (processes.output)."
+            "description": "The cursor to follow its output on from (processOutput)."
           }
         },
         "required": [
@@ -156720,7 +156720,7 @@
       },
       "ExecEvent": {
         "type": "object",
-        "description": "One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processes.output from `cursor`) or `error`.",
+        "description": "One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processOutput from `cursor`) or `error`.",
         "properties": {
           "type": {
             "type": "string",
@@ -156787,7 +156787,7 @@
           },
           "cursor": {
             "type": "integer",
-            "description": "`continue`: the cursor to follow its output on from (processes.output)."
+            "description": "`continue`: the cursor to follow its output on from (processOutput)."
           },
           "error": {
             "$ref": "#/components/schemas/ExecEventError"
@@ -157981,7 +157981,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder.",
             "maxProperties": 256
           },
           "restart": {
@@ -159435,7 +159435,7 @@
           },
           "from": {
             "type": "string",
-            "description": "A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite."
+            "description": "A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite."
           },
           "deleteAfterSeconds": {
             "type": "integer",
@@ -159471,7 +159471,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its name, unique among the project's snapshots."
+            "description": "Its name: a call may name it by it, or by its ID where two share one."
           },
           "labels": {
             "type": "object",

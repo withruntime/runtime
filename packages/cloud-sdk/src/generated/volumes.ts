@@ -21,7 +21,7 @@ export interface VolumeCreate extends VolumeSettings {
   labels?: Record<string, string>;
   /** Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. */
   sizeMiB?: number;
-  /** A snapshot of a volume, by its ID (`ready`), to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
+  /** A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
   from?: string;
   /** Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
@@ -33,7 +33,7 @@ export interface VolumeCreate extends VolumeSettings {
 
 /** A volume's snapshot to keep. */
 export interface VolumeSnapshot {
-  /** Its name, unique among the project's snapshots. */
+  /** Its name: a call may name it by it, or by its ID where two share one. */
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
@@ -190,7 +190,7 @@ export class Volume {
     return this.#c.delete(this.id, options);
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   async snapshot(input: VolumeSnapshot = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.snapshot(this.id, input, options);
     return this;
@@ -238,7 +238,7 @@ export class Volumes {
     return this.transport.request<Stored>("DELETE", `/v2/volumes/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. One never attached holds nothing to keep (409). Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }

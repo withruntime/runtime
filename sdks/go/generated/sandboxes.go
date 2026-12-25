@@ -196,7 +196,7 @@ type SandboxCreate struct {
 	AutoWake *bool `json:"autoWake,omitempty"`
 	// DeleteAfterSeconds Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
-	// Files Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256.
+	// Files Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitempty"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
 	DeleteProtection *bool `json:"deleteProtection,omitempty"`
@@ -211,7 +211,7 @@ type MachineStartState struct {
 	From *string `json:"from,omitempty"`
 	// State `running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (when it can't be begun, or never ran a minute and kept ending for 30 minutes: `lastLines` says why; begun again by a fresh boot, another command or changed files); none until its server says, and while it is paused.
 	State *string `json:"state,omitempty"`
-	// ProcessID The process it runs in now, by the ID `processes.output` and `processes.get` take: another each time it is started again; none until its server says.
+	// ProcessID The process it runs in now, by the ID processOutput and listProcesses take: another each time it is started again; none until its server says.
 	ProcessID *string `json:"processId,omitempty"`
 	// Ends How many times it ended since its last fresh boot or change of its command.
 	Ends *int64 `json:"ends,omitempty"`
@@ -322,11 +322,11 @@ type ExecRequest struct {
 	TimeoutSeconds *float64 `json:"timeoutSeconds,omitempty"`
 	// Stream Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does.
 	Stream *bool `json:"stream,omitempty"`
-	// Wait Wait for it to end and return it with its output. False returns it at once, running: read its output with processes.output, send it input with processes.write and signals with processes.signal. Default: true.
+	// Wait Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true.
 	Wait *bool `json:"wait,omitempty"`
-	// StdinOpen Keep its standard input open for processes.write; not with stdin, and not with a wait for its end.
+	// StdinOpen Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end.
 	StdinOpen *bool `json:"stdinOpen,omitempty"`
-	// OutputEncoding How processes.output answers its output. Default: "utf8".
+	// OutputEncoding How processOutput answers its output. Default: "utf8".
 	OutputEncoding *string `json:"outputEncoding,omitempty"`
 	// Pty Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end.
 	Pty *Terminal `json:"pty,omitempty"`
@@ -463,7 +463,7 @@ type Process struct {
 	Cwd *string `json:"cwd,omitempty"`
 	// Pty It runs on a terminal.
 	Pty bool `json:"pty"`
-	// StdinOpen Its standard input is open for processes.write.
+	// StdinOpen Its standard input is open for writeProcess.
 	StdinOpen bool `json:"stdinOpen"`
 	// StdinOffset Bytes of input it has taken.
 	StdinOffset int64 `json:"stdinOffset"`
@@ -675,11 +675,11 @@ type ExecEventError struct {
 	Status *int64 `json:"status,omitempty"`
 	// ProcessID The process.
 	ProcessID *string `json:"processId,omitempty"`
-	// Cursor The cursor to follow its output on from (processes.output).
+	// Cursor The cursor to follow its output on from (processOutput).
 	Cursor *int64 `json:"cursor,omitempty"`
 }
 
-// ExecEvent One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processes.output from `cursor`) or `error`.
+// ExecEvent One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processOutput from `cursor`) or `error`.
 type ExecEvent struct {
 	// Type `start`, `stdout`, `stderr`, `truncated`, `exit`, `continue` or `error`.
 	Type string `json:"type"`
@@ -705,7 +705,7 @@ type ExecEvent struct {
 	TimedOut *bool `json:"timedOut,omitempty"`
 	// DurationSeconds `exit`: how long it ran.
 	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
-	// Cursor `continue`: the cursor to follow its output on from (processes.output).
+	// Cursor `continue`: the cursor to follow its output on from (processOutput).
 	Cursor *int64 `json:"cursor,omitempty"`
 	// Error `error`: what failed.
 	Error *ExecEventError `json:"error,omitempty"`
@@ -1153,7 +1153,7 @@ type MachineUpdate struct {
 	AutoWake *bool `json:"autoWake,omitempty"`
 	// DeleteAfterSeconds Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
-	// Files Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder. At most 256.
+	// Files Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitempty"`
 	// Restart true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written.
 	Restart *bool `json:"restart,omitempty"`

@@ -802,7 +802,7 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
@@ -1053,7 +1053,7 @@ public final class Sandboxes {
     /** `running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (when it can't be begun, or never ran a minute and kept ending for 30 minutes: `lastLines` says why; begun again by a fresh boot, another command or changed files); none until its server says, and while it is paused. */
     public String state;
 
-    /** The process it runs in now, by the ID `processes.output` and `processes.get` take: another each time it is started again; none until its server says. */
+    /** The process it runs in now, by the ID processOutput and listProcesses take: another each time it is started again; none until its server says. */
     public String processId;
 
     /** How many times it ended since its last fresh boot or change of its command. */
@@ -1683,13 +1683,13 @@ public final class Sandboxes {
     /** Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. */
     public Boolean stream;
 
-    /** Wait for it to end and return it with its output. False returns it at once, running: read its output with processes.output, send it input with processes.write and signals with processes.signal. Default: true. */
+    /** Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true. */
     public Boolean wait;
 
-    /** Keep its standard input open for processes.write; not with stdin, and not with a wait for its end. */
+    /** Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end. */
     public Boolean stdinOpen;
 
-    /** How processes.output answers its output. Default: "utf8". */
+    /** How processOutput answers its output. Default: "utf8". */
     public String outputEncoding;
 
     /** Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end. */
@@ -2272,7 +2272,7 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+    /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
@@ -2596,7 +2596,7 @@ public final class Sandboxes {
     /** It runs on a terminal. */
     public Boolean pty;
 
-    /** Its standard input is open for processes.write. */
+    /** Its standard input is open for writeProcess. */
     public Boolean stdinOpen;
 
     /** Bytes of input it has taken. */
@@ -3723,7 +3723,7 @@ public final class Sandboxes {
     /** The process. */
     public String processId;
 
-    /** The cursor to follow its output on from (processes.output). */
+    /** The cursor to follow its output on from (processOutput). */
     public Long cursor;
 
     public ExecEventError code(String v) {
@@ -3773,7 +3773,7 @@ public final class Sandboxes {
     }
   }
 
-  /** One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processes.output from `cursor`) or `error`. */
+  /** One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processOutput from `cursor`) or `error`. */
   public static final class ExecEvent {
     /** `start`, `stdout`, `stderr`, `truncated`, `exit`, `continue` or `error`. */
     public String type;
@@ -3811,7 +3811,7 @@ public final class Sandboxes {
     /** `exit`: how long it ran. */
     public Double durationSeconds;
 
-    /** `continue`: the cursor to follow its output on from (processes.output). */
+    /** `continue`: the cursor to follow its output on from (processOutput). */
     public Long cursor;
 
     /** `error`: what failed. */
@@ -5967,7 +5967,7 @@ public final class Sandboxes {
     /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder. At most 256. */
+    /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
     /** true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written. */
