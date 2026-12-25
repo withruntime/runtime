@@ -30,6 +30,7 @@ import type { RunStep } from "./sandboxes.js";
 import type { RunRequest } from "./sandboxes.js";
 import type { RunMachine } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
+import type { CodeForms } from "./sandboxes.js";
 import type { CodeResult } from "./sandboxes.js";
 import type { CodeError } from "./sandboxes.js";
 import type { CodeRun } from "./sandboxes.js";
@@ -733,6 +734,11 @@ export class CiRunner {
     return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
   }
 
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  runCodeStream(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+    return this.#c.runCodeStream(this.id, { ...input, code: code } as RunCode, options);
+  }
+
   /** Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`. */
   spawn(cmd: string | string[], input: Omit<ExecRequest, "cmd" | "wait"> = {}, options?: RequestOptions): Promise<Process> {
     return this.exec(cmd, { ...input, wait: false }, options);
@@ -967,6 +973,15 @@ export class CiRunners {
   /** Runs a cell of Python, JavaScript, TypeScript or bash in a CI runner as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/ci-runners/${encodeURIComponent(id)}:runCode`, { body: input, options });
+  }
+
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  runCodeStream(id: string, input: RunCode, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+    return new EventStream<CodeEvent, CodeRun>(
+      (o) => this.transport.request<unknown>("POST", `/v2/ci-runners/${encodeURIComponent(id)}:runCode`, { body: input, options: o, idempotent: false, events: true, runsSeconds: input.timeoutSeconds }),
+      {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."},
+      options,
+    );
   }
 
   /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI runners of this organization, billed to it, made with a key the connect makes here that reaches CI runners and the volumes and snapshots that hold each repository's Docker build cache (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`): in each repository it reaches, the App opens one pull request from the branch `runtime/run-ci-on-runtime`, titled with the repository's own saving, that changes the `runs-on` line of every Linux x64 job and nothing else; merging it moves those jobs, closing it leaves them on GitHub and it is not opened again. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization with no card connects too: its jobs wait on GitHub, where Runtime's check run on the commit says to add the card with the page that adds it, and start within 3 minutes of it. */

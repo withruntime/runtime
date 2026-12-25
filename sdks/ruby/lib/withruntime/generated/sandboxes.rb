@@ -1113,8 +1113,7 @@ module Withruntime
     end
   end
 
-  # One value a cell returned or displayed, in each form it gave.
-  # - +main+: The cell's own value (its last expression), rather than a display.
+  # A value, in each form it was given.
   # - +text+: As plain text (`text/plain`).
   # - +html+: As HTML (`text/html`): a table, for a `DataFrame`.
   # - +markdown+: As Markdown (`text/markdown`).
@@ -1123,12 +1122,11 @@ module Withruntime
   # - +jpeg+: As a JPEG image (`image/jpeg`).
   # - +svg+: As an SVG image (`image/svg+xml`).
   # - +latex+: As LaTeX (`text/latex`).
-  CodeResult = Struct.new(:main, :text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, keyword_init: true) do
+  CodeForms = Struct.new(:text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
-        main: h["main"],
         text: h["text"],
         html: h["html"],
         markdown: h["markdown"],
@@ -1142,7 +1140,6 @@ module Withruntime
 
     def to_wire
       {
-        "main" => self.main,
         "text" => self.text,
         "html" => self.html,
         "markdown" => self.markdown,
@@ -1151,6 +1148,48 @@ module Withruntime
         "jpeg" => self.jpeg,
         "svg" => self.svg,
         "latex" => self.latex,
+      }.compact
+    end
+  end
+
+  # One value a cell returned or displayed, in each form it gave.
+  # - +text+: As plain text (`text/plain`).
+  # - +html+: As HTML (`text/html`): a table, for a `DataFrame`.
+  # - +markdown+: As Markdown (`text/markdown`).
+  # - +json+: As JSON text (`application/json`).
+  # - +png+: As a PNG image (`image/png`): a chart.
+  # - +jpeg+: As a JPEG image (`image/jpeg`).
+  # - +svg+: As an SVG image (`image/svg+xml`).
+  # - +latex+: As LaTeX (`text/latex`).
+  # - +main+: The cell's own value (its last expression), rather than a display.
+  CodeResult = Struct.new(:text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, :main, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        text: h["text"],
+        html: h["html"],
+        markdown: h["markdown"],
+        json: h["json"],
+        png: h["png"],
+        jpeg: h["jpeg"],
+        svg: h["svg"],
+        latex: h["latex"],
+        main: h["main"],
+      )
+    end
+
+    def to_wire
+      {
+        "text" => self.text,
+        "html" => self.html,
+        "markdown" => self.markdown,
+        "json" => self.json,
+        "png" => self.png,
+        "jpeg" => self.jpeg,
+        "svg" => self.svg,
+        "latex" => self.latex,
+        "main" => self.main,
       }.compact
     end
   end
@@ -2611,49 +2650,76 @@ module Withruntime
   end
 
   # One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`.
+  # - +text+: As plain text (`text/plain`).
+  # - +html+: As HTML (`text/html`): a table, for a `DataFrame`.
+  # - +markdown+: As Markdown (`text/markdown`).
+  # - +json+: As JSON text (`application/json`).
+  # - +png+: As a PNG image (`image/png`): a chart.
+  # - +jpeg+: As a JPEG image (`image/jpeg`).
+  # - +svg+: As an SVG image (`image/svg+xml`).
+  # - +latex+: As LaTeX (`text/latex`).
   # - +type+: `start`, `stdout`, `stderr`, `result`, `end` or `error`.
   # - +context+: `start`: the context it runs in.
   # - +language+: `start`: its language.
   # - +started+: `start`: whether its context's kernel was started for it.
   # - +data+: `stdout` and `stderr`: what it printed, as text.
-  # - +result+: `result`: the value.
+  # - +main+: `result`: whether the value, whose forms are beside this, is the cell's own rather than a display.
   # - +status+: `end`: how it ended, as a run's `status`.
   # - +execution_count+: `end`: its number in its context, as a notebook counts cells.
   # - +duration_seconds+: `end`: how long it ran, in seconds.
-  # - +exception+: `end`: the exception it raised.
-  # - +error+: `error`: why it did not run to its end.
-  CodeEvent = Struct.new(:type, :context, :language, :started, :data, :result, :status, :execution_count, :duration_seconds, :exception, :error, keyword_init: true) do
+  # - +error+: `end`: the exception it raised.
+  # - +code+: `error`: the code of the API's error that kept it from its end.
+  # - +message+: `error`: what went wrong.
+  CodeEvent = Struct.new(:text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, :type, :context, :language, :started, :data, :main, :status, :execution_count, :duration_seconds, :error, :code, :message, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
+        text: h["text"],
+        html: h["html"],
+        markdown: h["markdown"],
+        json: h["json"],
+        png: h["png"],
+        jpeg: h["jpeg"],
+        svg: h["svg"],
+        latex: h["latex"],
         type: h["type"],
         context: h["context"],
         language: h["language"],
         started: h["started"],
         data: h["data"],
-        result: CodeResult.from(h["result"]),
+        main: h["main"],
         status: h["status"],
         execution_count: h["executionCount"],
         duration_seconds: h["durationSeconds"],
-        exception: CodeError.from(h["exception"]),
-        error: ExecEventError.from(h["error"]),
+        error: CodeError.from(h["error"]),
+        code: h["code"],
+        message: h["message"],
       )
     end
 
     def to_wire
       {
+        "text" => self.text,
+        "html" => self.html,
+        "markdown" => self.markdown,
+        "json" => self.json,
+        "png" => self.png,
+        "jpeg" => self.jpeg,
+        "svg" => self.svg,
+        "latex" => self.latex,
         "type" => self.type,
         "context" => self.context,
         "language" => self.language,
         "started" => self.started,
         "data" => self.data,
-        "result" => self.result&.to_wire,
+        "main" => self.main,
         "status" => self.status,
         "executionCount" => self.execution_count,
         "durationSeconds" => self.duration_seconds,
-        "exception" => self.exception&.to_wire,
         "error" => self.error&.to_wire,
+        "code" => self.code,
+        "message" => self.message,
       }.compact
     end
   end
@@ -3097,6 +3163,11 @@ module Withruntime
       @c.run_code(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key)
     end
 
+    # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+    def run_code_stream(code, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
+      @c.run_code_stream(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key)
+    end
+
     # Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code.
     def exec_stream(cmd, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil)
       c = @c
@@ -3317,6 +3388,12 @@ module Withruntime
     # Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
     def run_code(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
       CodeRun.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
+    end
+
+    # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+    def run_code_stream(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
+      sent = ->(key, events) { @transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: key, idempotent: false, events: events, runs_seconds: timeout_seconds) }
+      EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}'), CodeEvent.method(:from), CodeRun.method(:from), idempotency_key: idempotency_key)
     end
   end
 end

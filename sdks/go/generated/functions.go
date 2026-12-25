@@ -659,6 +659,14 @@ func (c *Functions) RunCode(ctx context.Context, id string, in RunCode, opts *Re
 	return out, nil
 }
 
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (c *Functions) RunCodeStream(id string, in RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	return newEventStream[CodeEvent, CodeRun](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "POST", "/v2/functions/"+url.PathEscape(id)+":runCode", nil, in, Call{Events: true, QuietSeconds: in.TimeoutSeconds}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
+}
+
 // FunctionMachineRun is a functionmachine's run.
 type FunctionMachineRun struct {
 	c  *Functions
@@ -1031,6 +1039,16 @@ func (s *FunctionMachine) RunCode(ctx context.Context, code string, in *RunCode,
 	}
 	b.Code = code
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
+}
+
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (s *FunctionMachine) RunCodeStream(code string, in *RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	var b RunCode
+	if in != nil {
+		b = *in
+	}
+	b.Code = code
+	return s.c.RunCodeStream(s.Info.ID, b, opts)
 }
 
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code.

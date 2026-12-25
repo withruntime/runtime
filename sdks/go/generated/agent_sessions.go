@@ -724,3 +724,11 @@ func (c *AgentSessions) RunCode(ctx context.Context, id string, opts *RequestOpt
 	}
 	return out, nil
 }
+
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (c *AgentSessions) RunCodeStream(id string, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	return newEventStream[CodeEvent, CodeRun](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+":runCode", nil, nil, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}`, opts)
+}

@@ -153,8 +153,15 @@ export interface Folding {
   end: string;
   /** What the answer holds before its first event. */
   begin: Record<string, unknown>;
-  /** How each type folds: the answer's fields it sets, the list it is pushed to, or its text, only yielded. */
-  folds: Record<string, { set?: string[]; push?: string; text?: string }>;
+  /** How each type folds: the answer's fields it sets, the list it is pushed to, its text, or the status it is raised at. */
+  folds: Record<string, { set?: string[]; push?: string; text?: string; raise?: number }>;
+  /** What a cut raises ([`StreamCutError`]), for a call that would run twice sent again. */
+  cut?: string;
+}
+
+/** A call's events ended before its last one, and the call is not sent again, as that would run it twice. */
+export class StreamCutError extends Error {
+  override readonly name = "StreamCutError";
 }
 
 /** One call's own events (the spec's `streams::Events`, `runStream`), read as one answer as they come: `for await`
@@ -162,13 +169,16 @@ export interface Folding {
  * makes without them. An HTTP error before it begins is thrown as the call's; an error it carries as an event is part
  * of its answer. A connection cut or silent past its start is sent again under the same Idempotency-Key, which
  * follows the first from its start and never runs it twice: what was yielded already is not yielded again, so a
- * journey outlives one connection. Each answer sent again is bounded by the server, which ends a run it follows. */
+ * journey outlives one connection. Each answer sent again is bounded by the server, which ends a run it follows. A
+ * call that would run twice (`runCodeStream`) is sent once: its cut throws a [`StreamCutError`]. */
 export class EventStream<E, A> implements AsyncIterable<E> {
   readonly #send: (options: RequestOptions) => Promise<unknown>;
   readonly #fold: Folding;
   readonly #options: RequestOptions;
   #answer: Record<string, unknown>;
   #ended = false;
+  /** Answers sent again in a row that yielded nothing new: each waits longer, to 2 s. */
+  #idle = -1;
   /** Each type folded by `set` already yielded, and each part's text yielded so far, by `<part> <type>`. */
   readonly #said = new Set<string>();
   readonly #seen = new Map<string, number>();
@@ -182,11 +192,12 @@ export class EventStream<E, A> implements AsyncIterable<E> {
   }
 
   async *[Symbol.asyncIterator](): AsyncIterator<E> {
-    // Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
-    let idle = -1;
     while (!this.#ended) {
-      if (idle >= 0) await sleep(Math.min(2000, 100 * 2 ** idle), this.#options.signal);
-      idle++;
+      if (this.#idle >= 0) {
+        if (this.#fold.cut) throw new StreamCutError(this.#fold.cut);
+        await sleep(Math.min(2000, 100 * 2 ** this.#idle), this.#options.signal);
+      }
+      this.#idle++;
       const got = await this.#send(this.#options);
       if (!(got instanceof Live)) {
         // The answer whole (a preview): nothing to yield.
@@ -200,14 +211,14 @@ export class EventStream<E, A> implements AsyncIterable<E> {
         for await (const line of got.lines) {
           const e = this.#take(line as Record<string, unknown>, skip);
           if (e !== undefined) {
-            idle = 0;
+            this.#idle = 0;
             yield e as E;
           }
           if (this.#ended) return;
         }
       } catch (e) {
-        // A cut or a silence: sent again, unless its caller stopped it.
-        if (this.#options.signal?.aborted) throw e;
+        // A cut or a silence: sent again, unless its caller stopped it or the call failed.
+        if (this.#options.signal?.aborted || e instanceof RuntimeApiError) throw e;
       }
       // Cut, cleanly or not, before its last event: sent again.
     }
@@ -219,6 +230,7 @@ export class EventStream<E, A> implements AsyncIterable<E> {
     const type = String(e[f.tag]);
     const how = f.folds[type] ?? {};
     if (type === f.end) this.#ended = true;
+    if (how.raise !== undefined) throw errorOf(how.raise, { requestId: "", ...e } as unknown as ErrorBody, undefined);
     if (how.set !== undefined) {
       for (const k of how.set) if (k in e) this.#answer[k] = e[k];
       if (this.#said.has(type)) return undefined;
@@ -242,6 +254,7 @@ export class EventStream<E, A> implements AsyncIterable<E> {
       skip.set(key, (skip.get(key) ?? 0) - drop);
       if (drop === text.length) return undefined;
       this.#seen.set(key, (this.#seen.get(key) ?? 0) + text.length - drop);
+      if (typeof this.#answer[type] === "string") this.#answer[type] += text.slice(drop);
       return drop === 0 ? e : { ...e, [how.text]: text.slice(drop) };
     }
     return e;
@@ -592,10 +605,9 @@ export class Silence {
         for (const line of lines) if (line.trim()) yield JSON.parse(line);
         if (done) return;
       }
-    } catch (e) {
-      void reader?.cancel(e).catch(() => undefined);
-      throw e;
     } finally {
+      // Its reader left, its connection closed: a cell is interrupted by that.
+      void reader?.cancel().catch(() => undefined);
       this.done();
     }
   }
@@ -685,7 +697,7 @@ export class Transport {
       runs?: boolean;
       runsSeconds?: number;
       /** Asked for its events (`Accept: application/x-ndjson`): an answer of them is a [`Live`] as it comes, held by
-       * its silence alone; any other is read whole, as every answer is. */
+       * its silence alone, `runsSeconds` and a margin when that is longer; any other is read whole, as every answer is. */
       events?: boolean;
     } = {},
   ): Promise<T> {
@@ -698,7 +710,9 @@ export class Transport {
     const signal = init.options?.signal;
     // A run's own time, undefined waiting for its end; any other call is bounded by its silence alone, however long its
     // bytes take either way.
-    const timeoutMs = init.runs && !init.events && init.runsSeconds ? init.runsSeconds * 1000 + WAIT_MARGIN_MS : undefined;
+    const runsMs = init.runsSeconds ? init.runsSeconds * 1000 + WAIT_MARGIN_MS : undefined;
+    const timeoutMs = init.runs && !init.events ? runsMs : undefined;
+    const silentMs = init.events ? Math.max(this.#silentMs, runsMs ?? 0) : this.#silentMs;
     const urlAt = (base: string): URL => {
       const url = new URL(base + path);
       // A list's parameter, once for each item.
@@ -733,7 +747,7 @@ export class Transport {
       let text = "";
       let bytes: Uint8Array | undefined;
       let live: Live | undefined;
-      const quiet = new Silence(this.#silentMs, init.data === undefined);
+      const quiet = new Silence(silentMs, init.data === undefined);
       const url = urlAt(originOf(this.baseUrl, path, this.#apiKey));
       try {
         const timeout = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);

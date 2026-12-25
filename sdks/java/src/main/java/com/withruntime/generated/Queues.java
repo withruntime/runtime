@@ -33,6 +33,7 @@ import com.withruntime.generated.Sandboxes.RunStep;
 import com.withruntime.generated.Sandboxes.RunRequest;
 import com.withruntime.generated.Sandboxes.RunMachine;
 import com.withruntime.generated.Sandboxes.Process;
+import com.withruntime.generated.Sandboxes.CodeForms;
 import com.withruntime.generated.Sandboxes.CodeResult;
 import com.withruntime.generated.Sandboxes.CodeError;
 import com.withruntime.generated.Sandboxes.CodeRun;
@@ -513,7 +514,7 @@ public final class Queues {
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
   public EventStream<RunEvent, Run> runStream(RunRequest input, Transport.RequestOptions opts) {
-    return new EventStream<>(key -> t.requestEvents("POST", "/v2/queues:run", null, input == null ? null : input.toMap(), new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key)),
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/queues:run", null, input == null ? null : input.toMap(), new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
@@ -700,6 +701,12 @@ public final class Queues {
   /** Runs a cell of Python, JavaScript, TypeScript or bash in a queue as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/queues/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input, Transport.RequestOptions opts) {
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/queues/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), new Transport.RequestOptions().idempotencyKey(key), input != null ? input.timeoutSeconds : null),
+        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
   }
 
 }

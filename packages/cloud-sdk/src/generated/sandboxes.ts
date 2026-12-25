@@ -467,10 +467,8 @@ export interface Process {
   env?: Record<string, string>;
 }
 
-/** One value a cell returned or displayed, in each form it gave. */
-export interface CodeResult {
-  /** The cell's own value (its last expression), rather than a display. */
-  main: boolean;
+/** A value, in each form it was given. */
+export interface CodeForms {
   /** As plain text (`text/plain`). */
   text?: string;
   /** As HTML (`text/html`): a table, for a `DataFrame`. */
@@ -487,6 +485,12 @@ export interface CodeResult {
   svg?: string;
   /** As LaTeX (`text/latex`). */
   latex?: string;
+}
+
+/** One value a cell returned or displayed, in each form it gave. */
+export interface CodeResult extends CodeForms {
+  /** The cell's own value (its last expression), rather than a display. */
+  main: boolean;
 }
 
 /** The exception a cell raised. */
@@ -1142,7 +1146,7 @@ export interface MachineUpdate {
 }
 
 /** One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`. */
-export interface CodeEvent {
+export interface CodeEvent extends CodeForms {
   /** `start`, `stdout`, `stderr`, `result`, `end` or `error`. */
   type: "start" | "stdout" | "stderr" | "result" | "end" | "error" | (string & {});
   /** `start`: the context it runs in. */
@@ -1153,8 +1157,8 @@ export interface CodeEvent {
   started?: boolean;
   /** `stdout` and `stderr`: what it printed, as text. */
   data?: string;
-  /** `result`: the value. */
-  result?: CodeResult;
+  /** `result`: whether the value, whose forms are beside this, is the cell's own rather than a display. */
+  main?: boolean;
   /** `end`: how it ended, as a run's `status`. */
   status?: "ok" | "error" | "timeout" | (string & {});
   /** `end`: its number in its context, as a notebook counts cells. */
@@ -1162,9 +1166,11 @@ export interface CodeEvent {
   /** `end`: how long it ran, in seconds. */
   durationSeconds?: number;
   /** `end`: the exception it raised. */
-  exception?: CodeError;
-  /** `error`: why it did not run to its end. */
-  error?: ExecEventError;
+  error?: CodeError;
+  /** `error`: the code of the API's error that kept it from its end. */
+  code?: string;
+  /** `error`: what went wrong. */
+  message?: string;
 }
 
 /** What getRun takes in its query. */
@@ -1751,6 +1757,11 @@ export class Sandbox {
     return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
   }
 
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  runCodeStream(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+    return this.#c.runCodeStream(this.id, { ...input, code: code } as RunCode, options);
+  }
+
   /** Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`. */
   spawn(cmd: string | string[], input: Omit<ExecRequest, "cmd" | "wait"> = {}, options?: RequestOptions): Promise<Process> {
     return this.exec(cmd, { ...input, wait: false }, options);
@@ -1985,5 +1996,14 @@ export class Sandboxes {
   /** Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:runCode`, { body: input, options });
+  }
+
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  runCodeStream(id: string, input: RunCode, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+    return new EventStream<CodeEvent, CodeRun>(
+      (o) => this.transport.request<unknown>("POST", `/v2/sandboxes/${encodeURIComponent(id)}:runCode`, { body: input, options: o, idempotent: false, events: true, runsSeconds: input.timeoutSeconds }),
+      {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."},
+      options,
+    );
   }
 }

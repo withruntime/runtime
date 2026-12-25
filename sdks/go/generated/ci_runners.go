@@ -745,6 +745,14 @@ func (c *CiRunners) RunCode(ctx context.Context, id string, in RunCode, opts *Re
 	return out, nil
 }
 
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (c *CiRunners) RunCodeStream(id string, in RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	return newEventStream[CodeEvent, CodeRun](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "POST", "/v2/ci-runners/"+url.PathEscape(id)+":runCode", nil, in, Call{Events: true, QuietSeconds: in.TimeoutSeconds}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
+}
+
 // Connect Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI runners of this organization, billed to it, made with a key the connect makes here that reaches CI runners and the volumes and snapshots that hold each repository's Docker build cache (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`): in each repository it reaches, the App opens one pull request from the branch `runtime/run-ci-on-runtime`, titled with the repository's own saving, that changes the `runs-on` line of every Linux x64 job and nothing else; merging it moves those jobs, closing it leaves them on GitHub and it is not opened again. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization with no card connects too: its jobs wait on GitHub, where Runtime's check run on the commit says to add the card with the page that adds it, and start within 3 minutes of it.
 func (c *CiRunners) Connect(ctx context.Context, in CiConnect, opts *RequestOptions) (*CiConnection, error) {
 	out := new(CiConnection)
@@ -1135,6 +1143,16 @@ func (s *CiRunner) RunCode(ctx context.Context, code string, in *RunCode, opts *
 	}
 	b.Code = code
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
+}
+
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (s *CiRunner) RunCodeStream(code string, in *RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	var b RunCode
+	if in != nil {
+		b = *in
+	}
+	b.Code = code
+	return s.c.RunCodeStream(s.Info.ID, b, opts)
 }
 
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code.

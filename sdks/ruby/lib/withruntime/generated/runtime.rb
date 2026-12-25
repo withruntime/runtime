@@ -121,12 +121,16 @@ module Withruntime
   # the stream knows what it took of it.
   class Cut < StandardError; end
 
+  # A call's events ended before its last one, and the call is not sent again, as that would run it twice.
+  class StreamCutError < StandardError; end
+
   # One call's own events (the spec's +streams::Events+, +run_stream+), read as one answer as they come: +each+
   # yields each event; +wait+ reads it to its end and returns the answer they fold into, exactly the one the call
   # makes without them. An HTTP error before it begins is raised as the call's; an error it carries as an event is
   # part of its answer. A connection cut or silent past its start is sent again under the same Idempotency-Key, which
   # follows the first from its start and never runs it twice: what was yielded already is not yielded again, so a
-  # journey outlives one connection.
+  # journey outlives one connection. A call that would run twice (+run_code_stream+) is sent once: its cut raises
+  # StreamCutError.
   class EventStream
     include Enumerable
 
@@ -139,6 +143,8 @@ module Withruntime
       @key = idempotency_key || SecureRandom.uuid
       @answer = JSON.parse(JSON.generate(fold["begin"]))
       @ended = false
+      # Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
+      @idle = -1
       # Each type folded by +set+ already yielded, and each part's text yielded so far, by [part, type].
       @said = {}
       @seen = Hash.new(0)
@@ -147,17 +153,17 @@ module Withruntime
     def each
       return enum_for(:each) unless block_given?
 
-      # Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
-      idle = -1
       until @ended
-        sleep([2.0, 0.1 * (2**idle)].min) if idle >= 0
-        idle += 1
+        raise StreamCutError, @fold["cut"] if @idle >= 0 && @fold["cut"]
+
+        sleep([2.0, 0.1 * (2**@idle)].min) if @idle >= 0
+        @idle += 1
         skip = @seen.dup
         begin
           got = @send.call(@key, lambda do |line|
             e = take(line, skip)
             unless e.nil?
-              idle = 0
+              @idle = 0
               yield @event.call(e)
             end
           end)
@@ -187,6 +193,9 @@ module Withruntime
       type = e[f["tag"]]
       how = f["folds"][type] || {}
       @ended = true if type == f["end"]
+      if how["raise"]
+        raise ApiError.new(status: how["raise"], code: e["code"], message: e["message"], request_id: "", retry_after_ms: nil)
+      end
       if how["set"]
         how["set"].each { |k| @answer[k] = e[k] if e.key?(k) }
         return nil if @said[type]
@@ -210,6 +219,7 @@ module Withruntime
         return nil if drop == text.length
 
         @seen[key] += text.length - drop
+        @answer[type] << text[drop..] if @answer[type].is_a?(String)
         return drop.zero? ? e : e.merge(how["text"] => text[drop..])
       end
       e
@@ -380,10 +390,11 @@ module Withruntime
     # margin, or to its end when that is nil or 0: its answer begins at once with
     # a space a read, so each read of it waits CALL_TIMEOUT_MS at most.
     # Given +events+, it asks for its events (Accept: application/x-ndjson): an answer of them is given to +events+ a
-    # parsed line at a time as they come, each read waiting CALL_TIMEOUT_MS at most, and answered LIVE, a cut of it
-    # raised as Cut; any other answer is read whole, as every answer is.
+    # parsed line at a time as they come, each read waiting CALL_TIMEOUT_MS at most (+runs_seconds+ and a margin when that
+    # is longer), and answered LIVE, a cut of it raised as Cut; any other answer is read whole, as every answer is.
     def request(method, path, query: nil, body: nil, idempotency_key: nil, data: nil, raw: false, idempotent: false, runs: false, runs_seconds: nil, events: nil)
-      timeout = runs && runs_seconds.to_f.positive? ? runs_seconds + WAIT_MARGIN_MS / 1000.0 : CALL_TIMEOUT_MS / 1000.0
+      timeout = (runs || events) && runs_seconds.to_f.positive? ? runs_seconds + WAIT_MARGIN_MS / 1000.0 : CALL_TIMEOUT_MS / 1000.0
+      timeout = [timeout, CALL_TIMEOUT_MS / 1000.0].max if events
       target = URI(path)
       q = (query || {}).reject { |_, v| v.nil? }
       target.query = URI.encode_www_form(q) unless q.empty?

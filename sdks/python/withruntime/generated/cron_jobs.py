@@ -38,6 +38,7 @@ from .sandboxes import RunStep
 from .sandboxes import RunRequest
 from .sandboxes import RunMachine
 from .sandboxes import Process
+from .sandboxes import CodeForms
 from .sandboxes import CodeResult
 from .sandboxes import CodeError
 from .sandboxes import CodeRun
@@ -281,6 +282,11 @@ class CronJobs:
         """Runs a cell of Python, JavaScript, TypeScript or bash in a cron job as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
 
+    def run_code_stream(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return EventStream(lambda key: self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=key, idempotent=False, events=True, runs_seconds=timeout_seconds), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}, CodeEvent.from_dict,
+                CodeRun.from_dict, idempotency_key)
+
     def trigger(self, id: str, *, idempotency_key: Optional[str] = None) -> JobRunInfo:
         """Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more."""
         return JobRunInfo.from_dict(self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:trigger", idempotency_key=idempotency_key, idempotent=True))
@@ -468,6 +474,11 @@ class AsyncCronJobs:
     async def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> CodeRun:
         """Runs a cell of Python, JavaScript, TypeScript or bash in a cron job as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=idempotency_key))
+
+    def run_code_stream(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/cron-jobs/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=key, idempotent=False, events=True, runs_seconds=timeout_seconds), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}, CodeEvent.from_dict,
+                CodeRun.from_dict, idempotency_key)
 
     async def trigger(self, id: str, *, idempotency_key: Optional[str] = None) -> JobRunInfo:
         """Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more."""

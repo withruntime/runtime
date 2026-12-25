@@ -331,5 +331,11 @@ module Withruntime
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
       CodeRun.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:runCode", idempotency_key: idempotency_key, idempotent: true))
     end
+
+    # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+    def run_code_stream(id, idempotency_key: nil)
+      sent = ->(key, events) { @transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:runCode", idempotency_key: key, idempotent: true, events: events) }
+      EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}'), CodeEvent.method(:from), CodeRun.method(:from), idempotency_key: idempotency_key)
+    end
   end
 end

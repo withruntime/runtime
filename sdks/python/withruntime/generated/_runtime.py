@@ -323,14 +323,17 @@ class _Request:
                  runs_seconds: Optional[float], events: bool = False) -> None:
         self.method = method
         # Asked for its events (``Accept: application/x-ndjson``): an answer of them is read as it comes (``_Live``),
-        # each read waiting CALL_TIMEOUT_MS at most, its silence; any other is read whole, as every answer is.
+        # each read waiting CALL_TIMEOUT_MS at most, its silence, or ``runs_seconds`` and a margin when that is longer;
+        # any other is read whole, as every answer is.
         self.events = events
         # A verb that runs (``runs``) is waited on as long as it may
         # (``runs_seconds``) and a margin, or to its end when that is None or 0:
         # its answer begins at once with a space a read, so each read of it
         # waits CALL_TIMEOUT_MS at most, however long it runs.
         self.runs = runs
-        self.timeout = runs_seconds + WAIT_MARGIN_MS / 1000 if runs and runs_seconds else CALL_TIMEOUT_MS / 1000
+        self.timeout = runs_seconds + WAIT_MARGIN_MS / 1000 if (runs or events) and runs_seconds else CALL_TIMEOUT_MS / 1000
+        if events:
+            self.timeout = max(self.timeout, CALL_TIMEOUT_MS / 1000)
         q = {k: (str(v).lower() if isinstance(v, bool) else v) for k, v in (query or {}).items() if v is not None}
         # A list's parameter, once for each item.
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
@@ -910,6 +913,10 @@ class _AsyncLive:
 _CUT = (httpx.TransportError, httpx.StreamError, ValueError)
 
 
+class StreamCutError(Exception):
+    """A call's events ended before its last one, and the call is not sent again, as that would run it twice."""
+
+
 class _Folded:
     """What a stream of a call's own events folded into its answer so far (the spec's ``streams::Events``): each
     event taken once, however many times an answer sent again says it from its start."""
@@ -920,9 +927,18 @@ class _Folded:
         self._key = idempotency_key or str(uuid.uuid4())
         self._answer: Any = json.loads(json.dumps(fold["begin"]))
         self._ended = False
+        # Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
+        self._idle = -1
         # Each type folded by ``set`` already yielded, and each part's text yielded so far, by (part, type).
         self._said: set = set()
         self._seen: Dict[Tuple[Any, str], int] = {}
+
+    def _pause(self) -> float:
+        """How long it waits before it is sent (again), in seconds; a call that would run twice is never sent again."""
+        if self._idle >= 0 and "cut" in self._fold:
+            raise StreamCutError(self._fold["cut"])
+        self._idle += 1
+        return min(2.0, 0.05 * 2**self._idle) if self._idle else 0
 
     def _take(self, e: Dict[str, Any], skip: Dict[Tuple[Any, str], int]) -> Optional[Dict[str, Any]]:
         """``e`` folded into the answer, and what of it is yielded, if anything."""
@@ -931,6 +947,8 @@ class _Folded:
         how = f["folds"].get(kind, {})
         if kind == f["end"]:
             self._ended = True
+        if "raise" in how:
+            raise _error(how["raise"], b"", httpx.Headers(), e)
         if "set" in how:
             for k in how["set"]:
                 if k in e:
@@ -954,6 +972,11 @@ class _Folded:
             if drop == len(text):
                 return None
             self._seen[key] = self._seen.get(key, 0) + len(text) - drop
+            if kind in self._answer:
+                # A name of its own as it grows, which CPython adds to in place.
+                all_ = self._answer.pop(kind)
+                all_ += text[drop:]
+                self._answer[kind] = all_
             return e if drop == 0 else {**e, how["text"]: text[drop:]}
         return e
 
@@ -964,7 +987,8 @@ class EventStream(_Folded, Generic[C, P]):
     the call makes without them. An HTTP error before it begins is raised as the call's; an error it carries as an
     event is part of its answer. A connection cut or silent past its start is sent again under the same
     Idempotency-Key, which follows the first from its start and never runs it twice: what was yielded already is not
-    yielded again, so a journey outlives one connection."""
+    yielded again, so a journey outlives one connection. A call that would run twice (``run_code_stream``) is sent
+    once: its cut raises ``StreamCutError``."""
 
     def __init__(self, send: Callable[[str], Any], fold: Dict[str, Any], event: Callable[[Dict[str, Any]], C],
                  answer: Callable[[Dict[str, Any]], P], idempotency_key: Optional[str] = None) -> None:
@@ -972,12 +996,8 @@ class EventStream(_Folded, Generic[C, P]):
         self._send, self._event, self._decode = send, event, answer
 
     def __iter__(self) -> Iterator[C]:
-        # Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
-        idle = -1
         while not self._ended:
-            if idle >= 0:
-                time.sleep(min(2.0, 0.1 * 2**idle))
-            idle += 1
+            time.sleep(self._pause())
             got = self._send(self._key)
             if not isinstance(got, _Live):
                 # The answer whole (a preview): nothing to yield.
@@ -989,7 +1009,7 @@ class EventStream(_Folded, Generic[C, P]):
                 for line in lines:
                     e = self._take(line, skip)
                     if e is not None:
-                        idle = 0
+                        self._idle = 0
                         yield self._event(e)
                     if self._ended:
                         return
@@ -1015,11 +1035,8 @@ class AsyncEventStream(_Folded, Generic[C, P]):
         self._send, self._event, self._decode = send, event, answer
 
     async def __aiter__(self) -> AsyncIterator[C]:
-        idle = -1
         while not self._ended:
-            if idle >= 0:
-                await asyncio.sleep(min(2.0, 0.1 * 2**idle))
-            idle += 1
+            await asyncio.sleep(self._pause())
             got = await self._send(self._key)
             if not isinstance(got, _AsyncLive):
                 self._answer, self._ended = got, True
@@ -1030,7 +1047,7 @@ class AsyncEventStream(_Folded, Generic[C, P]):
                 async for line in lines:
                     e = self._take(line, skip)
                     if e is not None:
-                        idle = 0
+                        self._idle = 0
                         yield self._event(e)
                     if self._ended:
                         return

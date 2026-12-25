@@ -22,12 +22,13 @@ import java.util.function.Function;
  * the one the call makes without them. An HTTP error before it begins is thrown as the call's; an error it carries as
  * an event is part of its answer. A connection cut or silent past its start is sent again under the same
  * Idempotency-Key, which follows the first from its start and never runs it twice: what was returned already is not
- * returned again, so a journey outlives one connection.
+ * returned again, so a journey outlives one connection. A call that would run twice ({@code runCodeStream}) is sent
+ * once: its cut throws a {@link CutException}. {@link #close()} stops reading it before its end.
  *
  * @param <E> what each event is
  * @param <A> the answer they fold into
  */
-public final class EventStream<E, A> implements Iterable<E> {
+public final class EventStream<E, A> implements Iterable<E>, AutoCloseable {
   private final Function<String, Object> send;
   private final Function<Object, E> event;
   private final Function<Object, A> decode;
@@ -35,12 +36,29 @@ public final class EventStream<E, A> implements Iterable<E> {
   private final String tag;
   private final String part;
   private final String end;
+  private final String cut;
   private final Map<String, Map<String, Object>> folds = new HashMap<>();
   private Map<String, Object> answer;
   private boolean ended;
+  /** The answer being read. */
+  private Transport.Live live;
+  private Map<String, Integer> skip;
+  /** Answers sent again in a row that returned nothing new: each waits longer, to 2 s. */
+  private int idle = -1;
   /** Each type folded by {@code set} already returned, and each part's text returned so far, by "part type". */
   private final Set<String> said = new HashSet<>();
   private final Map<String, Integer> seen = new HashMap<>();
+  /** The answer's texts so far, by their type. */
+  private final Map<String, StringBuilder> text = new HashMap<>();
+
+  /** A call's events ended before its last one, and the call is not sent again, as that would run it twice. */
+  public static final class CutException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    CutException(String message) {
+      super(message);
+    }
+  }
 
   /** {@code send} sends the call under an Idempotency-Key: a {@link Transport.Live} answer, or the answer whole. */
   EventStream(Function<String, Object> send, String folding, Function<Object, E> event, Function<Object, A> answer, Transport.RequestOptions opts) {
@@ -53,6 +71,7 @@ public final class EventStream<E, A> implements Iterable<E> {
     this.tag = KitJson.asString(f.get("tag"));
     this.part = KitJson.asString(f.get("part"));
     this.end = KitJson.asString(f.get("end"));
+    this.cut = KitJson.asString(f.get("cut"));
     this.answer = KitJson.object(f.get("begin"));
     KitJson.object(f.get("folds")).forEach((k, v) -> folds.put(k, KitJson.object(v)));
   }
@@ -60,11 +79,7 @@ public final class EventStream<E, A> implements Iterable<E> {
   @Override
   public Iterator<E> iterator() {
     return new Iterator<>() {
-      private Transport.Live live;
-      private Map<String, Integer> skip;
       private Map<String, Object> next;
-      /** Answers sent again in a row that returned nothing new: each waits longer, to 2 s. */
-      private int idle = -1;
 
       @Override
       public boolean hasNext() {
@@ -88,10 +103,7 @@ public final class EventStream<E, A> implements Iterable<E> {
             }
           }
           if (e != null) next = take(e, skip);
-          if (line == null || ended) {
-            live.close();
-            live = null;
-          }
+          if (line == null || ended) close();
           if (next != null) idle = 0;
         }
         return next != null;
@@ -100,6 +112,7 @@ public final class EventStream<E, A> implements Iterable<E> {
       /** Sends it (again), after a wait when it was sent before; false once its answer came whole. */
       private boolean open() {
         if (idle >= 0) {
+          if (cut != null) throw new CutException(cut);
           try {
             Thread.sleep(Math.min(2000, 100L << Math.min(idle, 5)));
           } catch (InterruptedException e) {
@@ -135,6 +148,12 @@ public final class EventStream<E, A> implements Iterable<E> {
     String type = KitJson.asString(e.get(tag));
     Map<String, Object> how = type == null ? Map.of() : folds.getOrDefault(type, Map.of());
     if (end.equals(type)) ended = true;
+    if (how.get("raise") != null) {
+      close();
+      Map<String, Object> error = new LinkedHashMap<>(e);
+      error.put("status", how.get("raise"));
+      throw new Transport.ApiException(error);
+    }
     if (how.get("set") instanceof List<?> fields) {
       for (Object f : fields) if (f instanceof String field && e.containsKey(field)) answer.put(field, e.get(field));
       return said.add(type) ? e : null;
@@ -156,6 +175,7 @@ public final class EventStream<E, A> implements Iterable<E> {
       skip.put(at, skip.getOrDefault(at, 0) - drop);
       if (drop == text.length()) return null;
       seen.merge(at, text.length() - drop, Integer::sum);
+      if (answer.get(type) instanceof String) this.text.computeIfAbsent(type, t -> new StringBuilder()).append(text, drop, text.length());
       if (drop == 0) return e;
       Map<String, Object> rest = new LinkedHashMap<>(e);
       rest.put(field, text.substring(drop));
@@ -167,6 +187,14 @@ public final class EventStream<E, A> implements Iterable<E> {
   /** Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error). */
   public A waitFor() {
     for (Iterator<E> it = iterator(); it.hasNext(); ) it.next();
+    text.forEach((k, t) -> answer.put(k, t.toString()));
     return decode.apply(answer);
+  }
+
+  /** Stops reading it and closes its connection, which interrupts code it runs. */
+  @Override
+  public void close() {
+    if (live != null) live.close();
+    live = null;
   }
 }

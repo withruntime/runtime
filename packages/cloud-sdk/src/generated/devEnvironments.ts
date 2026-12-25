@@ -18,6 +18,7 @@ import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 import type { RunMachine } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
+import type { CodeForms } from "./sandboxes.js";
 import type { CodeResult } from "./sandboxes.js";
 import type { CodeError } from "./sandboxes.js";
 import type { CodeRun } from "./sandboxes.js";
@@ -739,6 +740,11 @@ export class DevEnvironment {
     return this.#c.runCode(this.id, options);
   }
 
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  runCodeStream(options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+    return this.#c.runCodeStream(this.id, options);
+  }
+
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete();
@@ -1071,5 +1077,14 @@ export class DevEnvironments {
    */
   runCode(id: string, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:runCode`, { options, idempotent: true });
+  }
+
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  runCodeStream(id: string, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+    return new EventStream<CodeEvent, CodeRun>(
+      (o) => this.transport.request<unknown>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:runCode`, { options: o, idempotent: true, events: true }),
+      {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}},
+      options,
+    );
   }
 }

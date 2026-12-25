@@ -26,6 +26,7 @@ from .sandboxes import SandboxSettings
 from .sandboxes import SandboxInfo
 from .sandboxes import RunMachine
 from .sandboxes import Process
+from .sandboxes import CodeForms
 from .sandboxes import CodeResult
 from .sandboxes import CodeError
 from .sandboxes import CodeRun
@@ -584,6 +585,10 @@ class DevEnvironment:
         """
         return self._c.run_code(self.id, idempotency_key=idempotency_key)
 
+    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
+
     def __enter__(self) -> "DevEnvironment":
         return self
 
@@ -914,6 +919,11 @@ class DevEnvironments:
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:runCode", idempotency_key=idempotency_key, idempotent=True))
+
+    def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return EventStream(lambda key: self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:runCode", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
+                CodeRun.from_dict, idempotency_key)
 
 
 class AsyncDevEnvironmentRun:
@@ -1433,6 +1443,10 @@ class AsyncDevEnvironment:
         """
         return await self._c.run_code(self.id, idempotency_key=idempotency_key)
 
+    def run_code_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return self._c.run_code_stream(self.id, idempotency_key=idempotency_key)
+
     async def __aenter__(self) -> "AsyncDevEnvironment":
         return self
 
@@ -1763,6 +1777,11 @@ class AsyncDevEnvironments:
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:runCode", idempotency_key=idempotency_key, idempotent=True))
+
+    def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
+        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:runCode", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
+                CodeRun.from_dict, idempotency_key)
 
 
 __all__ = ["DevEnvironments", "DevEnvironment", "DevEnvironmentRun", "DevEnvironmentFiles", "DevEnvironmentProcesses", "DevEnvironmentNetwork", "AsyncDevEnvironments", "AsyncDevEnvironment", "AsyncDevEnvironmentRun", "AsyncDevEnvironmentFiles", "AsyncDevEnvironmentProcesses", "AsyncDevEnvironmentNetwork"]

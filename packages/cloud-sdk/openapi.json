@@ -155805,14 +155805,10 @@
           "firstOffset"
         ]
       },
-      "CodeResult": {
+      "CodeForms": {
         "type": "object",
-        "description": "One value a cell returned or displayed, in each form it gave.",
+        "description": "A value, in each form it was given.",
         "properties": {
-          "main": {
-            "type": "boolean",
-            "description": "The cell's own value (its last expression), rather than a display."
-          },
           "text": {
             "type": "string",
             "description": "As plain text (`text/plain`)."
@@ -155846,6 +155842,50 @@
           "latex": {
             "type": "string",
             "description": "As LaTeX (`text/latex`)."
+          }
+        }
+      },
+      "CodeResult": {
+        "type": "object",
+        "description": "One value a cell returned or displayed, in each form it gave.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "As plain text (`text/plain`)."
+          },
+          "html": {
+            "type": "string",
+            "description": "As HTML (`text/html`): a table, for a `DataFrame`."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "As Markdown (`text/markdown`)."
+          },
+          "json": {
+            "type": "string",
+            "description": "As JSON text (`application/json`)."
+          },
+          "png": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "As a PNG image (`image/png`): a chart."
+          },
+          "jpeg": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "As a JPEG image (`image/jpeg`)."
+          },
+          "svg": {
+            "type": "string",
+            "description": "As an SVG image (`image/svg+xml`)."
+          },
+          "latex": {
+            "type": "string",
+            "description": "As LaTeX (`text/latex`)."
+          },
+          "main": {
+            "type": "boolean",
+            "description": "The cell's own value (its last expression), rather than a display."
           }
         },
         "required": [
@@ -157525,6 +157565,40 @@
         "type": "object",
         "description": "One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`.",
         "properties": {
+          "text": {
+            "type": "string",
+            "description": "As plain text (`text/plain`)."
+          },
+          "html": {
+            "type": "string",
+            "description": "As HTML (`text/html`): a table, for a `DataFrame`."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "As Markdown (`text/markdown`)."
+          },
+          "json": {
+            "type": "string",
+            "description": "As JSON text (`application/json`)."
+          },
+          "png": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "As a PNG image (`image/png`): a chart."
+          },
+          "jpeg": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "As a JPEG image (`image/jpeg`)."
+          },
+          "svg": {
+            "type": "string",
+            "description": "As an SVG image (`image/svg+xml`)."
+          },
+          "latex": {
+            "type": "string",
+            "description": "As LaTeX (`text/latex`)."
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -157559,8 +157633,9 @@
             "type": "string",
             "description": "`stdout` and `stderr`: what it printed, as text."
           },
-          "result": {
-            "$ref": "#/components/schemas/CodeResult"
+          "main": {
+            "type": "boolean",
+            "description": "`result`: whether the value, whose forms are beside this, is the cell's own rather than a display."
           },
           "status": {
             "type": "string",
@@ -157579,11 +157654,16 @@
             "type": "number",
             "description": "`end`: how long it ran, in seconds."
           },
-          "exception": {
+          "error": {
             "$ref": "#/components/schemas/CodeError"
           },
-          "error": {
-            "$ref": "#/components/schemas/ExecEventError"
+          "code": {
+            "type": "string",
+            "description": "`error`: the code of the API's error that kept it from its end."
+          },
+          "message": {
+            "type": "string",
+            "description": "`error`: what went wrong."
           }
         },
         "required": [

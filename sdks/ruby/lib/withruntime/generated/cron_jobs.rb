@@ -237,6 +237,12 @@ module Withruntime
       CodeRun.from(@transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
     end
 
+    # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+    def run_code_stream(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
+      sent = ->(key, events) { @transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: key, idempotent: false, events: events, runs_seconds: timeout_seconds) }
+      EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}'), CodeEvent.method(:from), CodeRun.method(:from), idempotency_key: idempotency_key)
+    end
+
     # Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
     def trigger(id, idempotency_key: nil)
       JobRunInfo.from(@transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}:trigger", idempotency_key: idempotency_key, idempotent: true))

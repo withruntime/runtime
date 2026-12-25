@@ -476,10 +476,8 @@ type Process struct {
 	Env map[string]string `json:"env,omitempty"`
 }
 
-// CodeResult One value a cell returned or displayed, in each form it gave.
-type CodeResult struct {
-	// Main The cell's own value (its last expression), rather than a display.
-	Main bool `json:"main"`
+// CodeForms A value, in each form it was given.
+type CodeForms struct {
 	// Text As plain text (`text/plain`).
 	Text *string `json:"text,omitempty"`
 	// Html As HTML (`text/html`): a table, for a `DataFrame`.
@@ -496,6 +494,13 @@ type CodeResult struct {
 	Svg *string `json:"svg,omitempty"`
 	// Latex As LaTeX (`text/latex`).
 	Latex *string `json:"latex,omitempty"`
+}
+
+// CodeResult One value a cell returned or displayed, in each form it gave.
+type CodeResult struct {
+	CodeForms
+	// Main The cell's own value (its last expression), rather than a display.
+	Main bool `json:"main"`
 }
 
 // CodeError The exception a cell raised.
@@ -1155,6 +1160,7 @@ type MachineUpdate struct {
 
 // CodeEvent One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`.
 type CodeEvent struct {
+	CodeForms
 	// Type `start`, `stdout`, `stderr`, `result`, `end` or `error`.
 	Type string `json:"type"`
 	// Context `start`: the context it runs in.
@@ -1165,18 +1171,20 @@ type CodeEvent struct {
 	Started *bool `json:"started,omitempty"`
 	// Data `stdout` and `stderr`: what it printed, as text.
 	Data *string `json:"data,omitempty"`
-	// Result `result`: the value.
-	Result *CodeResult `json:"result,omitempty"`
+	// Main `result`: whether the value, whose forms are beside this, is the cell's own rather than a display.
+	Main *bool `json:"main,omitempty"`
 	// Status `end`: how it ended, as a run's `status`.
 	Status *string `json:"status,omitempty"`
 	// ExecutionCount `end`: its number in its context, as a notebook counts cells.
 	ExecutionCount *int64 `json:"executionCount,omitempty"`
 	// DurationSeconds `end`: how long it ran, in seconds.
 	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
-	// Exception `end`: the exception it raised.
-	Exception *CodeError `json:"exception,omitempty"`
-	// Error `error`: why it did not run to its end.
-	Error *ExecEventError `json:"error,omitempty"`
+	// Error `end`: the exception it raised.
+	Error *CodeError `json:"error,omitempty"`
+	// Code `error`: the code of the API's error that kept it from its end.
+	Code *string `json:"code,omitempty"`
+	// Message `error`: what went wrong.
+	Message *string `json:"message,omitempty"`
 }
 
 // SandboxGetRunQuery is what GetRun takes in its query.
@@ -1828,6 +1836,14 @@ func (c *Sandboxes) RunCode(ctx context.Context, id string, in RunCode, opts *Re
 	return out, nil
 }
 
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (c *Sandboxes) RunCodeStream(id string, in RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	return newEventStream[CodeEvent, CodeRun](func(ctx context.Context, key string) (*Live, error) {
+		live := new(Live)
+		return live, c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":runCode", nil, in, Call{Events: true, QuietSeconds: in.TimeoutSeconds}, &RequestOptions{IdempotencyKey: key}, live)
+	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
+}
+
 // SandboxRunCalls is a sandbox's run.
 type SandboxRunCalls struct {
 	c  *Sandboxes
@@ -2217,6 +2233,16 @@ func (s *Sandbox) RunCode(ctx context.Context, code string, in *RunCode, opts *R
 	}
 	b.Code = code
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
+}
+
+// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+func (s *Sandbox) RunCodeStream(code string, in *RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
+	var b RunCode
+	if in != nil {
+		b = *in
+	}
+	b.Code = code
+	return s.c.RunCodeStream(s.Info.ID, b, opts)
 }
 
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code.

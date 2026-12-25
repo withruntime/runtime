@@ -21,6 +21,7 @@ import com.withruntime.generated.Sandboxes.SandboxSettings;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.RunMachine;
 import com.withruntime.generated.Sandboxes.Process;
+import com.withruntime.generated.Sandboxes.CodeForms;
 import com.withruntime.generated.Sandboxes.CodeResult;
 import com.withruntime.generated.Sandboxes.CodeError;
 import com.withruntime.generated.Sandboxes.CodeRun;
@@ -501,7 +502,7 @@ public final class DevEnvironments {
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
   public EventStream<RunEvent, Run> runStream(Transport.RequestOptions opts) {
-    return new EventStream<>(key -> t.requestEvents("POST", "/v2/dev-environments:run", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key)),
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/dev-environments:run", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
@@ -873,6 +874,12 @@ public final class DevEnvironments {
   @Deprecated
   public CodeRun runCode(String id, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/dev-environments/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  public EventStream<CodeEvent, CodeRun> runCodeStream(String id, Transport.RequestOptions opts) {
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/dev-environments/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
+        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}}}", CodeEvent::of, CodeRun::of, opts);
   }
 
 }

@@ -265,11 +265,15 @@ type folding struct {
 	Part  string         `json:"part"`
 	End   string         `json:"end"`
 	Begin map[string]any `json:"begin"`
-	// Folds says how each type folds: the answer's field it sets, the list it is pushed to, or its text, only yielded.
+	// Cut is what a cut returns (StreamCutError), for a call that would run twice sent again.
+	Cut string `json:"cut"`
+	// Folds says how each type folds: the answer's field it sets, the list it is pushed to, its text, or the status it
+	// is returned as an error at.
 	Folds map[string]struct {
-		Set  []string `json:"set"`
-		Push string `json:"push"`
-		Text string `json:"text"`
+		Set   []string `json:"set"`
+		Push  string   `json:"push"`
+		Text  string   `json:"text"`
+		Raise int      `json:"raise"`
 	} `json:"folds"`
 }
 
@@ -310,7 +314,8 @@ func (b *silent) Close() error {
 // exactly the one the call makes without them. An HTTP error before it begins is the call's error; an error it
 // carries as an event is part of its answer. A connection cut or silent past its start is sent again under the same
 // Idempotency-Key, which follows the first from its start and never runs it twice: what was returned already is not
-// returned again, so a journey outlives one connection.
+// returned again, so a journey outlives one connection. A call that would run twice (RunCodeStream) is sent once: its
+// cut returns a StreamCutError. Close stops reading it before its end.
 type EventStream[E any, A any] struct {
 	send   func(ctx context.Context, key string) (*Live, error)
 	f      folding
@@ -320,6 +325,8 @@ type EventStream[E any, A any] struct {
 	// Each type folded by Set already returned, and each part's text returned so far, by "<part> <type>".
 	said map[string]bool
 	seen map[string]int
+	// The answer's texts so far, by their type.
+	text map[string][]byte
 	// The answer being read, and what it says again from its start that was returned already.
 	live  *Live
 	lines *bufio.Reader
@@ -329,7 +336,7 @@ type EventStream[E any, A any] struct {
 }
 
 func newEventStream[E any, A any](send func(context.Context, string) (*Live, error), fold string, opts *RequestOptions) *EventStream[E, A] {
-	s := &EventStream[E, A]{send: send, key: newKey(), said: map[string]bool{}, seen: map[string]int{}, idle: -1}
+	s := &EventStream[E, A]{send: send, key: newKey(), said: map[string]bool{}, seen: map[string]int{}, text: map[string][]byte{}, idle: -1}
 	if opts != nil && opts.IdempotencyKey != "" {
 		s.key = opts.IdempotencyKey
 	}
@@ -340,12 +347,18 @@ func newEventStream[E any, A any](send func(context.Context, string) (*Live, err
 	return s
 }
 
-// drop ends the answer being read.
-func (s *EventStream[E, A]) drop() {
+// StreamCutError is a call's events ended before its last one, and the call not sent again, as that would run it twice.
+type StreamCutError string
+
+func (e StreamCutError) Error() string { return string(e) }
+
+// Close stops reading it and closes its connection, which interrupts code it runs.
+func (s *EventStream[E, A]) Close() error {
 	if s.live != nil && s.live.body != nil {
 		s.live.body.Close()
 	}
 	s.live, s.lines = nil, nil
+	return nil
 }
 
 // Next is the next event, or io.EOF once its last is read.
@@ -353,6 +366,9 @@ func (s *EventStream[E, A]) Next(ctx context.Context) (*E, error) {
 	for !s.ended {
 		if s.live == nil {
 			if s.idle >= 0 {
+				if s.f.Cut != "" {
+					return nil, StreamCutError(s.f.Cut)
+				}
 				if err := sleep(ctx, time.Duration(min(2000, 100<<min(s.idle, 5)))*time.Millisecond); err != nil {
 					return nil, err
 				}
@@ -391,10 +407,18 @@ func (s *EventStream[E, A]) Next(ctx context.Context) (*E, error) {
 		}
 		var out map[string]any
 		if got != nil {
+			kind, _ := got[s.f.Tag].(string)
+			if status := s.f.Folds[kind].Raise; status != 0 {
+				s.Close()
+				failed := new(Error)
+				_ = json.Unmarshal(line, failed)
+				failed.Status, failed.Retryable = status, retryable(status, failed.Code, nil)
+				return nil, failed
+			}
 			out = s.take(got)
 		}
 		if s.ended || rerr != nil {
-			s.drop()
+			s.Close()
 			if !s.ended && ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
@@ -454,6 +478,9 @@ func (s *EventStream[E, A]) take(e map[string]any) map[string]any {
 			return nil
 		}
 		s.seen[key] += len(text) - drop
+		if _, ok := s.answer[kind].(string); ok {
+			s.text[kind] = append(s.text[kind], text[drop:]...)
+		}
 		if drop > 0 {
 			c := make(map[string]any, len(e))
 			for k, v := range e {
@@ -474,6 +501,9 @@ func (s *EventStream[E, A]) Wait(ctx context.Context) (*A, error) {
 		} else if err != nil {
 			return nil, err
 		}
+	}
+	for k, t := range s.text {
+		s.answer[k] = string(t)
 	}
 	b, err := json.Marshal(s.answer)
 	if err != nil {
@@ -751,8 +781,10 @@ type Call struct {
 	Runs        bool
 	RunsSeconds *float64
 	// Events asks for its events (Accept: application/x-ndjson): an answer of them is read as it comes into a *Live
-	// out, each read bounded by its silence (callTimeout); any other answer is read whole, as every answer is.
-	Events bool
+	// out, each read bounded by its silence (callTimeout, or QuietSeconds and a margin when that is longer); any other
+	// answer is read whole, as every answer is.
+	Events       bool
+	QuietSeconds *int64
 }
 
 // Do sends one request and decodes its answer into out.
@@ -762,6 +794,10 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 	bySilence, timeout := call.Events || !call.Runs, time.Duration(0)
 	if call.RunsSeconds != nil && *call.RunsSeconds > 0 {
 		timeout = time.Duration(*call.RunsSeconds*float64(time.Second)) + waitMargin
+	}
+	silence := callTimeout
+	if call.QuietSeconds != nil {
+		silence = max(silence, time.Duration(*call.QuietSeconds)*time.Second+waitMargin)
 	}
 	u := path
 	if len(query) > 0 {
@@ -804,7 +840,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			cancel = func() { end(nil) }
 			quiet = new(atomic.Int32)
 			go func() {
-				tenth := time.NewTicker(callTimeout / 10)
+				tenth := time.NewTicker(silence / 10)
 				defer tenth.Stop()
 				for quiet.Load() <= 10 {
 					select {

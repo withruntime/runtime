@@ -2733,11 +2733,8 @@ public final class Sandboxes {
     }
   }
 
-  /** One value a cell returned or displayed, in each form it gave. */
-  public static final class CodeResult {
-    /** The cell's own value (its last expression), rather than a display. */
-    public Boolean main;
-
+  /** A value, in each form it was given. */
+  public static final class CodeForms {
     /** As plain text (`text/plain`). */
     public String text;
 
@@ -2762,10 +2759,102 @@ public final class Sandboxes {
     /** As LaTeX (`text/latex`). */
     public String latex;
 
-    public CodeResult main(Boolean v) {
-      this.main = v;
+    public CodeForms text(String v) {
+      this.text = v;
       return this;
     }
+
+    public CodeForms html(String v) {
+      this.html = v;
+      return this;
+    }
+
+    public CodeForms markdown(String v) {
+      this.markdown = v;
+      return this;
+    }
+
+    public CodeForms json(String v) {
+      this.json = v;
+      return this;
+    }
+
+    public CodeForms png(String v) {
+      this.png = v;
+      return this;
+    }
+
+    public CodeForms jpeg(String v) {
+      this.jpeg = v;
+      return this;
+    }
+
+    public CodeForms svg(String v) {
+      this.svg = v;
+      return this;
+    }
+
+    public CodeForms latex(String v) {
+      this.latex = v;
+      return this;
+    }
+
+    static CodeForms of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      CodeForms o = new CodeForms();
+      o.text = KitJson.asString(m.get("text"));
+      o.html = KitJson.asString(m.get("html"));
+      o.markdown = KitJson.asString(m.get("markdown"));
+      o.json = KitJson.asString(m.get("json"));
+      o.png = KitJson.asString(m.get("png"));
+      o.jpeg = KitJson.asString(m.get("jpeg"));
+      o.svg = KitJson.asString(m.get("svg"));
+      o.latex = KitJson.asString(m.get("latex"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (text != null) m.put("text", text);
+      if (html != null) m.put("html", html);
+      if (markdown != null) m.put("markdown", markdown);
+      if (json != null) m.put("json", json);
+      if (png != null) m.put("png", png);
+      if (jpeg != null) m.put("jpeg", jpeg);
+      if (svg != null) m.put("svg", svg);
+      if (latex != null) m.put("latex", latex);
+      return m;
+    }
+  }
+
+  /** One value a cell returned or displayed, in each form it gave. */
+  public static final class CodeResult {
+    /** As plain text (`text/plain`). */
+    public String text;
+
+    /** As HTML (`text/html`): a table, for a `DataFrame`. */
+    public String html;
+
+    /** As Markdown (`text/markdown`). */
+    public String markdown;
+
+    /** As JSON text (`application/json`). */
+    public String json;
+
+    /** As a PNG image (`image/png`): a chart. */
+    public String png;
+
+    /** As a JPEG image (`image/jpeg`). */
+    public String jpeg;
+
+    /** As an SVG image (`image/svg+xml`). */
+    public String svg;
+
+    /** As LaTeX (`text/latex`). */
+    public String latex;
+
+    /** The cell's own value (its last expression), rather than a display. */
+    public Boolean main;
 
     public CodeResult text(String v) {
       this.text = v;
@@ -2807,10 +2896,14 @@ public final class Sandboxes {
       return this;
     }
 
+    public CodeResult main(Boolean v) {
+      this.main = v;
+      return this;
+    }
+
     static CodeResult of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       CodeResult o = new CodeResult();
-      o.main = (m.get("main") instanceof Boolean b ? b : null);
       o.text = KitJson.asString(m.get("text"));
       o.html = KitJson.asString(m.get("html"));
       o.markdown = KitJson.asString(m.get("markdown"));
@@ -2819,12 +2912,12 @@ public final class Sandboxes {
       o.jpeg = KitJson.asString(m.get("jpeg"));
       o.svg = KitJson.asString(m.get("svg"));
       o.latex = KitJson.asString(m.get("latex"));
+      o.main = (m.get("main") instanceof Boolean b ? b : null);
       return o;
     }
 
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
-      if (main != null) m.put("main", main);
       if (text != null) m.put("text", text);
       if (html != null) m.put("html", html);
       if (markdown != null) m.put("markdown", markdown);
@@ -2833,6 +2926,7 @@ public final class Sandboxes {
       if (jpeg != null) m.put("jpeg", jpeg);
       if (svg != null) m.put("svg", svg);
       if (latex != null) m.put("latex", latex);
+      if (main != null) m.put("main", main);
       return m;
     }
   }
@@ -5997,6 +6091,30 @@ public final class Sandboxes {
 
   /** One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`. */
   public static final class CodeEvent {
+    /** As plain text (`text/plain`). */
+    public String text;
+
+    /** As HTML (`text/html`): a table, for a `DataFrame`. */
+    public String html;
+
+    /** As Markdown (`text/markdown`). */
+    public String markdown;
+
+    /** As JSON text (`application/json`). */
+    public String json;
+
+    /** As a PNG image (`image/png`): a chart. */
+    public String png;
+
+    /** As a JPEG image (`image/jpeg`). */
+    public String jpeg;
+
+    /** As an SVG image (`image/svg+xml`). */
+    public String svg;
+
+    /** As LaTeX (`text/latex`). */
+    public String latex;
+
     /** `start`, `stdout`, `stderr`, `result`, `end` or `error`. */
     public String type;
 
@@ -6012,8 +6130,8 @@ public final class Sandboxes {
     /** `stdout` and `stderr`: what it printed, as text. */
     public String data;
 
-    /** `result`: the value. */
-    public CodeResult result;
+    /** `result`: whether the value, whose forms are beside this, is the cell's own rather than a display. */
+    public Boolean main;
 
     /** `end`: how it ended, as a run's `status`. */
     public String status;
@@ -6025,10 +6143,53 @@ public final class Sandboxes {
     public Double durationSeconds;
 
     /** `end`: the exception it raised. */
-    public CodeError exception;
+    public CodeError error;
 
-    /** `error`: why it did not run to its end. */
-    public ExecEventError error;
+    /** `error`: the code of the API's error that kept it from its end. */
+    public String code;
+
+    /** `error`: what went wrong. */
+    public String message;
+
+    public CodeEvent text(String v) {
+      this.text = v;
+      return this;
+    }
+
+    public CodeEvent html(String v) {
+      this.html = v;
+      return this;
+    }
+
+    public CodeEvent markdown(String v) {
+      this.markdown = v;
+      return this;
+    }
+
+    public CodeEvent json(String v) {
+      this.json = v;
+      return this;
+    }
+
+    public CodeEvent png(String v) {
+      this.png = v;
+      return this;
+    }
+
+    public CodeEvent jpeg(String v) {
+      this.jpeg = v;
+      return this;
+    }
+
+    public CodeEvent svg(String v) {
+      this.svg = v;
+      return this;
+    }
+
+    public CodeEvent latex(String v) {
+      this.latex = v;
+      return this;
+    }
 
     public CodeEvent type(String v) {
       this.type = v;
@@ -6055,8 +6216,8 @@ public final class Sandboxes {
       return this;
     }
 
-    public CodeEvent result(CodeResult v) {
-      this.result = v;
+    public CodeEvent main(Boolean v) {
+      this.main = v;
       return this;
     }
 
@@ -6075,46 +6236,69 @@ public final class Sandboxes {
       return this;
     }
 
-    public CodeEvent exception(CodeError v) {
-      this.exception = v;
+    public CodeEvent error(CodeError v) {
+      this.error = v;
       return this;
     }
 
-    public CodeEvent error(ExecEventError v) {
-      this.error = v;
+    public CodeEvent code(String v) {
+      this.code = v;
+      return this;
+    }
+
+    public CodeEvent message(String v) {
+      this.message = v;
       return this;
     }
 
     static CodeEvent of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       CodeEvent o = new CodeEvent();
+      o.text = KitJson.asString(m.get("text"));
+      o.html = KitJson.asString(m.get("html"));
+      o.markdown = KitJson.asString(m.get("markdown"));
+      o.json = KitJson.asString(m.get("json"));
+      o.png = KitJson.asString(m.get("png"));
+      o.jpeg = KitJson.asString(m.get("jpeg"));
+      o.svg = KitJson.asString(m.get("svg"));
+      o.latex = KitJson.asString(m.get("latex"));
       o.type = KitJson.asString(m.get("type"));
       o.context = KitJson.asString(m.get("context"));
       o.language = KitJson.asString(m.get("language"));
       o.started = (m.get("started") instanceof Boolean b ? b : null);
       o.data = KitJson.asString(m.get("data"));
-      o.result = (m.get("result") == null ? null : CodeResult.of(m.get("result")));
+      o.main = (m.get("main") instanceof Boolean b ? b : null);
       o.status = KitJson.asString(m.get("status"));
       o.executionCount = KitJson.asLong(m.get("executionCount"));
       o.durationSeconds = KitJson.asDouble(m.get("durationSeconds"));
-      o.exception = (m.get("exception") == null ? null : CodeError.of(m.get("exception")));
-      o.error = (m.get("error") == null ? null : ExecEventError.of(m.get("error")));
+      o.error = (m.get("error") == null ? null : CodeError.of(m.get("error")));
+      o.code = KitJson.asString(m.get("code"));
+      o.message = KitJson.asString(m.get("message"));
       return o;
     }
 
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
+      if (text != null) m.put("text", text);
+      if (html != null) m.put("html", html);
+      if (markdown != null) m.put("markdown", markdown);
+      if (json != null) m.put("json", json);
+      if (png != null) m.put("png", png);
+      if (jpeg != null) m.put("jpeg", jpeg);
+      if (svg != null) m.put("svg", svg);
+      if (latex != null) m.put("latex", latex);
       if (type != null) m.put("type", type);
       if (context != null) m.put("context", context);
       if (language != null) m.put("language", language);
       if (started != null) m.put("started", started);
       if (data != null) m.put("data", data);
-      if (result != null) m.put("result", result.toMap());
+      if (main != null) m.put("main", main);
       if (status != null) m.put("status", status);
       if (executionCount != null) m.put("executionCount", executionCount);
       if (durationSeconds != null) m.put("durationSeconds", durationSeconds);
-      if (exception != null) m.put("exception", exception.toMap());
       if (error != null) m.put("error", error.toMap());
+      if (code != null) m.put("code", code);
+      if (message != null) m.put("message", message);
       return m;
     }
   }
@@ -6541,7 +6725,7 @@ public final class Sandboxes {
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
   public EventStream<RunEvent, Run> runStream(RunRequest input, Transport.RequestOptions opts) {
-    return new EventStream<>(key -> t.requestEvents("POST", "/v2/sandboxes:run", null, input == null ? null : input.toMap(), new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key)),
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/sandboxes:run", null, input == null ? null : input.toMap(), new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
@@ -6728,6 +6912,12 @@ public final class Sandboxes {
   /** Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input, Transport.RequestOptions opts) {
+    return new EventStream<>(key -> t.requestEvents("POST", "/v2/sandboxes/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), new Transport.RequestOptions().idempotencyKey(key), input != null ? input.timeoutSeconds : null),
+        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
   }
 
 }
