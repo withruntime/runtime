@@ -526,7 +526,7 @@ type CodeResult struct {
 type CodeError struct {
 	// Name Its name (`ZeroDivisionError`).
 	Name string `json:"name"`
-	// Value Its message.
+	// Value Its message; of an `ExitCode` (a bash cell that failed, or one that ended its shell or its Node), the exit code.
 	Value string `json:"value"`
 	// Traceback Its traceback, as text.
 	Traceback string `json:"traceback"`

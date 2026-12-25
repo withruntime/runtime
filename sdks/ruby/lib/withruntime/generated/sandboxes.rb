@@ -1229,7 +1229,7 @@ module Withruntime
 
   # The exception a cell raised.
   # - +name+: Its name (`ZeroDivisionError`).
-  # - +value+: Its message.
+  # - +value+: Its message; of an `ExitCode` (a bash cell that failed, or one that ended its shell or its Node), the exit code.
   # - +traceback+: Its traceback, as text.
   CodeError = Struct.new(:name, :value, :traceback, keyword_init: true) do
     def self.from(h)

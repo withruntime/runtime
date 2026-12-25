@@ -156503,7 +156503,7 @@
           },
           "value": {
             "type": "string",
-            "description": "Its message."
+            "description": "Its message; of an `ExitCode` (a bash cell that failed, or one that ended its shell or its Node), the exit code."
           },
           "traceback": {
             "type": "string",

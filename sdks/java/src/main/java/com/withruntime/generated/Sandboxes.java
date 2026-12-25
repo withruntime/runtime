@@ -3010,7 +3010,7 @@ public final class Sandboxes {
     /** Its name (`ZeroDivisionError`). */
     public String name;
 
-    /** Its message. */
+    /** Its message; of an `ExitCode` (a bash cell that failed, or one that ended its shell or its Node), the exit code. */
     public String value;
 
     /** Its traceback, as text. */

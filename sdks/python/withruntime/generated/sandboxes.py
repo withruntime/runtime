@@ -1532,7 +1532,7 @@ class CodeError:
 
     #: Its name (`ZeroDivisionError`).
     name: str
-    #: Its message.
+    #: Its message; of an `ExitCode` (a bash cell that failed, or one that ended its shell or its Node), the exit code.
     value: str
     #: Its traceback, as text.
     traceback: str

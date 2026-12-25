@@ -515,7 +515,7 @@ export interface CodeResult extends CodeForms {
 export interface CodeError {
   /** Its name (`ZeroDivisionError`). */
   name: string;
-  /** Its message. */
+  /** Its message; of an `ExitCode` (a bash cell that failed, or one that ended its shell or its Node), the exit code. */
   value: string;
   /** Its traceback, as text. */
   traceback: string;
