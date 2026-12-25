@@ -225,7 +225,7 @@ class Previews:
         self._transport = transport
 
     def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> Preview:
-        """Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
+        """Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
         return Preview(self, PreviewInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[PreviewInfo]:
@@ -361,7 +361,7 @@ class AsyncPreviews:
         self._transport = transport
 
     async def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncPreview:
-        """Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
+        """Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
         return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key, idempotent=True)))
 
     async def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[PreviewInfo]:

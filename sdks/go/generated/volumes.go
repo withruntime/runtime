@@ -108,7 +108,7 @@ type Volumes struct {
 	t *Transport
 }
 
-// Create Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one.
 func (c *Volumes) Create(ctx context.Context, in VolumeCreate, opts *RequestOptions) (*Volume, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes", nil, in, Call{Idempotent: true}, opts, out); err != nil {

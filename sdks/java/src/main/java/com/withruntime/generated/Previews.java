@@ -291,7 +291,7 @@ public final class Previews {
     }
   }
 
-  /** Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
+  /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
   public Preview create(String id, PreviewCreate input, Transport.RequestOptions opts) {
     return Preview.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/previews", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

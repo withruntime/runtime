@@ -1163,7 +1163,7 @@ public final class UsageClient {
     }
   }
 
-  /** Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan and its plan's limits; with key, that key's spend. */
+  /** Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend. */
   public Usage get(UsageGetQuery query, Transport.RequestOptions opts) {
     return Usage.of(t.request("GET", "/v2/usage", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }

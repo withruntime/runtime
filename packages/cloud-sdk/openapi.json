@@ -884,7 +884,7 @@
     "/v2/sandboxes/{id}:pause": {
       "post": {
         "operationId": "sandboxes.pause",
-        "summary": "Pauses a sandbox with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a sandbox: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "sandboxes"
         ],
@@ -1683,7 +1683,7 @@
     "/v2/sandboxes/{id}/processes/{process}/output": {
       "get": {
         "operationId": "sandboxes.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "sandboxes"
         ],
@@ -5076,7 +5076,7 @@
     "/v2/sandboxes/{id}:fork": {
       "post": {
         "operationId": "sandboxes.fork",
-        "summary": "Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "sandboxes"
         ],
@@ -5375,7 +5375,7 @@
     "/v2/sandboxes/{id}:snapshot": {
       "post": {
         "operationId": "sandboxes.snapshot",
-        "summary": "Keeps a sandbox's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "sandboxes"
         ],
@@ -5524,7 +5524,7 @@
     "/v2/sandboxes/{id}:update": {
       "post": {
         "operationId": "sandboxes.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "sandboxes"
         ],
@@ -7008,7 +7008,7 @@
     "/v2/functions/{id}:pause": {
       "post": {
         "operationId": "functions.pause",
-        "summary": "Pauses a function with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a function: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "functions"
         ],
@@ -7807,7 +7807,7 @@
     "/v2/functions/{id}/processes/{process}/output": {
       "get": {
         "operationId": "functions.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "functions"
         ],
@@ -11200,7 +11200,7 @@
     "/v2/functions/{id}:fork": {
       "post": {
         "operationId": "functions.fork",
-        "summary": "Copies a function as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a function as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "functions"
         ],
@@ -11499,7 +11499,7 @@
     "/v2/functions/{id}:snapshot": {
       "post": {
         "operationId": "functions.snapshot",
-        "summary": "Keeps a function's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a function's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "functions"
         ],
@@ -11648,7 +11648,7 @@
     "/v2/functions/{id}:update": {
       "post": {
         "operationId": "functions.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "functions"
         ],
@@ -13702,7 +13702,7 @@
     "/v2/web-services/{id}:pause": {
       "post": {
         "operationId": "webServices.pause",
-        "summary": "Pauses a web service with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a web service: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "webServices"
         ],
@@ -14501,7 +14501,7 @@
     "/v2/web-services/{id}/processes/{process}/output": {
       "get": {
         "operationId": "webServices.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "webServices"
         ],
@@ -17894,7 +17894,7 @@
     "/v2/web-services/{id}:fork": {
       "post": {
         "operationId": "webServices.fork",
-        "summary": "Copies a web service as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a web service as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "webServices"
         ],
@@ -18193,7 +18193,7 @@
     "/v2/web-services/{id}:snapshot": {
       "post": {
         "operationId": "webServices.snapshot",
-        "summary": "Keeps a web service's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a web service's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "webServices"
         ],
@@ -18342,7 +18342,7 @@
     "/v2/web-services/{id}:update": {
       "post": {
         "operationId": "webServices.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "webServices"
         ],
@@ -19826,7 +19826,7 @@
     "/v2/workers/{id}:pause": {
       "post": {
         "operationId": "workers.pause",
-        "summary": "Pauses a worker with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a worker: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "workers"
         ],
@@ -20625,7 +20625,7 @@
     "/v2/workers/{id}/processes/{process}/output": {
       "get": {
         "operationId": "workers.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "workers"
         ],
@@ -24018,7 +24018,7 @@
     "/v2/workers/{id}:fork": {
       "post": {
         "operationId": "workers.fork",
-        "summary": "Copies a worker as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a worker as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "workers"
         ],
@@ -24317,7 +24317,7 @@
     "/v2/workers/{id}:snapshot": {
       "post": {
         "operationId": "workers.snapshot",
-        "summary": "Keeps a worker's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a worker's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "workers"
         ],
@@ -24466,7 +24466,7 @@
     "/v2/workers/{id}:update": {
       "post": {
         "operationId": "workers.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "workers"
         ],
@@ -25950,7 +25950,7 @@
     "/v2/sites/{id}:pause": {
       "post": {
         "operationId": "sites.pause",
-        "summary": "Pauses a site with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a site: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "sites"
         ],
@@ -26749,7 +26749,7 @@
     "/v2/sites/{id}/processes/{process}/output": {
       "get": {
         "operationId": "sites.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "sites"
         ],
@@ -30142,7 +30142,7 @@
     "/v2/sites/{id}:fork": {
       "post": {
         "operationId": "sites.fork",
-        "summary": "Copies a site as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a site as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "sites"
         ],
@@ -30441,7 +30441,7 @@
     "/v2/sites/{id}:snapshot": {
       "post": {
         "operationId": "sites.snapshot",
-        "summary": "Keeps a site's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a site's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "sites"
         ],
@@ -30590,7 +30590,7 @@
     "/v2/sites/{id}:update": {
       "post": {
         "operationId": "sites.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "sites"
         ],
@@ -32074,7 +32074,7 @@
     "/v2/ci-runners/{id}:pause": {
       "post": {
         "operationId": "ciRunners.pause",
-        "summary": "Pauses a CI runner with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a CI runner: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "ciRunners"
         ],
@@ -32873,7 +32873,7 @@
     "/v2/ci-runners/{id}/processes/{process}/output": {
       "get": {
         "operationId": "ciRunners.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "ciRunners"
         ],
@@ -36266,7 +36266,7 @@
     "/v2/ci-runners/{id}:fork": {
       "post": {
         "operationId": "ciRunners.fork",
-        "summary": "Copies a CI runner as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a CI runner as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "ciRunners"
         ],
@@ -36565,7 +36565,7 @@
     "/v2/ci-runners/{id}:snapshot": {
       "post": {
         "operationId": "ciRunners.snapshot",
-        "summary": "Keeps a CI runner's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a CI runner's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "ciRunners"
         ],
@@ -36714,7 +36714,7 @@
     "/v2/ci-runners/{id}:update": {
       "post": {
         "operationId": "ciRunners.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "ciRunners"
         ],
@@ -38427,7 +38427,7 @@
     "/v2/browsers/{id}:pause": {
       "post": {
         "operationId": "browsers.pause",
-        "summary": "Pauses a browser with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a browser: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "browsers"
         ],
@@ -39226,7 +39226,7 @@
     "/v2/browsers/{id}/processes/{process}/output": {
       "get": {
         "operationId": "browsers.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "browsers"
         ],
@@ -42619,7 +42619,7 @@
     "/v2/browsers/{id}:fork": {
       "post": {
         "operationId": "browsers.fork",
-        "summary": "Copies a browser as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a browser as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "browsers"
         ],
@@ -42918,7 +42918,7 @@
     "/v2/browsers/{id}:snapshot": {
       "post": {
         "operationId": "browsers.snapshot",
-        "summary": "Keeps a browser's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a browser's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "browsers"
         ],
@@ -43067,7 +43067,7 @@
     "/v2/browsers/{id}:update": {
       "post": {
         "operationId": "browsers.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "browsers"
         ],
@@ -44551,7 +44551,7 @@
     "/v2/desktops/{id}:pause": {
       "post": {
         "operationId": "desktops.pause",
-        "summary": "Pauses a desktop with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a desktop: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "desktops"
         ],
@@ -45350,7 +45350,7 @@
     "/v2/desktops/{id}/processes/{process}/output": {
       "get": {
         "operationId": "desktops.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "desktops"
         ],
@@ -48743,7 +48743,7 @@
     "/v2/desktops/{id}:fork": {
       "post": {
         "operationId": "desktops.fork",
-        "summary": "Copies a desktop as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a desktop as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "desktops"
         ],
@@ -49042,7 +49042,7 @@
     "/v2/desktops/{id}:snapshot": {
       "post": {
         "operationId": "desktops.snapshot",
-        "summary": "Keeps a desktop's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a desktop's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "desktops"
         ],
@@ -49191,7 +49191,7 @@
     "/v2/desktops/{id}:update": {
       "post": {
         "operationId": "desktops.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "desktops"
         ],
@@ -62351,7 +62351,7 @@
     "/v2/containers/{id}:pause": {
       "post": {
         "operationId": "containers.pause",
-        "summary": "Pauses a container with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a container: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "containers"
         ],
@@ -63150,7 +63150,7 @@
     "/v2/containers/{id}/processes/{process}/output": {
       "get": {
         "operationId": "containers.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "containers"
         ],
@@ -66543,7 +66543,7 @@
     "/v2/containers/{id}:fork": {
       "post": {
         "operationId": "containers.fork",
-        "summary": "Copies a container as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a container as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "containers"
         ],
@@ -66842,7 +66842,7 @@
     "/v2/containers/{id}:snapshot": {
       "post": {
         "operationId": "containers.snapshot",
-        "summary": "Keeps a container's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a container's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "containers"
         ],
@@ -66991,7 +66991,7 @@
     "/v2/containers/{id}:update": {
       "post": {
         "operationId": "containers.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "containers"
         ],
@@ -68475,7 +68475,7 @@
     "/v2/builds/{id}:pause": {
       "post": {
         "operationId": "builds.pause",
-        "summary": "Pauses a build with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a build: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "builds"
         ],
@@ -69274,7 +69274,7 @@
     "/v2/builds/{id}/processes/{process}/output": {
       "get": {
         "operationId": "builds.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "builds"
         ],
@@ -72667,7 +72667,7 @@
     "/v2/builds/{id}:fork": {
       "post": {
         "operationId": "builds.fork",
-        "summary": "Copies a build as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a build as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "builds"
         ],
@@ -72966,7 +72966,7 @@
     "/v2/builds/{id}:snapshot": {
       "post": {
         "operationId": "builds.snapshot",
-        "summary": "Keeps a build's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a build's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "builds"
         ],
@@ -73115,7 +73115,7 @@
     "/v2/builds/{id}:update": {
       "post": {
         "operationId": "builds.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "builds"
         ],
@@ -76197,7 +76197,7 @@
     "/v2/cron-jobs/{id}:pause": {
       "post": {
         "operationId": "cronJobs.pause",
-        "summary": "Pauses a cron job with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a cron job: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "cronJobs"
         ],
@@ -76996,7 +76996,7 @@
     "/v2/cron-jobs/{id}/processes/{process}/output": {
       "get": {
         "operationId": "cronJobs.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "cronJobs"
         ],
@@ -80389,7 +80389,7 @@
     "/v2/cron-jobs/{id}:fork": {
       "post": {
         "operationId": "cronJobs.fork",
-        "summary": "Copies a cron job as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a cron job as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "cronJobs"
         ],
@@ -80688,7 +80688,7 @@
     "/v2/cron-jobs/{id}:snapshot": {
       "post": {
         "operationId": "cronJobs.snapshot",
-        "summary": "Keeps a cron job's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a cron job's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "cronJobs"
         ],
@@ -80837,7 +80837,7 @@
     "/v2/cron-jobs/{id}:update": {
       "post": {
         "operationId": "cronJobs.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "cronJobs"
         ],
@@ -83053,7 +83053,7 @@
     "/v2/postgres/{id}:pause": {
       "post": {
         "operationId": "postgres.pause",
-        "summary": "Pauses a Postgres database with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a Postgres database: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "postgres"
         ],
@@ -83852,7 +83852,7 @@
     "/v2/postgres/{id}/processes/{process}/output": {
       "get": {
         "operationId": "postgres.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "postgres"
         ],
@@ -87245,7 +87245,7 @@
     "/v2/postgres/{id}:fork": {
       "post": {
         "operationId": "postgres.fork",
-        "summary": "Copies a Postgres database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a Postgres database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "postgres"
         ],
@@ -87544,7 +87544,7 @@
     "/v2/postgres/{id}:snapshot": {
       "post": {
         "operationId": "postgres.snapshot",
-        "summary": "Keeps a Postgres database's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a Postgres database's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "postgres"
         ],
@@ -87693,7 +87693,7 @@
     "/v2/postgres/{id}:update": {
       "post": {
         "operationId": "postgres.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "postgres"
         ],
@@ -89177,7 +89177,7 @@
     "/v2/mysql/{id}:pause": {
       "post": {
         "operationId": "mysql.pause",
-        "summary": "Pauses a MySQL database with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a MySQL database: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "mysql"
         ],
@@ -89976,7 +89976,7 @@
     "/v2/mysql/{id}/processes/{process}/output": {
       "get": {
         "operationId": "mysql.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "mysql"
         ],
@@ -93369,7 +93369,7 @@
     "/v2/mysql/{id}:fork": {
       "post": {
         "operationId": "mysql.fork",
-        "summary": "Copies a MySQL database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a MySQL database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "mysql"
         ],
@@ -93668,7 +93668,7 @@
     "/v2/mysql/{id}:snapshot": {
       "post": {
         "operationId": "mysql.snapshot",
-        "summary": "Keeps a MySQL database's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a MySQL database's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "mysql"
         ],
@@ -93817,7 +93817,7 @@
     "/v2/mysql/{id}:update": {
       "post": {
         "operationId": "mysql.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "mysql"
         ],
@@ -95301,7 +95301,7 @@
     "/v2/key-value-stores/{id}:pause": {
       "post": {
         "operationId": "keyValueStores.pause",
-        "summary": "Pauses a key-value store with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a key-value store: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "keyValueStores"
         ],
@@ -96100,7 +96100,7 @@
     "/v2/key-value-stores/{id}/processes/{process}/output": {
       "get": {
         "operationId": "keyValueStores.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "keyValueStores"
         ],
@@ -99493,7 +99493,7 @@
     "/v2/key-value-stores/{id}:fork": {
       "post": {
         "operationId": "keyValueStores.fork",
-        "summary": "Copies a key-value store as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a key-value store as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "keyValueStores"
         ],
@@ -99792,7 +99792,7 @@
     "/v2/key-value-stores/{id}:snapshot": {
       "post": {
         "operationId": "keyValueStores.snapshot",
-        "summary": "Keeps a key-value store's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a key-value store's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "keyValueStores"
         ],
@@ -99941,7 +99941,7 @@
     "/v2/key-value-stores/{id}:update": {
       "post": {
         "operationId": "keyValueStores.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "keyValueStores"
         ],
@@ -101425,7 +101425,7 @@
     "/v2/document-databases/{id}:pause": {
       "post": {
         "operationId": "documentDatabases.pause",
-        "summary": "Pauses a document database with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a document database: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "documentDatabases"
         ],
@@ -102224,7 +102224,7 @@
     "/v2/document-databases/{id}/processes/{process}/output": {
       "get": {
         "operationId": "documentDatabases.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "documentDatabases"
         ],
@@ -105617,7 +105617,7 @@
     "/v2/document-databases/{id}:fork": {
       "post": {
         "operationId": "documentDatabases.fork",
-        "summary": "Copies a document database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a document database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "documentDatabases"
         ],
@@ -105916,7 +105916,7 @@
     "/v2/document-databases/{id}:snapshot": {
       "post": {
         "operationId": "documentDatabases.snapshot",
-        "summary": "Keeps a document database's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a document database's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "documentDatabases"
         ],
@@ -106065,7 +106065,7 @@
     "/v2/document-databases/{id}:update": {
       "post": {
         "operationId": "documentDatabases.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "documentDatabases"
         ],
@@ -107549,7 +107549,7 @@
     "/v2/search/{id}:pause": {
       "post": {
         "operationId": "search.pause",
-        "summary": "Pauses a search engine with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a search engine: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "search"
         ],
@@ -108348,7 +108348,7 @@
     "/v2/search/{id}/processes/{process}/output": {
       "get": {
         "operationId": "search.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "search"
         ],
@@ -111741,7 +111741,7 @@
     "/v2/search/{id}:fork": {
       "post": {
         "operationId": "search.fork",
-        "summary": "Copies a search engine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a search engine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "search"
         ],
@@ -112040,7 +112040,7 @@
     "/v2/search/{id}:snapshot": {
       "post": {
         "operationId": "search.snapshot",
-        "summary": "Keeps a search engine's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a search engine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "search"
         ],
@@ -112189,7 +112189,7 @@
     "/v2/search/{id}:update": {
       "post": {
         "operationId": "search.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "search"
         ],
@@ -113673,7 +113673,7 @@
     "/v2/queues/{id}:pause": {
       "post": {
         "operationId": "queues.pause",
-        "summary": "Pauses a queue with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a queue: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "queues"
         ],
@@ -114472,7 +114472,7 @@
     "/v2/queues/{id}/processes/{process}/output": {
       "get": {
         "operationId": "queues.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "queues"
         ],
@@ -117865,7 +117865,7 @@
     "/v2/queues/{id}:fork": {
       "post": {
         "operationId": "queues.fork",
-        "summary": "Copies a queue as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a queue as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "queues"
         ],
@@ -118164,7 +118164,7 @@
     "/v2/queues/{id}:snapshot": {
       "post": {
         "operationId": "queues.snapshot",
-        "summary": "Keeps a queue's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a queue's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "queues"
         ],
@@ -118313,7 +118313,7 @@
     "/v2/queues/{id}:update": {
       "post": {
         "operationId": "queues.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "queues"
         ],
@@ -119797,7 +119797,7 @@
     "/v2/streams/{id}:pause": {
       "post": {
         "operationId": "streams.pause",
-        "summary": "Pauses a stream with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a stream: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "streams"
         ],
@@ -120596,7 +120596,7 @@
     "/v2/streams/{id}/processes/{process}/output": {
       "get": {
         "operationId": "streams.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "streams"
         ],
@@ -123989,7 +123989,7 @@
     "/v2/streams/{id}:fork": {
       "post": {
         "operationId": "streams.fork",
-        "summary": "Copies a stream as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a stream as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "streams"
         ],
@@ -124288,7 +124288,7 @@
     "/v2/streams/{id}:snapshot": {
       "post": {
         "operationId": "streams.snapshot",
-        "summary": "Keeps a stream's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a stream's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "streams"
         ],
@@ -124437,7 +124437,7 @@
     "/v2/streams/{id}:update": {
       "post": {
         "operationId": "streams.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "streams"
         ],
@@ -125921,7 +125921,7 @@
     "/v2/analytics-databases/{id}:pause": {
       "post": {
         "operationId": "analyticsDatabases.pause",
-        "summary": "Pauses an analytics database with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses an analytics database: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -126720,7 +126720,7 @@
     "/v2/analytics-databases/{id}/processes/{process}/output": {
       "get": {
         "operationId": "analyticsDatabases.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -130113,7 +130113,7 @@
     "/v2/analytics-databases/{id}:fork": {
       "post": {
         "operationId": "analyticsDatabases.fork",
-        "summary": "Copies an analytics database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones an analytics database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -130412,7 +130412,7 @@
     "/v2/analytics-databases/{id}:snapshot": {
       "post": {
         "operationId": "analyticsDatabases.snapshot",
-        "summary": "Keeps an analytics database's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps an analytics database's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -130561,7 +130561,7 @@
     "/v2/analytics-databases/{id}:update": {
       "post": {
         "operationId": "analyticsDatabases.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -132045,7 +132045,7 @@
     "/v2/workflows/{id}:pause": {
       "post": {
         "operationId": "workflows.pause",
-        "summary": "Pauses a workflow engine with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses a workflow engine: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "workflows"
         ],
@@ -132844,7 +132844,7 @@
     "/v2/workflows/{id}/processes/{process}/output": {
       "get": {
         "operationId": "workflows.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "workflows"
         ],
@@ -136237,7 +136237,7 @@
     "/v2/workflows/{id}:fork": {
       "post": {
         "operationId": "workflows.fork",
-        "summary": "Copies a workflow engine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones a workflow engine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "workflows"
         ],
@@ -136536,7 +136536,7 @@
     "/v2/workflows/{id}:snapshot": {
       "post": {
         "operationId": "workflows.snapshot",
-        "summary": "Keeps a workflow engine's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps a workflow engine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "workflows"
         ],
@@ -136685,7 +136685,7 @@
     "/v2/workflows/{id}:update": {
       "post": {
         "operationId": "workflows.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "workflows"
         ],
@@ -138169,7 +138169,7 @@
     "/v2/auth/{id}:pause": {
       "post": {
         "operationId": "auth.pause",
-        "summary": "Pauses an auth server with its memory and disk kept. A call to it resumes it.",
+        "summary": "Pauses an auth server: stopped with its memory and disk kept, until a call to it resumes it.",
         "tags": [
           "auth"
         ],
@@ -138968,7 +138968,7 @@
     "/v2/auth/{id}/processes/{process}/output": {
       "get": {
         "operationId": "auth.processOutput",
-        "summary": "Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
+        "summary": "Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.",
         "tags": [
           "auth"
         ],
@@ -142361,7 +142361,7 @@
     "/v2/auth/{id}:fork": {
       "post": {
         "operationId": "auth.fork",
-        "summary": "Copies an auth server as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
+        "summary": "Clones an auth server as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.",
         "tags": [
           "auth"
         ],
@@ -142660,7 +142660,7 @@
     "/v2/auth/{id}:snapshot": {
       "post": {
         "operationId": "auth.snapshot",
-        "summary": "Keeps an auth server's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
+        "summary": "Keeps an auth server's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.",
         "tags": [
           "auth"
         ],
@@ -142809,7 +142809,7 @@
     "/v2/auth/{id}:update": {
       "post": {
         "operationId": "auth.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "auth"
         ],
@@ -144934,7 +144934,7 @@
     "/v2/volumes": {
       "post": {
         "operationId": "volumes.create",
-        "summary": "Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one.",
+        "summary": "Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one.",
         "tags": [
           "volumes"
         ],
@@ -146219,7 +146219,7 @@
       },
       "post": {
         "operationId": "keys.create",
-        "summary": "Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret.",
+        "summary": "Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret.",
         "tags": [
           "keys"
         ],
@@ -150264,7 +150264,7 @@
     "/v2/usage": {
       "get": {
         "operationId": "usage.get",
-        "summary": "Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan and its plan's limits; with key, that key's spend.",
+        "summary": "Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend.",
         "tags": [
           "usage"
         ],
@@ -150688,7 +150688,7 @@
     "/v2/sandboxes/{id}/previews": {
       "post": {
         "operationId": "previews.create",
-        "summary": "Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.",
+        "summary": "Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.",
         "tags": [
           "previews"
         ],
@@ -155837,7 +155837,7 @@
           },
           "keys": {
             "type": "string",
-            "description": "For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`).",
+            "description": "For `key`, chords pressed in turn, space-separated, each keys joined by `+` by its X keysym name or a page's (`ctrl+l`, `Enter`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`).",
             "maxLength": 1000
           },
           "ms": {
@@ -156440,12 +156440,12 @@
         "properties": {
           "text": {
             "type": "string",
-            "description": "As UTF-8 text, when they are."
+            "description": "As text, when they are UTF-8 with no NUL character."
           },
           "data": {
             "type": "string",
             "contentEncoding": "base64",
-            "description": "In base64, when they are not UTF-8 text."
+            "description": "In base64, when they are not text."
           },
           "contentType": {
             "type": "string",
@@ -162922,11 +162922,11 @@
     },
     {
       "name": "webServices",
-      "description": "A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running."
+      "description": "A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running."
     },
     {
       "name": "workers",
-      "description": "A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks."
+      "description": "A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks."
     },
     {
       "name": "sites",
@@ -162938,11 +162938,11 @@
     },
     {
       "name": "browsers",
-      "description": "A headless Chromium browser, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it."
+      "description": "A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, a command in it opens a page (`curl -X PUT 'http://127.0.0.1:9222/json/new?https://example.com'`), and its screen is read and driven by `screenshot` and `act`."
     },
     {
       "name": "desktops",
-      "description": "A Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was."
+      "description": "A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was."
     },
     {
       "name": "containers",

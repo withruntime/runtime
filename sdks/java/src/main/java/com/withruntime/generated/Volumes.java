@@ -293,7 +293,7 @@ public final class Volumes {
     }
   }
 
-  /** Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one. */
   public Stored create(VolumeCreate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/volumes", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

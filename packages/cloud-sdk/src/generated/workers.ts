@@ -317,7 +317,7 @@ export class WorkerProcesses {
     this.#id = id;
   }
 
-  /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
   output(process: string, query: WorkerProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.#c.processOutput(this.#id, process, query, options);
   }
@@ -363,7 +363,7 @@ export class WorkerNetwork {
   }
 }
 
-/** One of workers: A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** One of workers: A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
 export class Worker {
   readonly #c: Workers;
   /** What it was when last read. */
@@ -603,7 +603,7 @@ export class Worker {
     return this.#c.delete(this.id, options);
   }
 
-  /** Pauses a worker with its memory and disk kept. A call to it resumes it. */
+  /** Pauses a worker: stopped with its memory and disk kept, until a call to it resumes it. */
   async pause(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.pause(this.id, options);
     return this;
@@ -630,7 +630,7 @@ export class Worker {
     return this.#c.metrics(this.id, query, options);
   }
 
-  /** Copies a worker as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Clones a worker as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   fork(input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
     return this.#c.fork(this.id, input, options);
   }
@@ -641,12 +641,12 @@ export class Worker {
     return this;
   }
 
-  /** Keeps a worker's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a worker's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   async update(input: MachineUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
@@ -697,7 +697,7 @@ export class Worker {
   }
 }
 
-/** A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
 export class Workers {
   readonly transport: Transport;
   constructor(transport: Transport) {
@@ -743,7 +743,7 @@ export class Workers {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/workers/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Pauses a worker with its memory and disk kept. A call to it resumes it. */
+  /** Pauses a worker: stopped with its memory and disk kept, until a call to it resumes it. */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/workers/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
   }
@@ -769,7 +769,7 @@ export class Workers {
     return this.transport.request<FileWritten>("PUT", `/v2/workers/${encodeURIComponent(id)}/files`, { data, query: { ...query }, options, idempotent: true });
   }
 
-  /** Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
   processOutput(id: string, process: string, query: WorkerProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.transport.request<ProcessOutput>("GET", `/v2/workers/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
@@ -883,7 +883,7 @@ export class Workers {
     return this.transport.request<SandboxNetwork>("PUT", `/v2/workers/${encodeURIComponent(id)}/network`, { body: input, options, idempotent: true });
   }
 
-  /** Copies a worker as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Clones a worker as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
     return this.transport.request<Forked>("POST", `/v2/workers/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true });
   }
@@ -893,12 +893,12 @@ export class Workers {
     return this.transport.request<SandboxInfo>("POST", `/v2/workers/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true });
   }
 
-  /** Keeps a worker's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a worker's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/workers/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdate = {}, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/workers/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }

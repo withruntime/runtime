@@ -394,7 +394,7 @@ type Action struct {
 	Dy *int64 `json:"dy,omitempty"`
 	// Text The text a `type` types, as it is: any Unicode, newlines and tabs. At most 8192 characters.
 	Text *string `json:"text,omitempty"`
-	// Keys For `key`, chords pressed in turn, space-separated, each keys joined by `+` in X keysym names (`ctrl+l`, `Return`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
+	// Keys For `key`, chords pressed in turn, space-separated, each keys joined by `+` by its X keysym name or a page's (`ctrl+l`, `Enter`, `ctrl+shift+t`); for `click` and `scroll`, the modifiers held during it (`shift`, `ctrl+alt`). At most 1000 characters.
 	Keys *string `json:"keys,omitempty"`
 	// Ms A wait's milliseconds. At least 0. At most 10000.
 	Ms *int64 `json:"ms,omitempty"`
@@ -554,9 +554,9 @@ type CodeRun struct {
 
 // RunBytes A file's bytes as a step answers them.
 type RunBytes struct {
-	// Text As UTF-8 text, when they are.
+	// Text As text, when they are UTF-8 with no NUL character.
 	Text *string `json:"text,omitempty"`
-	// Data In base64, when they are not UTF-8 text.
+	// Data In base64, when they are not text.
 	Data *string `json:"data,omitempty"`
 	// ContentType Their media type (`image/png`).
 	ContentType *string `json:"contentType,omitempty"`
@@ -1571,7 +1571,7 @@ func (c *Sandboxes) Delete(ctx context.Context, id string, opts *RequestOptions)
 	return out, nil
 }
 
-// Pause Pauses a sandbox with its memory and disk kept. A call to it resumes it.
+// Pause Pauses a sandbox: stopped with its memory and disk kept, until a call to it resumes it.
 func (c *Sandboxes) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1619,7 +1619,7 @@ func (c *Sandboxes) Write(ctx context.Context, id string, data []byte, q Sandbox
 	return out, nil
 }
 
-// ProcessOutput Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (c *Sandboxes) ProcessOutput(ctx context.Context, id string, process string, q SandboxProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/sandboxes/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1816,7 +1816,7 @@ func (c *Sandboxes) SetNetwork(ctx context.Context, id string, in NetworkRules, 
 	return out, nil
 }
 
-// Fork Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+// Fork Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
 func (c *Sandboxes) Fork(ctx context.Context, id string, in ForkRequest, opts *RequestOptions) (*Forked, error) {
 	out := new(Forked)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":fork", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -1834,7 +1834,7 @@ func (c *Sandboxes) Restore(ctx context.Context, id string, in RestoreRequest, o
 	return out, nil
 }
 
-// Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Sandboxes) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -1843,7 +1843,7 @@ func (c *Sandboxes) Snapshot(ctx context.Context, id string, in SnapshotRequest,
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (c *Sandboxes) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -2046,7 +2046,7 @@ type SandboxProcesses struct {
 	id string
 }
 
-// Output Returns a process's output after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (g *SandboxProcesses) Output(ctx context.Context, process string, q *SandboxProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb SandboxProcessOutputQuery
 	if q != nil {
@@ -2113,7 +2113,7 @@ type SandboxPreviews struct {
 	id string
 }
 
-// Create Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
+// Create Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
 func (g *SandboxPreviews) Create(ctx context.Context, port int64, in *PreviewCreate, opts *RequestOptions) (*Preview, error) {
 	var b PreviewCreate
 	if in != nil {
@@ -2161,7 +2161,7 @@ func (s *Sandbox) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInf
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Pause Pauses a sandbox with its memory and disk kept. A call to it resumes it.
+// Pause Pauses a sandbox: stopped with its memory and disk kept, until a call to it resumes it.
 func (s *Sandbox) Pause(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Pause(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -2212,7 +2212,7 @@ func (s *Sandbox) Metrics(ctx context.Context, q *SandboxMetricsQuery, opts *Req
 	return s.c.Metrics(ctx, s.Info.ID, qb, opts)
 }
 
-// Fork Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+// Fork Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
 func (s *Sandbox) Fork(ctx context.Context, in *ForkRequest, opts *RequestOptions) (*Forked, error) {
 	var b ForkRequest
 	if in != nil {
@@ -2236,7 +2236,7 @@ func (s *Sandbox) Restore(ctx context.Context, at string, in *RestoreRequest, op
 	return nil
 }
 
-// Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (s *Sandbox) Snapshot(ctx context.Context, in *SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	var b SnapshotRequest
 	if in != nil {
@@ -2245,7 +2245,7 @@ func (s *Sandbox) Snapshot(ctx context.Context, in *SnapshotRequest, opts *Reque
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (s *Sandbox) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
 	var b MachineUpdate
 	if in != nil {

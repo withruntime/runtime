@@ -573,7 +573,7 @@ class UsageClient:
         self._transport = transport
 
     def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None, meter: Optional[str] = None, since: Optional[str] = None) -> Usage:
-        """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan and its plan's limits; with key, that key's spend."""
+        """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend."""
         return Usage.from_dict(self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
 
     def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
@@ -593,7 +593,7 @@ class AsyncUsageClient:
         self._transport = transport
 
     async def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None, meter: Optional[str] = None, since: Optional[str] = None) -> Usage:
-        """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan and its plan's limits; with key, that key's spend."""
+        """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend."""
         return Usage.from_dict(await self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
 
     async def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:

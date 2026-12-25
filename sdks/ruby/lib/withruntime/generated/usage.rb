@@ -466,7 +466,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan and its plan's limits; with key, that key's spend.
+    # Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend.
     def get(key: nil, by: nil, meter: nil, since: nil)
       Usage.from(@transport.request("GET", "/v2/usage", query: { "key" => key, "by" => by, "meter" => meter, "since" => since }, idempotent: true))
     end

@@ -250,7 +250,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one.
+    # Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one.
     def create(snapshot_schedule: nil, name: nil, labels: nil, size_mib: nil, from: nil, delete_after_seconds: nil, delete_protection: nil, scratch: nil, idempotency_key: nil)
       Volume.new(self, Stored.from(@transport.request("POST", "/v2/volumes", body: { "snapshotSchedule" => snapshot_schedule, "name" => name, "labels" => labels, "sizeMiB" => size_mib, "from" => from, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "scratch" => scratch }.compact, idempotency_key: idempotency_key, idempotent: true)))
     end

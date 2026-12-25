@@ -212,7 +212,7 @@ export class Volumes {
     this.transport = transport;
   }
 
-  /** Creates an empty volume. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one. */
   async create(input: VolumeCreate = {}, options?: RequestOptions): Promise<Volume> {
     return new Volume(this, await this.transport.request<Stored>("POST", `/v2/volumes`, { body: input, options, idempotent: true }));
   }

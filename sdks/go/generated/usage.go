@@ -302,7 +302,7 @@ type UsageClient struct {
 	t *Transport
 }
 
-// Get Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and charges by meter), its plan and its plan's limits; with key, that key's spend.
+// Get Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend.
 func (c *UsageClient) Get(ctx context.Context, q UsageGetQuery, opts *RequestOptions) (*Usage, error) {
 	out := new(Usage)
 	if err := c.t.Do(ctx, "GET", "/v2/usage", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

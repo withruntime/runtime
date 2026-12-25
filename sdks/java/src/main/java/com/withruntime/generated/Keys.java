@@ -764,7 +764,7 @@ public final class Keys {
     return Page.of(t.request("GET", "/v2/keys", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Key::of);
   }
 
-  /** Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret. */
+  /** Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret. */
   public KeyCreated create(KeyCreate input, Transport.RequestOptions opts) {
     return KeyCreated.of(t.request("POST", "/v2/keys", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

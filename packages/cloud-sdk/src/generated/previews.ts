@@ -180,7 +180,7 @@ export class Previews {
     this.transport = transport;
   }
 
-  /** Shares a port of anything you run at an HTTPS address and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
+  /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
   async create(id: string, input: PreviewCreate, options?: RequestOptions): Promise<Preview> {
     return new Preview(this, await this.transport.request<PreviewInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/previews`, { body: input, options, idempotent: true }));
   }

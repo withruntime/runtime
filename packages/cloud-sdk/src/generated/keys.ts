@@ -142,7 +142,7 @@ export class Keys {
     return new Paginated<Key>((cursor) => this.transport.request<Page<Key>>("GET", `/v2/keys`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Makes a key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret. */
+  /** Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret. */
   create(input: KeyCreate, options?: RequestOptions): Promise<KeyCreated> {
     return this.transport.request<KeyCreated>("POST", `/v2/keys`, { body: input, options, idempotent: true });
   }
