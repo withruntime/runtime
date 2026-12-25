@@ -162240,6 +162240,7 @@
                       "already_exists",
                       "name_taken",
                       "conflict",
+                      "change_unconfirmed",
                       "image_in_use",
                       "not_supported",
                       "precondition_failed",
