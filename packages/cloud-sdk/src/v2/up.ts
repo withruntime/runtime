@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, relative } from "node:path";
+import { basename, isAbsolute, join, posix, relative } from "node:path";
 import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { called, parse } from "./cli.js";
 import { exampleOf, insistsOf, needsOf, ownOf } from "./needs.js";
@@ -35,6 +35,11 @@ const MACHINES = /^(PATH|HOME|USER|LOGNAME|SHELL|SHLVL|PWD|OLDPWD|LANG|LC_\w+|TE
 
 /** The settings `up` gives a Django project, beside its own. */
 const SETTINGS = "runtime_settings.py";
+
+/** A folder's own Compose files, as Docker finds them. */
+const COMPOSE = /^(docker-)?compose(\.override)?\.ya?ml$/;
+const UNTOLD = (name: string) => `${name} serves. This key may not make links (previews:create), so it is told no address.`;
+const nameOf = (folder: string) => folder.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 const git = (dir: string, ...args: string[]): string | undefined => {
   try {
@@ -64,6 +69,14 @@ export function filesOf(dir: string): { sent: string[]; left: string[] } {
   return { sent, left: (listed("-i", "--directory") ?? []).filter((f) => f !== ".env") };
 }
 
+/** The files of `dir` that git ignores and Docker reads at home: each its Compose files or a Dockerfile among `sent` name (an
+ * `env_file`, a config mounted or copied in). Never a folder, nor one outside `dir`. */
+export function namedOf(dir: string, sent: string[]): string[] {
+  const names = (f: string) => [...readFileSync(join(dir, f), "utf8").replace(/^\s*#.*$/gm, "").matchAll(/[\w.@][\w.@-]*(?:\/[\w.@-]+)*/g)].flatMap(([its]) => [posix.normalize(its), posix.join(posix.dirname(f), its)]);
+  const named = sent.filter((f) => COMPOSE.test(f) || /(^|\/)([\w.-]+\.)?Dockerfile[\w.-]*$/.test(f)).flatMap(names);
+  return [...new Set(named)].filter((f) => !f.startsWith("..") && !sent.includes(f) && lstatSync(join(dir, f), { throwIfNoEntry: false })?.isFile()).sort();
+}
+
 /** The ports a stack shares: each its files publish (`docker compose config`, on one line), and each Docker chose for one
  * they leave open (`docker compose ps`), on every address; those on this one alone only where it has no
  * other, since a link reaches both, and else named (`kept`). The files' word needs no container up:
@@ -87,7 +100,8 @@ export function portsOf(said: string): Record<"shared" | "kept", { service: stri
 /** Whether a stack's services answer, looked at for up to 5 s: each `service:port` given ([`portsOf`]) is connected to on
  * this machine, where Docker takes a connection only to what listens (its `userland-proxy` is off here: a default one takes
  * any). A service is up at the first of its ports that takes one; one of another state says why, in Docker's and Linux's
- * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more) or `starts`. */
+ * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more) or `starts`. Given none, as where Docker's
+ * start failed: each service that ended with a failure or is unhealthy. */
 const LOOK = String.raw`import json, socket, subprocess, sys, time
 want, end = {}, time.monotonic() + 5
 for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
@@ -107,6 +121,7 @@ def why(s, cs):
     code = f"code {is_['ExitCode']}{', out of memory' if is_['OOMKilled'] else ''}"
     if not any(map(runs, cs)): return ["ended", f"its container ended with {code}", logs]
     if c["RestartCount"] > 2: return ["loops", f"its container has ended and begun again {c['RestartCount']} times ({code})", logs]
+    if not want: return ["starts", "its container is unhealthy", logs]
     at = [l.split()[3] for l in run("nsenter", "-t", str(is_["Pid"]), "-n", "ss", "-Hltn").splitlines() if "127.0.0.11:" not in l]
     to = ", ".join("0.0.0.0:" + p.split("/")[0] for p, b in c["NetworkSettings"]["Ports"].items() if b)
     return ["starts", f"its container listens on {', '.join(at) or 'nothing'}, not on {to}, which it publishes", logs]
@@ -115,18 +130,27 @@ while True:
     left = {s: held(s) for s, q in quiet.items() if len(q) == len(want[s])}
     if not any(runs(c) for cs in left.values() for c in cs) or time.monotonic() > end: break
     time.sleep(0.2)
+bad = lambda c: c["State"].get("Health", {}).get("Status") == "unhealthy" or not runs(c) and c["State"]["ExitCode"]
+if not want: left = {s: cs for s in run("docker", "compose", "config", "--services").split() if any(map(bad, cs := held(s)))}
 print(json.dumps({"left": {s: why(s, cs) for s, cs in left.items()}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else ""}))`;
+
+/** A stack's start at each boot of its machine, which begins at once when it is first given: that one begin, in the boot whose
+ * stack `up` just began, is its mark's (/run is empty after a boot), or a service that runs to its end (a seed) ran twice. */
+const BEGINS = "rm /run/up 2> /dev/null || exec docker compose up -d";
 
 /** Before a stack's first start: each folder of its own that its services mount and it does not have, made one that any user of
  * theirs writes in. Docker would make it root's alone, and a service that runs as another could not write (25 Dec: a SQLite
- * database, 500 on every page). A file is only named. Nothing that is there, or past a link, is touched. */
+ * database, 500 on every page). A file it lacks is named and nothing starts: Docker would put an
+ * empty folder there, which a container keeps for good once the file is sent. Nothing that is there, or past a link, is touched. */
 const MOUNTS = String.raw`import json, os, re, sys
 try: its = json.load(sys.stdin)["services"].values()
 except (ValueError, KeyError): sys.exit()
+lacks = 0
 for at in sorted({v["source"] for s in its for v in s.get("volumes") or [] if v.get("type") == "bind"}):
     if not at.startswith(os.getcwd() + "/") or os.path.lexists(at) or os.path.realpath(at) != at: continue
-    if re.search(r"(\.(json|ya?ml|toml|conf|cfg|ini|xml|txt|pem|key|crt|sh|sql|js|py|db|sqlite3?)|/\.env[\w.]*)$", at): print(f"Its Compose file mounts the file {os.path.relpath(at)}, which is not in your folder: Docker puts an empty folder there, and its service may not start.")
-    else: os.makedirs(at); os.chmod(at, 0o777)`;
+    if re.search(r"(\.(json|ya?ml|toml|conf|cfg|ini|xml|txt|pem|key|crt|sh|sql|js|py|db|sqlite3?)|/\.env[\w.]*)$", at): lacks = print(f"Its Compose file mounts the file {os.path.relpath(at)}, which is not in your folder: write it, and run this again.") or 1
+    else: os.makedirs(at); os.chmod(at, 0o777)
+sys.exit(lacks)`;
 
 /** Each name given that its machine holds no value of, then each file of settings its Compose file reads and its folder lacks. Compose
  * names one at a time, so it is asked again beside an empty one, in a folder of the Compose files alone. */
@@ -192,21 +216,23 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const [own, read] = [all.filter((f) => !MACHINES_OWN.test(f)), (f: string) => readFileSync(join(dir, f), "utf8")];
   const project = projectOf(own, read);
   if (!project) {
-    const its = inside(own, read).map((d) => `  npx withruntime up ${join(dir, d)}`);
+    const top = basename(realpathSync(dir)), its = inside(own, read).map((d) => `  npx withruntime up ${join(dir, d)} --name ${nameOf(`${top}-${d}`)}`);
     if (its.length) throw new Error(`nothing at the top of ${dir} says how it runs, and ${its.length > 1 ? "these folders in it do. Run the one you want" : "a folder in it does. Run that one"}:\n${its.join("\n")}`);
     throw new Error(`nothing in ${dir} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>), a package.json, a Python app or an index.html.`);
   }
   const { kind } = project;
   const product = { compose: "containers", app: "webServices", site: "sites" }[kind];
   const asked = parse(commandsOf(doc).find((c) => c.name === `${product}.create`)!, dir === argv[0] ? argv.slice(1) : argv);
-  const name = String(asked["name"] ?? basename(realpathSync(dir)).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+  const name = String(asked["name"] ?? nameOf(basename(realpathSync(dir))));
   if (!name) throw new Error(`no name can be made of the folder ${basename(realpathSync(dir))}; give one with --name.`);
   const [t, routes, folder] = [new Transport({ baseUrl }), routesOf(doc), folderOf(dir)];
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
   // What a site shows as it is holds no hidden file (a .env) but what a domain is asked for.
-  const sent = all.filter((f) => kind === "compose" || !(MACHINES_OWN.test(f) || (kind === "site" && !project.build && /(^|\/)\.(?!well-known\/)/.test(f))));
+  const ignored = kind === "compose" ? namedOf(dir, all) : [];
+  const sent = all.concat(ignored).filter((f) => kind === "compose" || !(MACHINES_OWN.test(f) || (kind === "site" && !project.build && /(^|\/)\.(?!well-known\/)/.test(f))));
   if (kind === "app" && project.django && sent.includes(SETTINGS)) throw new Error(`${SETTINGS} is the file up adds to a Django project; give yours another name.`);
-  if (left.length) say(`Not sent, as git ignores them: ${left.join(", ")}`);
+  if (left.some((f) => !ignored.includes(f))) say(`Not sent, as git ignores them: ${left.filter((f) => !ignored.includes(f)).join(", ")}`);
+  if (ignored.length) say(`Sent though git ignores them, as its Compose file or Dockerfile names them: ${ignored.join(", ")}`);
 
   let made = await call("get", { id: name }).catch((e: { status?: number }) => {
     if (e.status !== 404) throw e;
@@ -229,7 +255,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     if (Object.keys(settings).length) await call("update", { id: made["id"], ...settings, ...(settings["labels"] ? { labels } : {}) });
   }
   const id = made["id"], database = `${name}-db`;
-  const stack = kind === "compose" && !project.text ? own.filter((f) => /^(docker-)?compose(\.override)?\.ya?ml$/.test(f)).map(read).join("\n") : undefined;
+  const stack = kind === "compose" && !project.text ? own.filter((f) => COMPOSE.test(f)).map(read).join("\n") : undefined;
   const { asks, env, given, inside: held } = kind === "app" || (kind === "compose" && project.text) ? await wants() : NONE;
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
    * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */
@@ -283,7 +309,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   // What the last one sent and this one did not goes, so no build sees it.
   const gone = `if [ -f ${at}.sent ]; then LC_ALL=C comm -23 <(LC_ALL=C sort ${at}.sent) <(LC_ALL=C sort ${at}.sent.new) | tr '\\n' '\\0' | (cd ${at} && xargs -0r rm -f --); fi; mv ${at}.sent.new ${at}.sent`;
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
-  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${srv} && rm -rf ${at} && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 exec docker compose up -d --build --remove-orphans`;
+  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${srv} && rm -rf ${at} && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose up -d --build --remove-orphans${(made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] === BEGINS ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const from = kind === "compose" || !project.build ? "." : BUILT.filter((d) => d !== "public" || !sent.includes("public/index.html")).join(" ");
@@ -294,38 +320,41 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const build = kind !== "compose" && project.build && `(trap 'rm -rf .git' EXIT; git init -q; ${project.build})`;
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
-  // Settings the folder leaves out of git: the files its start says it lacks, else by the examples it has, since many start without.
+  // Settings the folder leaves out of git: what its start says it lacks.
   const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !(own.includes(".env") && ownOf(read(".env")).includes(k)));
   const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", UNREAD, "up", ...insists] }))["stdout"]);
   const [unset, unread] = [/^unset (.+)$/gm, /^lacks (.+)$/gm].map((r) => [...told.matchAll(r)].map(([, x]) => x!).sort()) as [string[], string[]];
   const first = own.includes(".env") ? undefined : own.find((f) => exampleOf(f) === ".env");
   if (unset.length) say(`Its Compose file does not start without a value for ${unset.join(", ")}: ${first ? `cp ${first} .env and set each there` : "set each in .env"}, or run up with ${unset.map((k) => `--env ${k}=...`).join(" ")}`);
-  const [ignored, absent] = [true, false].map((is) => unread.filter((f) => existsSync(join(dir, f)) === is)) as [string[], string[]];
-  if (ignored.length) say(`Its Compose file reads ${ignored.join(", ")}, which git ignores, so it was not sent. Keep its values in .env, which is, name that one in the Compose file, and run this again`);
-  if (absent.length) say(`Its Compose file reads ${absent.join(", ")}, not in your folder: ${absent.map((f) => [own.find((x) => exampleOf(x) === f), f]).map(([x, f]) => (x ? `cp ${x} ${f}` : `write ${f}`)).join(" && ")}, set your own values, and run this again`);
-  const lacks = code === 0 || unread.length || unset.length || kind !== "compose" ? [] : own.filter((f) => exampleOf(f) && !existsSync(join(dir, exampleOf(f)!)));
-  if (lacks.length) say(`It has an example of settings, and not the file itself. If that is why: ${lacks.slice(0, 3).map((f) => `cp ${f} ${exampleOf(f)}`).join(" && ")}, set your own values, and run this again`);
-  if (code !== 0) return Number(code ?? 1);
+  if (unread.length) say(`Its Compose file reads ${unread.join(", ")}, not in your folder: ${unread.map((f) => [own.find((x) => exampleOf(x) === f), f]).map(([x, f]) => (x ? `cp ${x} ${f}` : `write ${f}`)).join(" && ")}, set your own values, and run this again`);
+  type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string };
+  const looked = async (...of: string[]) => JSON.parse(String((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...of] }))["stdout"])) as Look;
+  if (code !== 0) {
+    if (kind === "compose") for (const [service, [, why, logs]] of Object.entries((await looked().catch(() => undefined))?.left ?? {})) say(`${service}: ${why}. Its last lines:\n${logs}`);
+    return Number(code ?? 1);
+  }
 
   if (kind === "compose") {
-    await call("update", { id, env, start: { cmd: ["docker", "compose", "up", "-d"], cwd: srv, user: "root" } });
+    await call("update", { id, env, start: { cmd: ["bash", "-c", BEGINS], cwd: srv, user: "root" } });
     const ps = await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
     const { shared: ports, kept } = portsOf(String(ps["stdout"]));
     // Live is that it answers, as a web service's is. Before (25 Dec), Docker's word that it began was enough: of 27 public
     // projects that began, 11 answered nothing and `up` ended as a success.
-    let look: { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string } = { left: {}, quiet: [], ps: "" };
+    let [look, untold]: [Look, boolean] = [{ left: {}, quiet: [], ps: "" }, false];
     // Each link once, the moment its service answers: one that waits for its settings held back another's for 60 s (25 Dec).
     const linked = new Set<number>(), slow: Record<string, string> = {};
     const share = async (its: typeof ports, print = true) => {
       for (const { service, port } of its.filter((p) => !linked.has(p.port))) {
-        const p = (await callRoute(t, routes["previews.create"]!, { id, port })) as Thing, url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
         linked.add(port);
+        const p = (await callRoute(t, routes["previews.create"]!, { id, port }).catch((e: unknown) => { if (!(untold = /previews:create/.test(String(e)))) throw e; })) as Thing | undefined;
+        if (!p) continue;
+        const url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
         if (print) process.stdout.write(`${service} ${url}\n`);
         else slow[service] = `${slow[service] ?? ""} ${url}`;
       }
     };
     for (let left = ANSWERS_WITHIN_S; ports.length && left > 0; left -= 5) {
-      look = JSON.parse(String((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...ports.map((p) => `${p.service}:${p.port}`)] }))["stdout"])) as typeof look;
+      look = await looked(...ports.map((p) => `${p.service}:${p.port}`));
       await share(ports.filter((p) => !look.left[p.service]));
       const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops").map(([service]) => service);
       if (!waits.length) break;
@@ -338,6 +367,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     const dead = Object.entries(look.left).filter(([, [state]]) => state !== "off");
     for (const [service, [, why, logs]] of dead) say(`${service} does not answer${slow[service] ? ` after ${ANSWERS_WITHIN_S} s; if it is only slow, it will at${slow[service]}` : ""}: ${why}. Its last lines:\n${logs}`);
     if (dead.length) say(`${look.ps}Mend it and run this again. All it says: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${srv} logs`);
+    if (untold && !dead.length) say(UNTOLD(name));
     return dead.length ? 1 : 0;
   }
   // A web service begins its new version on its files' update, beside the old one, and answers once it serves.
@@ -351,7 +381,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     say(`${why}. ${start?.["lastLines"] ? `Its last lines:\n${String(start["lastLines"])}` : "It printed nothing."}`);
     return 1;
   }
-  if (now["url"] === undefined) return say(`${name} serves. This key may not make links (previews:create), so it is told no address.`), 0;
+  if (now["url"] === undefined) return say(UNTOLD(name)), 0;
   process.stdout.write(`${String(now["url"])}\n`);
   say(`The link is private and opens for a day. A new one: npx withruntime ${product} get ${name}. For everyone: npx withruntime previews create ${String(id)} --port 8080 --visibility public`);
   return 0;
