@@ -336,7 +336,7 @@ class AlreadyExistsError(RuntimeApiError):
 
 
 class ConflictError(RuntimeApiError):
-    """``conflict`` (409): Get it again and send the request once it is in a state the call takes."""
+    """``conflict`` (409): The message says what stands in the way: change that, then send the request again."""
 
 
 class TooLargeError(RuntimeApiError):

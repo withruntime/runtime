@@ -150,7 +150,7 @@ var (
 	ErrMethodNotAllowed = &Error{Code: "method_not_allowed", Status: 405}
 	// ErrAlreadyExists is `already_exists` (409): Use another name, or get the one that exists.
 	ErrAlreadyExists = &Error{Code: "already_exists", Status: 409}
-	// ErrConflict is `conflict` (409): Get it again and send the request once it is in a state the call takes.
+	// ErrConflict is `conflict` (409): The message says what stands in the way: change that, then send the request again.
 	ErrConflict = &Error{Code: "conflict", Status: 409}
 	// ErrTooLarge is `too_large` (413): Send less; a larger file goes as an upload in parts.
 	ErrTooLarge = &Error{Code: "too_large", Status: 413}

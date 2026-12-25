@@ -361,7 +361,7 @@ export class MethodNotAllowedError extends RuntimeApiError {}
 /** `already_exists` (409): Use another name, or get the one that exists. */
 export class AlreadyExistsError extends RuntimeApiError {}
 
-/** `conflict` (409): Get it again and send the request once it is in a state the call takes. */
+/** `conflict` (409): The message says what stands in the way: change that, then send the request again. */
 export class ConflictError extends RuntimeApiError {}
 
 /** `too_large` (413): Send less; a larger file goes as an upload in parts. */
