@@ -70,11 +70,12 @@ export function filesOf(dir: string): { sent: string[]; left: string[] } {
 }
 
 /** The files of `dir` that git ignores and Docker reads at home: each its Compose files or a Dockerfile among `sent` name (an
- * `env_file`, a config mounted or copied in). Never a folder, nor one outside `dir`. */
+ * `env_file`, a config mounted or copied in). Never a folder, one of git's own, nor one outside `dir`, a link on its way there included. */
 export function namedOf(dir: string, sent: string[]): string[] {
   const names = (f: string) => [...readFileSync(join(dir, f), "utf8").replace(/^\s*#.*$/gm, "").matchAll(/[\w.@][\w.@-]*(?:\/[\w.@-]+)*/g)].flatMap(([its]) => [posix.normalize(its), posix.join(posix.dirname(f), its)]);
   const named = sent.filter((f) => COMPOSE.test(f) || /(^|\/)([\w.-]+\.)?Dockerfile[\w.-]*$/.test(f)).flatMap(names);
-  return [...new Set(named)].filter((f) => !f.startsWith("..") && !sent.includes(f) && lstatSync(join(dir, f), { throwIfNoEntry: false })?.isFile()).sort();
+  const within = (f: string) => !/(^|\/)(\.\.|\.git)(\/|$)/i.test(f) && lstatSync(join(dir, f), { throwIfNoEntry: false })?.isFile() && realpathSync(join(dir, f)) === join(realpathSync(dir), f);
+  return [...new Set(named)].filter((f) => !sent.includes(f) && within(f)).sort();
 }
 
 /** The ports a stack shares: each its files publish (`docker compose config`, on one line), and each Docker chose for one
