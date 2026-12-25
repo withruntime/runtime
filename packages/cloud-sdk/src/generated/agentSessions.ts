@@ -39,6 +39,7 @@ import type { ProcessList } from "./sandboxes.js";
 import type { FileRemoved } from "./sandboxes.js";
 import type { FileInfo } from "./sandboxes.js";
 import type { FileList } from "./sandboxes.js";
+import type { FileEvent } from "./sandboxes.js";
 import type { FolderUnpacked } from "./sandboxes.js";
 import type { FolderUpload } from "./sandboxes.js";
 import type { FolderUploadReceived } from "./sandboxes.js";

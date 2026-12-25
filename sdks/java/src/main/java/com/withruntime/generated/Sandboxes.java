@@ -4209,6 +4209,50 @@ public final class Sandboxes {
     }
   }
 
+  /** One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more. */
+  public static final class FileEvent {
+    /** `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here, its new name said as `create`; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last. */
+    public String type;
+
+    /** The path changed; `start`: the folder watched. */
+    public String path;
+
+    /** `error`: why the watch ended. */
+    public ExecEventError error;
+
+    public FileEvent type(String v) {
+      this.type = v;
+      return this;
+    }
+
+    public FileEvent path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    public FileEvent error(ExecEventError v) {
+      this.error = v;
+      return this;
+    }
+
+    static FileEvent of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      FileEvent o = new FileEvent();
+      o.type = KitJson.asString(m.get("type"));
+      o.path = KitJson.asString(m.get("path"));
+      o.error = (m.get("error") == null ? null : ExecEventError.of(m.get("error")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (type != null) m.put("type", type);
+      if (path != null) m.put("path", path);
+      if (error != null) m.put("error", error.toMap());
+      return m;
+    }
+  }
+
   /** A folder unpacked. */
   public static final class FolderUnpacked {
     /** The folder. */

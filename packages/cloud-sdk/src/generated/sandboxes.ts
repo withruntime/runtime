@@ -779,6 +779,16 @@ export interface FileList {
   truncated: boolean;
 }
 
+/** One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more. */
+export interface FileEvent {
+  /** `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here, its new name said as `create`; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last. */
+  type: "start" | "create" | "write" | "remove" | "rename" | "chmod" | "truncated" | "error" | (string & {});
+  /** The path changed; `start`: the folder watched. */
+  path?: string;
+  /** `error`: why the watch ended. */
+  error?: ExecEventError;
+}
+
 /** A folder unpacked. */
 export interface FolderUnpacked {
   /** The folder. */

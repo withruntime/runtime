@@ -57,6 +57,7 @@ import com.withruntime.generated.Sandboxes.FileRemove;
 import com.withruntime.generated.Sandboxes.FileRemoved;
 import com.withruntime.generated.Sandboxes.FileInfo;
 import com.withruntime.generated.Sandboxes.FileList;
+import com.withruntime.generated.Sandboxes.FileEvent;
 import com.withruntime.generated.Sandboxes.FolderUnpacked;
 import com.withruntime.generated.Sandboxes.FolderUploadBegin;
 import com.withruntime.generated.Sandboxes.FolderUpload;

@@ -789,6 +789,16 @@ type FileList struct {
 	Truncated bool `json:"truncated"`
 }
 
+// FileEvent One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more.
+type FileEvent struct {
+	// Type `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here, its new name said as `create`; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last.
+	Type string `json:"type"`
+	// Path The path changed; `start`: the folder watched.
+	Path *string `json:"path,omitempty"`
+	// Error `error`: why the watch ended.
+	Error *ExecEventError `json:"error,omitempty"`
+}
+
 // FolderUnpacked A folder unpacked.
 type FolderUnpacked struct {
 	// Path The folder.

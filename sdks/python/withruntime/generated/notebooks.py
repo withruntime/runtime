@@ -47,6 +47,7 @@ from .sandboxes import ProcessList
 from .sandboxes import FileRemoved
 from .sandboxes import FileInfo
 from .sandboxes import FileList
+from .sandboxes import FileEvent
 from .sandboxes import FolderUnpacked
 from .sandboxes import FolderUpload
 from .sandboxes import FolderUploadReceived

@@ -1815,6 +1815,30 @@ module Withruntime
     end
   end
 
+  # One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more.
+  # - +type+: `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here, its new name said as `create`; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last.
+  # - +path+: The path changed; `start`: the folder watched.
+  # - +error+: `error`: why the watch ended.
+  FileEvent = Struct.new(:type, :path, :error, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        type: h["type"],
+        path: h["path"],
+        error: ExecEventError.from(h["error"]),
+      )
+    end
+
+    def to_wire
+      {
+        "type" => self.type,
+        "path" => self.path,
+        "error" => self.error&.to_wire,
+      }.compact
+    end
+  end
+
   # A folder unpacked.
   # - +path+: The folder.
   # - +received+: The archive's bytes tar took.

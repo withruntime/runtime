@@ -62,6 +62,7 @@ from .sandboxes import FileRemove
 from .sandboxes import FileRemoved
 from .sandboxes import FileInfo
 from .sandboxes import FileList
+from .sandboxes import FileEvent
 from .sandboxes import FolderUnpacked
 from .sandboxes import FolderUploadBegin
 from .sandboxes import FolderUpload
