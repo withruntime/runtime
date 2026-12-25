@@ -144,13 +144,13 @@ export interface SandboxSettings {
   /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items. */
   secrets?: string[];
   /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
-  start?: MachineStart;
+  start?: MachineStart | string;
   /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   user?: string;
   /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   doors?: Door[];
   /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
-  schedule?: Schedule;
+  schedule?: Schedule | string;
   /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
   copies?: number;
   /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
@@ -166,7 +166,7 @@ export interface SandboxCreate extends SandboxSettings {
   /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
   volumes?: VolumeMount[];
   /** A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. */
-  run?: SandboxRun;
+  run?: SandboxRun | string;
   /** Its name, unique in its project. */
   name?: string;
   /** Labels to find it by. */
@@ -233,13 +233,15 @@ export interface V1Limit {
 export interface SandboxInfo extends SandboxSettings {
   /** Its ID. */
   id: string;
+  /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
+  schedule?: Schedule;
   /** The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered. */
   run?: SandboxRun;
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
   object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
-  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set. */
+  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set. */
   state: "starting" | "running" | "paused" | "deleted" | "error" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;
@@ -1048,7 +1050,7 @@ export interface SnapshotRequest {
   /** Keeps its disk alone, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. Its memory is not kept; name is ignored. */
   image?: string;
   /** With image: the command each one created from the image starts at every fresh boot; its own when omitted. */
-  start?: MachineStart;
+  start?: MachineStart | string;
   /** Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
@@ -1138,7 +1140,7 @@ export interface MachineUpdate {
   /** true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
   deleteProtection?: boolean;
   /** Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then. */
-  start?: MachineStart;
+  start?: MachineStart | string;
   /** The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items. */
   secrets?: string[];
   /** Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items. */
@@ -1147,10 +1149,10 @@ export interface MachineUpdate {
   source?: RepoSource;
   /** Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
   restoreHistoryDays?: number;
-  /** Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are; null takes it off. Its next run is at its next time from now. */
+  /** Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now. */
   schedule?: Schedule;
   /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job. */
-  run?: SandboxRun;
+  run?: SandboxRun | string;
   /** The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused on anything but a cron job. */
   image?: string;
   /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */
@@ -1547,11 +1549,6 @@ export class Sandbox {
     return this.info.doors;
   }
 
-  /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
-  get schedule(): Schedule | undefined {
-    return this.info.schedule;
-  }
-
   /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
@@ -1567,6 +1564,11 @@ export class Sandbox {
     return this.info.makePassword;
   }
 
+  /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
+  get schedule(): Schedule | undefined {
+    return this.info.schedule;
+  }
+
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
   get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {}) {
     return this.info.object;
@@ -1577,7 +1579,7 @@ export class Sandbox {
     return this.info.name;
   }
 
-  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set. */
+  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | (string & {}) {
     return this.info.state;
   }

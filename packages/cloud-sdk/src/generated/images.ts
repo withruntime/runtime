@@ -81,7 +81,7 @@ export interface ImageCreate {
   /** Environment everything you run from it starts with, over the Dockerfile's `ENV`. */
   env?: Record<string, string>;
   /** What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`. */
-  start?: MachineStart;
+  start?: MachineStart | string;
   /** What its build runs on. */
   build?: ImageBuild;
   /** Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone; one an App boots is deleted once none does. 0 or omitted: kept until deleted. At least 0. At most 315360000. */

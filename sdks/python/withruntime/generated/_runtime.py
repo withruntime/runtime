@@ -111,19 +111,34 @@ def deprecated(message: str) -> None:
     warnings.warn(message, DeprecationWarning, stacklevel=level)
 
 
-# Another cloud's word, in lower case, for a parameter of ours: ours, in the order asked for, and what else to say.
-_ELSEWHERE: Dict[str, Tuple[Tuple[str, ...], str]] = {
-    "cpus": (("vcpu",), ""),
-    "cpu": (("vcpu",), ""),
-    "timeout": (("timeout_seconds", "delete_after_seconds",), ", in seconds"),
-    "timeoutms": (("timeout_seconds", "delete_after_seconds",), ", in seconds"),
-    "lifetime": (("delete_after_seconds",), ", in seconds"),
-    "lifetimeseconds": (("delete_after_seconds",), ""),
-    "ttl": (("delete_after_seconds",), ", in seconds"),
-    "envvars": (("env",), ""),
-    "template": (("from_",), ""),
-    "background": (("wait",), "=False"),
-}
+# Another cloud's word, in lower case, for a parameter or a method of ours, ours, and what else to say.
+_ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
+    ("cpus", "vcpu", ""),
+    ("cpu", "vcpu", ""),
+    ("timeout", "timeout_seconds", ", in seconds"),
+    ("timeout", "delete_after_seconds", ", in seconds"),
+    ("timeoutms", "timeout_seconds", ", in seconds"),
+    ("timeoutms", "delete_after_seconds", ", in seconds"),
+    ("lifetime", "delete_after_seconds", ", in seconds"),
+    ("lifetimeseconds", "delete_after_seconds", ""),
+    ("ttl", "delete_after_seconds", ", in seconds"),
+    ("envvars", "env", ""),
+    ("template", "from_", ""),
+    ("background", "wait", "=False"),
+    ("command", "cmd", ""),
+    ("command", "run", " (it runs to its end; start keeps a server running)"),
+    ("port", "ready_port", ""),
+    ("port", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"),
+    ("cron", "schedule", ""),
+    ("labels", "label", ", each key:value"),
+    ("mount", "path", ""),
+    ("mountpath", "path", ""),
+    ("deploy", "up", ""),
+    ("logs", "process_output", " (list_processes names each)"),
+    ("restart", "update", " with restart=True"),
+    ("runnow", "trigger", ""),
+    ("create", "set", ""),
+)
 
 C_ = TypeVar("C_", bound=type)
 
@@ -134,8 +149,9 @@ def _plain(name: str) -> str:
 
 def _meant(name: str, known: Sequence[str]) -> str:
     """What to write for ``name``, which is none of ``known``: ours for another cloud's word, else the nearest, else each."""
-    ours, also = _ELSEWHERE.get(_plain(name), ((), ""))
-    near = next((o + also for o in ours if o in known), None) or next((k for k in known if _plain(k) == _plain(name)), None)
+    word = _plain(name)
+    near = next((ours + also for its, ours, also in _ELSEWHERE if its == word and ours in known), None)
+    near = near or next((k for k in known if _plain(k.rpartition(".")[2]) == word), None)
     near = near or next(iter(difflib.get_close_matches(name, known, 1, 0.75)), None)
     return f"did you mean {near}" if near else "it has " + ", ".join(known)
 
@@ -173,7 +189,11 @@ def _worded(f: Any) -> Any:
 def _missing(self: Any, name: str) -> Any:
     said = f"'{type(self).__name__}' object has no attribute '{name}'"
     if not name.startswith("_"):
-        said += "; " + _meant(name, [n for n in dir(self) if not n.startswith("_")])
+        own = [n for n in dir(self) if not n.startswith("_")]
+        # What a group of it has (`sandbox.files.upload_folder`), after its own.
+        groups = [(g, v) for g, v in vars(self).items() if getattr(type(v), "__getattr__", None) is _missing and not g.startswith("_")]
+        meant = _meant(name, own + [f"{g}.{n}" for g, v in groups for n in dir(v) if not n.startswith("_")])
+        said += "; " + (meant if meant.startswith("did") else "it has " + ", ".join(own))
     raise AttributeError(said)
 
 

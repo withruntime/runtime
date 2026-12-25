@@ -242,13 +242,15 @@ type SandboxInfo struct {
 	SandboxSettings
 	// ID Its ID.
 	ID string `json:"id"`
+	// Schedule When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
+	Schedule *Schedule `json:"schedule,omitempty"`
 	// Run The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
 	Run *SandboxRun `json:"run,omitempty"`
 	// Object Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
 	Object string `json:"object"`
 	// Name Its name, unique in its project.
 	Name *string `json:"name,omitempty"`
-	// State Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
+	// State Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set.
 	State string `json:"state"`
 	// Labels Its labels.
 	Labels map[string]string `json:"labels"`
@@ -1161,7 +1163,7 @@ type MachineUpdate struct {
 	Source *RepoSource `json:"source,omitempty"`
 	// RestoreHistoryDays Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitempty"`
-	// Schedule Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are; null takes it off. Its next run is at its next time from now.
+	// Schedule Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
 	Schedule *Schedule `json:"schedule,omitempty"`
 	// Run A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
 	Run *SandboxRun `json:"run,omitempty"`

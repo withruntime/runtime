@@ -537,15 +537,15 @@ module Withruntime
   # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
-  # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
   # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the create's answer; a fork keeps it. A database's always.
   # - +id+: Its ID.
+  # - +schedule+: When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
   # - +run+: The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
   # - +object+: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
   # - +name+: Its name, unique in its project.
-  # - +state+: Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
+  # - +state+: Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set.
   # - +labels+: Its labels.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted: a delete's answer alone.
@@ -569,7 +569,7 @@ module Withruntime
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +v1_limit+: The time limit a v1 call set, read-only; none on one no v1 call gave one.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :schedule, :copies, :source, :make_password, :id, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :copies, :source, :make_password, :id, :schedule, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -582,11 +582,11 @@ module Withruntime
         secrets: h["secrets"],
         user: h["user"],
         doors: h["doors"]&.map { |i| Door.from(i) },
-        schedule: Schedule.from(h["schedule"]),
         copies: h["copies"],
         source: RepoSource.from(h["source"]),
         make_password: h["makePassword"],
         id: h["id"],
+        schedule: Schedule.from(h["schedule"]),
         run: SandboxRun.from(h["run"]),
         object: h["object"],
         name: h["name"],
@@ -627,11 +627,11 @@ module Withruntime
         "secrets" => self.secrets,
         "user" => self.user,
         "doors" => self.doors&.map { |i| i&.to_wire },
-        "schedule" => self.schedule&.to_wire,
         "copies" => self.copies,
         "source" => self.source&.to_wire,
         "makePassword" => self.make_password,
         "id" => self.id,
+        "schedule" => self.schedule&.to_wire,
         "run" => self.run&.to_wire,
         "object" => self.object,
         "name" => self.name,
@@ -2613,7 +2613,7 @@ module Withruntime
   # - +doors+: Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items.
   # - +source+: The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds.
   # - +restore_history_days+: Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
-  # - +schedule+: Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are; null takes it off. Its next run is at its next time from now.
+  # - +schedule+: Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
   # - +run+: A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
   # - +image+: The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused on anything but a cron job.
   # - +volumes+: Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
@@ -2974,11 +2974,6 @@ module Withruntime
       @info.doors
     end
 
-    # When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
-    def schedule
-      @info.schedule
-    end
-
     # How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet.
     def copies
       @info.copies
@@ -2994,6 +2989,11 @@ module Withruntime
       @info.make_password
     end
 
+    # When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
+    def schedule
+      @info.schedule
+    end
+
     # Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
     def object
       @info.object
@@ -3004,7 +3004,7 @@ module Withruntime
       @info.name
     end
 
-    # Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
+    # Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set.
     def state
       @info.state
     end

@@ -212,11 +212,6 @@ module Withruntime
       @info.doors
     end
 
-    # When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
-    def schedule
-      @info.schedule
-    end
-
     # How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet.
     def copies
       @info.copies
@@ -232,6 +227,11 @@ module Withruntime
       @info.make_password
     end
 
+    # When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
+    def schedule
+      @info.schedule
+    end
+
     # Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
     def object
       @info.object
@@ -242,7 +242,7 @@ module Withruntime
       @info.name
     end
 
-    # Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set.
+    # Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set.
     def state
       @info.state
     end

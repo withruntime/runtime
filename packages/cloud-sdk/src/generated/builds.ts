@@ -427,11 +427,6 @@ export class Build {
     return this.info.doors;
   }
 
-  /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
-  get schedule(): Schedule | undefined {
-    return this.info.schedule;
-  }
-
   /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
@@ -447,6 +442,11 @@ export class Build {
     return this.info.makePassword;
   }
 
+  /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
+  get schedule(): Schedule | undefined {
+    return this.info.schedule;
+  }
+
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
   get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {}) {
     return this.info.object;
@@ -457,7 +457,7 @@ export class Build {
     return this.info.name;
   }
 
-  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set. */
+  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | (string & {}) {
     return this.info.state;
   }

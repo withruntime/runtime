@@ -81,7 +81,7 @@ export function usage(commands: Command[], products: [string, string][]): string
 
 /** A product's verbs, a line each; none when `product` is none. */
 function verbs(commands: Command[], product: string): string | undefined {
-  const own = commands.filter((c) => !c.shortcut && c.product === product);
+  const own = commands.filter((c) => !c.shortcut && kebab(c.product) === kebab(product));
   if (!own.length) return undefined;
   return [`Usage: runtime ${product} <verb> [arguments] [--flags]`, "", ...listed(own.map((c) => [[c.verb, ...c.args.map((a) => `<${a}>`)].join(" "), brief(c.doc)])), "", `runtime ${product} <verb> --help says a verb's arguments and flags.`].join("\n");
 }
@@ -92,7 +92,7 @@ function form(f: Flag): string {
   if (f.type === "map") return `KEY=value, once for each, or '{"KEY": "value"}'`;
   const object = `JSON of ${f.fields?.join(", ") || "its fields"}`;
   if (f.list) return f.type === "object" ? `${object}; once for each, or a JSON list of them` : `<${f.type}>, once for each, or a JSON list`;
-  return f.type === "object" ? object : f.type;
+  return f.type !== "object" ? f.type : f.text ? `'<its text alone>', or ${object}` : object;
 }
 
 function help(c: Command): string {
@@ -133,6 +133,8 @@ export function value(f: Flag, raw: string): unknown {
     case "object":
     {
       const o = json(raw);
+      // Its text alone (`--run date`); what begins as JSON and is not is a mistake, never a command.
+      if (f.text && o !== null && typeof o !== "object" && !/^\s*[{[]/.test(raw)) return raw;
       if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error(`--${f.flag} takes JSON, as '{"key": "value"}'.`);
       return o;
     }
@@ -179,13 +181,20 @@ function given(f: Flag, raw: string, was?: unknown): unknown {
   return [...((was as unknown[] | undefined) ?? []), ...items];
 }
 
-/** What to write for `name`, no flag of `c`: ours for another cloud's word ([`ELSEWHERE`]). */
+/** What to write for `word`, which is none of `known`, the words of ours in its place: another cloud's ([`ELSEWHERE`]). */
+function elsewhere(word: string, known: (ours: string) => string | undefined): string | undefined {
+  for (const [its, ours, also] of ELSEWHERE) {
+    const here = kebab(its) === kebab(word) ? known(ours) : undefined;
+    if (here) return `; did you mean ${here}${also.replace(/: (true|false)/, " $1").replace(/\b[a-z]+[A-Z]\w*/g, kebab)}`;
+  }
+  return undefined;
+}
+
+/** What to write for `name`, no flag of `c`. */
 function meant(c: Command, name: string): string {
-  const [ours, also] = Object.entries(ELSEWHERE).find(([w]) => kebab(w) === kebab(name))?.[1] ?? [[], ""];
-  const f = ours.map((o) => c.flags.find((x) => x.field === o)).find(Boolean);
-  if (f) return `; did you mean --${f.flag}${also.replace(":", "")}`;
+  const ours = elsewhere(name, (o) => c.flags.filter((x) => x.field === o).map((x) => `--${x.flag}`)[0]);
   // `--sandbox ID`: what it is of is no flag.
-  return c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "";
+  return ours ?? (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "");
 }
 
 /** Where parse keeps --from-file's path until the secret is read. */
@@ -516,13 +525,16 @@ own["--version"] = own["version"]!;
  * argv that names none is refused, with the verbs its product has. */
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
   const [first, second] = argv;
+  const is = (x: Command) => kebab(x.product) === kebab(first ?? "");
   const c =
     commands.find((x) => x.shortcut && x.name === first) ??
-    commands.find((x) => !x.shortcut && x.product === first && x.verb === second);
+    // Either spelling names it (`cronJobs`, `cron-jobs`), as the docs' addresses and its verbs are written.
+    commands.find((x) => !x.shortcut && is(x) && x.verb === kebab(second ?? ""));
   if (!c) {
     const own = first === undefined ? undefined : verbs(commands, first);
-    const near = first && (commands.find((x) => x.product.startsWith(first))?.product ?? (commands.some((x) => x.name === `sandboxes.${first}`) ? `sandboxes ${first}` : undefined));
-    throw new Error(own ? `runtime ${first} ${second ? `has no verb ${second}` : "needs a verb"}.\n\n${own}` : `runtime: no command ${first}${near ? `; did you mean ${near}` : ""}. runtime --help lists them.`);
+    const near = first && (commands.find((x) => kebab(x.product).startsWith(kebab(first)))?.product ?? (commands.some((x) => x.name === `sandboxes.${first}`) ? `sandboxes ${first}` : undefined));
+    const theirs = elsewhere(second ?? first ?? "", (o) => (o === "up" ? "runtime up" : commands.some((x) => is(x) && x.verb === kebab(o)) ? kebab(o) : undefined));
+    throw new Error(own ? `runtime ${first} ${second ? `has no verb ${second}${theirs ?? ""}` : "needs a verb"}.\n\n${own}` : `runtime: no command ${first}${theirs ?? (near ? `; did you mean ${near}` : "")}. runtime --help lists them.`);
   }
   return { c, rest: argv.slice(c.shortcut ? 1 : 2) };
 }

@@ -22,6 +22,8 @@ export interface Flag {
   choices?: string[];
   /** An object's fields, by name, each one it can do without ending in `?`. */
   fields?: string[];
+  /** An object whose one field, sent as text in its place, is enough (`--run 'npm start'`). */
+  text?: boolean;
   required: boolean;
   doc: string;
 }
@@ -80,7 +82,9 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
   return Object.entries(props)
     .filter(([name]) => !skip.includes(name))
     .map(([name, v]) => {
-      const s = obj(v);
+      // An object given as text too (the spec's `Field::text`) is the object, and its flag takes either.
+      const either = arr(obj(v)["oneOf"]).map(obj).find((o) => o["$ref"]);
+      const s = either ?? obj(v);
       const one = s["type"] === "array" ? obj(s["items"]) : s;
       const shape = one["$ref"] ? resolve(doc, one) : undefined;
       return {
@@ -96,6 +100,7 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
         list: s["type"] === "array" || Array.isArray(s["oneOf"]),
         command: Array.isArray(s["oneOf"]),
         secret: s["writeOnly"] === true,
+        text: either !== undefined,
         ...(Array.isArray(one["enum"])
           ? { choices: arr(one["enum"]).map((c) => String(c as string | number | boolean)) }
           : {}),

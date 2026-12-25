@@ -154985,7 +154985,15 @@
             "maxItems": 64
           },
           "start": {
-            "$ref": "#/components/schemas/MachineStart"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cmd` alone."
+              },
+              {
+                "$ref": "#/components/schemas/MachineStart"
+              }
+            ]
           },
           "user": {
             "type": "string",
@@ -155000,7 +155008,15 @@
             "maxItems": 8
           },
           "schedule": {
-            "$ref": "#/components/schemas/Schedule"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cron` alone."
+              },
+              {
+                "$ref": "#/components/schemas/Schedule"
+              }
+            ]
           },
           "copies": {
             "type": "integer",
@@ -155058,7 +155074,15 @@
             "maxItems": 64
           },
           "start": {
-            "$ref": "#/components/schemas/MachineStart"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cmd` alone."
+              },
+              {
+                "$ref": "#/components/schemas/MachineStart"
+              }
+            ]
           },
           "user": {
             "type": "string",
@@ -155073,7 +155097,15 @@
             "maxItems": 8
           },
           "schedule": {
-            "$ref": "#/components/schemas/Schedule"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cron` alone."
+              },
+              {
+                "$ref": "#/components/schemas/Schedule"
+              }
+            ]
           },
           "copies": {
             "type": "integer",
@@ -155106,7 +155138,15 @@
             "maxItems": 1
           },
           "run": {
-            "$ref": "#/components/schemas/SandboxRun"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cmd` alone."
+              },
+              {
+                "$ref": "#/components/schemas/SandboxRun"
+              }
+            ]
           },
           "name": {
             "type": "string",
@@ -155352,9 +155392,6 @@
             "description": "Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`.",
             "maxItems": 8
           },
-          "schedule": {
-            "$ref": "#/components/schemas/Schedule"
-          },
           "copies": {
             "type": "integer",
             "description": "How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet.",
@@ -155371,6 +155408,9 @@
           "id": {
             "type": "string",
             "description": "Its ID."
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           },
           "run": {
             "$ref": "#/components/schemas/SandboxRun"
@@ -155415,7 +155455,7 @@
               "deleted",
               "error"
             ],
-            "description": "Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set."
+            "description": "Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set."
           },
           "labels": {
             "type": "object",
@@ -155918,7 +155958,15 @@
             "maxItems": 64
           },
           "start": {
-            "$ref": "#/components/schemas/MachineStart"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cmd` alone."
+              },
+              {
+                "$ref": "#/components/schemas/MachineStart"
+              }
+            ]
           },
           "user": {
             "type": "string",
@@ -155933,7 +155981,15 @@
             "maxItems": 8
           },
           "schedule": {
-            "$ref": "#/components/schemas/Schedule"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cron` alone."
+              },
+              {
+                "$ref": "#/components/schemas/Schedule"
+              }
+            ]
           },
           "copies": {
             "type": "integer",
@@ -157683,7 +157739,15 @@
             "description": "Keeps its disk alone, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. Its memory is not kept; name is ignored."
           },
           "start": {
-            "$ref": "#/components/schemas/MachineStart",
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cmd` alone."
+              },
+              {
+                "$ref": "#/components/schemas/MachineStart"
+              }
+            ],
             "description": "Not on Runtime yet. With image: the command each one created from the image starts at every fresh boot; its own when omitted."
           },
           "deleteAfterSeconds": {
@@ -157915,7 +157979,15 @@
             "description": "true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0."
           },
           "start": {
-            "$ref": "#/components/schemas/MachineStart"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cmd` alone."
+              },
+              {
+                "$ref": "#/components/schemas/MachineStart"
+              }
+            ]
           },
           "secrets": {
             "type": "array",
@@ -157946,7 +158018,15 @@
             "$ref": "#/components/schemas/Schedule"
           },
           "run": {
-            "$ref": "#/components/schemas/SandboxRun"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cmd` alone."
+              },
+              {
+                "$ref": "#/components/schemas/SandboxRun"
+              }
+            ]
           },
           "image": {
             "type": "string",
@@ -159184,7 +159264,15 @@
             "description": "Environment everything you run from it starts with, over the Dockerfile's `ENV`."
           },
           "start": {
-            "$ref": "#/components/schemas/MachineStart"
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Its `cmd` alone."
+              },
+              {
+                "$ref": "#/components/schemas/MachineStart"
+              }
+            ]
           },
           "build": {
             "$ref": "#/components/schemas/ImageBuild"

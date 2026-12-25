@@ -4,11 +4,11 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated, EventStream } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
+import type { RepoSource } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";
 import type { VolumeMount } from "./sandboxes.js";
 import type { JobError } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
-import type { RepoSource } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";

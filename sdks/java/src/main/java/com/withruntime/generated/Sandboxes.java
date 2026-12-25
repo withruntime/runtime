@@ -1241,9 +1241,6 @@ public final class Sandboxes {
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
-    /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
-    public Schedule schedule;
-
     /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
     public Long copies;
 
@@ -1256,6 +1253,9 @@ public final class Sandboxes {
     /** Its ID. */
     public String id;
 
+    /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
+    public Schedule schedule;
+
     /** The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered. */
     public SandboxRun run;
 
@@ -1265,7 +1265,7 @@ public final class Sandboxes {
     /** Its name, unique in its project. */
     public String name;
 
-    /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. Its run is over once `endedAt` is set. */
+    /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job's own machine never runs, so it is `paused` always: `schedule.paused` and `schedule.nextRunAt` say whether its runs are made. Its run is over once `endedAt` is set. */
     public String state;
 
     /** Its labels. */
@@ -1377,11 +1377,6 @@ public final class Sandboxes {
       return this;
     }
 
-    public Sandbox schedule(Schedule v) {
-      this.schedule = v;
-      return this;
-    }
-
     public Sandbox copies(Long v) {
       this.copies = v;
       return this;
@@ -1399,6 +1394,11 @@ public final class Sandboxes {
 
     public Sandbox id(String v) {
       this.id = v;
+      return this;
+    }
+
+    public Sandbox schedule(Schedule v) {
+      this.schedule = v;
       return this;
     }
 
@@ -1548,11 +1548,11 @@ public final class Sandboxes {
       o.secrets = KitJson.asStringList(m.get("secrets"));
       o.user = KitJson.asString(m.get("user"));
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
-      o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.id = KitJson.asString(m.get("id"));
+      o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.object = KitJson.asString(m.get("object"));
       o.name = KitJson.asString(m.get("name"));
@@ -1593,11 +1593,11 @@ public final class Sandboxes {
       if (secrets != null) m.put("secrets", secrets);
       if (user != null) m.put("user", user);
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
-      if (schedule != null) m.put("schedule", schedule.toMap());
       if (copies != null) m.put("copies", copies);
       if (source != null) m.put("source", source.toMap());
       if (makePassword != null) m.put("makePassword", makePassword);
       if (id != null) m.put("id", id);
+      if (schedule != null) m.put("schedule", schedule.toMap());
       if (run != null) m.put("run", run.toMap());
       if (object != null) m.put("object", object);
       if (name != null) m.put("name", name);
@@ -5961,7 +5961,7 @@ public final class Sandboxes {
     /** Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
     public Long restoreHistoryDays;
 
-    /** Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are; null takes it off. Its next run is at its next time from now. */
+    /** Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now. */
     public Schedule schedule;
 
     /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job. */
