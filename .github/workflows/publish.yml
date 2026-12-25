@@ -172,6 +172,8 @@ jobs:
         uses: docker://ghcr.io/pypa/gh-action-pypi-publish@sha256:a68d05519f6d7e47372aeaddab80b851b69afa89be179ec41775c72c4e3ab2d5
         with:
           user: __token__
+          # Empty is the trusted publisher's way in, and must be said: its script ends at one unset.
+          password: ""
           repository-url: https://upload.pypi.org/legacy/
           packages-dir: dist
           verify-metadata: "true"
