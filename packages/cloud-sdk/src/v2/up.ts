@@ -69,11 +69,18 @@ export function filesOf(dir: string): { sent: string[]; left: string[] } {
   return { sent, left: (listed("-i", "--directory") ?? []).filter((f) => f !== ".env") };
 }
 
+/** Those of `sent` that `up` itself may read: each that is, past any link, one of `sent`. A repository is often another's, and a link of its
+ * own may lead to a key of whoever runs it: such a link is sent as the link it is, and is no file of the project's. */
+export function readOf(dir: string, sent: string[]): string[] {
+  const [top, all] = [realpathSync(dir), new Set(sent)];
+  return sent.filter((f) => existsSync(join(dir, f)) && all.has(relative(top, realpathSync(join(dir, f))).replaceAll("\\", "/")));
+}
+
 /** The files of `dir` that git ignores and Docker reads at home: each its Compose files or a Dockerfile among `sent` name (an
  * `env_file`, a config mounted or copied in). Never a folder, one of git's own, nor one outside `dir`, a link on its way there included. */
 export function namedOf(dir: string, sent: string[]): string[] {
   const names = (f: string) => [...readFileSync(join(dir, f), "utf8").replace(/^\s*#.*$/gm, "").matchAll(/[\w.@][\w.@-]*(?:\/[\w.@-]+)*/g)].flatMap(([its]) => [posix.normalize(its), posix.join(posix.dirname(f), its)]);
-  const named = sent.filter((f) => COMPOSE.test(f) || /(^|\/)([\w.-]+\.)?Dockerfile[\w.-]*$/.test(f)).flatMap(names);
+  const named = readOf(dir, sent).filter((f) => COMPOSE.test(f) || /(^|\/)([\w.-]+\.)?Dockerfile[\w.-]*$/.test(f)).flatMap(names);
   const within = (f: string) => !/(^|\/)(\.\.|\.git)(\/|$)/i.test(f) && lstatSync(join(dir, f), { throwIfNoEntry: false })?.isFile() && realpathSync(join(dir, f)) === join(realpathSync(dir), f);
   return [...new Set(named)].filter((f) => !sent.includes(f) && within(f)).sort();
 }
@@ -214,7 +221,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   if (!home.startsWith("..") && !isAbsolute(home)) throw new Error(`${realpathSync(dir)} holds your home folder, keys and all; run up in a project's own folder.`);
   const doc = document();
   const { sent: all, left } = filesOf(dir);
-  const [own, read] = [all.filter((f) => !MACHINES_OWN.test(f)), (f: string) => readFileSync(join(dir, f), "utf8")];
+  const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => readFileSync(join(dir, f), "utf8")];
   const project = projectOf(own, read);
   if (!project) {
     const top = basename(realpathSync(dir)), its = inside(own, read).map((d) => `  npx withruntime up ${join(dir, d)} --name ${nameOf(`${top}-${d}`)}`);
@@ -295,7 +302,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   // with the address it has here; and an app's Procfile, whose write begins its new version, so one that needs none is
   // given an empty one.
   const aside: Record<string, string> = kind === "compose" && project.text ? { "compose.yaml": project.text.replace(/^    environment:\n/m, `$&${held.filter((k) => !project.text!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
-  const beside = { Procfile: kind === "app" && project.web ? `web: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : sent.includes("Procfile") ? readFileSync(join(dir, "Procfile"), "utf8") : "\n" };
+  const beside = { Procfile: kind === "app" && project.web ? `web: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
   const tar = execFileSync("tar", ["-czf", "-", "-C", dir, "--null", "-T", "-"], { input: sent.join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
   // hidden secret is never filled in and a network that allows the API alone does not reach (24 Dec: `up` failed there).
@@ -325,7 +332,8 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !(own.includes(".env") && ownOf(read(".env")).includes(k)));
   const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", UNREAD, "up", ...insists] }))["stdout"]);
   const [unset, unread] = [/^unset (.+)$/gm, /^lacks (.+)$/gm].map((r) => [...told.matchAll(r)].map(([, x]) => x!).sort()) as [string[], string[]];
-  const first = own.includes(".env") ? undefined : own.find((f) => exampleOf(f) === ".env");
+  // One that is a link may be another project's too: never copied over.
+  const first = all.includes(".env") ? undefined : own.find((f) => exampleOf(f) === ".env");
   if (unset.length) say(`Its Compose file does not start without a value for ${unset.join(", ")}: ${first ? `cp ${first} .env and set each there` : "set each in .env"}, or run up with ${unset.map((k) => `--env ${k}=...`).join(" ")}`);
   if (unread.length) say(`Its Compose file reads ${unread.join(", ")}, not in your folder: ${unread.map((f) => [own.find((x) => exampleOf(x) === f), f]).map(([x, f]) => (x ? `cp ${x} ${f}` : `write ${f}`)).join(" && ")}, set your own values, and run this again`);
   type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string };
