@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import collections
+import concurrent.futures
 import contextlib
 import dataclasses
 import datetime
@@ -12,13 +14,14 @@ import json
 import os
 import socket
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
 import uuid
 import warnings
 from dataclasses import dataclass, field
-from typing import (Any, AsyncIterator, Awaitable, Callable, Dict, Generic, Iterator, List, Optional, Sequence, Tuple,
+from typing import (Any, AsyncIterator, Awaitable, Callable, Deque, Dict, Generic, Iterator, List, Optional, Sequence, Set, Tuple,
                     TypeVar, Union)
 
 import anyio.to_thread
@@ -46,6 +49,20 @@ CALL_TIMEOUT_MS = 60000
 # Seconds a kept connection may idle (`kept`): calls up to 30 s apart ride one connection, where httpx's default of 5 s
 # opened a new one (~130 ms from Denver) for a call after a pause; past it, a new one, never one a path may have lost.
 KEPT_IDLE = 30
+
+def _most_open() -> int:
+    """The most connections a client holds at once, each carrying one call: 250, or as many as leave this process three
+    quarters of the files it may open, at least 100. Ten thousand creates at once over a link of 100 ms: 13.7 s on 100,
+    9.2 s on 250, no less on 500 (25 Dec 2026)."""
+    try:
+        import resource
+    except ImportError:
+        return 100
+    files = resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+    return 250 if files == resource.RLIM_INFINITY else max(100, min(250, files // 4))
+
+
+MOST_OPEN = _most_open()
 WAIT_MARGIN_MS = 10000
 
 # The most bytes of a body sent as one write, each bounded by the call's timeout: a body handed to TLS whole had that
@@ -621,8 +638,8 @@ def _sent(request: httpx.Request) -> httpcore.Request:
 
 
 class _Body(httpx.SyncByteStream, httpx.AsyncByteStream):
-    def __init__(self, stream: Any) -> None:
-        self.stream = stream
+    def __init__(self, stream: Any, ended: Any) -> None:
+        self.stream, self.ended = stream, ended
 
     def __iter__(self) -> Iterator[bytes]:
         with _mapped():
@@ -634,32 +651,190 @@ class _Body(httpx.SyncByteStream, httpx.AsyncByteStream):
                 yield part
 
     def close(self) -> None:
-        self.stream.close()
+        ended, self.ended = self.ended, None
+        try:
+            self.stream.close()
+        finally:
+            if ended:
+                ended()
 
     async def aclose(self) -> None:
-        await self.stream.aclose()
+        ended, self.ended = self.ended, None
+        try:
+            await self.stream.aclose()
+        finally:
+            if ended:
+                await ended()
 
 
-class _Kept(httpx.BaseTransport, httpx.AsyncBaseTransport):
+class _Lent:
+    """The connections a client holds, MOST_OPEN at most, each lent to one call at a time: the last one let go to its
+    origin, else a new one, else the call waits its turn, first come first served. httpcore's own pool closed each one let
+    go past 20 open, or gave it to every call waiting, and read its whole queue at each answer: ten thousand creates at
+    once took 43 s (25 Dec 2026)."""
+
     def __init__(self, kind: Any, backend: Any) -> None:
-        self.pool = kind(ssl_context=httpx.create_ssl_context(), max_connections=100, max_keepalive_connections=20,
-                         keepalive_expiry=KEPT_IDLE, network_backend=backend)
+        self.kind, self.backend, self.ssl = kind, backend, httpx.create_ssl_context()
+        self.held: Set[Any] = set()
+        self.idle: List[Tuple[Any, float]] = []
+        self.waiting: Deque[Tuple[httpcore.Origin, Any]] = collections.deque()
+        self.turns = 0
+        self.ended = False
+
+    def lend(self, origin: httpcore.Origin, over: List[Any]) -> Any:
+        """A connection to `origin`; none while every one is lent. Those let go of here go on `over`, to be closed."""
+        while self.idle and time.monotonic() - self.idle[0][1] > KEPT_IDLE:
+            self._drop(0, over)
+        for i in range(len(self.idle) - 1, -1, -1):
+            if self.idle[i][0].can_handle_request(origin):
+                if not self.idle[i][0].has_expired():
+                    return self.idle.pop(i)[0]
+                self._drop(i, over)
+        if len(self.held) >= MOST_OPEN:
+            if not self.idle:
+                return None
+            self._drop(0, over)
+        connection = self.kind(origin, ssl_context=self.ssl, keepalive_expiry=KEPT_IDLE, network_backend=self.backend)
+        self.held.add(connection)
+        return connection
+
+    def back(self, connection: Any, over: List[Any]) -> None:
+        """`connection` let go by its call: kept while it can carry another, and the first call waiting given its turn."""
+        if self.ended or connection.is_closed() or not connection.is_idle():
+            self.held.discard(connection)
+            over.append(connection)
+        else:
+            self.idle.append((connection, time.monotonic()))
+        while self.waiting:
+            origin, turn = self.waiting.popleft()
+            if not turn.done():
+                self.turns += 1
+                turn.set_result(self.lend(origin, over))
+                return
+
+    def end(self) -> List[Any]:
+        """Every connection, let go of, and none kept after."""
+        self.ended = True
+        over = list(self.held)
+        self.held.clear()
+        self.idle.clear()
+        return over
+
+    def _drop(self, i: int, over: List[Any]) -> None:
+        connection = self.idle.pop(i)[0]
+        self.held.discard(connection)
+        over.append(connection)
+
+
+def _still(timeout: Optional[float]) -> httpx.PoolTimeout:
+    return httpx.PoolTimeout(f"{MOST_OPEN} calls are under way and none ended within {timeout} s")
+
+
+def _answer(r: httpcore.Response, ended: Any) -> httpx.Response:
+    return httpx.Response(r.status, headers=r.headers, stream=_Body(r.stream, ended), extensions=r.extensions)
+
+
+class _Kept(httpx.BaseTransport):
+    def __init__(self) -> None:
+        self.lent, self.lock = _Lent(httpcore.HTTPConnection, _Addresses()), threading.Lock()
+
+    def _lend(self, origin: httpcore.Origin, timeout: Optional[float], over: List[Any]) -> Any:
+        with self.lock:
+            connection = self.lent.lend(origin, over)
+            if connection is not None:
+                return connection
+            turn: Any = concurrent.futures.Future()
+            self.lent.waiting.append((origin, turn))
+        # It waits as long as the calls before it go on, and fails once none of them has ended for its timeout.
+        try:
+            while True:
+                turns = self.lent.turns
+                if concurrent.futures.wait([turn], timeout).done:
+                    return turn.result()
+                if turns == self.lent.turns:
+                    raise _still(timeout)
+        except BaseException:
+            # Its turn may have come as it gave up: the next call's then.
+            with self.lock:
+                came = not turn.cancel()
+            if came:
+                self._back(turn.result())
+            raise
+
+    def _back(self, connection: Any) -> None:
+        over: List[Any] = []
+        with self.lock:
+            self.lent.back(connection, over)
+        for c in over:
+            c.close()
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        with _mapped():
-            r = self.pool.handle_request(_sent(request))
-        return httpx.Response(r.status, headers=r.headers, stream=_Body(r.stream), extensions=r.extensions)
-
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        with _mapped():
-            r = await self.pool.handle_async_request(_sent(request))
-        return httpx.Response(r.status, headers=r.headers, stream=_Body(r.stream), extensions=r.extensions)
+        sent = _sent(request)
+        over: List[Any] = []
+        connection = self._lend(sent.url.origin, request.extensions.get("timeout", {}).get("pool"), over)
+        try:
+            for c in over:
+                c.close()
+            with _mapped():
+                return _answer(connection.handle_request(sent), lambda: self._back(connection))
+        except BaseException:
+            self._back(connection)
+            raise
 
     def close(self) -> None:
-        self.pool.close()
+        with self.lock:
+            over = self.lent.end()
+        for c in over:
+            c.close()
+
+
+class _AsyncKept(httpx.AsyncBaseTransport):
+    def __init__(self) -> None:
+        self.lent = _Lent(httpcore.AsyncHTTPConnection, _AsyncAddresses())
+
+    async def _turn(self, origin: httpcore.Origin, timeout: Optional[float]) -> Any:
+        turn = asyncio.get_running_loop().create_future()
+        self.lent.waiting.append((origin, turn))
+        try:
+            while True:
+                turns = self.lent.turns
+                if (await asyncio.wait([turn], timeout=timeout))[0]:
+                    return turn.result()
+                if turns == self.lent.turns:
+                    raise _still(timeout)
+        except BaseException:
+            # Its turn may have come as it was cancelled: the next call's then.
+            if not turn.cancel():
+                await self._back(turn.result())
+            raise
+
+    async def _back(self, connection: Any) -> None:
+        over: List[Any] = []
+        self.lent.back(connection, over)
+        await self._close(over)
+
+    async def _close(self, over: List[Any]) -> None:
+        if over:
+            with anyio.CancelScope(shield=True):
+                for c in over:
+                    await c.aclose()
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        sent = _sent(request)
+        over: List[Any] = []
+        connection = self.lent.lend(sent.url.origin, over)
+        if connection is None:
+            connection = await self._turn(sent.url.origin, request.extensions.get("timeout", {}).get("pool"))
+        try:
+            await self._close(over)
+            with _mapped():
+                return _answer(await connection.handle_async_request(sent), lambda: self._back(connection))
+        except BaseException:
+            await self._back(connection)
+            raise
 
     async def aclose(self) -> None:
-        await self.pool.aclose()
+        await self._close(self.lent.end())
 
 
 class Transport(_Base):
@@ -669,7 +844,7 @@ class Transport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.Client] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
-        self.http = http or httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _Kept(httpcore.ConnectionPool, _Addresses()))
+        self.http = http or httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _Kept())
 
     def close(self) -> None:
         self.http.close()
@@ -743,7 +918,7 @@ class AsyncTransport(_Base):
                  project: Optional[str] = None, http: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
         self.http = http or httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE),
-                                       transport=None if _proxied() else _Kept(httpcore.AsyncConnectionPool, _AsyncAddresses()))
+                                       transport=None if _proxied() else _AsyncKept())
 
     async def close(self) -> None:
         await self.http.aclose()
