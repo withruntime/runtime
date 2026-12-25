@@ -371,7 +371,7 @@ func (c *Builds) ListAll(ctx context.Context, q BuildListQuery, opts *RequestOpt
 	})
 }
 
-// Delete Deletes a build, its memory and its disk.
+// Delete Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *Builds) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/builds/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -948,7 +948,7 @@ func (s *Build) Refresh(ctx context.Context, q *BuildGetQuery, opts *RequestOpti
 	return nil
 }
 
-// Delete Deletes a build, its memory and its disk.
+// Delete Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (s *Build) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

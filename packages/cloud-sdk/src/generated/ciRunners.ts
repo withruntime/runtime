@@ -699,7 +699,7 @@ export class CiRunner {
     return this;
   }
 
-  /** Deletes a CI runner, its memory and its disk. */
+  /** Deletes a CI runner, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
@@ -842,7 +842,7 @@ export class CiRunners {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/ci-runners`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a CI runner, its memory and its disk. */
+  /** Deletes a CI runner, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/ci-runners/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

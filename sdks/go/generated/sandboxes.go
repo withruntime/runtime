@@ -1572,7 +1572,7 @@ func (c *Sandboxes) ListAll(ctx context.Context, q SandboxListQuery, opts *Reque
 	})
 }
 
-// Delete Deletes a sandbox, its memory and its disk.
+// Delete Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *Sandboxes) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/sandboxes/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -2166,7 +2166,7 @@ func (s *Sandbox) Refresh(ctx context.Context, q *SandboxGetQuery, opts *Request
 	return nil
 }
 
-// Delete Deletes a sandbox, its memory and its disk.
+// Delete Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (s *Sandbox) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

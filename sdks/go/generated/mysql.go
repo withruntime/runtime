@@ -371,7 +371,7 @@ func (c *Mysql) ListAll(ctx context.Context, q MySQLListQuery, opts *RequestOpti
 	})
 }
 
-// Delete Deletes a MySQL database, its memory and its disk.
+// Delete Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *Mysql) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/mysql/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -948,7 +948,7 @@ func (s *MySQL) Refresh(ctx context.Context, q *MySQLGetQuery, opts *RequestOpti
 	return nil
 }
 
-// Delete Deletes a MySQL database, its memory and its disk.
+// Delete Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (s *MySQL) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

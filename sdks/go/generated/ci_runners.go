@@ -457,7 +457,7 @@ func (c *CiRunners) ListAll(ctx context.Context, q CiRunnerListQuery, opts *Requ
 	})
 }
 
-// Delete Deletes a CI runner, its memory and its disk.
+// Delete Deletes a CI runner, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *CiRunners) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/ci-runners/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1052,7 +1052,7 @@ func (s *CiRunner) Refresh(ctx context.Context, q *CiRunnerGetQuery, opts *Reque
 	return nil
 }
 
-// Delete Deletes a CI runner, its memory and its disk.
+// Delete Deletes a CI runner, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (s *CiRunner) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

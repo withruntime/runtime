@@ -613,7 +613,7 @@ export class WebService {
     return this;
   }
 
-  /** Deletes a web service, its memory and its disk. */
+  /** Deletes a web service, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
@@ -756,7 +756,7 @@ export class WebServices {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/web-services`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a web service, its memory and its disk. */
+  /** Deletes a web service, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/web-services/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

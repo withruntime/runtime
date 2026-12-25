@@ -446,7 +446,7 @@ func (c *CronJobs) ListAll(ctx context.Context, q CronJobListQuery, opts *Reques
 	})
 }
 
-// Delete Deletes a cron job, its memory and its disk.
+// Delete Deletes a cron job, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *CronJobs) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/cron-jobs/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {

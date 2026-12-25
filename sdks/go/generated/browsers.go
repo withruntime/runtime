@@ -371,7 +371,7 @@ func (c *Browsers) ListAll(ctx context.Context, q BrowserListQuery, opts *Reques
 	})
 }
 
-// Delete Deletes a browser, its memory and its disk.
+// Delete Deletes a browser, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *Browsers) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/browsers/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -948,7 +948,7 @@ func (s *Browser) Refresh(ctx context.Context, q *BrowserGetQuery, opts *Request
 	return nil
 }
 
-// Delete Deletes a browser, its memory and its disk.
+// Delete Deletes a browser, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (s *Browser) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

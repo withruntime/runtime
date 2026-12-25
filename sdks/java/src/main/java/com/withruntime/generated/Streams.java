@@ -560,7 +560,7 @@ public final class Streams {
     return Page.of(t.request("GET", "/v2/streams", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a stream, its memory and its disk. */
+  /** Deletes a stream, its memory and its disk, and answers it as it was, with `deletedAt`. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/streams/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

@@ -613,7 +613,7 @@ export class AuthMachine {
     return this;
   }
 
-  /** Deletes an auth server, its memory and its disk. */
+  /** Deletes an auth server, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
@@ -756,7 +756,7 @@ export class Auth {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/auth`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes an auth server, its memory and its disk. */
+  /** Deletes an auth server, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/auth/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

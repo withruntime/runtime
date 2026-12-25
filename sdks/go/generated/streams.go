@@ -371,7 +371,7 @@ func (c *Streams) ListAll(ctx context.Context, q StreamListQuery, opts *RequestO
 	})
 }
 
-// Delete Deletes a stream, its memory and its disk.
+// Delete Deletes a stream, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *Streams) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/streams/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -948,7 +948,7 @@ func (s *StreamMachine) Refresh(ctx context.Context, q *StreamGetQuery, opts *Re
 	return nil
 }
 
-// Delete Deletes a stream, its memory and its disk.
+// Delete Deletes a stream, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (s *StreamMachine) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

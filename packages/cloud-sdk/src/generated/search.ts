@@ -613,7 +613,7 @@ export class SearchMachine {
     return this;
   }
 
-  /** Deletes a search engine, its memory and its disk. */
+  /** Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
@@ -756,7 +756,7 @@ export class Search {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/search`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a search engine, its memory and its disk. */
+  /** Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/search/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

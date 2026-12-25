@@ -560,7 +560,7 @@ public final class AnalyticsDatabases {
     return Page.of(t.request("GET", "/v2/analytics-databases", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes an analytics database, its memory and its disk. */
+  /** Deletes an analytics database, its memory and its disk, and answers it as it was, with `deletedAt`. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/analytics-databases/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

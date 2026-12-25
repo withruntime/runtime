@@ -371,7 +371,7 @@ func (c *KeyValueStores) ListAll(ctx context.Context, q KeyValueStoreListQuery, 
 	})
 }
 
-// Delete Deletes a key-value store, its memory and its disk.
+// Delete Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *KeyValueStores) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/key-value-stores/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -948,7 +948,7 @@ func (s *KeyValueStore) Refresh(ctx context.Context, q *KeyValueStoreGetQuery, o
 	return nil
 }
 
-// Delete Deletes a key-value store, its memory and its disk.
+// Delete Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (s *KeyValueStore) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

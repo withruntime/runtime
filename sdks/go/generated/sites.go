@@ -371,7 +371,7 @@ func (c *Sites) ListAll(ctx context.Context, q SiteListQuery, opts *RequestOptio
 	})
 }
 
-// Delete Deletes a site, its memory and its disk.
+// Delete Deletes a site, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (c *Sites) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/sites/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -948,7 +948,7 @@ func (s *Site) Refresh(ctx context.Context, q *SiteGetQuery, opts *RequestOption
 	return nil
 }
 
-// Delete Deletes a site, its memory and its disk.
+// Delete Deletes a site, its memory and its disk, and answers it as it was, with `deletedAt`.
 func (s *Site) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

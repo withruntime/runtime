@@ -560,7 +560,7 @@ public final class Mysql {
     return Page.of(t.request("GET", "/v2/mysql", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a MySQL database, its memory and its disk. */
+  /** Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/mysql/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

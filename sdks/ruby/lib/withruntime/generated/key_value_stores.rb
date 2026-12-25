@@ -372,7 +372,7 @@ module Withruntime
       self
     end
 
-    # Deletes a key-value store, its memory and its disk.
+    # Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
@@ -498,7 +498,7 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/key-value-stores", query: { "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SandboxInfo.from(i) }
     end
 
-    # Deletes a key-value store, its memory and its disk.
+    # Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`.
     def delete(id, idempotency_key: nil)
       SandboxInfo.from(@transport.request("DELETE", "/v2/key-value-stores/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

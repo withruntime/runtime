@@ -613,7 +613,7 @@ export class WorkflowsMachine {
     return this;
   }
 
-  /** Deletes a workflow engine, its memory and its disk. */
+  /** Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
@@ -756,7 +756,7 @@ export class Workflows {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/workflows`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a workflow engine, its memory and its disk. */
+  /** Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/workflows/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

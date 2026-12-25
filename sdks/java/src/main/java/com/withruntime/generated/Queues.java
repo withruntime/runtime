@@ -560,7 +560,7 @@ public final class Queues {
     return Page.of(t.request("GET", "/v2/queues", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a queue, its memory and its disk. */
+  /** Deletes a queue, its memory and its disk, and answers it as it was, with `deletedAt`. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/queues/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

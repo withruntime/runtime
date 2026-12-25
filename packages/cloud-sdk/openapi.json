@@ -745,7 +745,7 @@
       },
       "delete": {
         "operationId": "sandboxes.delete",
-        "summary": "Deletes a sandbox, its memory and its disk.",
+        "summary": "Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "sandboxes"
         ],
@@ -6869,7 +6869,7 @@
       },
       "delete": {
         "operationId": "functions.delete",
-        "summary": "Deletes a function, its memory and its disk.",
+        "summary": "Deletes a function, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "functions"
         ],
@@ -13563,7 +13563,7 @@
       },
       "delete": {
         "operationId": "webServices.delete",
-        "summary": "Deletes a web service, its memory and its disk.",
+        "summary": "Deletes a web service, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "webServices"
         ],
@@ -19687,7 +19687,7 @@
       },
       "delete": {
         "operationId": "workers.delete",
-        "summary": "Deletes a worker, its memory and its disk.",
+        "summary": "Deletes a worker, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "workers"
         ],
@@ -25811,7 +25811,7 @@
       },
       "delete": {
         "operationId": "sites.delete",
-        "summary": "Deletes a site, its memory and its disk.",
+        "summary": "Deletes a site, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "sites"
         ],
@@ -31935,7 +31935,7 @@
       },
       "delete": {
         "operationId": "ciRunners.delete",
-        "summary": "Deletes a CI runner, its memory and its disk.",
+        "summary": "Deletes a CI runner, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "ciRunners"
         ],
@@ -38288,7 +38288,7 @@
       },
       "delete": {
         "operationId": "browsers.delete",
-        "summary": "Deletes a browser, its memory and its disk.",
+        "summary": "Deletes a browser, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "browsers"
         ],
@@ -44412,7 +44412,7 @@
       },
       "delete": {
         "operationId": "desktops.delete",
-        "summary": "Deletes a desktop, its memory and its disk.",
+        "summary": "Deletes a desktop, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "desktops"
         ],
@@ -62212,7 +62212,7 @@
       },
       "delete": {
         "operationId": "containers.delete",
-        "summary": "Deletes a container, its memory and its disk.",
+        "summary": "Deletes a container, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "containers"
         ],
@@ -68336,7 +68336,7 @@
       },
       "delete": {
         "operationId": "builds.delete",
-        "summary": "Deletes a build, its memory and its disk.",
+        "summary": "Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "builds"
         ],
@@ -76058,7 +76058,7 @@
       },
       "delete": {
         "operationId": "cronJobs.delete",
-        "summary": "Deletes a cron job, its memory and its disk.",
+        "summary": "Deletes a cron job, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "cronJobs"
         ],
@@ -82914,7 +82914,7 @@
       },
       "delete": {
         "operationId": "postgres.delete",
-        "summary": "Deletes a Postgres database, its memory and its disk.",
+        "summary": "Deletes a Postgres database, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "postgres"
         ],
@@ -89038,7 +89038,7 @@
       },
       "delete": {
         "operationId": "mysql.delete",
-        "summary": "Deletes a MySQL database, its memory and its disk.",
+        "summary": "Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "mysql"
         ],
@@ -95162,7 +95162,7 @@
       },
       "delete": {
         "operationId": "keyValueStores.delete",
-        "summary": "Deletes a key-value store, its memory and its disk.",
+        "summary": "Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "keyValueStores"
         ],
@@ -101286,7 +101286,7 @@
       },
       "delete": {
         "operationId": "documentDatabases.delete",
-        "summary": "Deletes a document database, its memory and its disk.",
+        "summary": "Deletes a document database, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "documentDatabases"
         ],
@@ -107410,7 +107410,7 @@
       },
       "delete": {
         "operationId": "search.delete",
-        "summary": "Deletes a search engine, its memory and its disk.",
+        "summary": "Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "search"
         ],
@@ -113534,7 +113534,7 @@
       },
       "delete": {
         "operationId": "queues.delete",
-        "summary": "Deletes a queue, its memory and its disk.",
+        "summary": "Deletes a queue, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "queues"
         ],
@@ -119658,7 +119658,7 @@
       },
       "delete": {
         "operationId": "streams.delete",
-        "summary": "Deletes a stream, its memory and its disk.",
+        "summary": "Deletes a stream, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "streams"
         ],
@@ -125782,7 +125782,7 @@
       },
       "delete": {
         "operationId": "analyticsDatabases.delete",
-        "summary": "Deletes an analytics database, its memory and its disk.",
+        "summary": "Deletes an analytics database, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -131906,7 +131906,7 @@
       },
       "delete": {
         "operationId": "workflows.delete",
-        "summary": "Deletes a workflow engine, its memory and its disk.",
+        "summary": "Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "workflows"
         ],
@@ -138030,7 +138030,7 @@
       },
       "delete": {
         "operationId": "auth.delete",
-        "summary": "Deletes an auth server, its memory and its disk.",
+        "summary": "Deletes an auth server, its memory and its disk, and answers it as it was, with `deletedAt`.",
         "tags": [
           "auth"
         ],

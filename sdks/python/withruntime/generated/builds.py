@@ -453,7 +453,7 @@ class Build:
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a build, its memory and its disk."""
+        """Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None) -> "Build":
@@ -570,7 +570,7 @@ class Builds:
         return page(self._transport.request("GET", f"/v2/builds", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a build, its memory and its disk."""
+        """Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`."""
         return SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/builds/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
@@ -1080,7 +1080,7 @@ class AsyncBuild:
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a build, its memory and its disk."""
+        """Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None) -> "AsyncBuild":
@@ -1197,7 +1197,7 @@ class AsyncBuilds:
         return async_page(await self._transport.request("GET", f"/v2/builds", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a build, its memory and its disk."""
+        """Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`."""
         return SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/builds/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:

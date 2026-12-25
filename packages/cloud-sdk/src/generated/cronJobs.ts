@@ -290,7 +290,7 @@ export class CronJobs {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/cron-jobs`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a cron job, its memory and its disk. */
+  /** Deletes a cron job, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/cron-jobs/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

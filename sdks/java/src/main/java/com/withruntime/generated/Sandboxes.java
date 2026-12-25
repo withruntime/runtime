@@ -6884,7 +6884,7 @@ public final class Sandboxes {
     return Page.of(t.request("GET", "/v2/sandboxes", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a sandbox, its memory and its disk. */
+  /** Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/sandboxes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

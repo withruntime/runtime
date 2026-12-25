@@ -372,7 +372,7 @@ module Withruntime
       self
     end
 
-    # Deletes a stream, its memory and its disk.
+    # Deletes a stream, its memory and its disk, and answers it as it was, with `deletedAt`.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
@@ -498,7 +498,7 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/streams", query: { "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SandboxInfo.from(i) }
     end
 
-    # Deletes a stream, its memory and its disk.
+    # Deletes a stream, its memory and its disk, and answers it as it was, with `deletedAt`.
     def delete(id, idempotency_key: nil)
       SandboxInfo.from(@transport.request("DELETE", "/v2/streams/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

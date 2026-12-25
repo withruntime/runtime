@@ -560,7 +560,7 @@ public final class KeyValueStores {
     return Page.of(t.request("GET", "/v2/key-value-stores", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a key-value store, its memory and its disk. */
+  /** Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/key-value-stores/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

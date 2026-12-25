@@ -613,7 +613,7 @@ export class Desktop {
     return this;
   }
 
-  /** Deletes a desktop, its memory and its disk. */
+  /** Deletes a desktop, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
@@ -756,7 +756,7 @@ export class Desktops {
     return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/desktops`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes a desktop, its memory and its disk. */
+  /** Deletes a desktop, its memory and its disk, and answers it as it was, with `deletedAt`. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/desktops/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

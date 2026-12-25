@@ -453,7 +453,7 @@ class MySQL:
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a MySQL database, its memory and its disk."""
+        """Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None) -> "MySQL":
@@ -570,7 +570,7 @@ class Mysql:
         return page(self._transport.request("GET", f"/v2/mysql", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a MySQL database, its memory and its disk."""
+        """Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`."""
         return SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/mysql/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
@@ -1080,7 +1080,7 @@ class AsyncMySQL:
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a MySQL database, its memory and its disk."""
+        """Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None) -> "AsyncMySQL":
@@ -1197,7 +1197,7 @@ class AsyncMysql:
         return async_page(await self._transport.request("GET", f"/v2/mysql", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
-        """Deletes a MySQL database, its memory and its disk."""
+        """Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`."""
         return SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/mysql/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
