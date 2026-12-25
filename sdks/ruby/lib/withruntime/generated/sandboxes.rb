@@ -237,16 +237,39 @@ module Withruntime
     end
   end
 
+  # One host's headers.
+  # - +host+: A name, or `*.` and a name.
+  # - +headers+: Each header's name to its value, which reads as empty text.
+  HostHeaders = Struct.new(:host, :headers, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        host: h["host"],
+        headers: h["headers"],
+      )
+    end
+
+    def to_wire
+      {
+        "host" => self.host,
+        "headers" => self.headers,
+      }.compact
+    end
+  end
+
   # Where it may connect out, past the walls each one has.
-  # - +allow_outbound+: The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty.
-  # - +deny_outbound+: Places it may never reach, written as in allowOutbound with no port: a deny wins over every allow.
-  NetworkRules = Struct.new(:allow_outbound, :deny_outbound, keyword_init: true) do
+  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
+  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
+  # - +headers+: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
+  NetworkRules = Struct.new(:allow_outbound, :deny_outbound, :headers, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
         allow_outbound: h["allowOutbound"],
         deny_outbound: h["denyOutbound"],
+        headers: h["headers"]&.map { |i| HostHeaders.from(i) },
       )
     end
 
@@ -254,6 +277,7 @@ module Withruntime
       {
         "allowOutbound" => self.allow_outbound,
         "denyOutbound" => self.deny_outbound,
+        "headers" => self.headers&.map { |i| i&.to_wire },
       }.compact
     end
   end
@@ -336,10 +360,10 @@ module Withruntime
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
   # - +from+: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
   # - +snapshot+: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
-  # - +network+: Where it may connect out from its first start, as setNetwork takes it; the open internet behind the walls each has when omitted.
+  # - +network+: Where it may connect out from its first start; every public host when omitted.
   # - +env+: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them.
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
-  # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
   # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
@@ -922,10 +946,10 @@ module Withruntime
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
   # - +from+: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
   # - +snapshot+: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
-  # - +network+: Where it may connect out from its first start, as setNetwork takes it; the open internet behind the walls each has when omitted.
+  # - +network+: Where it may connect out from its first start; every public host when omitted.
   # - +env+: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them.
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
-  # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
   # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
@@ -2185,16 +2209,18 @@ module Withruntime
   end
 
   # Where it may connect out.
-  # - +allow_outbound+: The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty.
-  # - +deny_outbound+: Places it may never reach, written as in allowOutbound with no port: a deny wins over every allow.
+  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
+  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
+  # - +headers+: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
   # - +id+: Its ID.
-  SandboxNetwork = Struct.new(:allow_outbound, :deny_outbound, :id, keyword_init: true) do
+  SandboxNetwork = Struct.new(:allow_outbound, :deny_outbound, :headers, :id, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
       new(
         allow_outbound: h["allowOutbound"],
         deny_outbound: h["denyOutbound"],
+        headers: h["headers"]&.map { |i| HostHeaders.from(i) },
         id: h["id"],
       )
     end
@@ -2203,6 +2229,7 @@ module Withruntime
       {
         "allowOutbound" => self.allow_outbound,
         "denyOutbound" => self.deny_outbound,
+        "headers" => self.headers&.map { |i| i&.to_wire },
         "id" => self.id,
       }.compact
     end
@@ -2866,8 +2893,8 @@ module Withruntime
     end
 
     # Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-    def set(allow_outbound: nil, deny_outbound: nil, idempotency_key: nil)
-      @c.set_network(@id, allow_outbound: allow_outbound, deny_outbound: deny_outbound, idempotency_key: idempotency_key)
+    def set(allow_outbound: nil, deny_outbound: nil, headers: nil, idempotency_key: nil)
+      @c.set_network(@id, allow_outbound: allow_outbound, deny_outbound: deny_outbound, headers: headers, idempotency_key: idempotency_key)
     end
   end
 
@@ -3362,8 +3389,8 @@ module Withruntime
     end
 
     # Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-    def set_network(id, allow_outbound: nil, deny_outbound: nil, idempotency_key: nil)
-      SandboxNetwork.from(@transport.request("PUT", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/network", body: { "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def set_network(id, allow_outbound: nil, deny_outbound: nil, headers: nil, idempotency_key: nil)
+      SandboxNetwork.from(@transport.request("PUT", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/network", body: { "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound, "headers" => headers }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.

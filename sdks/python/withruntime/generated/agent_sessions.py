@@ -57,6 +57,7 @@ from .sandboxes import FileMade
 from .sandboxes import FileRenamed
 from .sandboxes import FileLink
 from .sandboxes import FileLinksRevoked
+from .sandboxes import HostHeaders
 from .sandboxes import NetworkRules
 from .sandboxes import SandboxNetwork
 from .sandboxes import MetricPoint

@@ -3,6 +3,7 @@
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
 import { Paginated, Transport } from "./runtime.js";
+import type { HostHeaders } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { Door } from "./sandboxes.js";
 import type { JobRetry } from "./sandboxes.js";

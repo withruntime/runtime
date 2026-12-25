@@ -19,6 +19,7 @@ from .sandboxes import JobError
 from .sandboxes import Schedule
 from .sandboxes import RepoSource
 from .sandboxes import SandboxRun
+from .sandboxes import HostHeaders
 from .sandboxes import NetworkRules
 from .sandboxes import SandboxSettings
 from .sandboxes import SandboxCreate
@@ -209,9 +210,9 @@ class BuildNetwork:
         """Returns where a build may connect out."""
         return self._c.get_network(self._id)
 
-    def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
         """Replaces where a build may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, idempotency_key=idempotency_key)
+        return self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, headers=headers, idempotency_key=idempotency_key)
 
 
 class Build:
@@ -666,9 +667,9 @@ class Builds:
         """Returns a build's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/builds/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
-    def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
         """Replaces where a build may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/builds/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound}), idempotency_key=idempotency_key, idempotent=True))
+        return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/builds/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound, "headers": headers}), idempotency_key=idempotency_key, idempotent=True))
 
     def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None) -> Forked:
         """Copies a build as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
@@ -823,9 +824,9 @@ class AsyncBuildNetwork:
         """Returns where a build may connect out."""
         return await self._c.get_network(self._id)
 
-    async def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    async def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
         """Replaces where a build may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return await self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, idempotency_key=idempotency_key)
+        return await self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, headers=headers, idempotency_key=idempotency_key)
 
 
 class AsyncBuild:
@@ -1280,9 +1281,9 @@ class AsyncBuilds:
         """Returns a build's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/builds/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
-    async def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    async def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
         """Replaces where a build may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/builds/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound}), idempotency_key=idempotency_key, idempotent=True))
+        return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/builds/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound, "headers": headers}), idempotency_key=idempotency_key, idempotent=True))
 
     async def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None) -> Forked:
         """Copies a build as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""

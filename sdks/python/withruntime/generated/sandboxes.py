@@ -286,25 +286,52 @@ class SandboxRun:
 
 
 @dataclass
+class HostHeaders:
+    """One host's headers."""
+
+    #: A name, or `*.` and a name.
+    host: str
+    #: Each header's name to its value, which reads as empty text.
+    headers: Dict[str, str]
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "HostHeaders":
+        return cls(
+            host=d["host"],
+            headers=d["headers"],
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "host": self.host,
+            "headers": self.headers,
+        })
+
+
+@dataclass
 class NetworkRules:
     """Where it may connect out, past the walls each one has."""
 
-    #: The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty.
+    #: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
     allow_outbound: Optional[List[str]] = None
-    #: Places it may never reach, written as in allowOutbound with no port: a deny wins over every allow.
+    #: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
     deny_outbound: Optional[List[str]] = None
+    #: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
+    headers: Optional[List["HostHeaders"]] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "NetworkRules":
         return cls(
             allow_outbound=d["allowOutbound"] if d.get("allowOutbound") is not None else None,
             deny_outbound=d["denyOutbound"] if d.get("denyOutbound") is not None else None,
+            headers=[HostHeaders.from_dict(i) for i in d["headers"]] if d.get("headers") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return compact({
             "allowOutbound": self.allow_outbound,
             "denyOutbound": self.deny_outbound,
+            "headers": self.headers,
         })
 
 
@@ -425,13 +452,13 @@ class SandboxCreate:
     from_: Optional[str] = None
     #: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
     snapshot: Optional[str] = None
-    #: Where it may connect out from its first start, as setNetwork takes it; the open internet behind the walls each has when omitted.
+    #: Where it may connect out from its first start; every public host when omitted.
     network: Optional["NetworkRules"] = None
     #: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them.
     env: Optional[Dict[str, str]] = None
     #: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
     auto_wake: Optional[bool] = None
-    #: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256.
     files: Optional[Dict[str, str]] = None
@@ -1137,13 +1164,13 @@ class RunRequest:
     from_: Optional[str] = None
     #: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
     snapshot: Optional[str] = None
-    #: Where it may connect out from its first start, as setNetwork takes it; the open internet behind the walls each has when omitted.
+    #: Where it may connect out from its first start; every public host when omitted.
     network: Optional["NetworkRules"] = None
     #: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them.
     env: Optional[Dict[str, str]] = None
     #: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
     auto_wake: Optional[bool] = None
-    #: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256.
     files: Optional[Dict[str, str]] = None
@@ -2602,10 +2629,12 @@ class SandboxNetwork:
 
     #: Its ID.
     id: str
-    #: The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty.
+    #: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
     allow_outbound: Optional[List[str]] = None
-    #: Places it may never reach, written as in allowOutbound with no port: a deny wins over every allow.
+    #: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
     deny_outbound: Optional[List[str]] = None
+    #: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
+    headers: Optional[List["HostHeaders"]] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxNetwork":
@@ -2613,6 +2642,7 @@ class SandboxNetwork:
             id=d["id"],
             allow_outbound=d["allowOutbound"] if d.get("allowOutbound") is not None else None,
             deny_outbound=d["denyOutbound"] if d.get("denyOutbound") is not None else None,
+            headers=[HostHeaders.from_dict(i) for i in d["headers"]] if d.get("headers") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2620,6 +2650,7 @@ class SandboxNetwork:
             "id": self.id,
             "allowOutbound": self.allow_outbound,
             "denyOutbound": self.deny_outbound,
+            "headers": self.headers,
         })
 
 
@@ -3375,9 +3406,9 @@ class SandboxNetworkCalls:
         """Returns where a sandbox may connect out."""
         return self._c.get_network(self._id)
 
-    def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
         """Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, idempotency_key=idempotency_key)
+        return self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, headers=headers, idempotency_key=idempotency_key)
 
 
 class SandboxPreviews:
@@ -3846,9 +3877,9 @@ class Sandboxes:
         """Returns a sandbox's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/sandboxes/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
-    def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
         """Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/sandboxes/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound}), idempotency_key=idempotency_key, idempotent=True))
+        return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/sandboxes/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound, "headers": headers}), idempotency_key=idempotency_key, idempotent=True))
 
     def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None) -> Forked:
         """Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
@@ -4003,9 +4034,9 @@ class AsyncSandboxNetworkCalls:
         """Returns where a sandbox may connect out."""
         return await self._c.get_network(self._id)
 
-    async def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    async def set(self, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
         """Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return await self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, idempotency_key=idempotency_key)
+        return await self._c.set_network(self._id, allow_outbound=allow_outbound, deny_outbound=deny_outbound, headers=headers, idempotency_key=idempotency_key)
 
 
 class AsyncSandboxPreviews:
@@ -4474,9 +4505,9 @@ class AsyncSandboxes:
         """Returns a sandbox's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/sandboxes/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
 
-    async def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    async def set_network(self, id: str, *, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None, idempotency_key: Optional[str] = None) -> SandboxNetwork:
         """Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
-        return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/sandboxes/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound}), idempotency_key=idempotency_key, idempotent=True))
+        return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/sandboxes/{quote(id, safe='')}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound, "headers": headers}), idempotency_key=idempotency_key, idempotent=True))
 
     async def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None) -> Forked:
         """Copies a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
@@ -4512,4 +4543,4 @@ class AsyncSandboxes:
                 CodeRun.from_dict, idempotency_key)
 
 
-__all__ = ["MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "RepoSource", "SandboxRun", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeForms", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FileEvent", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "CodeEvent", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]
+__all__ = ["MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "RepoSource", "SandboxRun", "HostHeaders", "NetworkRules", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeForms", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FileEvent", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "CodeEvent", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]

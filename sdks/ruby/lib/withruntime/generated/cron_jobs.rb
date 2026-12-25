@@ -204,8 +204,8 @@ module Withruntime
     end
 
     # Replaces where a cron job may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-    def set_network(id, allow_outbound: nil, deny_outbound: nil, idempotency_key: nil)
-      SandboxNetwork.from(@transport.request("PUT", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/network", body: { "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def set_network(id, allow_outbound: nil, deny_outbound: nil, headers: nil, idempotency_key: nil)
+      SandboxNetwork.from(@transport.request("PUT", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/network", body: { "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound, "headers" => headers }.compact, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Copies a cron job as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.

@@ -497,13 +497,50 @@ public final class Sandboxes {
     }
   }
 
+  /** One host's headers. */
+  public static final class HostHeaders {
+    /** A name, or `*.` and a name. */
+    public String host;
+
+    /** Each header's name to its value, which reads as empty text. */
+    public Map<String, String> headers;
+
+    public HostHeaders host(String v) {
+      this.host = v;
+      return this;
+    }
+
+    public HostHeaders headers(Map<String, String> v) {
+      this.headers = v;
+      return this;
+    }
+
+    static HostHeaders of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      HostHeaders o = new HostHeaders();
+      o.host = KitJson.asString(m.get("host"));
+      o.headers = KitJson.asStringMap(m.get("headers"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (host != null) m.put("host", host);
+      if (headers != null) m.put("headers", headers);
+      return m;
+    }
+  }
+
   /** Where it may connect out, past the walls each one has. */
   public static final class NetworkRules {
-    /** The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty. */
+    /** The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. */
     public List<String> allowOutbound;
 
-    /** Places it may never reach, written as in allowOutbound with no port: a deny wins over every allow. */
+    /** Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. */
     public List<String> denyOutbound;
+
+    /** Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes. */
+    public List<HostHeaders> headers;
 
     public NetworkRules allowOutbound(List<String> v) {
       this.allowOutbound = v;
@@ -515,11 +552,17 @@ public final class Sandboxes {
       return this;
     }
 
+    public NetworkRules headers(List<HostHeaders> v) {
+      this.headers = v;
+      return this;
+    }
+
     static NetworkRules of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       NetworkRules o = new NetworkRules();
       o.allowOutbound = KitJson.asStringList(m.get("allowOutbound"));
       o.denyOutbound = KitJson.asStringList(m.get("denyOutbound"));
+      o.headers = (m.get("headers") == null ? null : KitJson.array(m.get("headers")).stream().map(HostHeaders::of).toList());
       return o;
     }
 
@@ -527,6 +570,7 @@ public final class Sandboxes {
       Map<String, Object> m = new LinkedHashMap<>();
       if (allowOutbound != null) m.put("allowOutbound", allowOutbound);
       if (denyOutbound != null) m.put("denyOutbound", denyOutbound);
+      if (headers != null) m.put("headers", headers.stream().map(i -> i.toMap()).toList());
       return m;
     }
   }
@@ -746,7 +790,7 @@ public final class Sandboxes {
     /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
     public String snapshot;
 
-    /** Where it may connect out from its first start, as setNetwork takes it; the open internet behind the walls each has when omitted. */
+    /** Where it may connect out from its first start; every public host when omitted. */
     public NetworkRules network;
 
     /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them. */
@@ -755,7 +799,7 @@ public final class Sandboxes {
     /** Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
     public Boolean autoWake;
 
-    /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
+    /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
     /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256. */
@@ -2196,7 +2240,7 @@ public final class Sandboxes {
     /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
     public String snapshot;
 
-    /** Where it may connect out from its first start, as setNetwork takes it; the open internet behind the walls each has when omitted. */
+    /** Where it may connect out from its first start; every public host when omitted. */
     public NetworkRules network;
 
     /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them. */
@@ -2205,7 +2249,7 @@ public final class Sandboxes {
     /** Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
     public Boolean autoWake;
 
-    /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
+    /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
     /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256. */
@@ -4937,11 +4981,14 @@ public final class Sandboxes {
 
   /** Where it may connect out. */
   public static final class SandboxNetwork {
-    /** The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty. */
+    /** The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. */
     public List<String> allowOutbound;
 
-    /** Places it may never reach, written as in allowOutbound with no port: a deny wins over every allow. */
+    /** Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. */
     public List<String> denyOutbound;
+
+    /** Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes. */
+    public List<HostHeaders> headers;
 
     /** Its ID. */
     public String id;
@@ -4956,6 +5003,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxNetwork headers(List<HostHeaders> v) {
+      this.headers = v;
+      return this;
+    }
+
     public SandboxNetwork id(String v) {
       this.id = v;
       return this;
@@ -4966,6 +5018,7 @@ public final class Sandboxes {
       SandboxNetwork o = new SandboxNetwork();
       o.allowOutbound = KitJson.asStringList(m.get("allowOutbound"));
       o.denyOutbound = KitJson.asStringList(m.get("denyOutbound"));
+      o.headers = (m.get("headers") == null ? null : KitJson.array(m.get("headers")).stream().map(HostHeaders::of).toList());
       o.id = KitJson.asString(m.get("id"));
       return o;
     }
@@ -4974,6 +5027,7 @@ public final class Sandboxes {
       Map<String, Object> m = new LinkedHashMap<>();
       if (allowOutbound != null) m.put("allowOutbound", allowOutbound);
       if (denyOutbound != null) m.put("denyOutbound", denyOutbound);
+      if (headers != null) m.put("headers", headers.stream().map(i -> i.toMap()).toList());
       if (id != null) m.put("id", id);
       return m;
     }

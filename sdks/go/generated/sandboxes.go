@@ -116,12 +116,22 @@ type SandboxRun struct {
 	TimeoutSeconds *float64 `json:"timeoutSeconds,omitempty"`
 }
 
+// HostHeaders One host's headers.
+type HostHeaders struct {
+	// Host A name, or `*.` and a name.
+	Host string `json:"host"`
+	// Headers Each header's name to its value, which reads as empty text.
+	Headers map[string]string `json:"headers"`
+}
+
 // NetworkRules Where it may connect out, past the walls each one has.
 type NetworkRules struct {
-	// AllowOutbound The only places it may reach, each a host, `*.` and a name for every name under it, an address or a CIDR (`[` and `]` around an IPv6 address), every port when it names none; `:port` for that port alone, a port beyond 80 and 443 on a host name or one address. `*` is every public host. Every public host when omitted; nothing when empty.
+	// AllowOutbound The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
 	AllowOutbound []string `json:"allowOutbound,omitempty"`
-	// DenyOutbound Places it may never reach, written as in allowOutbound with no port: a deny wins over every allow.
+	// DenyOutbound Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
 	DenyOutbound []string `json:"denyOutbound,omitempty"`
+	// Headers Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
+	Headers []HostHeaders `json:"headers,omitempty"`
 }
 
 // SandboxSettings Its settings: what a create sets on it.
@@ -177,13 +187,13 @@ type SandboxCreate struct {
 	From *string `json:"from,omitempty"`
 	// Snapshot Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
 	Snapshot *string `json:"snapshot,omitempty"`
-	// Network Where it may connect out from its first start, as setNetwork takes it; the open internet behind the walls each has when omitted.
+	// Network Where it may connect out from its first start; every public host when omitted.
 	Network *NetworkRules `json:"network,omitempty"`
 	// Env Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them.
 	Env map[string]string `json:"env,omitempty"`
 	// AutoWake Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
 	AutoWake *bool `json:"autoWake,omitempty"`
-	// DeleteAfterSeconds Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and no longer billed; it can't be undone. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+	// DeleteAfterSeconds Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitempty"`
 	// Files Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitempty"`

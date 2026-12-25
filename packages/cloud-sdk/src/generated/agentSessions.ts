@@ -49,6 +49,7 @@ import type { FileMade } from "./sandboxes.js";
 import type { FileRenamed } from "./sandboxes.js";
 import type { FileLink } from "./sandboxes.js";
 import type { FileLinksRevoked } from "./sandboxes.js";
+import type { HostHeaders } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { SandboxNetwork } from "./sandboxes.js";
 import type { MetricPoint } from "./sandboxes.js";

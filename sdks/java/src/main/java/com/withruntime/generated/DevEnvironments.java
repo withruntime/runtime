@@ -51,6 +51,7 @@ import com.withruntime.generated.Sandboxes.FileMade;
 import com.withruntime.generated.Sandboxes.FileRenamed;
 import com.withruntime.generated.Sandboxes.FileLink;
 import com.withruntime.generated.Sandboxes.FileLinksRevoked;
+import com.withruntime.generated.Sandboxes.HostHeaders;
 import com.withruntime.generated.Sandboxes.NetworkRules;
 import com.withruntime.generated.Sandboxes.SandboxNetwork;
 import com.withruntime.generated.Sandboxes.MetricPoint;

@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
                        async_page, compact, deprecated, open_enum, page, to_bytes)
+from .sandboxes import HostHeaders
 from .sandboxes import NetworkRules
 from .sandboxes import Door
 from .sandboxes import JobRetry

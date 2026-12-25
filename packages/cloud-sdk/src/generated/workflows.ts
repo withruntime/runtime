@@ -11,6 +11,7 @@ import type { JobError } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
+import type { HostHeaders } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxCreate } from "./sandboxes.js";
