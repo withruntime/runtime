@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 from .projects import Rename
 
 
@@ -37,12 +37,12 @@ class IdentityInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "IdentityInfo":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("identity",)),
-            kind=open_enum(d["kind"], ("agent", "ci",)),
-            name=d["name"],
-            created_at=d["createdAt"],
-            state=open_enum(d["state"], ("active", "deleted",)),
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("identity",)) if "object" in d else unsaid(),
+            kind=open_enum(d["kind"], ("agent", "ci",)) if "kind" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
             deleted_at=d.get("deletedAt"),
         )
 

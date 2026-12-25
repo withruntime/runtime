@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -40,7 +40,7 @@ class MachineStart:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MachineStart":
         return cls(
-            cmd=d["cmd"],
+            cmd=d["cmd"] if "cmd" in d else unsaid(),
             cwd=d.get("cwd"),
             env=d.get("env"),
             user=d.get("user"),
@@ -80,7 +80,7 @@ class Door:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Door":
         return cls(
-            port=d["port"],
+            port=d["port"] if "port" in d else unsaid(),
             protocol=open_enum(d["protocol"], ("postgres", "tls", "kafka", "mongodb", "opensearch", "clickhouse", "mysql", "ssh", "raw",)) if d.get("protocol") is not None else None,
             name=d.get("name"),
             allow=d["allow"] if d.get("allow") is not None else None,
@@ -134,8 +134,8 @@ class VolumeMount:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "VolumeMount":
         return cls(
-            volume=d["volume"],
-            path=d["path"],
+            volume=d["volume"] if "volume" in d else unsaid(),
+            path=d["path"] if "path" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -164,10 +164,10 @@ class JobError:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobError":
         return cls(
-            at=d["at"],
-            status=d["status"],
-            code=d["code"],
-            message=d["message"],
+            at=d["at"] if "at" in d else unsaid(),
+            status=d["status"] if "status" in d else unsaid(),
+            code=d["code"] if "code" in d else unsaid(),
+            message=d["message"] if "message" in d else unsaid(),
             request_id=d.get("requestId"),
         )
 
@@ -246,7 +246,7 @@ class RepoSource:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RepoSource":
         return cls(
-            repository=d["repository"],
+            repository=d["repository"] if "repository" in d else unsaid(),
             branch=d.get("branch"),
             path=d.get("path"),
             deploy_on=open_enum(d["deployOn"], ("push", "checks", "api",)) if d.get("deployOn") is not None else None,
@@ -278,7 +278,7 @@ class SandboxRun:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxRun":
         return cls(
-            cmd=d["cmd"],
+            cmd=d["cmd"] if "cmd" in d else unsaid(),
             cwd=d.get("cwd"),
             env=d.get("env"),
             timeout_seconds=d.get("timeoutSeconds"),
@@ -306,8 +306,8 @@ class HostHeaders:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "HostHeaders":
         return cls(
-            host=d["host"],
-            headers=d["headers"],
+            host=d["host"] if "host" in d else unsaid(),
+            headers=d["headers"] if "headers" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -578,7 +578,7 @@ class MachineStartState:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MachineStartState":
         return cls(
-            cmd=d["cmd"],
+            cmd=d["cmd"] if "cmd" in d else unsaid(),
             cwd=d.get("cwd"),
             user=d.get("user"),
             ready_port=d.get("readyPort"),
@@ -618,8 +618,8 @@ class MachineReady:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MachineReady":
         return cls(
-            state=open_enum(d["state"], ("ready", "timeout", "not_running",)),
-            waited_ms=d["waitedMs"],
+            state=open_enum(d["state"], ("ready", "timeout", "not_running",)) if "state" in d else unsaid(),
+            waited_ms=d["waitedMs"] if "waitedMs" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -642,7 +642,7 @@ class V1Limit:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "V1Limit":
         return cls(
-            on_end=open_enum(d["onEnd"], ("pause", "delete",)),
+            on_end=open_enum(d["onEnd"], ("pause", "delete",)) if "onEnd" in d else unsaid(),
             ends_at=d.get("endsAt"),
         )
 
@@ -742,10 +742,10 @@ class SandboxInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxInfo":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth",)),
-            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)),
-            labels=d["labels"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth",)) if "object" in d else unsaid(),
+            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)) if "state" in d else unsaid(),
+            labels=d["labels"] if "labels" in d else unsaid(),
             vcpu=d.get("vcpu"),
             memory_gb=d.get("memoryGB"),
             disk_gb=d.get("diskGB"),
@@ -842,8 +842,8 @@ class Terminal:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Terminal":
         return cls(
-            cols=d["cols"],
-            rows=d["rows"],
+            cols=d["cols"] if "cols" in d else unsaid(),
+            rows=d["rows"] if "rows" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -884,7 +884,7 @@ class ExecRequest:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ExecRequest":
         return cls(
-            cmd=d["cmd"],
+            cmd=d["cmd"] if "cmd" in d else unsaid(),
             cwd=d.get("cwd"),
             env=d.get("env"),
             stdin=d.get("stdin"),
@@ -930,7 +930,7 @@ class RunCode:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunCode":
         return cls(
-            code=d["code"],
+            code=d["code"] if "code" in d else unsaid(),
             language=open_enum(d["language"], ("python", "javascript", "typescript", "bash",)) if d.get("language") is not None else None,
             context=d.get("context"),
             timeout_seconds=d.get("timeoutSeconds"),
@@ -956,7 +956,7 @@ class RunRead:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunRead":
         return cls(
-            path=d["path"],
+            path=d["path"] if "path" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -982,7 +982,7 @@ class RunWrite:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunWrite":
         return cls(
-            path=d["path"],
+            path=d["path"] if "path" in d else unsaid(),
             text=d.get("text"),
             data=d.get("data"),
             mode=d.get("mode"),
@@ -1056,7 +1056,7 @@ class Action:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Action":
         return cls(
-            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto",)),
+            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto",)) if "type" in d else unsaid(),
             x=d.get("x"),
             y=d.get("y"),
             to_x=d.get("toX"),
@@ -1100,7 +1100,7 @@ class ActRequest:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ActRequest":
         return cls(
-            actions=[Action.from_dict(i) for i in d["actions"]],
+            actions=[Action.from_dict(i) for i in d["actions"]] if "actions" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1220,7 +1220,7 @@ class RunRequest:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunRequest":
         return cls(
-            steps=[RunStep.from_dict(i) for i in d["steps"]],
+            steps=[RunStep.from_dict(i) for i in d["steps"]] if "steps" in d else unsaid(),
             vcpu=d.get("vcpu"),
             memory_gb=d.get("memoryGB"),
             disk_gb=d.get("diskGB"),
@@ -1374,17 +1374,17 @@ class Process:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Process":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("process",)),
-            state=open_enum(d["state"], ("running", "exited", "killed", "timed_out",)),
-            command=d["command"],
-            pty=d["pty"],
-            stdin_open=d["stdinOpen"],
-            stdin_offset=d["stdinOffset"],
-            output_encoding=open_enum(d["outputEncoding"], ("utf8", "base64",)),
-            started_at=d["startedAt"],
-            output_bytes=d["outputBytes"],
-            first_offset=d["firstOffset"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("process",)) if "object" in d else unsaid(),
+            state=open_enum(d["state"], ("running", "exited", "killed", "timed_out",)) if "state" in d else unsaid(),
+            command=d["command"] if "command" in d else unsaid(),
+            pty=d["pty"] if "pty" in d else unsaid(),
+            stdin_open=d["stdinOpen"] if "stdinOpen" in d else unsaid(),
+            stdin_offset=d["stdinOffset"] if "stdinOffset" in d else unsaid(),
+            output_encoding=open_enum(d["outputEncoding"], ("utf8", "base64",)) if "outputEncoding" in d else unsaid(),
+            started_at=d["startedAt"] if "startedAt" in d else unsaid(),
+            output_bytes=d["outputBytes"] if "outputBytes" in d else unsaid(),
+            first_offset=d["firstOffset"] if "firstOffset" in d else unsaid(),
             exit_code=d.get("exitCode"),
             reason=d.get("reason"),
             cwd=d.get("cwd"),
@@ -1500,7 +1500,7 @@ class CodeResult:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeResult":
         return cls(
-            main=d["main"],
+            main=d["main"] if "main" in d else unsaid(),
             text=d.get("text"),
             html=d.get("html"),
             markdown=d.get("markdown"),
@@ -1540,9 +1540,9 @@ class CodeError:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeError":
         return cls(
-            name=d["name"],
-            value=d["value"],
-            traceback=d["traceback"],
+            name=d["name"] if "name" in d else unsaid(),
+            value=d["value"] if "value" in d else unsaid(),
+            traceback=d["traceback"] if "traceback" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1582,14 +1582,14 @@ class CodeRun:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeRun":
         return cls(
-            context=d["context"],
-            language=open_enum(d["language"], ("python", "javascript", "typescript", "bash",)),
-            status=open_enum(d["status"], ("ok", "error", "timeout",)),
-            stdout=d["stdout"],
-            stderr=d["stderr"],
-            results=[CodeResult.from_dict(i) for i in d["results"]],
-            started=d["started"],
-            duration_seconds=d["durationSeconds"],
+            context=d["context"] if "context" in d else unsaid(),
+            language=open_enum(d["language"], ("python", "javascript", "typescript", "bash",)) if "language" in d else unsaid(),
+            status=open_enum(d["status"], ("ok", "error", "timeout",)) if "status" in d else unsaid(),
+            stdout=d["stdout"] if "stdout" in d else unsaid(),
+            stderr=d["stderr"] if "stderr" in d else unsaid(),
+            results=[CodeResult.from_dict(i) for i in d["results"]] if "results" in d else unsaid(),
+            started=d["started"] if "started" in d else unsaid(),
+            duration_seconds=d["durationSeconds"] if "durationSeconds" in d else unsaid(),
             execution_count=d.get("executionCount"),
             error=CodeError.from_dict(d["error"]) if d.get("error") is not None else None,
         )
@@ -1654,8 +1654,8 @@ class FileWritten:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileWritten":
         return cls(
-            path=d["path"],
-            size=d["size"],
+            path=d["path"] if "path" in d else unsaid(),
+            size=d["size"] if "size" in d else unsaid(),
             sha256=d.get("sha256"),
             offset=d.get("offset"),
         )
@@ -1682,8 +1682,8 @@ class Point:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Point":
         return cls(
-            x=d["x"],
-            y=d["y"],
+            x=d["x"] if "x" in d else unsaid(),
+            y=d["y"] if "y" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1706,8 +1706,8 @@ class ScreenSize:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ScreenSize":
         return cls(
-            width=d["width"],
-            height=d["height"],
+            width=d["width"] if "width" in d else unsaid(),
+            height=d["height"] if "height" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1734,8 +1734,8 @@ class Acted:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Acted":
         return cls(
-            cursor=Point.from_dict(d["cursor"]),
-            screen=ScreenSize.from_dict(d["screen"]),
+            cursor=Point.from_dict(d["cursor"]) if "cursor" in d else unsaid(),
+            screen=ScreenSize.from_dict(d["screen"]) if "screen" in d else unsaid(),
             url=d.get("url"),
             title=d.get("title"),
         )
@@ -1806,8 +1806,8 @@ class RunError:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunError":
         return cls(
-            code=d["code"],
-            message=d["message"],
+            code=d["code"] if "code" in d else unsaid(),
+            message=d["message"] if "message" in d else unsaid(),
             step=d.get("step"),
             request_id=d.get("requestId"),
         )
@@ -1842,8 +1842,8 @@ class Run:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Run":
         return cls(
-            object=d["object"],
-            steps=[RunAnswer.from_dict(i) for i in d["steps"]],
+            object=d["object"] if "object" in d else unsaid(),
+            steps=[RunAnswer.from_dict(i) for i in d["steps"]] if "steps" in d else unsaid(),
             machine=RunMachine.from_dict(d["machine"]) if d.get("machine") is not None else None,
             error=RunError.from_dict(d["error"]) if d.get("error") is not None else None,
             preview=d.get("preview"),
@@ -1894,7 +1894,7 @@ class RunEvent:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunEvent":
         return cls(
-            type=open_enum(d["type"], ("machine", "stdout", "stderr", "step", "end", "error",)),
+            type=open_enum(d["type"], ("machine", "stdout", "stderr", "step", "end", "error",)) if "type" in d else unsaid(),
             exec=Process.from_dict(d["exec"]) if d.get("exec") is not None else None,
             run_code=CodeRun.from_dict(d["runCode"]) if d.get("runCode") is not None else None,
             read=RunBytes.from_dict(d["read"]) if d.get("read") is not None else None,
@@ -1944,7 +1944,7 @@ class ExecEventError:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ExecEventError":
         return cls(
-            code=d["code"],
+            code=d["code"] if "code" in d else unsaid(),
             message=d.get("message"),
             status=d.get("status"),
             process_id=d.get("processId"),
@@ -2000,7 +2000,7 @@ class ExecEvent:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ExecEvent":
         return cls(
-            type=open_enum(d["type"], ("start", "stdout", "stderr", "truncated", "exit", "continue", "error",)),
+            type=open_enum(d["type"], ("start", "stdout", "stderr", "truncated", "exit", "continue", "error",)) if "type" in d else unsaid(),
             process_id=d.get("processId"),
             replayed=d.get("replayed"),
             data=d.get("data"),
@@ -2054,9 +2054,9 @@ class OutputChunk:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "OutputChunk":
         return cls(
-            offset=d["offset"],
-            stream=open_enum(d["stream"], ("stdout", "stderr",)),
-            text=d["text"],
+            offset=d["offset"] if "offset" in d else unsaid(),
+            stream=open_enum(d["stream"], ("stdout", "stderr",)) if "stream" in d else unsaid(),
+            text=d["text"] if "text" in d else unsaid(),
             base64=d.get("base64"),
         )
 
@@ -2088,10 +2088,10 @@ class ProcessOutput:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessOutput":
         return cls(
-            chunks=[OutputChunk.from_dict(i) for i in d["chunks"]],
-            next_cursor=d["nextCursor"],
-            truncated=d["truncated"],
-            dropped_bytes=d["droppedBytes"],
+            chunks=[OutputChunk.from_dict(i) for i in d["chunks"]] if "chunks" in d else unsaid(),
+            next_cursor=d["nextCursor"] if "nextCursor" in d else unsaid(),
+            truncated=d["truncated"] if "truncated" in d else unsaid(),
+            dropped_bytes=d["droppedBytes"] if "droppedBytes" in d else unsaid(),
             process=Process.from_dict(d["process"]) if d.get("process") is not None else None,
         )
 
@@ -2146,7 +2146,7 @@ class ProcessWritten:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessWritten":
         return cls(
-            offset=d["offset"],
+            offset=d["offset"] if "offset" in d else unsaid(),
             process=Process.from_dict(d["process"]) if d.get("process") is not None else None,
         )
 
@@ -2188,7 +2188,7 @@ class ProcessList:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessList":
         return cls(
-            items=[Process.from_dict(i) for i in d["items"]],
+            items=[Process.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2210,7 +2210,7 @@ class FileRemove:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileRemove":
         return cls(
-            path=d["path"],
+            path=d["path"] if "path" in d else unsaid(),
             recursive=d.get("recursive"),
         )
 
@@ -2234,8 +2234,8 @@ class FileRemoved:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileRemoved":
         return cls(
-            path=d["path"],
-            removed=d["removed"],
+            path=d["path"] if "path" in d else unsaid(),
+            removed=d["removed"] if "removed" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2276,8 +2276,8 @@ class FileInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileInfo":
         return cls(
-            path=d["path"],
-            exists=d["exists"],
+            path=d["path"] if "path" in d else unsaid(),
+            exists=d["exists"] if "exists" in d else unsaid(),
             name=d.get("name"),
             type=open_enum(d["type"], ("file", "directory", "symlink", "other",)) if d.get("type") is not None else None,
             size=d.get("size"),
@@ -2318,8 +2318,8 @@ class FileList:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileList":
         return cls(
-            items=[FileInfo.from_dict(i) for i in d["items"]],
-            truncated=d["truncated"],
+            items=[FileInfo.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
+            truncated=d["truncated"] if "truncated" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2344,7 +2344,7 @@ class FileEvent:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileEvent":
         return cls(
-            type=open_enum(d["type"], ("start", "create", "write", "remove", "rename", "chmod", "truncated", "error",)),
+            type=open_enum(d["type"], ("start", "create", "write", "remove", "rename", "chmod", "truncated", "error",)) if "type" in d else unsaid(),
             path=d.get("path"),
             error=ExecEventError.from_dict(d["error"]) if d.get("error") is not None else None,
         )
@@ -2370,8 +2370,8 @@ class FolderUnpacked:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUnpacked":
         return cls(
-            path=d["path"],
-            received=d["received"],
+            path=d["path"] if "path" in d else unsaid(),
+            received=d["received"] if "received" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2396,7 +2396,7 @@ class FolderUploadBegin:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUploadBegin":
         return cls(
-            path=d["path"],
+            path=d["path"] if "path" in d else unsaid(),
             gzip=d.get("gzip"),
             user=d.get("user"),
         )
@@ -2426,10 +2426,10 @@ class FolderUpload:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUpload":
         return cls(
-            upload_id=d["uploadId"],
-            path=d["path"],
-            gzip=d["gzip"],
-            chunk_bytes=d["chunkBytes"],
+            upload_id=d["uploadId"] if "uploadId" in d else unsaid(),
+            path=d["path"] if "path" in d else unsaid(),
+            gzip=d["gzip"] if "gzip" in d else unsaid(),
+            chunk_bytes=d["chunkBytes"] if "chunkBytes" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2452,7 +2452,7 @@ class FolderUploadReceived:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUploadReceived":
         return cls(
-            received=d["received"],
+            received=d["received"] if "received" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2472,7 +2472,7 @@ class FolderUploadAborted:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUploadAborted":
         return cls(
-            aborted=d["aborted"],
+            aborted=d["aborted"] if "aborted" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2494,7 +2494,7 @@ class FileMkdir:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileMkdir":
         return cls(
-            path=d["path"],
+            path=d["path"] if "path" in d else unsaid(),
             parents=d.get("parents"),
         )
 
@@ -2518,8 +2518,8 @@ class FileMade:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileMade":
         return cls(
-            path=d["path"],
-            created=d["created"],
+            path=d["path"] if "path" in d else unsaid(),
+            created=d["created"] if "created" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2548,8 +2548,8 @@ class FileRename:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileRename":
         return cls(
-            from_=d["from"],
-            to=d["to"],
+            from_=d["from"] if "from" in d else unsaid(),
+            to=d["to"] if "to" in d else unsaid(),
             overwrite=d.get("overwrite"),
             sha256=d.get("sha256"),
             size=d.get("size"),
@@ -2582,8 +2582,8 @@ class FileRenamed:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileRenamed":
         return cls(
-            from_=d["from"],
-            to=d["to"],
+            from_=d["from"] if "from" in d else unsaid(),
+            to=d["to"] if "to" in d else unsaid(),
             size=d.get("size"),
             sha256=d.get("sha256"),
         )
@@ -2620,7 +2620,7 @@ class FileLinkCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileLinkCreate":
         return cls(
-            path=d["path"],
+            path=d["path"] if "path" in d else unsaid(),
             method=open_enum(d["method"], ("GET", "PUT",)) if d.get("method") is not None else None,
             expires_in_seconds=d.get("expiresInSeconds"),
             filename=d.get("filename"),
@@ -2666,11 +2666,11 @@ class FileLink:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileLink":
         return cls(
-            url=d["url"],
-            method=open_enum(d["method"], ("GET", "PUT",)),
-            path=d["path"],
-            sandbox_id=d["sandboxId"],
-            expires_at=d["expiresAt"],
+            url=d["url"] if "url" in d else unsaid(),
+            method=open_enum(d["method"], ("GET", "PUT",)) if "method" in d else unsaid(),
+            path=d["path"] if "path" in d else unsaid(),
+            sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
+            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
             filename=d.get("filename"),
             max_bytes=d.get("maxBytes"),
             archive=d.get("archive"),
@@ -2702,8 +2702,8 @@ class FileLinksRevoked:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileLinksRevoked":
         return cls(
-            sandbox_id=d["sandboxId"],
-            revoked_at=d["revokedAt"],
+            sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
+            revoked_at=d["revokedAt"] if "revokedAt" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2730,7 +2730,7 @@ class SandboxNetwork:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxNetwork":
         return cls(
-            id=d["id"],
+            id=d["id"] if "id" in d else unsaid(),
             allow_outbound=d["allowOutbound"] if d.get("allowOutbound") is not None else None,
             deny_outbound=d["denyOutbound"] if d.get("denyOutbound") is not None else None,
             headers=[HostHeaders.from_dict(i) for i in d["headers"]] if d.get("headers") is not None else None,
@@ -2780,10 +2780,10 @@ class MetricPoint:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MetricPoint":
         return cls(
-            at=d["at"],
-            cpu_percent=d["cpuPercent"],
-            memory_bytes=d["memoryBytes"],
-            samples=d["samples"],
+            at=d["at"] if "at" in d else unsaid(),
+            cpu_percent=d["cpuPercent"] if "cpuPercent" in d else unsaid(),
+            memory_bytes=d["memoryBytes"] if "memoryBytes" in d else unsaid(),
+            samples=d["samples"] if "samples" in d else unsaid(),
             cpu_cores=d.get("cpuCores"),
             cpu_peak_percent=d.get("cpuPeakPercent"),
             cpu_wait_percent=d.get("cpuWaitPercent"),
@@ -2842,15 +2842,15 @@ class MetricsBase:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MetricsBase":
         return cls(
-            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)),
-            range=open_enum(d["range"], ("15m", "1h", "6h", "24h", "7d", "30d",)),
-            step_seconds=d["stepSeconds"],
-            since=d["since"],
-            until=d["until"],
-            vcpu=d["vcpu"],
-            memory_limit_bytes=d["memoryLimitBytes"],
-            disk_limit_bytes=d["diskLimitBytes"],
-            points=[MetricPoint.from_dict(i) for i in d["points"]],
+            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)) if "state" in d else unsaid(),
+            range=open_enum(d["range"], ("15m", "1h", "6h", "24h", "7d", "30d",)) if "range" in d else unsaid(),
+            step_seconds=d["stepSeconds"] if "stepSeconds" in d else unsaid(),
+            since=d["since"] if "since" in d else unsaid(),
+            until=d["until"] if "until" in d else unsaid(),
+            vcpu=d["vcpu"] if "vcpu" in d else unsaid(),
+            memory_limit_bytes=d["memoryLimitBytes"] if "memoryLimitBytes" in d else unsaid(),
+            disk_limit_bytes=d["diskLimitBytes"] if "diskLimitBytes" in d else unsaid(),
+            points=[MetricPoint.from_dict(i) for i in d["points"]] if "points" in d else unsaid(),
             latest=MetricPoint.from_dict(d["latest"]) if d.get("latest") is not None else None,
         )
 
@@ -2900,16 +2900,16 @@ class SandboxMetrics:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxMetrics":
         return cls(
-            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)),
-            range=open_enum(d["range"], ("15m", "1h", "6h", "24h", "7d", "30d",)),
-            step_seconds=d["stepSeconds"],
-            since=d["since"],
-            until=d["until"],
-            vcpu=d["vcpu"],
-            memory_limit_bytes=d["memoryLimitBytes"],
-            disk_limit_bytes=d["diskLimitBytes"],
-            points=[MetricPoint.from_dict(i) for i in d["points"]],
-            id=d["id"],
+            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error", "scheduled", "finished",)) if "state" in d else unsaid(),
+            range=open_enum(d["range"], ("15m", "1h", "6h", "24h", "7d", "30d",)) if "range" in d else unsaid(),
+            step_seconds=d["stepSeconds"] if "stepSeconds" in d else unsaid(),
+            since=d["since"] if "since" in d else unsaid(),
+            until=d["until"] if "until" in d else unsaid(),
+            vcpu=d["vcpu"] if "vcpu" in d else unsaid(),
+            memory_limit_bytes=d["memoryLimitBytes"] if "memoryLimitBytes" in d else unsaid(),
+            disk_limit_bytes=d["diskLimitBytes"] if "diskLimitBytes" in d else unsaid(),
+            points=[MetricPoint.from_dict(i) for i in d["points"]] if "points" in d else unsaid(),
+            id=d["id"] if "id" in d else unsaid(),
             latest=MetricPoint.from_dict(d["latest"]) if d.get("latest") is not None else None,
         )
 
@@ -2996,7 +2996,7 @@ class Forked:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Forked":
         return cls(
-            sandboxes=[SandboxInfo.from_dict(i) for i in d["sandboxes"]],
+            sandboxes=[SandboxInfo.from_dict(i) for i in d["sandboxes"]] if "sandboxes" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -3016,7 +3016,7 @@ class RestoreRequest:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RestoreRequest":
         return cls(
-            at=d["at"],
+            at=d["at"] if "at" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -3078,8 +3078,8 @@ class SnapshotSchedule:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SnapshotSchedule":
         return cls(
-            every_seconds=d["everySeconds"],
-            keep=d["keep"],
+            every_seconds=d["everySeconds"] if "everySeconds" in d else unsaid(),
+            keep=d["keep"] if "keep" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -3136,12 +3136,12 @@ class Stored:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Stored":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("snapshot", "image", "volume",)),
-            state=open_enum(d["state"], ("making", "ready", "failed", "deleted",)),
-            labels=d["labels"],
-            size_bytes=d["sizeBytes"],
-            stored_bytes=d["storedBytes"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("snapshot", "image", "volume",)) if "object" in d else unsaid(),
+            state=open_enum(d["state"], ("making", "ready", "failed", "deleted",)) if "state" in d else unsaid(),
+            labels=d["labels"] if "labels" in d else unsaid(),
+            size_bytes=d["sizeBytes"] if "sizeBytes" in d else unsaid(),
+            stored_bytes=d["storedBytes"] if "storedBytes" in d else unsaid(),
             name=d.get("name"),
             parent_id=d.get("parentId"),
             attached_to=d.get("attachedTo"),
@@ -3342,7 +3342,7 @@ class CodeEvent:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeEvent":
         return cls(
-            type=open_enum(d["type"], ("start", "stdout", "stderr", "result", "end", "error",)),
+            type=open_enum(d["type"], ("start", "stdout", "stderr", "result", "end", "error",)) if "type" in d else unsaid(),
             text=d.get("text"),
             html=d.get("html"),
             markdown=d.get("markdown"),

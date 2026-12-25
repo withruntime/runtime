@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -54,7 +54,7 @@ class SecretRule:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretRule":
         return cls(
-            paths=d["paths"],
+            paths=d["paths"] if "paths" in d else unsaid(),
             methods=d["methods"] if d.get("methods") is not None else None,
         )
 
@@ -76,7 +76,7 @@ class SecretGit:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretGit":
         return cls(
-            push=d["push"],
+            push=d["push"] if "push" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -98,7 +98,7 @@ class SecretGraphql:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretGraphql":
         return cls(
-            mutations=d["mutations"],
+            mutations=d["mutations"] if "mutations" in d else unsaid(),
             path=d.get("path"),
         )
 
@@ -240,10 +240,10 @@ class SecretInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretInfo":
         return cls(
-            name=d["name"],
-            object=open_enum(d["object"], ("secret",)),
-            state=open_enum(d["state"], ("active", "deleted",)),
-            version=d["version"],
+            name=d["name"] if "name" in d else unsaid(),
+            object=open_enum(d["object"], ("secret",)) if "object" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            version=d["version"] if "version" in d else unsaid(),
             visible=d.get("visible"),
             hosts=d["hosts"] if d.get("hosts") is not None else None,
             header=d.get("header"),

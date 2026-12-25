@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -28,7 +28,7 @@ class SessionCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SessionCreate":
         return cls(
-            machine_id=d["machineId"],
+            machine_id=d["machineId"] if "machineId" in d else unsaid(),
             expires_in_seconds=d.get("expiresInSeconds"),
             name=d.get("name"),
         )
@@ -70,13 +70,13 @@ class Session:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Session":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("session",)),
-            machine_id=d["machineId"],
-            name=d["name"],
-            state=open_enum(d["state"], ("active", "deleted",)),
-            created_at=d["createdAt"],
-            expires_at=d["expiresAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("session",)) if "object" in d else unsaid(),
+            machine_id=d["machineId"] if "machineId" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
             account_id=d.get("accountId"),
             agent_id=d.get("agentId"),
             deleted_at=d.get("deletedAt"),
@@ -128,14 +128,14 @@ class SessionCreated:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SessionCreated":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("session",)),
-            machine_id=d["machineId"],
-            name=d["name"],
-            state=open_enum(d["state"], ("active", "deleted",)),
-            created_at=d["createdAt"],
-            expires_at=d["expiresAt"],
-            token=d["token"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("session",)) if "object" in d else unsaid(),
+            machine_id=d["machineId"] if "machineId" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
+            token=d["token"] if "token" in d else unsaid(),
             account_id=d.get("accountId"),
             agent_id=d.get("agentId"),
             deleted_at=d.get("deletedAt"),

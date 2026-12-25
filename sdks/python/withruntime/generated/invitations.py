@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -46,12 +46,12 @@ class Invitation:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Invitation":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("invitation",)),
-            email=d["email"],
-            created_at=d["createdAt"],
-            expires_at=d["expiresAt"],
-            state=open_enum(d["state"], ("pending", "accepted", "deleted",)),
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("invitation",)) if "object" in d else unsaid(),
+            email=d["email"] if "email" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
+            state=open_enum(d["state"], ("pending", "accepted", "deleted",)) if "state" in d else unsaid(),
             role=open_enum(d["role"], ("owner", "admin", "developer", "billing", "viewer",)) if d.get("role") is not None else None,
             role_id=d.get("roleId"),
             project_id=d.get("projectId"),
@@ -94,7 +94,7 @@ class InvitationCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationCreate":
         return cls(
-            emails=d["emails"],
+            emails=d["emails"] if "emails" in d else unsaid(),
             role=open_enum(d["role"], ("owner", "admin", "developer", "billing", "viewer",)) if d.get("role") is not None else None,
             role_id=d.get("roleId"),
             project_id=d.get("projectId"),
@@ -120,7 +120,7 @@ class InvitationsSent:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationsSent":
         return cls(
-            items=[Invitation.from_dict(i) for i in d["items"]],
+            items=[Invitation.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -148,10 +148,10 @@ class InvitationCancelled:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationCancelled":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("invitation",)),
-            state=open_enum(d["state"], ("pending", "accepted", "deleted",)),
-            deleted_at=d["deletedAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("invitation",)) if "object" in d else unsaid(),
+            state=open_enum(d["state"], ("pending", "accepted", "deleted",)) if "state" in d else unsaid(),
+            deleted_at=d["deletedAt"] if "deletedAt" in d else unsaid(),
             email=d.get("email"),
         )
 
@@ -176,7 +176,7 @@ class InvitationToken:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationToken":
         return cls(
-            token=d["token"],
+            token=d["token"] if "token" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -210,10 +210,10 @@ class InvitationShown:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationShown":
         return cls(
-            org_id=d["orgId"],
-            org_name=d["orgName"],
-            email=d["email"],
-            expires_at=d["expiresAt"],
+            org_id=d["orgId"] if "orgId" in d else unsaid(),
+            org_name=d["orgName"] if "orgName" in d else unsaid(),
+            email=d["email"] if "email" in d else unsaid(),
+            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
             role=open_enum(d["role"], ("owner", "admin", "developer", "billing", "viewer",)) if d.get("role") is not None else None,
             role_name=d.get("roleName"),
             project_name=d.get("projectName"),
@@ -248,8 +248,8 @@ class InvitationAccepted:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationAccepted":
         return cls(
-            org_id=d["orgId"],
-            org_name=d["orgName"],
+            org_id=d["orgId"] if "orgId" in d else unsaid(),
+            org_name=d["orgName"] if "orgName" in d else unsaid(),
             role=open_enum(d["role"], ("owner", "admin", "developer", "billing", "viewer",)) if d.get("role") is not None else None,
         )
 

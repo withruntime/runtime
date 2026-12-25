@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -26,8 +26,8 @@ class EgressIpSettings:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "EgressIpSettings":
         return cls(
-            family=d["family"],
-            rate=d["rate"],
+            family=d["family"] if "family" in d else unsaid(),
+            rate=d["rate"] if "rate" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -62,14 +62,14 @@ class EgressIp:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "EgressIp":
         return cls(
-            family=d["family"],
-            rate=d["rate"],
-            id=d["id"],
-            object=open_enum(d["object"], ("ip",)),
-            address=d["address"],
-            state=open_enum(d["state"], ("making", "ready", "deleted",)),
-            disabled=d["disabled"],
-            created_at=d["createdAt"],
+            family=d["family"] if "family" in d else unsaid(),
+            rate=d["rate"] if "rate" in d else unsaid(),
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("ip",)) if "object" in d else unsaid(),
+            address=d["address"] if "address" in d else unsaid(),
+            state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
+            disabled=d["disabled"] if "disabled" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:

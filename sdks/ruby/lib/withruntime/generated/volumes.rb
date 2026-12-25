@@ -231,8 +231,7 @@ module Withruntime
 
     # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
     def snapshot(name: nil, labels: nil, idempotency_key: nil)
-      @info = @c.snapshot(@info.id, name: name, labels: labels, idempotency_key: idempotency_key)
-      self
+      @c.snapshot(@info.id, name: name, labels: labels, idempotency_key: idempotency_key)
     end
 
     # Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.

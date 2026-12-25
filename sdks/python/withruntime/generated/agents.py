@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 from .sandboxes import HostHeaders
 from .sandboxes import NetworkRules
 from .sandboxes import Door
@@ -41,7 +41,7 @@ class AgentTool:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AgentTool":
         return cls(
-            name=d["name"],
+            name=d["name"] if "name" in d else unsaid(),
             policy=open_enum(d["policy"], ("allow", "ask", "deny",)) if d.get("policy") is not None else None,
         )
 
@@ -65,8 +65,8 @@ class McpServer:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "McpServer":
         return cls(
-            name=d["name"],
-            url=d["url"],
+            name=d["name"] if "name" in d else unsaid(),
+            url=d["url"] if "url" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -209,12 +209,12 @@ class AgentInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AgentInfo":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("agent",)),
-            name=d["name"],
-            version=d["version"],
-            state=open_enum(d["state"], ("active", "deleted",)),
-            labels=d["labels"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("agent",)) if "object" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            version=d["version"] if "version" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            labels=d["labels"] if "labels" in d else unsaid(),
             harness=open_enum(d["harness"], ("claude-code", "codex", "custom",)) if d.get("harness") is not None else None,
             image=d.get("image"),
             model=d.get("model"),

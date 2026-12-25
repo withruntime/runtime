@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -30,10 +30,10 @@ class MeterUse:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MeterUse":
         return cls(
-            meter=d["meter"],
-            quantity=d["quantity"],
-            unit=d["unit"],
-            charged=d["charged"],
+            meter=d["meter"] if "meter" in d else unsaid(),
+            quantity=d["quantity"] if "quantity" in d else unsaid(),
+            unit=d["unit"] if "unit" in d else unsaid(),
+            charged=d["charged"] if "charged" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -62,9 +62,9 @@ class Limit:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Limit":
         return cls(
-            name=d["name"],
-            unit=open_enum(d["unit"], ("count", "bytes", "per-second",)),
-            used=d["used"],
+            name=d["name"] if "name" in d else unsaid(),
+            unit=open_enum(d["unit"], ("count", "bytes", "per-second",)) if "unit" in d else unsaid(),
+            used=d["used"] if "used" in d else unsaid(),
             max=d.get("max"),
         )
 
@@ -102,12 +102,12 @@ class KeyUsage:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyUsage":
         return cls(
-            key_id=d["keyId"],
-            name=d["name"],
-            day_spent=d["daySpent"],
-            period_spent=d["periodSpent"],
-            running=d["running"],
-            machines=d["machines"],
+            key_id=d["keyId"] if "keyId" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            day_spent=d["daySpent"] if "daySpent" in d else unsaid(),
+            period_spent=d["periodSpent"] if "periodSpent" in d else unsaid(),
+            running=d["running"] if "running" in d else unsaid(),
+            machines=d["machines"] if "machines" in d else unsaid(),
             agent_id=d.get("agentId"),
             account_id=d.get("accountId"),
         )
@@ -142,10 +142,10 @@ class KeySpendCap:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeySpendCap":
         return cls(
-            cap=d["cap"],
-            spent=d["spent"],
-            remaining=d["remaining"],
-            window_seconds=d["windowSeconds"],
+            cap=d["cap"] if "cap" in d else unsaid(),
+            spent=d["spent"] if "spent" in d else unsaid(),
+            remaining=d["remaining"] if "remaining" in d else unsaid(),
+            window_seconds=d["windowSeconds"] if "windowSeconds" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -174,9 +174,9 @@ class UsageHour:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageHour":
         return cls(
-            at=d["at"],
-            product=d["product"],
-            charged=d["charged"],
+            at=d["at"] if "at" in d else unsaid(),
+            product=d["product"] if "product" in d else unsaid(),
+            charged=d["charged"] if "charged" in d else unsaid(),
             quantity=d.get("quantity"),
         )
 
@@ -212,13 +212,13 @@ class ProductLine:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProductLine":
         return cls(
-            product=d["product"],
-            meter=d["meter"],
-            name=d["name"],
-            quantity=d["quantity"],
-            unit=d["unit"],
-            rate=d["rate"],
-            charged=d["charged"],
+            product=d["product"] if "product" in d else unsaid(),
+            meter=d["meter"] if "meter" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            quantity=d["quantity"] if "quantity" in d else unsaid(),
+            unit=d["unit"] if "unit" in d else unsaid(),
+            rate=d["rate"] if "rate" in d else unsaid(),
+            charged=d["charged"] if "charged" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -256,8 +256,8 @@ class KeySpend:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeySpend":
         return cls(
-            source=d["source"],
-            charged=d["charged"],
+            source=d["source"] if "source" in d else unsaid(),
+            charged=d["charged"] if "charged" in d else unsaid(),
             key_id=d.get("keyId"),
             name=d.get("name"),
             account_id=d.get("accountId"),
@@ -316,15 +316,15 @@ class Usage:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Usage":
         return cls(
-            org_id=d["orgId"],
-            period_start=d["periodStart"],
-            credited=d["credited"],
-            spent=d["spent"],
-            available=d["available"],
-            period_spent=d["periodSpent"],
-            meters=[MeterUse.from_dict(i) for i in d["meters"]],
-            plan=d["plan"],
-            limits=[Limit.from_dict(i) for i in d["limits"]],
+            org_id=d["orgId"] if "orgId" in d else unsaid(),
+            period_start=d["periodStart"] if "periodStart" in d else unsaid(),
+            credited=d["credited"] if "credited" in d else unsaid(),
+            spent=d["spent"] if "spent" in d else unsaid(),
+            available=d["available"] if "available" in d else unsaid(),
+            period_spent=d["periodSpent"] if "periodSpent" in d else unsaid(),
+            meters=[MeterUse.from_dict(i) for i in d["meters"]] if "meters" in d else unsaid(),
+            plan=d["plan"] if "plan" in d else unsaid(),
+            limits=[Limit.from_dict(i) for i in d["limits"]] if "limits" in d else unsaid(),
             spend_cap=d.get("spendCap"),
             key=KeyUsage.from_dict(d["key"]) if d.get("key") is not None else None,
             key_spend_cap=KeySpendCap.from_dict(d["keySpendCap"]) if d.get("keySpendCap") is not None else None,
@@ -390,20 +390,20 @@ class UsageLine:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageLine":
         return cls(
-            id=d["id"],
-            subject_id=d["subjectId"],
-            resource_id=d["resourceId"],
-            project_id=d["projectId"],
-            meter=d["meter"],
-            starts_at=d["startsAt"],
-            ends_at=d["endsAt"],
-            quantity=d["quantity"],
-            unit=d["unit"],
-            charged_micros=d["chargedMicros"],
-            rate_micros=d["rateMicros"],
-            settled_at=d["settledAt"],
-            final=d["final"],
-            resource_final=d["resourceFinal"],
+            id=d["id"] if "id" in d else unsaid(),
+            subject_id=d["subjectId"] if "subjectId" in d else unsaid(),
+            resource_id=d["resourceId"] if "resourceId" in d else unsaid(),
+            project_id=d["projectId"] if "projectId" in d else unsaid(),
+            meter=d["meter"] if "meter" in d else unsaid(),
+            starts_at=d["startsAt"] if "startsAt" in d else unsaid(),
+            ends_at=d["endsAt"] if "endsAt" in d else unsaid(),
+            quantity=d["quantity"] if "quantity" in d else unsaid(),
+            unit=d["unit"] if "unit" in d else unsaid(),
+            charged_micros=d["chargedMicros"] if "chargedMicros" in d else unsaid(),
+            rate_micros=d["rateMicros"] if "rateMicros" in d else unsaid(),
+            settled_at=d["settledAt"] if "settledAt" in d else unsaid(),
+            final=d["final"] if "final" in d else unsaid(),
+            resource_final=d["resourceFinal"] if "resourceFinal" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -446,9 +446,9 @@ class UsageExport:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageExport":
         return cls(
-            since=d["since"],
-            until=d["until"],
-            items=[UsageLine.from_dict(i) for i in d["items"]],
+            since=d["since"] if "since" in d else unsaid(),
+            until=d["until"] if "until" in d else unsaid(),
+            items=[UsageLine.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
             final_through=d.get("finalThrough"),
             next=d.get("next"),
             cursor=d.get("cursor"),
@@ -516,13 +516,13 @@ class UsageIncrease:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageIncrease":
         return cls(
-            id=d["id"],
-            resource_id=d["resourceId"],
-            project_id=d["projectId"],
-            meter=d["meter"],
-            starts_at=d["startsAt"],
-            micros=d["micros"],
-            charged_micros=d["chargedMicros"],
+            id=d["id"] if "id" in d else unsaid(),
+            resource_id=d["resourceId"] if "resourceId" in d else unsaid(),
+            project_id=d["projectId"] if "projectId" in d else unsaid(),
+            meter=d["meter"] if "meter" in d else unsaid(),
+            starts_at=d["startsAt"] if "startsAt" in d else unsaid(),
+            micros=d["micros"] if "micros" in d else unsaid(),
+            charged_micros=d["chargedMicros"] if "chargedMicros" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -552,9 +552,9 @@ class UsageFollowed:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageFollowed":
         return cls(
-            items=[UsageIncrease.from_dict(i) for i in d["items"]],
-            state=d["state"],
-            more=d["more"],
+            items=[UsageIncrease.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
+            state=d["state"] if "state" in d else unsaid(),
+            more=d["more"] if "more" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:

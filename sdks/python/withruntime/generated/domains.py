@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -28,9 +28,9 @@ class DomainCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DomainCreate":
         return cls(
-            hostname=d["hostname"],
-            sandbox_id=d["sandboxId"],
-            port=d["port"],
+            hostname=d["hostname"] if "hostname" in d else unsaid(),
+            sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
+            port=d["port"] if "port" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -60,8 +60,8 @@ class DomainSettings:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DomainSettings":
         return cls(
-            port=d["port"],
-            token=d["token"],
+            port=d["port"] if "port" in d else unsaid(),
+            token=d["token"] if "token" in d else unsaid(),
             verified_at=d.get("verifiedAt"),
             checked_at=d.get("checkedAt"),
             check_error=d.get("checkError"),
@@ -114,15 +114,15 @@ class DomainInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DomainInfo":
         return cls(
-            port=d["port"],
-            token=d["token"],
-            id=d["id"],
-            object=open_enum(d["object"], ("domain",)),
-            hostname=d["hostname"],
-            sandbox_id=d["sandboxId"],
-            state=open_enum(d["state"], ("making", "ready", "deleted",)),
-            disabled=d["disabled"],
-            created_at=d["createdAt"],
+            port=d["port"] if "port" in d else unsaid(),
+            token=d["token"] if "token" in d else unsaid(),
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("domain",)) if "object" in d else unsaid(),
+            hostname=d["hostname"] if "hostname" in d else unsaid(),
+            sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
+            state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
+            disabled=d["disabled"] if "disabled" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             verified_at=d.get("verifiedAt"),
             checked_at=d.get("checkedAt"),
             check_error=d.get("checkError"),

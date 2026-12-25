@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -44,13 +44,13 @@ class Member:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Member":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("member",)),
-            email=d["email"],
-            via=open_enum(d["via"], ("invitation", "sign-up", "directory",)),
-            two_step=d["twoStep"],
-            joined_at=d["joinedAt"],
-            state=open_enum(d["state"], ("active", "deleted",)),
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("member",)) if "object" in d else unsaid(),
+            email=d["email"] if "email" in d else unsaid(),
+            via=open_enum(d["via"], ("invitation", "sign-up", "directory",)) if "via" in d else unsaid(),
+            two_step=d["twoStep"] if "twoStep" in d else unsaid(),
+            joined_at=d["joinedAt"] if "joinedAt" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
             role=open_enum(d["role"], ("owner", "admin", "developer", "billing", "viewer",)) if d.get("role") is not None else None,
             role_id=d.get("roleId"),
             project_id=d.get("projectId"),
@@ -122,10 +122,10 @@ class MemberRemoved:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MemberRemoved":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("member",)),
-            state=open_enum(d["state"], ("active", "deleted",)),
-            deleted_at=d["deletedAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("member",)) if "object" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            deleted_at=d["deletedAt"] if "deletedAt" in d else unsaid(),
             email=d.get("email"),
             keys_revoked=d.get("keysRevoked"),
         )

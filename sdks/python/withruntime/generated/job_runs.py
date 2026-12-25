@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 from .sandboxes import OutputChunk
 
 
@@ -51,15 +51,15 @@ class JobRunInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRunInfo":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("job.run",)),
-            job=d["job"],
-            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)),
-            at=d["at"],
-            attempt=d["attempt"],
-            manual=d["manual"],
-            created_at=d["createdAt"],
-            succeeded=d["succeeded"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("job.run",)) if "object" in d else unsaid(),
+            job=d["job"] if "job" in d else unsaid(),
+            state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)) if "state" in d else unsaid(),
+            at=d["at"] if "at" in d else unsaid(),
+            attempt=d["attempt"] if "attempt" in d else unsaid(),
+            manual=d["manual"] if "manual" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            succeeded=d["succeeded"] if "succeeded" in d else unsaid(),
             started_at=d.get("startedAt"),
             late_ms=d.get("lateMs"),
             ended_at=d.get("endedAt"),
@@ -103,10 +103,10 @@ class JobRunOutput:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRunOutput":
         return cls(
-            chunks=[OutputChunk.from_dict(i) for i in d["chunks"]],
-            next_cursor=d["nextCursor"],
-            truncated=d["truncated"],
-            complete=d["complete"],
+            chunks=[OutputChunk.from_dict(i) for i in d["chunks"]] if "chunks" in d else unsaid(),
+            next_cursor=d["nextCursor"] if "nextCursor" in d else unsaid(),
+            truncated=d["truncated"] if "truncated" in d else unsaid(),
+            complete=d["complete"] if "complete" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:

@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -28,8 +28,8 @@ class PortCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PortCreate":
         return cls(
-            sandbox_id=d["sandboxId"],
-            port=d["port"],
+            sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
+            port=d["port"] if "port" in d else unsaid(),
             protocol=open_enum(d["protocol"], ("tcp",)) if d.get("protocol") is not None else None,
         )
 
@@ -52,7 +52,7 @@ class PortSettings:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PortSettings":
         return cls(
-            port=d["port"],
+            port=d["port"] if "port" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -92,16 +92,16 @@ class Port:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Port":
         return cls(
-            port=d["port"],
-            id=d["id"],
-            object=open_enum(d["object"], ("port",)),
-            connect=d["connect"],
-            address=d["address"],
-            public_port=d["publicPort"],
-            sandbox_id=d["sandboxId"],
-            state=open_enum(d["state"], ("making", "ready", "deleted",)),
-            disabled=d["disabled"],
-            created_at=d["createdAt"],
+            port=d["port"] if "port" in d else unsaid(),
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("port",)) if "object" in d else unsaid(),
+            connect=d["connect"] if "connect" in d else unsaid(),
+            address=d["address"] if "address" in d else unsaid(),
+            public_port=d["publicPort"] if "publicPort" in d else unsaid(),
+            sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
+            state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
+            disabled=d["disabled"] if "disabled" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             deleted_at=d.get("deletedAt"),
         )
 

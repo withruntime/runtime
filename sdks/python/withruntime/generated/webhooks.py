@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -26,7 +26,7 @@ class WebhookCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "WebhookCreate":
         return cls(
-            url=d["url"],
+            url=d["url"] if "url" in d else unsaid(),
             events=d["events"] if d.get("events") is not None else None,
         )
 
@@ -62,12 +62,12 @@ class Webhook:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Webhook":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("webhook",)),
-            url=d["url"],
-            events=d["events"],
-            state=open_enum(d["state"], ("active", "deleted",)),
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("webhook",)) if "object" in d else unsaid(),
+            url=d["url"] if "url" in d else unsaid(),
+            events=d["events"] if "events" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             secret=d.get("secret"),
             deleted_at=d.get("deletedAt"),
         )

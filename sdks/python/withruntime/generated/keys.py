@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -26,8 +26,8 @@ class KeysStillWorking:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeysStillWorking":
         return cls(
-            count=d["count"],
-            ids=d["ids"],
+            count=d["count"] if "count" in d else unsaid(),
+            ids=d["ids"] if "ids" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -56,8 +56,8 @@ class KeyGitHubTrust:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyGitHubTrust":
         return cls(
-            repository_id=d["repositoryId"],
-            owner_id=d["ownerId"],
+            repository_id=d["repositoryId"] if "repositoryId" in d else unsaid(),
+            owner_id=d["ownerId"] if "ownerId" in d else unsaid(),
             repository=d.get("repository"),
             workflow=d.get("workflow"),
             ref=d.get("ref"),
@@ -118,11 +118,11 @@ class Key:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Key":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("key",)),
-            name=d["name"],
-            state=open_enum(d["state"], ("active", "deleted",)),
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("key",)) if "object" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             account_id=d.get("accountId"),
             agent_id=d.get("agentId"),
             project_id=d.get("projectId"),
@@ -178,9 +178,9 @@ class KeyAuthorization:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyAuthorization":
         return cls(
-            client_id=d["clientId"],
-            redirect_uri=d["redirectUri"],
-            code_challenge=d["codeChallenge"],
+            client_id=d["clientId"] if "clientId" in d else unsaid(),
+            redirect_uri=d["redirectUri"] if "redirectUri" in d else unsaid(),
+            code_challenge=d["codeChallenge"] if "codeChallenge" in d else unsaid(),
             state=d.get("state"),
         )
 
@@ -208,7 +208,7 @@ class KeyGitHub:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyGitHub":
         return cls(
-            repository=d["repository"],
+            repository=d["repository"] if "repository" in d else unsaid(),
             workflow=d.get("workflow"),
             ref=d.get("ref"),
         )
@@ -252,7 +252,7 @@ class KeyCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyCreate":
         return cls(
-            name=d["name"],
+            name=d["name"] if "name" in d else unsaid(),
             project_id=d.get("projectId"),
             agent_id=d.get("agentId"),
             actions=d["actions"] if d.get("actions") is not None else None,
@@ -330,11 +330,11 @@ class KeyCreated:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyCreated":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("key",)),
-            name=d["name"],
-            state=open_enum(d["state"], ("active", "deleted",)),
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("key",)) if "object" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             account_id=d.get("accountId"),
             agent_id=d.get("agentId"),
             project_id=d.get("projectId"),

@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -42,8 +42,8 @@ class FeedbackCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FeedbackCreate":
         return cls(
-            kind=open_enum(d["kind"], ("bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other",)),
-            summary=d["summary"],
+            kind=open_enum(d["kind"], ("bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other",)) if "kind" in d else unsaid(),
+            summary=d["summary"] if "summary" in d else unsaid(),
             detail=d.get("detail"),
             competitor=d.get("competitor"),
             resource_id=d.get("resourceId"),
@@ -88,11 +88,11 @@ class Feedback:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Feedback":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("feedback",)),
-            kind=open_enum(d["kind"], ("bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other",)),
-            summary=d["summary"],
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("feedback",)) if "object" in d else unsaid(),
+            kind=open_enum(d["kind"], ("bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other",)) if "kind" in d else unsaid(),
+            summary=d["summary"] if "summary" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:

@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 from .sandboxes import MachineStart
 from .sandboxes import Door
 from .sandboxes import JobRetry
@@ -126,9 +126,9 @@ class CiNextStep:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiNextStep":
         return cls(
-            url=d["url"],
-            message=d["message"],
-            again_seconds=d["againSeconds"],
+            url=d["url"] if "url" in d else unsaid(),
+            message=d["message"] if "message" in d else unsaid(),
+            again_seconds=d["againSeconds"] if "againSeconds" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -158,10 +158,10 @@ class CiConnection:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiConnection":
         return cls(
-            object=open_enum(d["object"], ("ci_connection",)),
-            repository=d["repository"],
-            status=open_enum(d["status"], ("needs_authorization",)),
-            message=d["message"],
+            object=open_enum(d["object"], ("ci_connection",)) if "object" in d else unsaid(),
+            repository=d["repository"] if "repository" in d else unsaid(),
+            status=open_enum(d["status"], ("needs_authorization",)) if "status" in d else unsaid(),
+            message=d["message"] if "message" in d else unsaid(),
             next=CiNextStep.from_dict(d["next"]) if d.get("next") is not None else None,
         )
 
@@ -194,9 +194,9 @@ class CiLastJob:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiLastJob":
         return cls(
-            result=d["result"],
-            ended_at=d["endedAt"],
-            size=d["size"],
+            result=d["result"] if "result" in d else unsaid(),
+            ended_at=d["endedAt"] if "endedAt" in d else unsaid(),
+            size=d["size"] if "size" in d else unsaid(),
             seconds=d.get("seconds"),
             step=d.get("step"),
         )
@@ -236,8 +236,8 @@ class CiPullRequest:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiPullRequest":
         return cls(
-            repository=d["repository"],
-            waiting=d["waiting"],
+            repository=d["repository"] if "repository" in d else unsaid(),
+            waiting=d["waiting"] if "waiting" in d else unsaid(),
             url=d.get("url"),
             title=d.get("title"),
             fault=d.get("fault"),
@@ -280,11 +280,11 @@ class CiInstallation:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiInstallation":
         return cls(
-            installation_id=d["installationId"],
-            account=d["account"],
-            key_id=d["keyId"],
-            connected_at=d["connectedAt"],
-            pull_requests=[CiPullRequest.from_dict(i) for i in d["pullRequests"]],
+            installation_id=d["installationId"] if "installationId" in d else unsaid(),
+            account=d["account"] if "account" in d else unsaid(),
+            key_id=d["keyId"] if "keyId" in d else unsaid(),
+            connected_at=d["connectedAt"] if "connectedAt" in d else unsaid(),
+            pull_requests=[CiPullRequest.from_dict(i) for i in d["pullRequests"]] if "pullRequests" in d else unsaid(),
             fault=d.get("fault"),
         )
 
@@ -310,7 +310,7 @@ class CiInstallationList:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiInstallationList":
         return cls(
-            items=[CiInstallation.from_dict(i) for i in d["items"]],
+            items=[CiInstallation.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:

@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -74,13 +74,13 @@ class ProjectInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProjectInfo":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("project",)),
-            name=d["name"],
-            default=d["default"],
-            created_at=d["createdAt"],
-            state=open_enum(d["state"], ("active", "deleted",)),
-            limits=ProjectLimits.from_dict(d["limits"]),
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("project",)) if "object" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            default=d["default"] if "default" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            limits=ProjectLimits.from_dict(d["limits"]) if "limits" in d else unsaid(),
             deleted_at=d.get("deletedAt"),
         )
 
@@ -110,7 +110,7 @@ class ProjectCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProjectCreate":
         return cls(
-            name=d["name"],
+            name=d["name"] if "name" in d else unsaid(),
             limits=ProjectLimits.from_dict(d["limits"]) if d.get("limits") is not None else None,
         )
 
@@ -132,7 +132,7 @@ class ProjectLimitsSet:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProjectLimitsSet":
         return cls(
-            limits=ProjectLimits.from_dict(d["limits"]),
+            limits=ProjectLimits.from_dict(d["limits"]) if "limits" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -152,7 +152,7 @@ class Rename:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Rename":
         return cls(
-            name=d["name"],
+            name=d["name"] if "name" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:

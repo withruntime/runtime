@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -30,7 +30,7 @@ class PreviewCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PreviewCreate":
         return cls(
-            port=d["port"],
+            port=d["port"] if "port" in d else unsaid(),
             visibility=open_enum(d["visibility"], ("private", "public",)) if d.get("visibility") is not None else None,
             embed_origins=d["embedOrigins"] if d.get("embedOrigins") is not None else None,
             ttl_seconds=d.get("ttlSeconds"),
@@ -80,15 +80,15 @@ class PreviewInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PreviewInfo":
         return cls(
-            id=d["id"],
-            name=d["name"],
-            object=open_enum(d["object"], ("preview",)),
-            sandbox_id=d["sandboxId"],
-            port=d["port"],
-            visibility=open_enum(d["visibility"], ("private", "public",)),
-            url=d["url"],
-            state=open_enum(d["state"], ("making", "ready", "deleted",)),
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            object=open_enum(d["object"], ("preview",)) if "object" in d else unsaid(),
+            sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
+            port=d["port"] if "port" in d else unsaid(),
+            visibility=open_enum(d["visibility"], ("private", "public",)) if "visibility" in d else unsaid(),
+            url=d["url"] if "url" in d else unsaid(),
+            state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             token=d.get("token"),
             token_expires_at=d.get("tokenExpiresAt"),
             embed_origins=d["embedOrigins"] if d.get("embedOrigins") is not None else None,

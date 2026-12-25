@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -36,12 +36,12 @@ class TunnelPeer:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "TunnelPeer":
         return cls(
-            id=d["id"],
-            name=d["name"],
-            public_key=d["publicKey"],
-            address=d["address"],
-            routes=d["routes"],
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            public_key=d["publicKey"] if "publicKey" in d else unsaid(),
+            address=d["address"] if "address" in d else unsaid(),
+            routes=d["routes"] if "routes" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             rotated_at=d.get("rotatedAt"),
         )
 
@@ -70,8 +70,8 @@ class TunnelMember:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "TunnelMember":
         return cls(
-            sandbox_id=d["sandboxId"],
-            address=d["address"],
+            sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
+            address=d["address"] if "address" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -104,12 +104,12 @@ class TunnelSettings:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "TunnelSettings":
         return cls(
-            subnet=d["subnet"],
-            gateway_address=d["gatewayAddress"],
-            endpoint=d["endpoint"],
-            rate=d["rate"],
-            peers=[TunnelPeer.from_dict(i) for i in d["peers"]],
-            members=[TunnelMember.from_dict(i) for i in d["members"]],
+            subnet=d["subnet"] if "subnet" in d else unsaid(),
+            gateway_address=d["gatewayAddress"] if "gatewayAddress" in d else unsaid(),
+            endpoint=d["endpoint"] if "endpoint" in d else unsaid(),
+            rate=d["rate"] if "rate" in d else unsaid(),
+            peers=[TunnelPeer.from_dict(i) for i in d["peers"]] if "peers" in d else unsaid(),
+            members=[TunnelMember.from_dict(i) for i in d["members"]] if "members" in d else unsaid(),
             gateway_public_key=d.get("gatewayPublicKey"),
         )
 
@@ -158,17 +158,17 @@ class Tunnel:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Tunnel":
         return cls(
-            subnet=d["subnet"],
-            gateway_address=d["gatewayAddress"],
-            endpoint=d["endpoint"],
-            rate=d["rate"],
-            peers=[TunnelPeer.from_dict(i) for i in d["peers"]],
-            members=[TunnelMember.from_dict(i) for i in d["members"]],
-            id=d["id"],
-            object=open_enum(d["object"], ("tunnel",)),
-            state=open_enum(d["state"], ("making", "ready", "deleted",)),
-            disabled=d["disabled"],
-            created_at=d["createdAt"],
+            subnet=d["subnet"] if "subnet" in d else unsaid(),
+            gateway_address=d["gatewayAddress"] if "gatewayAddress" in d else unsaid(),
+            endpoint=d["endpoint"] if "endpoint" in d else unsaid(),
+            rate=d["rate"] if "rate" in d else unsaid(),
+            peers=[TunnelPeer.from_dict(i) for i in d["peers"]] if "peers" in d else unsaid(),
+            members=[TunnelMember.from_dict(i) for i in d["members"]] if "members" in d else unsaid(),
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("tunnel",)) if "object" in d else unsaid(),
+            state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
+            disabled=d["disabled"] if "disabled" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             gateway_public_key=d.get("gatewayPublicKey"),
         )
 

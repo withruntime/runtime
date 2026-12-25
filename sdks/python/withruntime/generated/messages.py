@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -38,9 +38,9 @@ class Message:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Message":
         return cls(
-            seq=d["seq"],
-            type=open_enum(d["type"], ("message", "reply", "tool_call", "tool_result", "ask", "answer", "state", "error",)),
-            at=d["at"],
+            seq=d["seq"] if "seq" in d else unsaid(),
+            type=open_enum(d["type"], ("message", "reply", "tool_call", "tool_result", "ask", "answer", "state", "error",)) if "type" in d else unsaid(),
+            at=d["at"] if "at" in d else unsaid(),
             from_=d.get("from"),
             text=d.get("text"),
             ref=d.get("ref"),
@@ -80,9 +80,9 @@ class SessionMessages:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SessionMessages":
         return cls(
-            messages=[Message.from_dict(i) for i in d["messages"]],
-            next_cursor=d["nextCursor"],
-            state=open_enum(d["state"], ("working", "waiting", "idle", "ended",)),
+            messages=[Message.from_dict(i) for i in d["messages"]] if "messages" in d else unsaid(),
+            next_cursor=d["nextCursor"] if "nextCursor" in d else unsaid(),
+            state=open_enum(d["state"], ("working", "waiting", "idle", "ended",)) if "state" in d else unsaid(),
             waiting_on=d.get("waitingOn"),
             account=d.get("account"),
         )

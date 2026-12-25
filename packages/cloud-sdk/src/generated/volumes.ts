@@ -191,9 +191,8 @@ export class Volume {
   }
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  async snapshot(input: VolumeSnapshot = {}, options?: RequestOptions): Promise<this> {
-    this.info = await this.#c.snapshot(this.id, input, options);
-    return this;
+  snapshot(input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Stored> {
+    return this.#c.snapshot(this.id, input, options);
   }
 
   /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */

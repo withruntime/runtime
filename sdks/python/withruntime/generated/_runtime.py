@@ -265,6 +265,12 @@ def _no_call(self: Any, *_: Any, **__: Any) -> Any:
     raise TypeError("run is no call here: exec runs a command in it (a cron job's run starts now by trigger)")
 
 
+def unsaid() -> Any:
+    """What a field is that its shape requires and an answer left out (a volume's size, deleted a second time): None, as
+    the other SDKs have it, never a KeyError of a call that was done."""
+    return None
+
+
 def open_enum(value: Any, known: Tuple[str, ...]) -> Any:
     """A value of an open enum: one of ``known``, else ``"unknown"``."""
     return value if value is None or value in known else "unknown"

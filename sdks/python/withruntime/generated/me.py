@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -30,8 +30,8 @@ class Start:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Start":
         return cls(
-            connected=d["connected"],
-            asked=d["asked"],
+            connected=d["connected"] if "connected" in d else unsaid(),
+            asked=d["asked"] if "asked" in d else unsaid(),
             agent=d.get("agent"),
             landing=d.get("landing"),
         )
@@ -78,13 +78,13 @@ class Me:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Me":
         return cls(
-            object=open_enum(d["object"], ("me",)),
-            org_id=d["orgId"],
-            org_name=d["orgName"],
-            plan=d["plan"],
-            key_id=d["keyId"],
-            project_id=d["projectId"],
-            scope=open_enum(d["scope"], ("org", "project",)),
+            object=open_enum(d["object"], ("me",)) if "object" in d else unsaid(),
+            org_id=d["orgId"] if "orgId" in d else unsaid(),
+            org_name=d["orgName"] if "orgName" in d else unsaid(),
+            plan=d["plan"] if "plan" in d else unsaid(),
+            key_id=d["keyId"] if "keyId" in d else unsaid(),
+            project_id=d["projectId"] if "projectId" in d else unsaid(),
+            scope=open_enum(d["scope"], ("org", "project",)) if "scope" in d else unsaid(),
             agent_id=d.get("agentId"),
             project_name=d.get("projectName"),
             role=d.get("role"),

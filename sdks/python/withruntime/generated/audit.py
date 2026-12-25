@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -50,11 +50,11 @@ class AuditLine:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AuditLine":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("audit",)),
-            action=d["action"],
-            allowed=d["allowed"],
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("audit",)) if "object" in d else unsaid(),
+            action=d["action"] if "action" in d else unsaid(),
+            allowed=d["allowed"] if "allowed" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             reason=d.get("reason"),
             target=d.get("target"),
             account_id=d.get("accountId"),

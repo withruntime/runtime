@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import MachineStart
@@ -34,8 +34,8 @@ class ImageFile:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageFile":
         return cls(
-            path=d["path"],
-            content=d["content"],
+            path=d["path"] if "path" in d else unsaid(),
+            content=d["content"] if "content" in d else unsaid(),
             encoding=open_enum(d["encoding"], ("utf8", "base64",)) if d.get("encoding") is not None else None,
             mode=d.get("mode"),
         )
@@ -230,10 +230,10 @@ class ImageLogLine:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageLogLine":
         return cls(
-            seq=d["seq"],
-            at=d["at"],
-            stream=open_enum(d["stream"], ("build", "system",)),
-            text=d["text"],
+            seq=d["seq"] if "seq" in d else unsaid(),
+            at=d["at"] if "at" in d else unsaid(),
+            stream=open_enum(d["stream"], ("build", "system",)) if "stream" in d else unsaid(),
+            text=d["text"] if "text" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -264,11 +264,11 @@ class ImageLogs:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageLogs":
         return cls(
-            lines=[ImageLogLine.from_dict(i) for i in d["lines"]],
-            next_after=d["nextAfter"],
-            state=open_enum(d["state"], ("making", "ready", "failed", "deleted",)),
-            truncated=d["truncated"],
-            done=d["done"],
+            lines=[ImageLogLine.from_dict(i) for i in d["lines"]] if "lines" in d else unsaid(),
+            next_after=d["nextAfter"] if "nextAfter" in d else unsaid(),
+            state=open_enum(d["state"], ("making", "ready", "failed", "deleted",)) if "state" in d else unsaid(),
+            truncated=d["truncated"] if "truncated" in d else unsaid(),
+            done=d["done"] if "done" in d else unsaid(),
         )
 
     def to_dict(self) -> Dict[str, Any]:

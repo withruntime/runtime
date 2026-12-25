@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -40,11 +40,11 @@ class Event:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Event":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("event",)),
-            type=d["type"],
-            resource_id=d["resourceId"],
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("event",)) if "object" in d else unsaid(),
+            type=d["type"] if "type" in d else unsaid(),
+            resource_id=d["resourceId"] if "resourceId" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             state=d.get("state"),
             reason=d.get("reason"),
             exit_code=d.get("exitCode"),

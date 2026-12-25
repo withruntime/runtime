@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -26,7 +26,7 @@ class NetworkCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "NetworkCreate":
         return cls(
-            name=d["name"],
+            name=d["name"] if "name" in d else unsaid(),
             members=d["members"] if d.get("members") is not None else None,
         )
 
@@ -80,11 +80,11 @@ class Network:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Network":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("network",)),
-            name=d["name"],
-            state=open_enum(d["state"], ("making", "ready", "deleted",)),
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("network",)) if "object" in d else unsaid(),
+            name=d["name"] if "name" in d else unsaid(),
+            state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             members=d["members"] if d.get("members") is not None else None,
             deleted_at=d.get("deletedAt"),
         )

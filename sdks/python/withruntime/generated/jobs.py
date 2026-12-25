@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
 from .sandboxes import SandboxRun
@@ -164,8 +164,8 @@ class JobCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobCreate":
         return cls(
-            schedule=JobSchedule.from_dict(d["schedule"]),
-            run=SandboxRun.from_dict(d["run"]),
+            schedule=JobSchedule.from_dict(d["schedule"]) if "schedule" in d else unsaid(),
+            run=SandboxRun.from_dict(d["run"]) if "run" in d else unsaid(),
             retry=JobRetry.from_dict(d["retry"]) if d.get("retry") is not None else None,
             secrets=JobSecrets.from_dict(d["secrets"]) if d.get("secrets") is not None else None,
             vcpu=d.get("vcpu"),
@@ -248,10 +248,10 @@ class JobInfo:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobInfo":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("job",)),
-            state=open_enum(d["state"], ("scheduled", "paused", "finished", "deleted",)),
-            labels=d["labels"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("job",)) if "object" in d else unsaid(),
+            state=open_enum(d["state"], ("scheduled", "paused", "finished", "deleted",)) if "state" in d else unsaid(),
+            labels=d["labels"] if "labels" in d else unsaid(),
             schedule=JobSchedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
             run=SandboxRun.from_dict(d["run"]) if d.get("run") is not None else None,
             retry=JobRetry.from_dict(d["retry"]) if d.get("retry") is not None else None,

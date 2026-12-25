@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 
 
 @told
@@ -28,7 +28,7 @@ class ExportCreate:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ExportCreate":
         return cls(
-            endpoint=d["endpoint"],
+            endpoint=d["endpoint"] if "endpoint" in d else unsaid(),
             headers=d.get("headers"),
             events=d["events"] if d.get("events") is not None else None,
         )
@@ -66,13 +66,13 @@ class Export:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Export":
         return cls(
-            id=d["id"],
-            object=open_enum(d["object"], ("otel",)),
-            endpoint=d["endpoint"],
-            header_names=d["headerNames"],
-            events=d["events"],
-            state=open_enum(d["state"], ("active", "deleted",)),
-            created_at=d["createdAt"],
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("otel",)) if "object" in d else unsaid(),
+            endpoint=d["endpoint"] if "endpoint" in d else unsaid(),
+            header_names=d["headerNames"] if "headerNames" in d else unsaid(),
+            events=d["events"] if "events" in d else unsaid(),
+            state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             deleted_at=d.get("deletedAt"),
         )
 

@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from urllib.parse import quote
 
 from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told)
+                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
 from .sandboxes import MachineStart
 from .sandboxes import Door
 from .sandboxes import JobRetry
@@ -106,7 +106,7 @@ class JobRunPage:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRunPage":
         return cls(
-            items=[JobRunInfo.from_dict(i) for i in d["items"]],
+            items=[JobRunInfo.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
             next=d.get("next"),
         )
 
