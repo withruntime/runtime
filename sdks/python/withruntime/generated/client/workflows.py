@@ -291,7 +291,12 @@ class Workflows:
         while not self.idle.empty():
             self.idle.get_nowait().close()
 
-    def result(self, run, seconds):
+    def status(self, run):
+        """The run as it stands: {"done": bool} with its "result" or its "error" once it has one; None if never started."""
+        rows = self.q("select done, result, error from wf.runs where id = %s", run)
+        return {k: v for k, v in zip(("done", "result", "error"), rows[0]) if v is not None} if rows else None
+
+    def result(self, run, seconds=60):
         """The run's result, waited for `seconds` at most (None if it has not ended); Failed raised if it failed."""
         res = self.results([run], seconds).get(run)
         if isinstance(res, Failed):

@@ -305,6 +305,10 @@ export class Workflow<A extends unknown[], R> {
   start(id: string, ...args: A): Promise<void> {
     return this.wf.start(id, this.name, ...args);
   }
+  /** Run `id` as it stands: undefined if never started. */
+  status(id: string): Promise<{ done: boolean; result?: R; error?: { name?: string; message?: string } } | undefined> {
+    return this.wf.status(id) as Promise<{ done: boolean; result?: R; error?: { name?: string; message?: string } } | undefined>;
+  }
   /** Run `id`'s result, waited for `seconds` (60). */
   result(id: string, seconds = 60): Promise<R> {
     return this.wf.result(id, seconds) as Promise<R>;

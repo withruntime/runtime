@@ -20,6 +20,8 @@ export interface Flag {
   secret?: boolean;
   /** The values it takes, when its schema lists them. */
   choices?: string[];
+  /** An object's fields, by name, each one it can do without ending in `?`. */
+  fields?: string[];
   required: boolean;
   doc: string;
 }
@@ -72,12 +74,13 @@ function resolve(doc: Json, v: unknown): Json {
         .reduce((o, k) => obj(o[k]), doc);
 }
 
-function flagsOf(props: Json, required: string[], skip: string[]): Flag[] {
+function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Flag[] {
   return Object.entries(props)
     .filter(([name]) => !skip.includes(name))
     .map(([name, v]) => {
       const s = obj(v);
       const one = s["type"] === "array" ? obj(s["items"]) : s;
+      const shape = one["$ref"] ? resolve(doc, one) : undefined;
       return {
         flag: kebab(name),
         field: name,
@@ -94,8 +97,9 @@ function flagsOf(props: Json, required: string[], skip: string[]): Flag[] {
         ...(Array.isArray(one["enum"])
           ? { choices: arr(one["enum"]).map((c) => String(c as string | number | boolean)) }
           : {}),
+        ...(shape ? { fields: Object.keys(obj(shape["properties"])).map((k) => (strs(shape["required"]).includes(k) ? k : `${k}?`)) } : {}),
         required: required.includes(name),
-        doc: str(s["description"]) ?? "",
+        doc: str(s["description"]) ?? str(shape?.["description"]) ?? "",
       };
     });
 }
@@ -116,13 +120,14 @@ export function commandsOf(doc: Json): Command[] {
       const query = params.filter((p) => p["in"] === "query");
       const flags = [
         ...flagsOf(
+          doc,
           Object.fromEntries(
             query.map((p) => [named(p), { ...obj(p["schema"]), description: p["description"] }]),
           ),
           query.filter((p) => p["required"] === true).map(named),
           [],
         ),
-        ...flagsOf(obj(body["properties"]), strs(body["required"]), []),
+        ...flagsOf(doc, obj(body["properties"]), strs(body["required"]), []),
       ];
       out.push({
         name: id,
@@ -145,12 +150,17 @@ export function commandsOf(doc: Json): Command[] {
       verb: "",
       doc: s.description,
       args: [],
-      flags: flagsOf(obj(input["properties"]), strs(input["required"]), []),
+      flags: flagsOf(doc, obj(input["properties"]), strs(input["required"]), []),
       stdin: false,
       shortcut: s,
     });
   }
   return out;
+}
+
+/** Every product a document names, and what it is, in the API's words. */
+export function productsOf(doc: Json): [string, string][] {
+  return arr(doc["tags"]).map(obj).map((t) => [str(t["name"]) ?? "", str(t["description"]) ?? ""]);
 }
 
 /** A shortcut as the document names it, or undefined when it is not one. */

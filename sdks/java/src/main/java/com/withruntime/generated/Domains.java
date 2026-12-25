@@ -161,7 +161,7 @@ public final class Domains {
     /** When it was added. */
     public String createdAt;
 
-    /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`&lt;sandbox hex&gt;.runtimehost.com`), which follows it wherever it runs. */
+    /** The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`&lt;sandbox hex&gt;.runtimehost.com`), which follows it wherever it runs. */
     public List<Map<String, String>> records;
 
     /** When it was deleted: a delete's answer, its state `deleted`. */
@@ -305,7 +305,7 @@ public final class Domains {
 
   /** What get takes in its query. */
   public static final class DomainGetQuery {
-    /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */

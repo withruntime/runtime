@@ -71,7 +71,7 @@ public final class Notebooks {
 
   /** What getRun takes in its query. */
   public static final class NotebookGetRunQuery {
-    /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    /** Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
     public Double wait;
 
     public NotebookGetRunQuery wait(Double v) {
@@ -88,7 +88,7 @@ public final class Notebooks {
 
   /** What get takes in its query. */
   public static final class NotebookGetQuery {
-    /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */

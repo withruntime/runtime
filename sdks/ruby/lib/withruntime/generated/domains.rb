@@ -72,7 +72,7 @@ module Withruntime
   # - +state+: Its state: `ready` once every serving host routes it.
   # - +disabled+: Turned off by Runtime.
   # - +created_at+: When it was added.
-  # - +records+: The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
+  # - +records+: The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   DomainInfo = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, :id, :object, :hostname, :sandbox_id, :state, :disabled, :created_at, :records, :deleted_at, keyword_init: true) do
     def self.from(h)
@@ -186,7 +186,7 @@ module Withruntime
       @info.created_at
     end
 
-    # The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
+    # The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
     def records
       @info.records
     end

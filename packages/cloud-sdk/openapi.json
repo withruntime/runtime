@@ -482,7 +482,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -619,7 +619,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -5510,7 +5510,7 @@
     "/v2/sandboxes/{id}:update": {
       "post": {
         "operationId": "sandboxes.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "sandboxes"
         ],
@@ -6590,7 +6590,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -6727,7 +6727,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -11618,7 +11618,7 @@
     "/v2/functions/{id}:update": {
       "post": {
         "operationId": "functions.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "functions"
         ],
@@ -12393,7 +12393,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -13268,7 +13268,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -13405,7 +13405,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -18296,7 +18296,7 @@
     "/v2/web-services/{id}:update": {
       "post": {
         "operationId": "webServices.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "webServices"
         ],
@@ -19376,7 +19376,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -19513,7 +19513,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -24404,7 +24404,7 @@
     "/v2/workers/{id}:update": {
       "post": {
         "operationId": "workers.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "workers"
         ],
@@ -25484,7 +25484,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -25621,7 +25621,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -30512,7 +30512,7 @@
     "/v2/sites/{id}:update": {
       "post": {
         "operationId": "sites.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "sites"
         ],
@@ -31592,7 +31592,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -31729,7 +31729,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -36620,7 +36620,7 @@
     "/v2/ci-runners/{id}:update": {
       "post": {
         "operationId": "ciRunners.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "ciRunners"
         ],
@@ -37929,7 +37929,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -38066,7 +38066,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -42957,7 +42957,7 @@
     "/v2/browsers/{id}:update": {
       "post": {
         "operationId": "browsers.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "browsers"
         ],
@@ -44037,7 +44037,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -44174,7 +44174,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -49065,7 +49065,7 @@
     "/v2/desktops/{id}:update": {
       "post": {
         "operationId": "desktops.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "desktops"
         ],
@@ -50111,7 +50111,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -50249,7 +50249,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -55940,7 +55940,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -56078,7 +56078,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -61803,7 +61803,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -61940,7 +61940,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -66831,7 +66831,7 @@
     "/v2/containers/{id}:update": {
       "post": {
         "operationId": "containers.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "containers"
         ],
@@ -67911,7 +67911,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -68048,7 +68048,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -72939,7 +72939,7 @@
     "/v2/builds/{id}:update": {
       "post": {
         "operationId": "builds.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "builds"
         ],
@@ -73855,7 +73855,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -74874,7 +74874,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -75616,7 +75616,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -75753,7 +75753,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -80644,7 +80644,7 @@
     "/v2/cron-jobs/{id}:update": {
       "post": {
         "operationId": "cronJobs.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "cronJobs"
         ],
@@ -82456,7 +82456,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -82593,7 +82593,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -87484,7 +87484,7 @@
     "/v2/postgres/{id}:update": {
       "post": {
         "operationId": "postgres.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "postgres"
         ],
@@ -88564,7 +88564,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -88701,7 +88701,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -93592,7 +93592,7 @@
     "/v2/mysql/{id}:update": {
       "post": {
         "operationId": "mysql.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "mysql"
         ],
@@ -94672,7 +94672,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -94809,7 +94809,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -99700,7 +99700,7 @@
     "/v2/key-value-stores/{id}:update": {
       "post": {
         "operationId": "keyValueStores.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "keyValueStores"
         ],
@@ -100780,7 +100780,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -100917,7 +100917,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -105808,7 +105808,7 @@
     "/v2/document-databases/{id}:update": {
       "post": {
         "operationId": "documentDatabases.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "documentDatabases"
         ],
@@ -106888,7 +106888,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -107025,7 +107025,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -111916,7 +111916,7 @@
     "/v2/search/{id}:update": {
       "post": {
         "operationId": "search.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "search"
         ],
@@ -112996,7 +112996,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -113133,7 +113133,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -118024,7 +118024,7 @@
     "/v2/queues/{id}:update": {
       "post": {
         "operationId": "queues.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "queues"
         ],
@@ -119104,7 +119104,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -119241,7 +119241,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -124132,7 +124132,7 @@
     "/v2/streams/{id}:update": {
       "post": {
         "operationId": "streams.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "streams"
         ],
@@ -125212,7 +125212,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -125349,7 +125349,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -130240,7 +130240,7 @@
     "/v2/analytics-databases/{id}:update": {
       "post": {
         "operationId": "analyticsDatabases.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -131320,7 +131320,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -131457,7 +131457,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -136348,7 +136348,7 @@
     "/v2/workflows/{id}:update": {
       "post": {
         "operationId": "workflows.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "workflows"
         ],
@@ -137428,7 +137428,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -137565,7 +137565,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -142456,7 +142456,7 @@
     "/v2/auth/{id}:update": {
       "post": {
         "operationId": "auth.update",
-        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
+        "summary": "Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, start, sizes, doors or volumes; each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.",
         "tags": [
           "auth"
         ],
@@ -143279,7 +143279,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -143711,7 +143711,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -144895,7 +144895,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -146706,7 +146706,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -147427,7 +147427,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -147999,7 +147999,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -150643,7 +150643,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -151483,7 +151483,7 @@
             "name": "wait",
             "in": "query",
             "required": false,
-            "description": "Not on Runtime yet. Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends.",
+            "description": "Not on Runtime yet. Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most.",
             "schema": {
               "type": "number",
               "maximum": 60,
@@ -154335,7 +154335,7 @@
           },
           "address": {
             "type": "string",
-            "description": "Where the internet reaches it, `host:port`, answered once it is open."
+            "description": "Where the internet reaches it, `host:port`: in its create's own answer, open once it runs."
           }
         },
         "required": [
@@ -154774,7 +154774,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder.",
             "maxProperties": 256
           },
           "deleteProtection": {
@@ -154841,6 +154841,10 @@
               "given_up"
             ],
             "description": "`running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (when it can't be begun, or never ran a minute and kept ending for 30 minutes: `lastLines` says why; begun again by a fresh boot, another command or changed files); none until its server says, and while it is paused."
+          },
+          "processId": {
+            "type": "string",
+            "description": "The process it runs in now, by the ID `processes.output` and `processes.get` take: another each time it is started again; none until its server says."
           },
           "ends": {
             "type": "integer",
@@ -155622,7 +155626,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by files.write and uploadFolder.",
             "maxProperties": 256
           },
           "deleteProtection": {
@@ -157458,8 +157462,12 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's or a function's server is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder.",
+            "description": "Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, its user's home for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by files.write and uploadFolder.",
             "maxProperties": 256
+          },
+          "restart": {
+            "type": "boolean",
+            "description": "true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written."
           },
           "deleteProtection": {
             "type": "boolean",
@@ -161159,7 +161167,7 @@
                 "type": "string"
               }
             },
-            "description": "The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs."
+            "description": "The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs."
           },
           "deletedAt": {
             "type": "string",
@@ -162328,6 +162336,180 @@
         }
       ],
       "answer": 1
+    }
+  ],
+  "tags": [
+    {
+      "name": "sandboxes",
+      "description": "A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization."
+    },
+    {
+      "name": "functions",
+      "description": "A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off."
+    },
+    {
+      "name": "secrets",
+      "description": "A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>."
+    },
+    {
+      "name": "webServices",
+      "description": "A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running."
+    },
+    {
+      "name": "workers",
+      "description": "A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks."
+    },
+    {
+      "name": "sites",
+      "description": "A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it sleeps, and the next visit is answered."
+    },
+    {
+      "name": "ciRunners",
+      "description": "A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then."
+    },
+    {
+      "name": "browsers",
+      "description": "A headless Chromium browser, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it."
+    },
+    {
+      "name": "desktops",
+      "description": "A Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was."
+    },
+    {
+      "name": "containers",
+      "description": "A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes."
+    },
+    {
+      "name": "builds",
+      "description": "An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds."
+    },
+    {
+      "name": "cronJobs",
+      "description": "A command run on a schedule; each run boots fresh. A cron job never runs itself: at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (Runtime Cloud's default image as it is then, when it names none), runs its `run` command to its end and is deleted. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds."
+    },
+    {
+      "name": "postgres",
+      "description": "A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."
+    },
+    {
+      "name": "mysql",
+      "description": "A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."
+    },
+    {
+      "name": "keyValueStores",
+      "description": "A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."
+    },
+    {
+      "name": "documentDatabases",
+      "description": "A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."
+    },
+    {
+      "name": "search",
+      "description": "A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. An app sharing one of its private networks connects with no password; any other connection signs in as `runtime` with its made password (HTTP Basic). Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."
+    },
+    {
+      "name": "queues",
+      "description": "A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on its disk before it is acknowledged, and none is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks."
+    },
+    {
+      "name": "streams",
+      "description": "Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks."
+    },
+    {
+      "name": "analyticsDatabases",
+      "description": "A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. An app sharing one of its private networks connects as `default` with no password; any other connection signs in as `admin` with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."
+    },
+    {
+      "name": "workflows",
+      "description": "A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks."
+    },
+    {
+      "name": "auth",
+      "description": "Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."
+    },
+    {
+      "name": "snapshots",
+      "description": "The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume."
+    },
+    {
+      "name": "images",
+      "description": "What anything you run boots: a root filesystem, its environment and its start."
+    },
+    {
+      "name": "volumes",
+      "description": "A disk that outlives what it is attached to."
+    },
+    {
+      "name": "sessions",
+      "description": "A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key."
+    },
+    {
+      "name": "keys",
+      "description": "An API key: what a program, an agent or a CI pipeline calls the API with, acting as the person or agent who made it and never reaching more. Its secret is shown once, when it is made."
+    },
+    {
+      "name": "projects",
+      "description": "A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts."
+    },
+    {
+      "name": "identities",
+      "description": "An agent or CI pipeline: who a key acts as besides a person, holding grants of its own."
+    },
+    {
+      "name": "roles",
+      "description": "One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here."
+    },
+    {
+      "name": "audit",
+      "description": "The organization's audit log: every write and every refused call, with who asked, from where, and what it committed. On the Scale and Enterprise plans."
+    },
+    {
+      "name": "me",
+      "description": "Who is calling: the key, the organization it acts for, its project, and the role that admits it."
+    },
+    {
+      "name": "members",
+      "description": "A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation."
+    },
+    {
+      "name": "invitations",
+      "description": "An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days."
+    },
+    {
+      "name": "usage",
+      "description": "What the organization has used and has left at the price card's rates, and its plan's limits."
+    },
+    {
+      "name": "previews",
+      "description": "A port of anything you run at a public HTTPS address: private with a signed token, or public."
+    },
+    {
+      "name": "domains",
+      "description": "Your own hostname serving a port of anything you run, with HTTPS."
+    },
+    {
+      "name": "ports",
+      "description": "A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP."
+    },
+    {
+      "name": "networks",
+      "description": "A private network: its members reach each other by name, over TCP."
+    },
+    {
+      "name": "webhooks",
+      "description": "A signed POST to your URL for each event it names."
+    },
+    {
+      "name": "events",
+      "description": "What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days."
+    },
+    {
+      "name": "otel",
+      "description": "The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint."
+    },
+    {
+      "name": "feedback",
+      "description": "A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read."
     }
   ]
 }

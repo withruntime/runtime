@@ -1,0 +1,54 @@
+/* What a project reads from its environment that `up` can give it ([`needsOf`]): a Postgres of its own, random signing
+   secrets, and its own address. Told by the names its code and its .env.example say, and none by a guess at a value. */
+
+/** `database`: each name of a database's to what it holds, `host` the database's. `secrets`: names a random value fits.
+ * `addresses`: names that hold the app's own address, each to the path after it. `others`: what is left for its owner. */
+export type Needs = { database: Record<string, (host: string) => string>; secrets: string[]; addresses: Record<string, string>; others: string[] };
+
+/** How code reads one, in each language `up` runs. */
+const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*")([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
+const URL_OF = /^((PG|DB|DATABASE|POSTGRES|POSTGRESQL)_(PRISMA_)?UR[LI](_NON_POOLING|_UNPOOLED)?|DIRECT_(DATABASE_)?URL|SQLALCHEMY_DATABASE_URI)$/;
+const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
+/** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
+const CLIENT = /["'\s/](pg|postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"/;
+/** What signs a session or a token, for which any random value is right: never a key that encrypts what is kept. */
+const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
+const ADDRESS = /(^|_)(AUTH|BASE|APP|SITE|SERVER|PUBLIC|ROOT|WEB)_UR[LI]$/;
+const LOCAL = /^\w+(?:\+\w+)?:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(\/.*)?$/;
+
+/** The names and values an environment's file holds. */
+const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/gm)].map(([, k, v]) => [k!, v!.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2")] as const);
+
+/** What the project in `files` reads and nothing sets: `set` names what its machine's own environment holds. */
+export function needsOf(files: string[], read: (file: string) => string, set: string[] = []): Needs {
+  const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
+  const code = its(/^(?!.*(^|\/)(tests?|e2e|__tests__|docs|examples?)\/).*(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma)$/);
+  const example = new Map(pairs(its(/^\.?env\.(example|sample|template|dist|local\.example|example\.local)$|^\.env-(example|sample)$/)));
+  const packages = its(/^(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml)$/);
+  // One that falls back on SQLite runs without.
+  const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !(URL_OF.test(name!) && /sqlite/i.test(after!))).map(([, name]) => name!));
+  const rails = /^\s*gem ["']rails["']/m.test(packages);
+  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
+  // Its own .env counts, but for an address on its author's computer.
+  const held = new Set([...set, ...pairs(its(/^\.env(\.local|\.production)?$/)).filter(([, v]) => v && !LOCAL.test(v)).map(([k]) => k)]);
+  // A settings class says no name in its code, and its example does.
+  const wants = [...new Set([...reads, ...example.keys()])].filter((k) => !held.has(k));
+  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k)), addresses: {}, others: [] };
+  const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
+  // A Postgres on a private network speaks no TLS: code that insists on it is told what it lacks.
+  const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
+  if (!tls && CLIENT.test(`${packages}\n${code}`)) {
+    const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
+    for (const k of wants) {
+      const part = PART_OF.exec(k);
+      if (URL_OF.test(k) && [...reads, ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])].some((r) => URL_OF.test(r))) needs.database[k] = (host) => `postgresql://postgres@${host}:5432/postgres`;
+      else if (part && hosted) needs.database[k] = (host) => (part[1] ? host : part[2] ? "5432" : "postgres");
+    }
+  }
+  for (const k of wants) {
+    const local = LOCAL.exec(example.get(k) ?? "");
+    if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
+  }
+  needs.others = wants.filter((k) => reads.has(k) && (example.has(k) || (tls && URL_OF.test(k))) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k));
+  return needs;
+}

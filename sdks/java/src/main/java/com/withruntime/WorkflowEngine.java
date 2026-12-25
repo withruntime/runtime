@@ -756,6 +756,23 @@ end $$;
     }
   }
 
+  /** A run as {@link #status} reads it: its result once it completed, its error once it failed. */
+  public record Status(boolean done, Object result, Map<String, Object> error) {}
+
+  /** The run as it stands: null if never started. */
+  public Status status(String run) {
+    for (var r : q("select done, result::text, error::text from wf.runs where id = ?", false, run)) {
+      return new Status(Boolean.TRUE.equals(r.get(0)), r.get(1) == null ? null : plain(KitJson.parse((String) r.get(1))),
+          r.get(2) == null ? null : KitJson.object(KitJson.parse((String) r.get(2))));
+    }
+    return null;
+  }
+
+  /** The run's result, waited for 60 seconds at most: {@link #result(String, Duration)}. */
+  public Object result(String run) {
+    return result(run, Duration.ofSeconds(60));
+  }
+
   /** The run's result, waited for {@code wait} at most (null if it has not ended); {@link Failed} thrown if it failed. */
   public Object result(String run, Duration wait) {
     var r = results(List.of(run), wait).get(run);

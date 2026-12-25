@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { STREAMS } from "../generated/routes.js";
 import { Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
-import { type Command, type Flag, commandsOf, document, kebab } from "./table.js";
+import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
 import { up } from "./up.js";
@@ -50,32 +50,49 @@ function ownHelp(name: string, commands: Command[]): string {
   return help({ ...web!, doc, flags, stdin: false }).replace(/^Usage: .*/, `Usage: runtime ${how} [--flags]`);
 }
 
-function usage(commands: Command[]): string {
-  const products = new Map<string, Command[]>();
-  for (const c of commands) products.set(c.product, [...(products.get(c.product) ?? []), c]);
-  const lines = [
+/** A text's first sentence. */
+const brief = (text: string) => text.split(/(?<=[.:]) /)[0]!.replace(/:$/, ".");
+
+/** Each command and what it does, a line each. */
+const listed = (rows: [string, string][]) => rows.map(([name, doc]) => `  ${name.padEnd(28)} ${doc}`);
+
+/** The top of the help: the shortcuts, this file's own commands and each product, in the API's own words. A product's
+ * verbs are its own help's ([`verbs`]). Before (24 Dec 2026) it listed every verb of every product, 260 KB, more than
+ * an agent reads at once. */
+export function usage(commands: Command[], products: [string, string][]): string {
+  return [
     "Usage: runtime <product> <verb> [arguments] [--flags]",
-    "       runtime <shortcut> [--flags] [-- command...]",
+    "       runtime <product> --help          its verbs",
+    "       runtime <product> <verb> --help   its arguments and flags",
     "",
-  ];
-  const shortcuts = commands.filter((c) => c.shortcut);
-  if (shortcuts.length) {
-    lines.push("Shortcuts:");
-    for (const c of shortcuts) lines.push(`  ${c.name.padEnd(28)} ${c.doc}`);
-    lines.push("");
-  }
-  lines.push("Commands:");
-  for (const [p, cs] of products) {
-    if (cs[0]?.shortcut) continue;
-    for (const c of cs) lines.push(`  ${`${p} ${c.verb}`.padEnd(28)} ${c.doc}`);
-  }
-  lines.push(
+    "Commands:",
+    ...listed([
+      ...commands.filter((c) => c.shortcut).map((c): [string, string] => [c.name, c.doc]),
+      ...Object.values(OWN).map(([how, doc]): [string, string] => [how, brief(doc)]),
+    ]),
     "",
-    ...Object.values(OWN).map(([how, doc]) => `  ${how.padEnd(28)} ${doc}`),
+    "Products:",
+    ...listed(products.map(([name, doc]) => [name, brief(doc)])),
     "",
-    `RUNTIME_API_KEY holds the key (runtime login's when unset); RUNTIME_API_URL the API.`,
-  );
-  return lines.join("\n");
+    "An answer is printed as JSON; a command's output as it comes, and a file's bytes as they are.",
+    "RUNTIME_API_KEY holds the key (runtime login's when unset); RUNTIME_API_URL the API.",
+  ].join("\n");
+}
+
+/** A product's verbs, a line each; none when `product` is none. */
+function verbs(commands: Command[], product: string): string | undefined {
+  const own = commands.filter((c) => !c.shortcut && c.product === product);
+  if (!own.length) return undefined;
+  return [`Usage: runtime ${product} <verb> [arguments] [--flags]`, "", ...listed(own.map((c) => [[c.verb, ...c.args.map((a) => `<${a}>`)].join(" "), brief(c.doc)])), "", `runtime ${product} <verb> --help says a verb's arguments and flags.`].join("\n");
+}
+
+/** How a flag's value is written: a plain one's type; a map's, a list's and an object's form, by its fields. */
+function form(f: Flag): string {
+  if (f.command) return `'<command line>', or -- <program> <arguments>`;
+  if (f.type === "map") return `KEY=value, once for each, or '{"KEY": "value"}'`;
+  const object = `JSON of ${f.fields?.join(", ") || "its fields"}`;
+  if (f.list) return f.type === "object" ? `${object}; once for each, or a JSON list of them` : `<${f.type}>, once for each, or a JSON list`;
+  return f.type === "object" ? object : f.type;
 }
 
 function help(c: Command): string {
@@ -90,7 +107,7 @@ function help(c: Command): string {
       );
     else
       lines.push(
-        `  --${f.flag.padEnd(24)} ${f.type}${f.list ? "[]" : ""}${f.choices ? ` (${f.choices.join(", ")})` : ""}${f.required ? ", required" : ""}. ${f.doc}`,
+        `  --${f.flag.padEnd(24)} ${form(f)}${f.choices ? ` (${f.choices.join(", ")})` : ""}${f.required ? ", required" : ""}. ${f.doc}`,
       );
   }
   if (c.stdin) lines.push("", "Its body is read from standard input.");
@@ -114,11 +131,11 @@ export function value(f: Flag, raw: string): unknown {
         throw new Error(`--${f.flag} takes true or false, not ${JSON.stringify(raw)}.`);
       return raw === "true";
     case "object":
-      try {
-        return JSON.parse(raw);
-      } catch {
-        throw new Error(`--${f.flag} takes JSON, as '{"key": "value"}'.`);
-      }
+    {
+      const o = json(raw);
+      if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error(`--${f.flag} takes JSON, as '{"key": "value"}'.`);
+      return o;
+    }
     case "string":
       if (f.choices && !f.choices.includes(raw))
         throw new Error(
@@ -128,6 +145,38 @@ export function value(f: Flag, raw: string): unknown {
     default:
       throw new Error(`--${f.flag} is of type ${f.type}, which this CLI does not read.`);
   }
+}
+
+/** `raw` as JSON; undefined when it is not. */
+function json(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Flag `f`'s text as its field takes it, beside what its flags before gave (`was`): a map's `KEY=value` and a list's
+ * item each one more, and the whole field's JSON all of them, as an object flag takes it. A value of another type is
+ * refused, never made one (`1.10` is not "1.1"). The one reader of a flag's text and of a field given bare. Before (24
+ * Dec 2026), `--env '{"A":"1"}'` set a variable named `{"A":"1"}`, and `--files '{...}'` wrote a file by that name. */
+function given(f: Flag, raw: string, was?: unknown): unknown {
+  if (f.type === "map") {
+    const all = /^\s*\{/.test(raw) ? json(raw) : undefined;
+    const pair = all ? undefined : /^([^={][^=]*)=(.*)$/s.exec(raw);
+    if (!pair && !all) throw new Error(`--${f.flag} takes KEY=value, once for each, or all of them as JSON: '{"KEY": "value"}'.`);
+    const added = pair ? { [pair[1]!]: pair[2]! } : (all as Record<string, unknown>);
+    for (const [k, v] of Object.entries(added)) if (typeof v !== "string") throw new Error(`--${f.flag}'s ${k} is text: '{"${k}": ${JSON.stringify(typeof v === "object" ? JSON.stringify(v) : String(v))}}'.`);
+    return { ...(was as object | undefined), ...added };
+  }
+  if (!f.list) return value(f, raw);
+  const all = json(raw);
+  // A JSON list's text is an item's own text; any other item its JSON, read as the flag's text would be.
+  const items = Array.isArray(all) ? all.map((v) => {
+    if ((typeof v === "string") !== (f.type === "string")) throw new Error(`--${f.flag} takes a list of ${f.type}s, not one with ${JSON.stringify(v)}.`);
+    return value(f, typeof v === "string" ? v : JSON.stringify(v));
+  }) : [value(f, raw)];
+  return [...((was as unknown[] | undefined) ?? []), ...items];
 }
 
 /** Where parse keeps --from-file's path until the secret is read. */
@@ -159,15 +208,15 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
   const args: Record<string, unknown> = {};
   const positional: string[] = [];
   // A command given by its flag (`--cmd 'npm test && npm run lint'`) is the API's text form, a shell command line
-  // (bash -lc); given more than once, a program and its arguments. After `--` it is always the program and its
-  // arguments. 18 Nov 2026: one --cmd went as a one-item list, so the text was looked for as a program
+  // (bash -lc), or, given as a JSON list, a program and its arguments; so is one given more than once, each text as
+  // typed, and what follows `--`. 18 Nov 2026: one --cmd went as a one-item list, so the text was looked for as a program
   // (program_not_found).
-  const flagged = new Set<string>();
+  const command = c.flags.find((f) => f.command);
+  const commands: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === "--") {
       const rest = argv.slice(i + 1);
-      const command = c.flags.find((f) => f.command);
       if (!command) throw new Error(`${c.name} takes nothing after --.`);
       args[command.field] = rest;
       break;
@@ -190,6 +239,7 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
         `--${f.flag} would leave the ${f.field} in shell history and ps. Pipe it in (printf %s "$VALUE" | runtime ${c.product} ${c.verb} ...) or name a file with --from-file.`,
       );
     }
+    if (!f && name === "json") throw new Error(`${c.name} has no flag --json: its answer is JSON already (a command's output is printed as it comes, a file's bytes as they are).`);
     if (!f)
       throw new Error(
         `${c.name} has no flag --${name}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`,
@@ -201,28 +251,20 @@ export function parse(c: Command, argv: string[]): Record<string, unknown> {
         ? "true"
         : argv[++i]);
     if (raw === undefined) throw new Error(`--${f.flag} needs a value.`);
-    if (f.type === "map") {
-      const [k, v] = raw.split(/=(.*)/s, 2) as [string, string | undefined];
-      args[f.field] = { ...(args[f.field] as object | undefined), [k]: v ?? "" };
-    } else if (f.list) {
-      if (f.command) flagged.add(f.field);
-      args[f.field] = [...((args[f.field] as unknown[] | undefined) ?? []), value(f, raw)];
-    } else {
-      args[f.field] = value(f, raw);
-    }
+    if (f.command) commands.push(raw);
+    else args[f.field] = given(f, raw, args[f.field]);
   }
-  for (const field of flagged) {
-    const given = args[field] as unknown[];
-    if (given.length === 1) args[field] = given[0];
+  if (command && commands.length && args[command.field] === undefined) {
+    const program = commands.length === 1 ? json(commands[0]!) : commands;
+    args[command.field] = Array.isArray(program) && program.length && program.every((p) => typeof p === "string") ? program : commands[0];
   }
   // A command whose path names nothing takes its one required field bare (`runtime ciRunners connect acme/api`).
   const sole = c.flags.filter((f) => f.required && !f.secret && !f.command);
   if (c.args.length === 0 && positional.length === 1 && sole.length === 1 && args[sole[0]!.field] === undefined) {
-    args[sole[0]!.field] = value(sole[0]!, positional.pop()!);
+    args[sole[0]!.field] = given(sole[0]!, positional.pop()!);
   }
   if (positional.length > c.args.length) {
     // A shortcut's command after its flags, without `--`.
-    const command = c.flags.find((f) => f.command);
     if (c.args.length === 0 && command && args[command.field] === undefined) {
       args[command.field] = positional;
     } else {
@@ -465,8 +507,8 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
     commands.find((x) => x.shortcut && x.name === first) ??
     commands.find((x) => !x.shortcut && x.product === first && x.verb === second);
   if (!c) {
-    const verbs = commands.filter((x) => x.product === first && !x.shortcut).map((x) => x.verb);
-    throw new Error(verbs.length ? `runtime ${first}: one of ${verbs.join(", ")}.` : `runtime: no command ${first}. runtime --help lists them.`);
+    const own = first === undefined ? undefined : verbs(commands, first);
+    throw new Error(own ? `runtime ${first} ${second ? `has no verb ${second}` : "needs a verb"}.\n\n${own}` : `runtime: no command ${first}. runtime --help lists them.`);
   }
   return { c, rest: argv.slice(c.shortcut ? 1 : 2) };
 }
@@ -489,8 +531,13 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (!first || first === "--help" || first === "-h" || first === "help") {
-    process.stdout.write(`${usage(commands)}\n`);
+    process.stdout.write(`${usage(commands, productsOf(doc))}\n`);
     return first ? 0 : 2;
+  }
+  const its = !argv[1] || argv[1] === "--help" || argv[1] === "-h" ? verbs(commands, first) : undefined;
+  if (its) {
+    process.stdout.write(`${its}\n`);
+    return argv[1] ? 0 : 2;
   }
   let found: { c: Command; rest: string[] };
   try {

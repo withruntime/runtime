@@ -262,6 +262,15 @@ func (w *Workflow[A, R]) Start(ctx context.Context, id string, arg A) error {
 	return w.c.Start(ctx, id, w.Name, arg)
 }
 
+// Status is run id as it stands: ok false if it was never started.
+func (w *Workflow[A, R]) Status(ctx context.Context, id string) (done bool, result R, failed *Failed, ok bool, err error) {
+	done, raw, failed, ok, err := w.c.Status(ctx, id)
+	if raw != nil {
+		err = json.Unmarshal(raw, &result)
+	}
+	return done, result, failed, ok, err
+}
+
 // Result is run id's result, waited for at most `wait`: a *Failed if it failed, ErrPending if it has not ended.
 func (w *Workflow[A, R]) Result(ctx context.Context, id string, wait time.Duration) (R, error) {
 	var r R

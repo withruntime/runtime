@@ -76,7 +76,7 @@ func (q PreviewListQuery) values() url.Values {
 
 // PreviewGetQuery is what Get takes in its query.
 type PreviewGetQuery struct {
-	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	// Wait Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
 	Wait *float64
 	// IfState The state the caller last read, which `wait` waits for it to leave.
 	IfState *string

@@ -44,7 +44,7 @@ export interface DomainInfo extends DomainSettings {
   disabled: boolean;
   /** When it was added. */
   createdAt: string;
-  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs. */
+  /** The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs. */
   records?: Record<string, string>[];
   /** When it was deleted: a delete's answer, its state `deleted`. */
   deletedAt?: string;
@@ -58,7 +58,7 @@ export type DomainListQuery = {
 
 /** What get takes in its query. */
 export type DomainGetQuery = {
-  /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -135,7 +135,7 @@ export class Domain {
     return this.info.createdAt;
   }
 
-  /** The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs. */
+  /** The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs. */
   get records(): Record<string, string>[] | undefined {
     return this.info.records;
   }

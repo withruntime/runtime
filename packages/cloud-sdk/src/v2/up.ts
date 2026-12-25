@@ -4,11 +4,13 @@
    again it is the deploy: Compose replaces what changed alone, a web service begins the new version beside the old. */
 
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { called, parse } from "./cli.js";
+import { needsOf } from "./needs.js";
 import { BUILT, DJANGO, projectOf } from "./project.js";
 import { commandsOf, document } from "./table.js";
 
@@ -25,6 +27,9 @@ const STACK = { image: "runtime/standard", vcpu: 4, memoryGB: 8, diskGB: 32, idl
 const BUILDS = { vcpu: 2, memoryGB: 4 };
 /** What a folder outside git holds that its machine makes for itself. */
 const MACHINES_OWN = /(^|\/)(node_modules|\.git|\.venv|venv|__pycache__|\.next)\//;
+
+/** What a project that reads nothing it lacks is given: no variable, and no database. */
+const NONE: { env?: Record<string, string> | undefined; given: boolean } = { given: false };
 
 /** The settings `up` gives a Django project, beside its own. */
 const SETTINGS = "runtime_settings.py";
@@ -162,15 +167,42 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     if (named === undefined && of !== folder) throw new Error(`${name} is not this folder's; give this one a name of its own with --name.`);
     if (Object.keys(settings).length) await call("update", { id: made["id"], ...settings, ...(settings["labels"] ? { labels } : {}) });
   }
-  const id = made["id"];
+  const id = made["id"], database = `${name}-db`;
+  const { env, given } = kind === "app" || (kind === "compose" && project.text) ? await wants() : NONE;
+  /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
+   * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */
+  async function wants(): Promise<typeof NONE> {
+    const all = needsOf(own, read);
+    if (![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
+    const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0)', database] }))["stdout"]).split("\n");
+    const needs = needsOf(own, read, said), env: Record<string, string> = {}, names = Object.keys(needs.database);
+    if (names.length) {
+      const db = (verb: string, args: Thing) => callRoute(t, routes[`postgres.${verb}`]!, args) as Promise<Thing>;
+      const there = await db("get", { id: database }).catch((e: { status?: number }) => {
+        if (e.status !== 404) throw e;
+        return undefined;
+      });
+      if (there && (there["labels"] as Thing | undefined)?.[FOLDER] !== folder) throw new Error(`${database} is a database up did not make for this folder; set ${names[0]} yourself (npx withruntime ${product} update ${name} --env ${names[0]}=...), or give this folder another name with --name.`);
+      if (!there) {
+        say(`${database}: a new Postgres database for ${names.join(", ")}, on your private network alone, that sleeps while nobody uses it. What it costs: https://withruntime.com/pricing`);
+        await db("create", { name: database, labels: { [FOLDER]: folder }, doors: [] });
+      }
+      for (const [k, value] of Object.entries(needs.database)) env[k] = value(database);
+    }
+    for (const k of needs.secrets) env[k] = randomBytes(32).toString("base64url");
+    if (made!["url"]) for (const [k, path] of Object.entries(needs.addresses)) env[k] = `${new URL(String(made!["url"])).origin}${path}`;
+    if (Object.keys(env).length) say(`${name}: set ${Object.keys(env).join(", ")}, as nothing here did.`);
+    if (needs.others.length) say(`It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${product} update ${name} --env ${needs.others[0]}=...`);
+    return { env: Object.keys(env).length ? env : undefined, given: names.length > 0 || said.some((l) => l.startsWith("=")) };
+  }
   const user = kind === "compose" ? { user: "root" } : {};
   // Sent and built aside: a build in the folder being served takes away what still answers from it.
   const [at, srv] = ["/var/tmp/up", `/srv/${name}`];
   // What is written there beside the folder's own files: the Compose file it does not have, a Django project's settings
   // with the address it has here; and an app's Procfile, whose write begins its new version, so one that needs none is
   // given an empty one.
-  const aside: Record<string, string> = kind === "compose" && project.text ? { "compose.yaml": project.text } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, new URL(String(made["url"])).hostname) } : {};
-  const beside = { Procfile: kind === "app" && project.web ? `web: ${project.web}\n` : sent.includes("Procfile") ? readFileSync(join(dir, "Procfile"), "utf8") : "\n" };
+  const aside: Record<string, string> = kind === "compose" && project.text ? { "compose.yaml": project.text.replace(/^    environment:\n/m, `$&${Object.keys(env ?? {}).map((k) => `      ${k}:\n`).join("")}`) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, new URL(String(made["url"])).hostname) } : {};
+  const beside = { Procfile: kind === "app" && project.web ? `web: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : sent.includes("Procfile") ? readFileSync(join(dir, "Procfile"), "utf8") : "\n" };
   const tar = execFileSync("tar", ["-czf", "-", "-C", dir, "--null", "-T", "-"], { input: sent.join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
   // hidden secret is never filled in and a network that allows the API alone does not reach (24 Dec: `up` failed there).
@@ -180,7 +212,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   say(`${name}: ${sent.length} files sent`);
 
   // The addresses alone go to standard output, so a build's lines go to the other.
-  const run = async (script: string) => ((await called(t, routes, `${product}.exec`, { id, ...user, cwd: at, cmd: ["bash", "-c", script, PUT] })) as Thing)["exitCode"];
+  const run = async (script: string) => ((await called(t, routes, `${product}.exec`, { id, ...user, cwd: at, env, cmd: ["bash", "-c", script, PUT] })) as Thing)["exitCode"];
   const putIn = (...args: string[]) => `python3 -I -c "$0" ${args[0]} ${args[1]} "${args[2] ?? ""}" "npx withruntime ${product} exec ${name}${kind === "compose" ? " --user root" : ""}" ${args.slice(3).join(" ")}`;
   // What the last one sent and this one did not goes, so no build sees it.
   const gone = `if [ -f ${at}.sent ]; then LC_ALL=C comm -23 <(LC_ALL=C sort ${at}.sent) <(LC_ALL=C sort ${at}.sent.new) | tr '\\n' '\\0' | (cd ${at} && xargs -0r rm -f --); fi; mv ${at}.sent.new ${at}.sent`;
@@ -192,11 +224,11 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const publish = kind === "app"
     ? putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")
     : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
-  const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, project.build, publish].filter(Boolean).join(" && ")}; } >&2`);
+  const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, project.build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (code !== 0) return Number(code ?? 1);
 
   if (kind === "compose") {
-    await call("update", { id, start: { cmd: ["docker", "compose", "up", "-d"], cwd: srv, user: "root" } });
+    await call("update", { id, env, start: { cmd: ["docker", "compose", "up", "-d"], cwd: srv, user: "root" } });
     const ps = await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
     for (const { service, port } of portsOf(String(ps["stdout"]))) {
       const p = (await callRoute(t, routes["previews.create"]!, { id, port })) as Thing;
@@ -205,7 +237,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     return 0;
   }
   // A web service begins its new version on its files' update, beside the old one, and answers once it serves.
-  const now = kind === "app" ? await call("update", { id, files: beside }) : await call("get", { id });
+  const now = kind === "app" ? await call("update", { id, env, files: beside }) : await call("get", { id });
   const ready = (now["ready"] as Thing | undefined)?.["state"];
   if (ready !== undefined && ready !== "ready") {
     say(`${name} does not answer on port 8080 (${String(ready)}): it must listen on $PORT, at 0.0.0.0.\n${String((now["start"] as Thing | undefined)?.["lastLines"] ?? "")}`);

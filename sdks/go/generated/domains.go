@@ -51,7 +51,7 @@ type DomainInfo struct {
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
-	// Records The DNS records to set: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
+	// Records The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
 	Records []map[string]string `json:"records,omitempty"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
 	DeletedAt *string `json:"deletedAt,omitempty"`
@@ -78,7 +78,7 @@ func (q DomainListQuery) values() url.Values {
 
 // DomainGetQuery is what Get takes in its query.
 type DomainGetQuery struct {
-	// Wait Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60.
+	// Wait Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
 	Wait *float64
 	// IfState The state the caller last read, which `wait` waits for it to leave.
 	IfState *string

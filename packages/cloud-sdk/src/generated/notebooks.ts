@@ -60,13 +60,13 @@ import type { CodeEvent } from "./sandboxes.js";
 
 /** What getRun takes in its query. */
 export type NotebookGetRunQuery = {
-  /** Seconds to wait, at most 60, for the run to end; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+  /** Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
   wait?: number;
 };
 
 /** What get takes in its query. */
 export type NotebookGetQuery = {
-  /** Seconds to wait, at most 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends. At least 0. At most 60. */
+  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
