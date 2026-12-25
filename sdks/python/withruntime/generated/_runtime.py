@@ -214,15 +214,16 @@ def _worded(f: Any) -> Any:
 
 def _by_id(record: Any, name: str) -> Optional[str]:
     """The call that does ``name`` to what ``record``, a list's or a delete's answer, tells of: its product's, by its id."""
-    of, what = type(record).__name__, _plain(str(getattr(record, "object", "")))
+    # Its own fields alone: asked by `getattr`, one with no `object` asked this again, without end.
+    of, what = type(record).__name__, _plain(str(vars(record).get("object", "")))
     lists = [c for c in _CLIENTS if name in vars(c) and of in str(getattr(vars(c).get("list"), "__annotations__", {}).get("return"))]
     client = next((c for c in lists if what and c.__name__.lower().startswith(what)), lists[0] if lists else None)
-    return f"it is an answer: call {re.sub('(?<!^)(?=[A-Z])', '_', client.__name__).lower()}.{name}(its id)" if client else None
+    return f"it is an answer: call {re.sub('(?<!^)(?=[A-Z])', '_', re.sub('^Sandbox(?=[A-Z])', '', client.__name__)).lower()}.{name}(its id)" if client else None
 
 
 def _missing(self: Any, name: str) -> Any:
     said = f"'{type(self).__name__}' object has no attribute '{name}'"
-    by_id = _by_id(self, name) if hasattr(type(self), "from_dict") else None
+    by_id = _by_id(self, name) if hasattr(type(self), "from_dict") and not name.startswith("_") else None
     if by_id:
         said += "; " + by_id
     elif not name.startswith("_"):
