@@ -323,7 +323,7 @@ export class ForbiddenError extends RuntimeApiError {}
 /** `limit_exceeded` (403): Stay within the limit details names: delete what you no longer need, ask for less, or raise the limit. */
 export class LimitExceededError extends RuntimeApiError {}
 
-/** `not_found` (404): Check the ID or path; list the resources to find it. */
+/** `not_found` (404): Check the ID or path, and that this key may use it; list the resources to find it. */
 export class NotFoundError extends RuntimeApiError {}
 
 /** `method_not_allowed` (405): Send it with a method the Allow header names. */

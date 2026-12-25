@@ -144,7 +144,7 @@ var (
 	ErrForbidden = &Error{Code: "forbidden", Status: 403}
 	// ErrLimitExceeded is `limit_exceeded` (403): Stay within the limit details names: delete what you no longer need, ask for less, or raise the limit.
 	ErrLimitExceeded = &Error{Code: "limit_exceeded", Status: 403}
-	// ErrNotFound is `not_found` (404): Check the ID or path; list the resources to find it.
+	// ErrNotFound is `not_found` (404): Check the ID or path, and that this key may use it; list the resources to find it.
 	ErrNotFound = &Error{Code: "not_found", Status: 404}
 	// ErrMethodNotAllowed is `method_not_allowed` (405): Send it with a method the Allow header names.
 	ErrMethodNotAllowed = &Error{Code: "method_not_allowed", Status: 405}

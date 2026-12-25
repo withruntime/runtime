@@ -174,7 +174,7 @@ class LimitExceededError(RuntimeApiError):
 
 
 class NotFoundError(RuntimeApiError):
-    """``not_found`` (404): Check the ID or path; list the resources to find it."""
+    """``not_found`` (404): Check the ID or path, and that this key may use it; list the resources to find it."""
 
 
 class MethodNotAllowedError(RuntimeApiError):
