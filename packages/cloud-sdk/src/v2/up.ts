@@ -82,6 +82,42 @@ export function portsOf(said: string): { service: string; port: number }[] {
   return [...out].map(([port, service]) => ({ service, port })).sort((a, b) => a.port - b.port);
 }
 
+/** Whether a stack's services answer, looked at for up to 5 s: each `service:port` given ([`portsOf`]) is connected to on
+ * this machine, where Docker takes a connection only to what listens (its `userland-proxy` is off here: a default one takes
+ * any). A service is up at the first of its ports that takes one; one of another state says why, in Docker's and Linux's
+ * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more) or `starts`. */
+const LOOK = String.raw`import json, socket, subprocess, sys, time
+want, end = {}, time.monotonic() + 5
+for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
+def run(*c, err=subprocess.DEVNULL): return subprocess.run(c, stdout=subprocess.PIPE, stderr=err, text=True, errors="replace").stdout
+def takes(port):
+    try: socket.create_connection(("127.0.0.1", port), 2).close()
+    except OSError: return False
+    return True
+def held(s):
+    its = run("docker", "compose", "ps", "-aq", s).split()
+    return json.loads(run("docker", "inspect", *its)) if its else []
+runs = lambda c: c["State"]["Status"] not in ("exited", "dead")
+def why(s, cs):
+    if not cs: return ["off", "", ""]
+    c = next((c for c in cs if c["State"]["Status"] != "running"), cs[0])
+    is_, logs = c["State"], run("docker", "compose", "logs", "--no-log-prefix", "--tail", "20", s, err=subprocess.STDOUT)
+    code = f"code {is_['ExitCode']}{', out of memory' if is_['OOMKilled'] else ''}"
+    if not any(map(runs, cs)): return ["ended", f"its container ended with {code}", logs]
+    if c["RestartCount"] > 2: return ["loops", f"its container has ended and begun again {c['RestartCount']} times ({code})", logs]
+    at = [l.split()[3] for l in run("nsenter", "-t", str(is_["Pid"]), "-n", "ss", "-Hltn").splitlines() if "127.0.0.11:" not in l]
+    to = ", ".join("0.0.0.0:" + p.split("/")[0] for p, b in c["NetworkSettings"]["Ports"].items() if b)
+    return ["starts", f"its container listens on {', '.join(at) or 'nothing'}, not on {to}, which it publishes", logs]
+while True:
+    quiet = {s: [p for p in ps if not takes(p)] for s, ps in want.items()}
+    left = {s: held(s) for s, q in quiet.items() if len(q) == len(want[s])}
+    if not any(runs(c) for cs in left.values() for c in cs) or time.monotonic() > end: break
+    time.sleep(0.2)
+print(json.dumps({"left": {s: why(s, cs) for s, cs in left.items()}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else ""}))`;
+
+/** How long a stack's service has to take its first connection: a web service's own, unless it says another. */
+const ANSWERS_WITHIN_S = 60;
+
 /** What stands aside put in a folder with two writers: `up`, and the app or services run from it. `up` records what it
  * put (size, time, path), before its copy too. A file not as recorded, or a database in use (a -wal or -journal beside
  * it), is theirs: never written over or deleted, and named; a folder of a database's many files is as one such file. A
@@ -240,11 +276,29 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   if (kind === "compose") {
     await call("update", { id, env, start: { cmd: ["docker", "compose", "up", "-d"], cwd: srv, user: "root" } });
     const ps = await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
-    for (const { service, port } of portsOf(String(ps["stdout"]))) {
-      const p = (await callRoute(t, routes["previews.create"]!, { id, port })) as Thing;
-      process.stdout.write(`${service} ${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}\n`);
+    const ports = portsOf(String(ps["stdout"]));
+    // Live is that it answers, as a web service's is. Before (25 Dec), Docker's word that it began was enough: of 27 public
+    // projects that began, 11 answered nothing and `up` ended as a success.
+    let look: { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string } = { left: {}, quiet: [], ps: "" };
+    for (let left = ANSWERS_WITHIN_S; ports.length && left > 0; left -= 5) {
+      look = JSON.parse(String((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...ports.map((p) => `${p.service}:${p.port}`)] }))["stdout"])) as typeof look;
+      const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops").map(([service]) => service);
+      if (!waits.length) break;
+      if (left === ANSWERS_WITHIN_S) say(`${name}: ${waits.join(", ")} began and does not answer yet; waiting up to ${ANSWERS_WITHIN_S} s`);
     }
-    return 0;
+    const slow: Record<string, string> = {};
+    for (const { service, port } of ports) {
+      const state = look.left[service]?.[0];
+      if (state && state !== "starts") continue;
+      const p = (await callRoute(t, routes["previews.create"]!, { id, port })) as Thing, url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
+      if (state) slow[service] = `${slow[service] ?? ""} ${url}`;
+      else process.stdout.write(`${service} ${url}\n`);
+    }
+    if (look.quiet.length) say(`Nothing answers at port ${look.quiet.join(", ")} yet, which its services publish too.`);
+    const dead = Object.entries(look.left).filter(([, [state]]) => state !== "off");
+    for (const [service, [, why, logs]] of dead) say(`${service} does not answer${slow[service] ? ` after ${ANSWERS_WITHIN_S} s; if it is only slow, it will at${slow[service]}` : ""}: ${why}. Its last lines:\n${logs}`);
+    if (dead.length) say(`${look.ps}Mend it and run this again. All it says: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${srv} logs`);
+    return dead.length ? 1 : 0;
   }
   // A web service begins its new version on its files' update, beside the old one, and answers once it serves.
   const now = kind === "app" ? await call("update", { id, env, files: beside }) : await call("get", { id });
