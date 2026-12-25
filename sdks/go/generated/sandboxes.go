@@ -457,6 +457,8 @@ type Process struct {
 	State string `json:"state"`
 	// ExitCode Its exit code once it exited; negative when a signal ended it.
 	ExitCode *int64 `json:"exitCode,omitempty"`
+	// Reason Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended.
+	Reason *string `json:"reason,omitempty"`
 	// Command The command it runs.
 	Command string `json:"command"`
 	// Cwd The directory it runs in.
@@ -705,6 +707,8 @@ type ExecEvent struct {
 	TimedOut *bool `json:"timedOut,omitempty"`
 	// DurationSeconds `exit`: how long it ran.
 	DurationSeconds *float64 `json:"durationSeconds,omitempty"`
+	// Reason `exit`: why it ended, when its machine's memory was full.
+	Reason *string `json:"reason,omitempty"`
 	// Cursor `continue`: the cursor to follow its output on from (processOutput).
 	Cursor *int64 `json:"cursor,omitempty"`
 	// Error `error`: what failed.

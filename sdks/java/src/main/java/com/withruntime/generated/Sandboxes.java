@@ -2587,6 +2587,9 @@ public final class Sandboxes {
     /** Its exit code once it exited; negative when a signal ended it. */
     public Long exitCode;
 
+    /** Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended. */
+    public String reason;
+
     /** The command it runs. */
     public String command;
 
@@ -2655,6 +2658,11 @@ public final class Sandboxes {
 
     public Process exitCode(Long v) {
       this.exitCode = v;
+      return this;
+    }
+
+    public Process reason(String v) {
+      this.reason = v;
       return this;
     }
 
@@ -2750,6 +2758,7 @@ public final class Sandboxes {
       o.object = KitJson.asString(m.get("object"));
       o.state = KitJson.asString(m.get("state"));
       o.exitCode = KitJson.asLong(m.get("exitCode"));
+      o.reason = KitJson.asString(m.get("reason"));
       o.command = KitJson.asString(m.get("command"));
       o.cwd = KitJson.asString(m.get("cwd"));
       o.pty = (m.get("pty") instanceof Boolean b ? b : null);
@@ -2776,6 +2785,7 @@ public final class Sandboxes {
       if (object != null) m.put("object", object);
       if (state != null) m.put("state", state);
       if (exitCode != null) m.put("exitCode", exitCode);
+      if (reason != null) m.put("reason", reason);
       if (command != null) m.put("command", command);
       if (cwd != null) m.put("cwd", cwd);
       if (pty != null) m.put("pty", pty);
@@ -3811,6 +3821,9 @@ public final class Sandboxes {
     /** `exit`: how long it ran. */
     public Double durationSeconds;
 
+    /** `exit`: why it ended, when its machine's memory was full. */
+    public String reason;
+
     /** `continue`: the cursor to follow its output on from (processOutput). */
     public Long cursor;
 
@@ -3877,6 +3890,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public ExecEvent reason(String v) {
+      this.reason = v;
+      return this;
+    }
+
     public ExecEvent cursor(Long v) {
       this.cursor = v;
       return this;
@@ -3902,6 +3920,7 @@ public final class Sandboxes {
       o.state = KitJson.asString(m.get("state"));
       o.timedOut = (m.get("timedOut") instanceof Boolean b ? b : null);
       o.durationSeconds = KitJson.asDouble(m.get("durationSeconds"));
+      o.reason = KitJson.asString(m.get("reason"));
       o.cursor = KitJson.asLong(m.get("cursor"));
       o.error = (m.get("error") == null ? null : ExecEventError.of(m.get("error")));
       return o;
@@ -3921,6 +3940,7 @@ public final class Sandboxes {
       if (state != null) m.put("state", state);
       if (timedOut != null) m.put("timedOut", timedOut);
       if (durationSeconds != null) m.put("durationSeconds", durationSeconds);
+      if (reason != null) m.put("reason", reason);
       if (cursor != null) m.put("cursor", cursor);
       if (error != null) m.put("error", error.toMap());
       return m;

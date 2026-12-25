@@ -156169,6 +156169,10 @@
             "type": "integer",
             "description": "Its exit code once it exited; negative when a signal ended it."
           },
+          "reason": {
+            "type": "string",
+            "description": "Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended."
+          },
           "command": {
             "type": "string",
             "description": "The command it runs."
@@ -156784,6 +156788,10 @@
           "durationSeconds": {
             "type": "number",
             "description": "`exit`: how long it ran."
+          },
+          "reason": {
+            "type": "string",
+            "description": "`exit`: why it ended, when its machine's memory was full."
           },
           "cursor": {
             "type": "integer",

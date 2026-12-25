@@ -458,6 +458,8 @@ function streamOf(t: Transport, routes: Record<string, Route>, name: string, arg
 async function written(run: Stream<Chunk, Thing>): Promise<Thing> {
   for await (const c of run) (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
   const thing = await run.wait();
+  const why = (thing as { reason?: unknown }).reason;
+  if (typeof why === "string") process.stderr.write(`${why}\n`);
   printed.add(thing);
   return thing;
 }

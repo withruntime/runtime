@@ -1350,6 +1350,8 @@ class Process:
     first_offset: int
     #: Its exit code once it exited; negative when a signal ended it.
     exit_code: Optional[int] = None
+    #: Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended.
+    reason: Optional[str] = None
     #: The directory it runs in.
     cwd: Optional[str] = None
     #: When it ended.
@@ -1384,6 +1386,7 @@ class Process:
             output_bytes=d["outputBytes"],
             first_offset=d["firstOffset"],
             exit_code=d.get("exitCode"),
+            reason=d.get("reason"),
             cwd=d.get("cwd"),
             ended_at=d.get("endedAt"),
             timeout_seconds=d.get("timeoutSeconds"),
@@ -1409,6 +1412,7 @@ class Process:
             "outputBytes": self.output_bytes,
             "firstOffset": self.first_offset,
             "exitCode": self.exit_code,
+            "reason": self.reason,
             "cwd": self.cwd,
             "endedAt": self.ended_at,
             "timeoutSeconds": self.timeout_seconds,
@@ -1986,6 +1990,8 @@ class ExecEvent:
     timed_out: Optional[bool] = None
     #: `exit`: how long it ran.
     duration_seconds: Optional[float] = None
+    #: `exit`: why it ended, when its machine's memory was full.
+    reason: Optional[str] = None
     #: `continue`: the cursor to follow its output on from (processOutput).
     cursor: Optional[int] = None
     #: `error`: what failed.
@@ -2006,6 +2012,7 @@ class ExecEvent:
             state=open_enum(d["state"], ("running", "exited", "killed", "timed_out",)) if d.get("state") is not None else None,
             timed_out=d.get("timedOut"),
             duration_seconds=d.get("durationSeconds"),
+            reason=d.get("reason"),
             cursor=d.get("cursor"),
             error=ExecEventError.from_dict(d["error"]) if d.get("error") is not None else None,
         )
@@ -2024,6 +2031,7 @@ class ExecEvent:
             "state": self.state,
             "timedOut": self.timed_out,
             "durationSeconds": self.duration_seconds,
+            "reason": self.reason,
             "cursor": self.cursor,
             "error": self.error,
         })

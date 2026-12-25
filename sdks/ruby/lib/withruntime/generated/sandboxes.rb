@@ -1070,6 +1070,7 @@ module Withruntime
   # - +object+: Always `process`.
   # - +state+: Where it is.
   # - +exit_code+: Its exit code once it exited; negative when a signal ended it.
+  # - +reason+: Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended.
   # - +command+: The command it runs.
   # - +cwd+: The directory it runs in.
   # - +pty+: It runs on a terminal.
@@ -1087,7 +1088,7 @@ module Withruntime
   # - +stderr_truncated+: stderr holds only part of what it wrote (its first 1 MiB).
   # - +duration_seconds+: How long it ran, in seconds, to the millisecond, once it ended.
   # - +env+: The environment variables its call added, while it runs. Given by listProcesses alone.
-  Process = Struct.new(:id, :object, :state, :exit_code, :command, :cwd, :pty, :stdin_open, :stdin_offset, :output_encoding, :started_at, :ended_at, :timeout_seconds, :output_bytes, :first_offset, :stdout, :stderr, :stdout_truncated, :stderr_truncated, :duration_seconds, :env, keyword_init: true) do
+  Process = Struct.new(:id, :object, :state, :exit_code, :reason, :command, :cwd, :pty, :stdin_open, :stdin_offset, :output_encoding, :started_at, :ended_at, :timeout_seconds, :output_bytes, :first_offset, :stdout, :stderr, :stdout_truncated, :stderr_truncated, :duration_seconds, :env, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -1096,6 +1097,7 @@ module Withruntime
         object: h["object"],
         state: h["state"],
         exit_code: h["exitCode"],
+        reason: h["reason"],
         command: h["command"],
         cwd: h["cwd"],
         pty: h["pty"],
@@ -1122,6 +1124,7 @@ module Withruntime
         "object" => self.object,
         "state" => self.state,
         "exitCode" => self.exit_code,
+        "reason" => self.reason,
         "command" => self.command,
         "cwd" => self.cwd,
         "pty" => self.pty,
@@ -1600,9 +1603,10 @@ module Withruntime
   # - +state+: `exit`: how it ended.
   # - +timed_out+: `exit`: it was stopped at its timeout.
   # - +duration_seconds+: `exit`: how long it ran.
+  # - +reason+: `exit`: why it ended, when its machine's memory was full.
   # - +cursor+: `continue`: the cursor to follow its output on from (processOutput).
   # - +error+: `error`: what failed.
-  ExecEvent = Struct.new(:type, :process_id, :replayed, :data, :base64, :offset, :dropped_bytes, :resume_at, :exit_code, :state, :timed_out, :duration_seconds, :cursor, :error, keyword_init: true) do
+  ExecEvent = Struct.new(:type, :process_id, :replayed, :data, :base64, :offset, :dropped_bytes, :resume_at, :exit_code, :state, :timed_out, :duration_seconds, :reason, :cursor, :error, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -1619,6 +1623,7 @@ module Withruntime
         state: h["state"],
         timed_out: h["timedOut"],
         duration_seconds: h["durationSeconds"],
+        reason: h["reason"],
         cursor: h["cursor"],
         error: ExecEventError.from(h["error"]),
       )
@@ -1638,6 +1643,7 @@ module Withruntime
         "state" => self.state,
         "timedOut" => self.timed_out,
         "durationSeconds" => self.duration_seconds,
+        "reason" => self.reason,
         "cursor" => self.cursor,
         "error" => self.error&.to_wire,
       }.compact
