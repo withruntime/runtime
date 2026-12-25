@@ -6,7 +6,7 @@ require_relative "runtime"
 
 module Withruntime
   # A private network to make.
-  # - +name+: Its name, unique among the org's networks.
+  # - +name+: Its name, unique among the org's networks. At most 256 characters.
   # - +members+: What is in it, by ID; none when omitted. Each is in at most 8 networks.
   NetworkCreate = Struct.new(:name, :members, keyword_init: true) do
     def self.from(h)
@@ -81,7 +81,7 @@ module Withruntime
   end
 
   # A change to a private network: each field left out stays as it is.
-  # - +name+: Its name, unique among the org's networks.
+  # - +name+: Its name, unique among the org's networks. At most 256 characters.
   # - +members+: What is in it, by ID, in place of what was.
   NetworkUpdate = Struct.new(:name, :members, keyword_init: true) do
     def self.from(h)

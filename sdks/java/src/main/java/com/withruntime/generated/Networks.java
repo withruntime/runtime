@@ -17,7 +17,7 @@ public final class Networks {
 
   /** A private network to make. */
   public static final class NetworkCreate {
-    /** Its name, unique among the org's networks. */
+    /** Its name, unique among the org's networks. At most 256 characters. */
     public String name;
 
     /** What is in it, by ID; none when omitted. Each is in at most 8 networks. */
@@ -159,7 +159,7 @@ public final class Networks {
 
   /** A change to a private network: each field left out stays as it is. */
   public static final class NetworkUpdate {
-    /** Its name, unique among the org's networks. */
+    /** Its name, unique among the org's networks. At most 256 characters. */
     public String name;
 
     /** What is in it, by ID, in place of what was. */

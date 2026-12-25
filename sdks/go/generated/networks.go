@@ -12,7 +12,7 @@ import (
 
 // NetworkCreate A private network to make.
 type NetworkCreate struct {
-	// Name Its name, unique among the org's networks.
+	// Name Its name, unique among the org's networks. At most 256 characters.
 	Name string `json:"name"`
 	// Members What is in it, by ID; none when omitted. Each is in at most 8 networks.
 	Members []string `json:"members,omitzero"`
@@ -43,7 +43,7 @@ type Network struct {
 
 // NetworkUpdate A change to a private network: each field left out stays as it is.
 type NetworkUpdate struct {
-	// Name Its name, unique among the org's networks.
+	// Name Its name, unique among the org's networks. At most 256 characters.
 	Name *string `json:"name,omitzero"`
 	// Members What is in it, by ID, in place of what was.
 	Members []string `json:"members,omitzero"`

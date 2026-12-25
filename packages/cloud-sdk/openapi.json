@@ -162362,7 +162362,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its name, unique among the org's networks."
+            "description": "Its name, unique among the org's networks.",
+            "maxLength": 256
           },
           "members": {
             "type": "array",
@@ -162449,7 +162450,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its name, unique among the org's networks."
+            "description": "Its name, unique among the org's networks.",
+            "maxLength": 256
           },
           "members": {
             "type": "array",

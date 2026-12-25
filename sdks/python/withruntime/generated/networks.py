@@ -18,7 +18,7 @@ from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport,
 class NetworkCreate:
     """A private network to make."""
 
-    #: Its name, unique among the org's networks.
+    #: Its name, unique among the org's networks. At most 256 characters.
     name: str
     #: What is in it, by ID; none when omitted. Each is in at most 8 networks.
     members: Optional[List[str]] = None
@@ -106,7 +106,7 @@ class Network:
 class NetworkUpdate:
     """A change to a private network: each field left out stays as it is."""
 
-    #: Its name, unique among the org's networks.
+    #: Its name, unique among the org's networks. At most 256 characters.
     name: Optional[str] = None
     #: What is in it, by ID, in place of what was.
     members: Optional[List[str]] = None

@@ -6,7 +6,7 @@ import { Paginated, told } from "./runtime.js";
 
 /** A private network to make. */
 export interface NetworkCreate {
-  /** Its name, unique among the org's networks. */
+  /** Its name, unique among the org's networks. At most 256 characters. */
   name: string;
   /** What is in it, by ID; none when omitted. Each is in at most 8 networks. */
   members?: string[];
@@ -36,7 +36,7 @@ export interface Network extends NetworkSettings {
 
 /** A change to a private network: each field left out stays as it is. */
 export interface NetworkUpdate {
-  /** Its name, unique among the org's networks. */
+  /** Its name, unique among the org's networks. At most 256 characters. */
   name?: string;
   /** What is in it, by ID, in place of what was. */
   members?: string[];
