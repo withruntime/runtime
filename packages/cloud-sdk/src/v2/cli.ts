@@ -446,9 +446,9 @@ function streamOf(t: Transport, routes: Record<string, Route>, name: string, arg
   return new Stream<Chunk, Thing>(
     async () => (await callRoute(t, start, { ...args, ...s.startWith })) as Thing,
     async (thing, cursor) => {
-      const q = { ...at, [s.of.part]: thing[s.of.field], [s.cursor]: cursor, [s.wait]: s.waitMost };
+      const q = { ...at, [s.of.part]: thing[s.of.field], [s.cursor]: cursor, [s.wait]: s.waitMost, [s.hold]: s.holdMost };
       const a = (await callRoute(t, read, q)) as Thing;
-      return { items: (a[s.items] as Chunk[] | undefined) ?? [], next: Number(a[s.next]), thing: a[s.thing] as Thing | undefined };
+      return { items: (a[s.items] as Chunk[] | undefined) ?? [], next: Number(a[s.next]), thing: a[s.thing] as Thing | undefined, truncated: a[s.lost.said] as boolean | undefined, dropped: a[s.lost.bytes] as number | undefined };
     },
     (thing, cursor) => thing[s.running.field] !== s.running.value && cursor >= Number(thing[s.end]),
   );
@@ -458,6 +458,7 @@ function streamOf(t: Transport, routes: Record<string, Route>, name: string, arg
 async function written(run: Stream<Chunk, Thing>): Promise<Thing> {
   for await (const c of run) (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
   const thing = await run.wait();
+  if (run.truncated) process.stderr.write(run.droppedBytes > 0 ? `${run.droppedBytes} bytes of its output are missing above: it wrote faster than they were read. Write large output to a file.\n` : "Its last output may be missing above.\n");
   const why = (thing as { reason?: unknown }).reason;
   if (typeof why === "string") process.stderr.write(`${why}\n`);
   printed.add(thing);
@@ -491,7 +492,7 @@ async function ssh(baseUrl: string, id: string | undefined): Promise<number> {
     return 2;
   }
   const [t, routes] = [new Transport({ baseUrl }), routesOf(document())];
-  const pty = { cols: process.stdout.columns ?? 80, rows: process.stdout.rows ?? 24 };
+  const pty = { cols: process.stdout.columns || 80, rows: process.stdout.rows || 24 };
   const run = streamOf(t, routes, "sandboxes.exec", { id, cmd: ["bash", "-l"], pty, stdinOpen: true, outputEncoding: "base64" })!;
   const shell = await run.started();
   const tty = process.stdin.isTTY;

@@ -793,7 +793,7 @@ public final class Sandboxes {
     /** Where it may connect out from its first start; every public host when omitted. */
     public NetworkRules network;
 
-    /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them. */
+    /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not. */
     public Map<String, String> env;
 
     /** Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
@@ -2263,7 +2263,7 @@ public final class Sandboxes {
     /** Where it may connect out from its first start; every public host when omitted. */
     public NetworkRules network;
 
-    /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A copy keeps them. */
+    /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not. */
     public Map<String, String> env;
 
     /** Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
@@ -5966,7 +5966,7 @@ public final class Sandboxes {
     /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells, grown while it runs; a running one's memory only grows. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of memory, grown while it runs, its file system with it; a disk only grows. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of memory; a disk only grows, its file system with it. One that runs grows at its next wake: until then its answer's `refused.diskGB` says so. Pause it, and once it is `paused` the next call wakes it grown, its programs running on. At least 1. */
     public Double diskGB;
 
     /** Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Running ones keep theirs. */
@@ -7041,7 +7041,7 @@ public final class Sandboxes {
     return Stored.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

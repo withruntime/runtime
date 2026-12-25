@@ -197,15 +197,25 @@ func all[T any](cursor *string, fetch func(cursor *string) (*Page[T], error)) it
 // end; Wait reads it to its end and returns the thing as it ended.
 type Stream[C any, P any] struct {
 	start  func(ctx context.Context) (*P, error)
-	read   func(ctx context.Context, thing *P, cursor int64) ([]C, int64, *P, error)
+	read   func(ctx context.Context, thing *P, cursor int64) ([]C, int64, *P, lost, error)
 	ended  func(thing *P, cursor int64) bool
 	thing  *P
 	cursor int64
 	buf    []C
 	done   bool
+	// Truncated is whether some of what it wrote was let go before it was read, so far, and DroppedBytes how much of it
+	// was counted.
+	Truncated    bool
+	DroppedBytes int64
 }
 
-func newStream[C any, P any](start func(context.Context) (*P, error), read func(context.Context, *P, int64) ([]C, int64, *P, error), ended func(*P, int64) bool) *Stream[C, P] {
+// lost is what one read of a stream says was let go before it: whether some was, and how many bytes were counted.
+type lost struct {
+	said  bool
+	bytes int64
+}
+
+func newStream[C any, P any](start func(context.Context) (*P, error), read func(context.Context, *P, int64) ([]C, int64, *P, lost, error), ended func(*P, int64) bool) *Stream[C, P] {
 	return &Stream[C, P]{start: start, read: read, ended: ended}
 }
 
@@ -230,11 +240,13 @@ func (s *Stream[C, P]) Next(ctx context.Context) (*C, error) {
 		if s.done {
 			return nil, io.EOF
 		}
-		items, next, now, err := s.read(ctx, s.thing, s.cursor)
+		items, next, now, gone, err := s.read(ctx, s.thing, s.cursor)
 		if err != nil {
 			return nil, err
 		}
 		s.cursor = next
+		s.Truncated = s.Truncated || gone.said
+		s.DroppedBytes += gone.bytes
 		if now != nil {
 			s.thing = now
 		}

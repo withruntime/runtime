@@ -1141,11 +1141,13 @@ class Stream(Generic[C, P]):
     on from a cursor as it is written. Iterate it for each chunk; ``wait()``
     reads it to its end and returns the thing as it ended."""
 
-    def __init__(self, start: Callable[[], P], read: Callable[[P, int], Tuple[List[C], int, Optional[P]]],
+    def __init__(self, start: Callable[[], P], read: Callable[[P, int], Tuple[List[C], int, Optional[P], Tuple[bool, int]]],
                  ended: Callable[[P, int], bool]) -> None:
         self._start, self._read, self._ended = start, read, ended
         self._thing: Optional[P] = None
         self._done = False
+        #: Whether some of what it wrote was let go before it was read, so far, and how much of it was counted.
+        self.truncated, self.dropped_bytes = False, 0
 
     def started(self) -> P:
         """The thing as it started (a process: its ID)."""
@@ -1156,8 +1158,11 @@ class Stream(Generic[C, P]):
     def __iter__(self) -> Iterator[C]:
         thing = self.started()
         cursor = 0
+        if not self._done:
+            self.truncated, self.dropped_bytes = False, 0
         while not self._done:
-            items, cursor, now = self._read(thing, cursor)
+            items, cursor, now, (truncated, dropped) = self._read(thing, cursor)
+            self.truncated, self.dropped_bytes = self.truncated or truncated, self.dropped_bytes + dropped
             thing = now or thing
             self._thing = thing
             yield from items
@@ -1175,11 +1180,13 @@ class AsyncStream(Generic[C, P]):
     """Stream for asyncio: ``async for`` it, ``await wait()``."""
 
     def __init__(self, start: Callable[[], Awaitable[P]],
-                 read: Callable[[P, int], Awaitable[Tuple[List[C], int, Optional[P]]]],
+                 read: Callable[[P, int], Awaitable[Tuple[List[C], int, Optional[P], Tuple[bool, int]]]],
                  ended: Callable[[P, int], bool]) -> None:
         self._start, self._read, self._ended = start, read, ended
         self._thing: Optional[P] = None
         self._done = False
+        #: Whether some of what it wrote was let go before it was read, so far, and how much of it was counted.
+        self.truncated, self.dropped_bytes = False, 0
 
     async def started(self) -> P:
         if self._thing is None:
@@ -1189,8 +1196,11 @@ class AsyncStream(Generic[C, P]):
     async def __aiter__(self) -> AsyncIterator[C]:
         thing = await self.started()
         cursor = 0
+        if not self._done:
+            self.truncated, self.dropped_bytes = False, 0
         while not self._done:
-            items, cursor, now = await self._read(thing, cursor)
+            items, cursor, now, (truncated, dropped) = await self._read(thing, cursor)
+            self.truncated, self.dropped_bytes = self.truncated or truncated, self.dropped_bytes + dropped
             thing = now or thing
             self._thing = thing
             for item in items:

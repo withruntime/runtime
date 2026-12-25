@@ -18,13 +18,13 @@ type ImageFile struct {
 	Content string `json:"content"`
 	// Encoding `utf8` (the default) or `base64`.
 	Encoding *string `json:"encoding,omitempty"`
-	// Mode Its permission bits, 0 to 511 (0777 in octal). At least 0. At most 511.
+	// Mode Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511.
 	Mode *int64 `json:"mode,omitempty"`
 }
 
 // ImageRecipe An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`.
 type ImageRecipe struct {
-	// Base The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`.
+	// Base The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`. What you make from the image runs as its base's `USER`, and as `root` when that names none, Runtime's own included: name `user: "runtime"` at its create to run as the sandbox's usual user.
 	Base *string `json:"base,omitempty"`
 	// Apt Debian packages, each `name` or `name=version`. At most 500 items.
 	Apt []string `json:"apt,omitempty"`

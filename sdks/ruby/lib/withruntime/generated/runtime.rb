@@ -83,12 +83,17 @@ module Withruntime
   class Stream
     include Enumerable
 
+    # Whether some of what it wrote was let go before it was read, so far, and how much of it was counted.
+    attr_reader :truncated, :dropped_bytes
+
     def initialize(start, read, ended)
       @start = start
       @read = read
       @ended = ended
       @thing = nil
       @done = false
+      @truncated = false
+      @dropped_bytes = 0
     end
 
     # The thing as it started (a process: its ID).
@@ -101,8 +106,11 @@ module Withruntime
 
       thing = started
       cursor = 0
+      (@truncated, @dropped_bytes = false, 0) unless @done
       until @done
-        items, cursor, now = @read.call(thing, cursor)
+        items, cursor, now, truncated, dropped = @read.call(thing, cursor)
+        @truncated ||= truncated
+        @dropped_bytes += dropped
         thing = now || thing
         @thing = thing
         items.each { |i| yield i }

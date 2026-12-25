@@ -129,15 +129,19 @@ export class Paginated<T> implements PromiseLike<Page<T>>, AsyncIterable<T> {
  * from a cursor as it is written. `for await` it for each chunk; `wait()`
  * reads it to its end and returns the thing as it ended. */
 export class Stream<C, P> implements AsyncIterable<C> {
+  /** Whether some of what it wrote was let go before it was read, so far. */
+  truncated = false;
+  /** How much of that was counted. */
+  droppedBytes = 0;
   readonly #start: () => Promise<P>;
-  readonly #read: (thing: P, cursor: number) => Promise<{ items: C[]; next: number; thing?: P | undefined }>;
+  readonly #read: (thing: P, cursor: number) => Promise<{ items: C[]; next: number; thing?: P | undefined; truncated?: boolean | undefined; dropped?: number | undefined }>;
   readonly #ended: (thing: P, cursor: number) => boolean;
   #thing: Promise<P> | undefined;
   #last: P | undefined;
   #done = false;
   constructor(
     start: () => Promise<P>,
-    read: (thing: P, cursor: number) => Promise<{ items: C[]; next: number; thing?: P | undefined }>,
+    read: (thing: P, cursor: number) => Promise<{ items: C[]; next: number; thing?: P | undefined; truncated?: boolean | undefined; dropped?: number | undefined }>,
     ended: (thing: P, cursor: number) => boolean,
   ) {
     this.#start = start;
@@ -154,9 +158,12 @@ export class Stream<C, P> implements AsyncIterable<C> {
   async *[Symbol.asyncIterator](): AsyncIterator<C> {
     let thing: P = await this.started();
     let cursor = 0;
+    if (!this.#done) [this.truncated, this.droppedBytes] = [false, 0];
     while (!this.#done) {
       const r = await this.#read(thing, cursor);
       cursor = r.next;
+      this.truncated ||= r.truncated ?? false;
+      this.droppedBytes += r.dropped ?? 0;
       if (r.thing !== undefined) thing = r.thing;
       this.#last = thing;
       yield* r.items;

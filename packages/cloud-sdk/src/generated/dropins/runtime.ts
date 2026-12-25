@@ -132,7 +132,7 @@ export class Process {
       const id = await this.#process();
       const seen = { text: "", stdout: "", stderr: "" };
       for (let cursor = 0; ; ) {
-        const out = await this.#m.processOutput(this.#sandbox, id, { cursor, waitSeconds: 8 });
+        const out = await this.#m.processOutput(this.#sandbox, id, { cursor, waitSeconds: 8, maxBytes: HOLD });
         // None counted: some may be missing (`tailsaid`), none of it past what Runtime keeps unread.
         const wrote = `wrote ${out.droppedBytes} bytes more than Runtime keeps unread.`;
         if (out.truncated) throw new Error(`Process ${id} ${out.droppedBytes ? wrote : "ended, and its last output may be incomplete."}`);
@@ -181,3 +181,6 @@ export class Process {
     await this.#m.writeProcess(this.#sandbox, await this.#process(), { eof: true });
   }
 }
+
+/** The most output one read answers. */
+const HOLD = 196608;

@@ -212,7 +212,7 @@ class Process:
         id, cursor = self._process(), 0
         while True:
             try:
-                out = self._m().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8)
+                out = self._m().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8, max_bytes=HOLD)
             except NotFoundError:
                 return Process.GONE
             cursor = out.next_cursor
@@ -226,7 +226,7 @@ class Process:
         id, cursor = self._process(), 0
         while True:
             try:
-                out = await self._am().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8)
+                out = await self._am().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8, max_bytes=HOLD)
             except NotFoundError:
                 return
             cursor = out.next_cursor
@@ -276,7 +276,7 @@ class Process:
             id, cursor, seen = self._process(), 0, {"stdout": "", "stderr": ""}
             while True:
                 try:
-                    out = self._m().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8)
+                    out = self._m().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8, max_bytes=HOLD)
                 except NotFoundError:
                     code: Optional[int] = Process.GONE
                     break
@@ -292,7 +292,7 @@ class Process:
             id, cursor, seen = self._process(), 0, {"stdout": "", "stderr": ""}
             while True:
                 try:
-                    out = await self._am().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8)
+                    out = await self._am().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8, max_bytes=HOLD)
                 except NotFoundError:
                     code: Optional[int] = Process.GONE
                     break
@@ -349,3 +349,6 @@ class Process:
 
     async def signal_async(self, signal: str = "SIGTERM") -> None:
         await self._am().signal_process(self.sandbox, self._process(), signal=signal)
+
+# The most output one read answers.
+HOLD = 196608

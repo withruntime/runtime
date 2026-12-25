@@ -11,7 +11,7 @@ module Withruntime
   # - +path+: Its path in the build context, which `COPY` and `ADD` read.
   # - +content+: Its content: UTF-8 text, or base64 when `encoding` says so.
   # - +encoding+: `utf8` (the default) or `base64`.
-  # - +mode+: Its permission bits, 0 to 511 (0777 in octal). At least 0. At most 511.
+  # - +mode+: Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511.
   ImageFile = Struct.new(:path, :content, :encoding, :mode, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
@@ -35,7 +35,7 @@ module Withruntime
   end
 
   # An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`.
-  # - +base+: The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`.
+  # - +base+: The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`. What you make from the image runs as its base's `USER`, and as `root` when that names none, Runtime's own included: name `user: "runtime"` at its create to run as the sandbox's usual user.
   # - +apt+: Debian packages, each `name` or `name=version`. At most 500 items.
   # - +pip+: Python packages, each as pip takes one: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items.
   # - +npm+: npm packages, installed globally: `typescript`, `@scope/tool@1`. At most 500 items.
