@@ -5,7 +5,8 @@
    refusal a method Runtime does not serve throws. The helpers here are a closed list of at most six; anything a
    rival needs beyond them is a spec verb or a refusal (spec-gen dropins/mod.rs). */
 
-import { AlreadyExistsError, NotFoundError, Runtime } from "../index.js";
+import { Runtime } from "../index.js";
+import { ELSEWHERE } from "../runtime.js";
 
 export interface RuntimeOptions {
   /** Defaults to RUNTIME_API_KEY. */
@@ -35,7 +36,10 @@ export function refuseOthers(rival: string, method: string, bag: unknown, known:
     if (value === undefined || known.includes(at)) continue;
     // An object some of whose keys are mapped (`source.snapshotId`): its other keys are refused one by one.
     if (known.some((k) => k.startsWith(`${at}.`))) refuseOthers(rival, method, value, known, `${at}.`);
-    else throw new Refused(rival, `${method} option ${at}`, "it has no Runtime equivalent yet");
+    else {
+      const ours = ELSEWHERE.filter(([its]) => its === key).map(([, field, also]) => field + also);
+      throw new Refused(rival, `${method} option ${at}`, `it is not on this drop-in. Runtime's own SDK ${ours.length ? `says ${ours.join(", or ")}` : "may have it"}: https://withruntime.com/docs/sdks`);
+    }
   }
 }
 
@@ -44,37 +48,12 @@ export function client(o: RuntimeOptions = {}): Runtime {
   return new Runtime({ ...(o.apiKey ? { apiKey: o.apiKey } : {}), ...(o.baseUrl ? { baseUrl: o.baseUrl } : {}) });
 }
 
-/** What a sandbox starts from for a rival's image: its `imageId` when Runtime made it (an image or a snapshot), else
- * its `tag`, a Runtime image of that name as it is, or an OCI reference (`alpine:3.21`) made once into the image
- * `oci-<ref>` (images.create's `image`, about 11 s) and kept, so a second sandbox from it starts at once. Waits for it
- * to be ready. */
-export async function registryImage(k: Runtime, image: string | { imageId?: string | undefined; tag?: string | undefined }): Promise<string> {
-  if (typeof image !== "string" && image.imageId) return image.imageId;
-  const ref = typeof image === "string" ? image : (image.tag ?? "");
-  const ready = async (name: string): Promise<boolean> => {
-    let i = await k.images.get(name);
-    while (i.state === "making") i = await k.images.get(name, { wait: 30, ifState: "making" });
-    if (i.state === "failed") throw new Error(`The image ${ref} failed to build on Runtime (images.get ${name}).`);
-    return i.state === "ready";
-  };
-  try {
-    if (await ready(ref)) return ref;
-  } catch (e) {
-    if (!(e instanceof NotFoundError)) throw e;
-  }
-  const name = `oci-${ref.toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`.slice(0, 64);
-  try {
-    if (await ready(name)) return name;
-  } catch (e) {
-    if (!(e instanceof NotFoundError)) throw e;
-    // Another sandbox starting from the same reference may make it first: then this one waits for that one.
-    const made = await k.images.create({ name, image: ref }).catch((c: unknown) => {
-      if (!(c instanceof AlreadyExistsError)) throw c;
-      return undefined;
-    });
-    if (await ready(made?.id ?? name)) return name;
-  }
-  throw new Error(`The image ${ref} is not ready on Runtime.`);
+/** What a sandbox starts from for a rival's image: its `imageId` when it has one (an image or a snapshot of Runtime's),
+ * else its `tag`: an image's name, or a public image's reference (`alpine:3.21`), as a create's `from` takes both. */
+export function imageRef(image: string | { imageId?: string | undefined; tag?: string | undefined }): string {
+  const ref = typeof image === "string" ? image : image.imageId || image.tag;
+  if (!ref) throw new TypeError("This image names no image: it has neither an imageId nor a tag.");
+  return ref;
 }
 
 /** A URL that opens a sandbox's port, as a rival's tunnel or host link is used (a plain fetch): its preview, shared

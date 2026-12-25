@@ -7,11 +7,11 @@ written once for each client, the blocking one and the async one."""
 
 import base64
 import math  # noqa: F401  (the drop-ins' conversions use it)
-import re
 import types
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from withruntime.generated import AlreadyExistsError, AsyncRuntime, NotFoundError, Runtime
+from withruntime.generated import AsyncRuntime, NotFoundError, Runtime
+from withruntime.generated._runtime import _ELSEWHERE
 
 _clients: Dict[str, Any] = {}
 
@@ -38,12 +38,15 @@ class Refused(Exception):
         self.rival, self.method, self.why = rival, method, why
 
 
-def refuse_others(rival: str, method: str, bag: Dict[str, Any], known: List[str]) -> None:
-    """Refuses, by name, a keyword of `bag` that `known` does not hold: a rival's option is mapped or refused, never
-    dropped."""
-    for key, value in bag.items():
+def refuse_others(rival: str, method: str, bag: Any, known: List[str]) -> None:
+    """Refuses, by name, an option of `bag` (keywords, a dict, or an object of the rival's by its attributes) that
+    `known` does not hold: a rival's option is mapped or refused, never dropped."""
+    for key, value in (bag if isinstance(bag, dict) else getattr(bag, "__dict__", {})).items():
         if value is not None and key not in known:
-            raise Refused(rival, f"{method} option {key}", "it has no Runtime equivalent yet")
+            ours = [field + also for its, field, also in _ELSEWHERE if its == key.replace("_", "").lower()]
+            says = "says " + ", or ".join(ours) if ours else "may have it"
+            why = f"it is not on this drop-in. Runtime's own SDK {says}: https://withruntime.com/docs/sdks"
+            raise Refused(rival, f"{method} option {key}", why)
 
 
 class aio:
@@ -68,72 +71,14 @@ class aio:
         return Bound()
 
 
-def _oci(ref: str) -> str:
-    return ("oci-" + re.sub(r"[^a-z0-9._-]+", "-", ref.lower()))[:64]
-
-
-def _image_ref(image: Any) -> Tuple[Optional[str], str]:
-    if isinstance(image, str):
-        return None, image
-    return (getattr(image, "image_id", "") or None), (getattr(image, "tag", "") or "")
-
-
-def registry_image(image: Any) -> str:
-    """What a sandbox starts from for a rival's image: its `image_id` when Runtime made it (an image or a snapshot),
-    else its `tag`, a Runtime image of that name as it is, or an OCI reference made once into the image `oci-<ref>`
-    and kept. Waits for it to be ready."""
-    made, ref = _image_ref(image)
-    if made:
-        return made
-    k = rt()
-    for name in (ref, _oci(ref)):
-        try:
-            i = k.images.get(name)
-        except NotFoundError:
-            continue
-        while i.state == "making":
-            i = k.images.get(name, wait=30, if_state="making")
-        if i.state == "ready":
-            return name
-    name = _oci(ref)
-    try:
-        made_id = k.images.create(name=name, image=ref).id
-    except AlreadyExistsError:
-        made_id = name
-    i = k.images.get(made_id)
-    while i.state == "making":
-        i = k.images.get(made_id, wait=30, if_state="making")
-    if i.state != "ready":
-        raise RuntimeError(f"The image {ref} is not ready on Runtime (images.get {name}: {i.state}).")
-    return name
-
-
-async def registry_image_async(image: Any) -> str:
-    """registry_image, awaited."""
-    made, ref = _image_ref(image)
-    if made:
-        return made
-    k = art()
-    for name in (ref, _oci(ref)):
-        try:
-            i = await k.images.get(name)
-        except NotFoundError:
-            continue
-        while i.state == "making":
-            i = await k.images.get(name, wait=30, if_state="making")
-        if i.state == "ready":
-            return name
-    name = _oci(ref)
-    try:
-        made_id = (await k.images.create(name=name, image=ref)).id
-    except AlreadyExistsError:
-        made_id = name
-    i = await k.images.get(made_id)
-    while i.state == "making":
-        i = await k.images.get(made_id, wait=30, if_state="making")
-    if i.state != "ready":
-        raise RuntimeError(f"The image {ref} is not ready on Runtime (images.get {name}: {i.state}).")
-    return name
+def image_ref(image: Any) -> str:
+    """What a sandbox starts from for a rival's image: its `image_id` when it has one (an image or a snapshot of
+    Runtime's), else its `tag`: an image's name, or a public image's reference (`alpine:3.21`), as a create's `from_`
+    takes both."""
+    ref = image if isinstance(image, str) else getattr(image, "image_id", None) or getattr(image, "tag", None)
+    if not ref:
+        raise TypeError("This image names no image: it has neither an image_id nor a tag.")
+    return str(ref)
 
 
 def _signed(info: Any) -> str:

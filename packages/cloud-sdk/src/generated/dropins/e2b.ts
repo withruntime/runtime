@@ -180,11 +180,18 @@ export class Sandbox {
       ...(opts.metadata !== undefined ? { labels: opts.metadata } : {}),
       ...(opts.envs !== undefined ? { env: opts.envs } : {}),
     });
-    for (const each of ["mkdir -p /home/user && chown runtime:runtime /home/user"]) await k.sandboxes.exec(answer.id, {
-      cmd: each,
-      user: "root",
-    });
-    return new Sandbox(k, answer.id);
+    try {
+      for (const each of ["mkdir -p /home/user && chown runtime:runtime /home/user"]) await k.sandboxes.exec(answer.id, {
+        cmd: each,
+        user: "root",
+      });
+      return new Sandbox(k, answer.id);
+    } catch (e) {
+      await k.sandboxes.delete(answer.id).catch(() => {
+        throw new Error(`${answer.id} was made, a step after it failed, and it is not deleted.`, { cause: e });
+      });
+      throw e;
+    }
   }
   static async connect(sandboxId: string): Promise<Sandbox> {
     const k = client();

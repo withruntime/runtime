@@ -3,7 +3,7 @@
 /* withruntime/vercel: Vercel Sandbox on Runtime. Change the import from "@vercel/sandbox" to "withruntime/vercel"; RUNTIME_API_KEY replaces the OIDC token. A stopped sandbox is paused, and a command wakes it. */
 
 import { NotFoundError, type Runtime } from "../index.js";
-import { Process, client, portUrl, refuseOthers, registryImage } from "./runtime.js";
+import { Process, client, portUrl, refuseOthers, imageRef } from "./runtime.js";
 
 export class Command {
   readonly #p: Process;
@@ -69,18 +69,22 @@ export class Sandbox {
     refuseOthers("vercel", "Sandbox.create", o, ["image", "ports", "resources.vcpus", "source.snapshotId", "source.type", "timeout"]);
     const answer = await k.sandboxes.create({
       ...(o.source?.snapshotId !== undefined ? { from: o.source?.snapshotId } : {}),
-      ...(o.image !== undefined ? { from: await registryImage(k, o.image) } : {}),
+      ...(o.image !== undefined ? { from: imageRef(o.image) } : {}),
       ...(o.timeout !== undefined ? { deleteAfterSeconds: Math.ceil(o.timeout / 1000) } : {}),
       ...(o.resources?.vcpus !== undefined ? { vcpu: Math.max(1, o.resources?.vcpus) } : {}),
     });
-    for (const each of ["mkdir -p /vercel/sandbox && chown runtime:runtime /vercel/sandbox"]) await k.sandboxes.exec(answer.id, {
-      cmd: each,
-      user: "root",
-    });
-    for (const each of o.ports ?? []) await k.previews.create(answer.id, {
-      port: each,
-    });
-    return new Sandbox(k, answer.id);
+    try {
+      for (const each of ["mkdir -p /vercel/sandbox && chown runtime:runtime /vercel/sandbox"]) await k.sandboxes.exec(answer.id, {
+        cmd: each,
+        user: "root",
+      });
+      return new Sandbox(k, answer.id);
+    } catch (e) {
+      await k.sandboxes.delete(answer.id).catch(() => {
+        throw new Error(`${answer.id} was made, a step after it failed, and it is not deleted.`, { cause: e });
+      });
+      throw e;
+    }
   }
   static async get(o: { name: string; [option: string]: unknown }): Promise<Sandbox> {
     const k = client();

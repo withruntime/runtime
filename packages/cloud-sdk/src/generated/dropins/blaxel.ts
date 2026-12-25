@@ -3,7 +3,7 @@
 /* withruntime/blaxel: Blaxel's SandboxInstance on Runtime. Change the import from "@blaxel/core" to "withruntime/blaxel"; RUNTIME_API_KEY replaces BL_API_KEY, which is never read or sent. A sandbox is found by its name; a process is answered once it starts. */
 
 import type { Runtime } from "../index.js";
-import { Process, Refused, client, refuseOthers, registryImage } from "./runtime.js";
+import { Process, Refused, client, refuseOthers, imageRef } from "./runtime.js";
 
 export class ProcessResponse {
   readonly #p: Process;
@@ -56,21 +56,28 @@ export class SandboxInstance {
     refuseOthers("blaxel", "SandboxInstance.create", o, ["image", "labels", "memory", "name", "ports"]);
     const answer = await k.sandboxes.create({
       ...(o.name !== undefined ? { name: o.name } : {}),
-      ...(o.image !== undefined ? { from: await registryImage(k, o.image) } : {}),
+      ...(o.image !== undefined ? { from: imageRef(o.image) } : {}),
       ...(o.memory !== undefined ? { memoryGB: Math.max(1, o.memory * 1048576 / 1e9) } : {}),
       ...(o.labels !== undefined ? { labels: o.labels } : {}),
     });
-    for (const each of o.ports ?? []) await k.previews.create(answer.id, {
-      port: each.target,
-    });
-    return new SandboxInstance(k, answer.id);
+    try {
+      for (const each of o.ports ?? []) await k.previews.create(answer.id, {
+        port: each.target,
+      });
+      return new SandboxInstance(k, answer.id);
+    } catch (e) {
+      await k.sandboxes.delete(answer.id).catch(() => {
+        throw new Error(`${answer.id} was made, a step after it failed, and it is not deleted.`, { cause: e });
+      });
+      throw e;
+    }
   }
   static async createIfNotExists(o: { name?: string; image?: string; memory?: number; labels?: Record<string, string>; ports?: { target: number; protocol?: string }[]; [option: string]: unknown } = {}): Promise<SandboxInstance> {
     const k = client();
     refuseOthers("blaxel", "SandboxInstance.createIfNotExists", o, ["image", "labels", "memory", "name", "ports"]);
     const answer = await k.sandboxes.create({
       ...(o.name !== undefined ? { name: o.name } : {}),
-      ...(o.image !== undefined ? { from: await registryImage(k, o.image) } : {}),
+      ...(o.image !== undefined ? { from: imageRef(o.image) } : {}),
       ...(o.memory !== undefined ? { memoryGB: Math.max(1, o.memory * 1048576 / 1e9) } : {}),
       ...(o.labels !== undefined ? { labels: o.labels } : {}),
       getOrCreate: true,

@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, port_url, port_url_async, refuse_others, registry_image, registry_image_async, rt,
+    Process, Refused, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 
@@ -122,17 +122,24 @@ class SyncSandboxInstance:
         if (o or {}).get("name") is not None:
             kw["name"] = (o or {}).get("name")
         if (o or {}).get("image") is not None:
-            kw["from_"] = registry_image((o or {}).get("image"))
+            kw["from_"] = image_ref((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
             kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
         answer = rt().sandboxes.create(**kw)
-        for each in (o or {}).get("ports") or []:
-            kw: Dict[str, Any] = {}
-            kw["port"] = each["target"]
-            rt().previews.create(answer.id, **kw)
-        return SyncSandboxInstance(answer.id)
+        try:
+            for each in (o or {}).get("ports") or []:
+                kw: Dict[str, Any] = {}
+                kw["port"] = each["target"]
+                rt().previews.create(answer.id, **kw)
+            return SyncSandboxInstance(answer.id)
+        except BaseException as e:
+            try:
+                rt().sandboxes.delete(answer.id)
+            except Exception:
+                raise RuntimeError(f"{answer.id} was made, a step after it failed, and it is not deleted.") from e
+            raise
 
     async def _create_async(cls, o: Dict[str, Any] = None) -> Any:
         refuse_others("blaxel", "SyncSandboxInstance.create", (o or {}), ["image", "labels", "memory", "name", "ports"])
@@ -140,17 +147,24 @@ class SyncSandboxInstance:
         if (o or {}).get("name") is not None:
             kw["name"] = (o or {}).get("name")
         if (o or {}).get("image") is not None:
-            kw["from_"] = await registry_image_async((o or {}).get("image"))
+            kw["from_"] = image_ref((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
             kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
         answer = await art().sandboxes.create(**kw)
-        for each in (o or {}).get("ports") or []:
-            kw: Dict[str, Any] = {}
-            kw["port"] = each["target"]
-            await art().previews.create(answer.id, **kw)
-        return SyncSandboxInstance(answer.id)
+        try:
+            for each in (o or {}).get("ports") or []:
+                kw: Dict[str, Any] = {}
+                kw["port"] = each["target"]
+                await art().previews.create(answer.id, **kw)
+            return SyncSandboxInstance(answer.id)
+        except BaseException as e:
+            try:
+                await art().sandboxes.delete(answer.id)
+            except Exception:
+                raise RuntimeError(f"{answer.id} was made, a step after it failed, and it is not deleted.") from e
+            raise
 
     create = aio(_create, _create_async, on_class=True)
 
@@ -160,7 +174,7 @@ class SyncSandboxInstance:
         if (o or {}).get("name") is not None:
             kw["name"] = (o or {}).get("name")
         if (o or {}).get("image") is not None:
-            kw["from_"] = registry_image((o or {}).get("image"))
+            kw["from_"] = image_ref((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
             kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
@@ -179,7 +193,7 @@ class SyncSandboxInstance:
         if (o or {}).get("name") is not None:
             kw["name"] = (o or {}).get("name")
         if (o or {}).get("image") is not None:
-            kw["from_"] = await registry_image_async((o or {}).get("image"))
+            kw["from_"] = image_ref((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
             kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:

@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, port_url, port_url_async, refuse_others, registry_image, registry_image_async, rt,
+    Process, Refused, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 
@@ -255,7 +255,7 @@ class _MorphCloudClientImages:
             if item.name is not None:
                 fv["name"] = item.name
             return Image(**fv)
-        return [one(item) for item in (items if 'items' in locals() else answer.items)]
+        return [one(item) for item in items]
 
     async def _list_async(self) -> Any:
         kw: Dict[str, Any] = {}
@@ -268,7 +268,7 @@ class _MorphCloudClientImages:
             if item.name is not None:
                 fv["name"] = item.name
             return Image(**fv)
-        return [await one(item) for item in (items if 'items' in locals() else answer.items)]
+        return [await one(item) for item in items]
 
     list = aio(_list, _list_async)
 

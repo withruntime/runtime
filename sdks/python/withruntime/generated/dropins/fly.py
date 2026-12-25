@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, port_url, port_url_async, refuse_others, registry_image, registry_image_async, rt,
+    Process, Refused, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 class _Enum(str):
@@ -330,7 +330,7 @@ class SpritesClient:
             if item.state is not None:
                 fv["status"] = item.state
             return Sprite(**fv)
-        return types.SimpleNamespace(sprites=[one(item) for item in (items if 'items' in locals() else answer.items)])
+        return types.SimpleNamespace(sprites=[one(item) for item in items])
 
     async def _list_sprites_async(self, options: Any = None) -> Any:
         kw: Dict[str, Any] = {}
@@ -345,7 +345,7 @@ class SpritesClient:
             if item.state is not None:
                 fv["status"] = item.state
             return Sprite(**fv)
-        return types.SimpleNamespace(sprites=[await one(item) for item in (items if 'items' in locals() else answer.items)])
+        return types.SimpleNamespace(sprites=[await one(item) for item in items])
 
     list_sprites = aio(_list_sprites, _list_sprites_async)
 

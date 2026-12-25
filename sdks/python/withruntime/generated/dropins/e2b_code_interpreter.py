@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, port_url, port_url_async, refuse_others, registry_image, registry_image_async, rt,
+    Process, Refused, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 class _Enum(str):
@@ -230,12 +230,19 @@ class Sandbox:
         if envs is not None:
             kw["env"] = envs
         answer = rt().sandboxes.create(**kw)
-        for each in ["mkdir -p /home/user && chown runtime:runtime /home/user"] or []:
-            kw: Dict[str, Any] = {}
-            kw["cmd"] = each
-            kw["user"] = "root"
-            rt().sandboxes.exec(answer.id, **kw)
-        return Sandbox(answer.id)
+        try:
+            for each in ["mkdir -p /home/user && chown runtime:runtime /home/user"] or []:
+                kw: Dict[str, Any] = {}
+                kw["cmd"] = each
+                kw["user"] = "root"
+                rt().sandboxes.exec(answer.id, **kw)
+            return Sandbox(answer.id)
+        except BaseException as e:
+            try:
+                rt().sandboxes.delete(answer.id)
+            except Exception:
+                raise RuntimeError(f"{answer.id} was made, a step after it failed, and it is not deleted.") from e
+            raise
 
     async def _create_async(cls, template: Any = None, timeout: Any = None, metadata: Any = None, envs: Any = None, **o: Any) -> Any:
         refuse_others("e2b_code_interpreter", "Sandbox.create", o, ["request_timeout"])
@@ -248,12 +255,19 @@ class Sandbox:
         if envs is not None:
             kw["env"] = envs
         answer = await art().sandboxes.create(**kw)
-        for each in ["mkdir -p /home/user && chown runtime:runtime /home/user"] or []:
-            kw: Dict[str, Any] = {}
-            kw["cmd"] = each
-            kw["user"] = "root"
-            await art().sandboxes.exec(answer.id, **kw)
-        return Sandbox(answer.id)
+        try:
+            for each in ["mkdir -p /home/user && chown runtime:runtime /home/user"] or []:
+                kw: Dict[str, Any] = {}
+                kw["cmd"] = each
+                kw["user"] = "root"
+                await art().sandboxes.exec(answer.id, **kw)
+            return Sandbox(answer.id)
+        except BaseException as e:
+            try:
+                await art().sandboxes.delete(answer.id)
+            except Exception:
+                raise RuntimeError(f"{answer.id} was made, a step after it failed, and it is not deleted.") from e
+            raise
 
     create = aio(_create, _create_async, on_class=True)
 
@@ -586,7 +600,7 @@ class _SandboxFiles:
             if item.size is not None:
                 fv["size"] = item.size
             return EntryInfo(**fv)
-        return [one(item) for item in (items if 'items' in locals() else answer.items)]
+        return [one(item) for item in answer.items]
 
     async def _list_async(self, path: str) -> Any:
         kw: Dict[str, Any] = {}
@@ -603,7 +617,7 @@ class _SandboxFiles:
             if item.size is not None:
                 fv["size"] = item.size
             return EntryInfo(**fv)
-        return [await one(item) for item in (items if 'items' in locals() else answer.items)]
+        return [await one(item) for item in answer.items]
 
     list = aio(_list, _list_async)
 
