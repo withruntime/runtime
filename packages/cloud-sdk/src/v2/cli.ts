@@ -114,6 +114,7 @@ function help(c: Command): string {
       );
   }
   if (c.name === "images.create") lines.push("", "--context with a folder on this computer (`--context ./web`) sends all of it; its build leaves out what its .dockerignore names.");
+  if (c.verb.startsWith("list")) lines.push(`  --table                    Prints it as a short table, not JSON.`);
   if (c.stdin) lines.push("", "Its body is read from standard input.");
   if (attaches(c)) lines.push(`  ${"-i, --interactive".padEnd(26)} Sends the command this one's standard input (\`-i ... < file\`).`, `  ${"-it, --tty".padEnd(26)} Gives it this terminal.`);
   return lines.join("\n");
@@ -206,8 +207,9 @@ function meant(c: Command, name: string, commands: Command[]): string {
 }
 
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
- * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced. */
-type Here = { input?: boolean; tty?: boolean; stops?: boolean; halt?: Halt };
+ * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; and whether a list is
+ * printed there as a `table`. */
+type Here = { input?: boolean; tty?: boolean; table?: boolean; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -248,6 +250,42 @@ export function readSecret(
     throw new Error(`${c.name} needs its ${f.field}: pipe it in, or name a file with --from-file.`);
 }
 
+/** `argv` with `--` before the command `c` runs, when that follows bare, as `ssh dev npm test` takes it, and each long flag
+ * of `c`'s, or like one, that is so the command's (`given`). Its first word is the first past `c`'s ID; one that holds a
+ * space is a shell line, and what is around it `c`'s. All from it on is the command's once one thing is: for an exec a
+ * second word; a short letter, a `--` or `--help`; a flag that is not `c`'s; and for a run, whose words join, a flag of
+ * its own whose value does not fit it. */
+function split(c: Command, argv: string[], all: Command[]): { argv: string[]; given: string[] } {
+  const given: string[] = [];
+  let [ids, at, theirs] = [c.args.length, -1, false];
+  for (let i = 0; attaches(c) && i < argv.length; i++) {
+    const a = argv[i]!;
+    const name = /^--([^=]+)/.exec(a)?.[1];
+    const f = c.flags.find((x) => x.flag === name || (name && x.flag === kebab(name)) || (a === "-e" && at < 0 && x.flag === "env"));
+    if (at < 0 && (a === "--" || f?.command || (!a.startsWith("-") && ids === 0 && /\s/.test(a)))) break;
+    if (!a.startsWith("-") && ids-- > 0) continue;
+    if (!a.startsWith("-") && at < 0) at = i;
+    else if (at >= 0 && !f) {
+      theirs ||= name !== undefined || a === "--" || a === "-h" || a === "-e" || Object.hasOwn(HERE, a) || c.args.length > 0;
+      if (name && meant(c, name, all)) given.push(a);
+    }
+    if (!f) continue;
+    const value = a.includes("=") ? a.slice(a.indexOf("=") + 1) : f.type !== "boolean" || /^(true|false)$/.test(argv[i + 1] ?? "") ? argv[++i] : "true";
+    if (at >= 0) given.push(`--${f.flag}`);
+    if (at >= 0 && c.args.length === 0) theirs ||= !fits(f, value);
+  }
+  return theirs && at >= 0 ? { argv: [...argv.slice(0, at), "--", ...argv.slice(at)], given } : { argv, given: [] };
+}
+
+/** Whether `raw` is a value of flag `f`'s. */
+function fits(f: Flag, raw: string | undefined): boolean {
+  try {
+    return raw !== undefined && (given(f, raw), true);
+  } catch {
+    return false;
+  }
+}
+
 /** argv after the command as its arguments by wire name: positionals its
  * path's parts, flags its fields, and after `--`, its command (`cmd`) when
  * it takes one. */
@@ -260,8 +298,13 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   // (program_not_found).
   const command = c.flags.find((f) => f.command);
   const commands: string[] = [];
+  argv = split(c, argv, all).argv;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] === "-e" && c.flags.some((f) => f.flag === "env") ? "--env" : argv[i]!;
+    if (a === "--table" && c.verb.startsWith("list")) {
+      args[GIVEN] = { table: true };
+      continue;
+    }
     if (attaches(c) && Object.hasOwn(HERE, a)) {
       args[GIVEN] = { ...(args[GIVEN] as Here | undefined), ...HERE[a] };
       continue;
@@ -302,6 +345,10 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
         ? "true"
         : argv[++i]);
     if (raw === undefined) throw new Error(`--${f.flag} needs a value.`);
+    if (f.choices && !f.list && !f.choices.includes(raw)) {
+      const ours = elsewhere(name, (o) => (c.flags.some((x) => x.field === o && x !== f) ? `--${kebab(o)} ${raw}` : undefined));
+      throw new Error(`--${f.flag} takes one of ${f.choices.join(", ")}, not ${JSON.stringify(raw)}${ours ?? ""}.`);
+    }
     if (f.command) commands.push(raw);
     else args[f.field] = given(f, raw, args[f.field]);
   }
@@ -342,7 +389,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   }
   for (const f of c.flags)
     if (f.required && !f.secret && args[f.field] === undefined)
-      throw new Error(`${c.name} needs --${f.flag}.`);
+      throw new Error(`${c.name} needs ${f.command && attaches(c) ? "a command: put it after --, or a script on standard input after -i -- sh -s" : `--${f.flag}`}.`);
   return args;
 }
 
@@ -636,6 +683,17 @@ async function written(run: Stream<Chunk, Thing>, halt?: Halt): Promise<Thing> {
   return thing;
 }
 
+/** A list's answer as lines: what names each thing, its state, its size and when it was made. */
+function table(answer: Thing): string {
+  const items = (answer["items"] as Thing[] | undefined) ?? [];
+  const has = (k: string) => items.some((x) => x[k] !== undefined && x[k] !== null);
+  const known = ["name", "id", "path", "type", "state", "command", "exitCode", "vcpu", "memoryGB", "diskGB", "size", "sizeBytes", "createdAt", "startedAt", "modifiedAt"].filter(has);
+  const columns = known.length > 1 ? known : [...new Set(items.flatMap((x) => Object.keys(x).filter((k) => x[k] === null || typeof x[k] !== "object")))].slice(0, 6);
+  const rows = [columns.map((k) => k.toUpperCase()), ...items.map((x) => columns.map((k) => String(x[k] ?? "-").replace(/\s+/g, " ").replace(/^(.{60}).+$/, "$1...").replace(/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\.\d+Z$/, "$1Z")))];
+  const wide = columns.map((_, i) => Math.max(...rows.map((r) => r[i]!.length)));
+  return rows.map((r) => `${r.map((v, i) => v.padEnd(wide[i]!)).join("  ").trimEnd()}\n`).join("");
+}
+
 /** A command's exit code: a streamed thing's own (124 when its time ran out or it has none, as `timeout` says it, and a
  * signal's as a shell says it, 137 for SIGKILL), else 0. */
 function print(answer: unknown): number {
@@ -687,6 +745,7 @@ own["--version"] = own["version"]!;
 /** The API's command argv names (a shortcut by its name, a verb by its product and verb), and what follows it; an
  * argv that names none is refused, with the verbs its product has. */
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
+  if (argv[0] === "ls" && (argv[1] ?? "--").startsWith("--")) argv = ["list", ...argv.slice(1)];
   const [first, second] = argv;
   const is = (x: Command) => kebab(x.product) === kebab(first ?? "");
   const c =
@@ -744,7 +803,8 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   const { c, rest } = found;
-  if (asked(rest)) {
+  const line = split(c, rest, commands);
+  if (asked(line.argv)) {
     process.stdout.write(`${help(c)}\n`);
     return 0;
   }
@@ -752,10 +812,12 @@ export async function main(argv: string[]): Promise<number> {
   let args: Record<string, unknown>;
   let here: Here = {};
   try {
-    args = parse(c, rest, commands);
+    args = parse(c, line.argv, commands);
+    for (const f of line.given) process.stderr.write(`runtime: ${f} went to the command: runtime's own flags go before it.\n`);
     here = (args[GIVEN] as Here | undefined) ?? {};
     delete args[GIVEN];
     if (attaches(c) && !here.input && args["stdin"] === undefined && piped()) process.stderr.write("runtime: the input piped to this is not sent to the command: -i sends it.\n");
+    if (here.tty && !process.stdin.isTTY) process.stderr.write("runtime: there is no terminal here, so the command is given none (-t).\n");
     if (c.stdin) args["data"] = new Uint8Array(readFileSync(0));
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
   } catch (e) {
@@ -774,6 +836,12 @@ export async function main(argv: string[]): Promise<number> {
         throw e;
       });
       return print(image);
+    }
+    if (here.table) {
+      const answer = (await called(t, routes, c.name, args)) as Thing;
+      process.stdout.write(table(answer));
+      if (answer["next"]) process.stderr.write(`More follow: --cursor ${String(answer["next"])}\n`);
+      return 0;
     }
     return print(await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, { ...here, stops: true })), baseUrl));
   });
