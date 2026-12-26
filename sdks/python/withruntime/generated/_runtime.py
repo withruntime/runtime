@@ -336,7 +336,7 @@ class ForbiddenError(RuntimeApiError):
 
 
 class LimitExceededError(RuntimeApiError):
-    """``limit_exceeded`` (403): Stay within the limit details names: delete what you no longer need, ask for less, or raise the limit."""
+    """``limit_exceeded`` (403): Stay within the limit the message names: delete what you no longer need, ask for less, or raise the limit."""
 
 
 class NotFoundError(RuntimeApiError):

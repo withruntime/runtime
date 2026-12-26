@@ -359,7 +359,7 @@ export class CardRequiredError extends RuntimeApiError {}
 /** `forbidden` (403): Use a key whose grants include this action, or ask an owner of the organization. */
 export class ForbiddenError extends RuntimeApiError {}
 
-/** `limit_exceeded` (403): Stay within the limit details names: delete what you no longer need, ask for less, or raise the limit. */
+/** `limit_exceeded` (403): Stay within the limit the message names: delete what you no longer need, ask for less, or raise the limit. */
 export class LimitExceededError extends RuntimeApiError {}
 
 /** `not_found` (404): Check the ID or path, and that this key may use it; list the resources to find it. */

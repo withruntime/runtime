@@ -142,7 +142,7 @@ var (
 	ErrCardRequired = &Error{Code: "card_required", Status: 402}
 	// ErrForbidden is `forbidden` (403): Use a key whose grants include this action, or ask an owner of the organization.
 	ErrForbidden = &Error{Code: "forbidden", Status: 403}
-	// ErrLimitExceeded is `limit_exceeded` (403): Stay within the limit details names: delete what you no longer need, ask for less, or raise the limit.
+	// ErrLimitExceeded is `limit_exceeded` (403): Stay within the limit the message names: delete what you no longer need, ask for less, or raise the limit.
 	ErrLimitExceeded = &Error{Code: "limit_exceeded", Status: 403}
 	// ErrNotFound is `not_found` (404): Check the ID or path, and that this key may use it; list the resources to find it.
 	ErrNotFound = &Error{Code: "not_found", Status: 404}
