@@ -190,7 +190,7 @@ export class Image {
     return this.info.sizeBytes;
   }
 
-  /** What it holds now, in bytes. */
+  /** What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`. */
   get storedBytes(): number {
     return this.info.storedBytes;
   }

@@ -4951,7 +4951,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -11075,7 +11075,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -17769,7 +17769,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -23893,7 +23893,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -30017,7 +30017,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -36141,7 +36141,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -42494,7 +42494,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -48618,7 +48618,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -66418,7 +66418,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -72542,7 +72542,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -80264,7 +80264,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -87120,7 +87120,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -93244,7 +93244,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -99368,7 +99368,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -105492,7 +105492,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -111616,7 +111616,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -117740,7 +117740,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -123864,7 +123864,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -129988,7 +129988,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -136112,7 +136112,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -142236,7 +142236,7 @@
             "name": "range",
             "in": "query",
             "required": false,
-            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`.",
+            "description": "The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Not on Runtime yet: `6h`, `24h`, `7d`, `30d`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -157608,7 +157608,7 @@
           },
           "samples": {
             "type": "integer",
-            "description": "How many measures it is made of: two reads for the reading now; for a step, the minutes the host measured it in."
+            "description": "How many measures it is made of: two reads for the reading now; for a step, its host's readings in it, one every 2 seconds while it ran."
           },
           "diskReadBytesPerSecond": {
             "type": "number",
@@ -157999,7 +157999,7 @@
           },
           "storedBytes": {
             "type": "integer",
-            "description": "What it holds now, in bytes."
+            "description": "What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`."
           },
           "parentId": {
             "type": "string",

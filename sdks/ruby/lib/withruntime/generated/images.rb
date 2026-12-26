@@ -263,7 +263,7 @@ module Withruntime
       @info.size_bytes
     end
 
-    # What it holds now, in bytes.
+    # What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`.
     def stored_bytes
       @info.stored_bytes
     end

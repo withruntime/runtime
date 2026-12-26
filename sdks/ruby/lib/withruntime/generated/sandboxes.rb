@@ -2262,7 +2262,7 @@ module Withruntime
   # - +memory_stall_percent+: Percent of the last 10 seconds some task of it waited for memory.
   # - +memory_bytes+: Memory it holds, in bytes: its resident memory on its host.
   # - +memory_peak_bytes+: The most memory it has held, in bytes; for a step, its highest minute's average.
-  # - +samples+: How many measures it is made of: two reads for the reading now; for a step, the minutes the host measured it in.
+  # - +samples+: How many measures it is made of: two reads for the reading now; for a step, its host's readings in it, one every 2 seconds while it ran.
   # - +disk_read_bytes_per_second+: Bytes its disks read a second.
   # - +disk_write_bytes_per_second+: Bytes its disks wrote a second.
   # - +disk_read_ops_per_second+: Reads its disks completed a second.
@@ -2542,7 +2542,7 @@ module Withruntime
   # - +state+: Where it is.
   # - +labels+: Its labels.
   # - +size_bytes+: What it was made to hold, in bytes.
-  # - +stored_bytes+: What it holds now, in bytes.
+  # - +stored_bytes+: What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`.
   # - +parent_id+: What it was made from (what a snapshot was taken of, an image's base), if anything.
   # - +attached_to+: What it is attached to now, if any.
   # - +created_at+: When it was made.

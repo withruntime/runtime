@@ -986,7 +986,7 @@ type MetricPoint struct {
 	MemoryBytes int64 `json:"memoryBytes"`
 	// MemoryPeakBytes The most memory it has held, in bytes; for a step, its highest minute's average.
 	MemoryPeakBytes *int64 `json:"memoryPeakBytes,omitzero"`
-	// Samples How many measures it is made of: two reads for the reading now; for a step, the minutes the host measured it in.
+	// Samples How many measures it is made of: two reads for the reading now; for a step, its host's readings in it, one every 2 seconds while it ran.
 	Samples int64 `json:"samples"`
 	// DiskReadBytesPerSecond Bytes its disks read a second.
 	DiskReadBytesPerSecond *float64 `json:"diskReadBytesPerSecond,omitzero"`
@@ -1103,7 +1103,7 @@ type Stored struct {
 	Labels map[string]string `json:"labels"`
 	// SizeBytes What it was made to hold, in bytes.
 	SizeBytes int64 `json:"sizeBytes"`
-	// StoredBytes What it holds now, in bytes.
+	// StoredBytes What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`.
 	StoredBytes int64 `json:"storedBytes"`
 	// ParentID What it was made from (what a snapshot was taken of, an image's base), if anything.
 	ParentID *string `json:"parentId,omitzero"`

@@ -2756,7 +2756,7 @@ class MetricPoint:
     cpu_percent: float
     #: Memory it holds, in bytes: its resident memory on its host.
     memory_bytes: int
-    #: How many measures it is made of: two reads for the reading now; for a step, the minutes the host measured it in.
+    #: How many measures it is made of: two reads for the reading now; for a step, its host's readings in it, one every 2 seconds while it ran.
     samples: int
     #: The same as a number of cores.
     cpu_cores: Optional[float] = None
@@ -3104,7 +3104,7 @@ class Stored:
     labels: Dict[str, str]
     #: What it was made to hold, in bytes.
     size_bytes: int
-    #: What it holds now, in bytes.
+    #: What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`.
     stored_bytes: int
     #: Its name in its project.
     name: Optional[str] = None

@@ -5119,7 +5119,7 @@ public final class Sandboxes {
     /** The most memory it has held, in bytes; for a step, its highest minute's average. */
     public Long memoryPeakBytes;
 
-    /** How many measures it is made of: two reads for the reading now; for a step, the minutes the host measured it in. */
+    /** How many measures it is made of: two reads for the reading now; for a step, its host's readings in it, one every 2 seconds while it ran. */
     public Long samples;
 
     /** Bytes its disks read a second. */
@@ -5765,7 +5765,7 @@ public final class Sandboxes {
     /** What it was made to hold, in bytes. */
     public Long sizeBytes;
 
-    /** What it holds now, in bytes. */
+    /** What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`. */
     public Long storedBytes;
 
     /** What it was made from (what a snapshot was taken of, an image's base), if anything. */

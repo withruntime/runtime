@@ -177,7 +177,7 @@ class Volume:
 
     @property
     def stored_bytes(self) -> int:
-        """What it holds now, in bytes."""
+        """What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`."""
         return self.info.stored_bytes
 
     @property
@@ -348,7 +348,7 @@ class AsyncVolume:
 
     @property
     def stored_bytes(self) -> int:
-        """What it holds now, in bytes."""
+        """What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`."""
         return self.info.stored_bytes
 
     @property
