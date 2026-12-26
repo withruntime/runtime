@@ -602,7 +602,7 @@ public final class Postgres {
     return ProcessWritten.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
   public Process signalProcess(String id, String process, ProcessSignal input, Transport.RequestOptions opts) {
     return Process.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

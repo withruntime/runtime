@@ -449,7 +449,7 @@ func (c *Functions) WriteProcess(ctx context.Context, id string, process string,
 	return out, nil
 }
 
-// SignalProcess Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
+// SignalProcess Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
 func (c *Functions) SignalProcess(ctx context.Context, id string, process string, in ProcessSignal, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/functions/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":signal", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -911,7 +911,7 @@ func (g *FunctionMachineProcesses) Write(ctx context.Context, process string, in
 	return g.c.WriteProcess(ctx, g.id, process, b, opts)
 }
 
-// Signal Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
+// Signal Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
 func (g *FunctionMachineProcesses) Signal(ctx context.Context, process string, in *ProcessSignal, opts *RequestOptions) (*Process, error) {
 	var b ProcessSignal
 	if in != nil {

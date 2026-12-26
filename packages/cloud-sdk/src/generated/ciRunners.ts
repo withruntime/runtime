@@ -425,7 +425,7 @@ export class CiRunnerProcesses {
     return this.#c.writeProcess(this.#id, process, input, options);
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
   signal(process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
     return this.#c.signalProcess(this.#id, process, input, options);
   }
@@ -888,7 +888,7 @@ export class CiRunners {
     return this.transport.request<ProcessWritten>("POST", `/v2/ci-runners/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { body: input, options });
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
   signalProcess(id: string, process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/ci-runners/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { body: input, options, idempotent: true });
   }

@@ -2023,7 +2023,7 @@
     "/v2/sandboxes/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "sandboxes.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "sandboxes"
         ],
@@ -8147,7 +8147,7 @@
     "/v2/functions/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "functions.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "functions"
         ],
@@ -14841,7 +14841,7 @@
     "/v2/web-services/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "webServices.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "webServices"
         ],
@@ -20965,7 +20965,7 @@
     "/v2/workers/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "workers.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "workers"
         ],
@@ -27089,7 +27089,7 @@
     "/v2/sites/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "sites.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "sites"
         ],
@@ -33213,7 +33213,7 @@
     "/v2/ci-runners/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "ciRunners.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "ciRunners"
         ],
@@ -39566,7 +39566,7 @@
     "/v2/browsers/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "browsers.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "browsers"
         ],
@@ -45690,7 +45690,7 @@
     "/v2/desktops/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "desktops.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "desktops"
         ],
@@ -63490,7 +63490,7 @@
     "/v2/containers/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "containers.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "containers"
         ],
@@ -69614,7 +69614,7 @@
     "/v2/builds/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "builds.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "builds"
         ],
@@ -77336,7 +77336,7 @@
     "/v2/cron-jobs/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "cronJobs.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "cronJobs"
         ],
@@ -84192,7 +84192,7 @@
     "/v2/postgres/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "postgres.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "postgres"
         ],
@@ -90316,7 +90316,7 @@
     "/v2/mysql/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "mysql.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "mysql"
         ],
@@ -96440,7 +96440,7 @@
     "/v2/key-value-stores/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "keyValueStores.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "keyValueStores"
         ],
@@ -102564,7 +102564,7 @@
     "/v2/document-databases/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "documentDatabases.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "documentDatabases"
         ],
@@ -108688,7 +108688,7 @@
     "/v2/search/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "search.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "search"
         ],
@@ -114812,7 +114812,7 @@
     "/v2/queues/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "queues.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "queues"
         ],
@@ -120936,7 +120936,7 @@
     "/v2/streams/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "streams.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "streams"
         ],
@@ -127060,7 +127060,7 @@
     "/v2/analytics-databases/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "analyticsDatabases.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -133184,7 +133184,7 @@
     "/v2/workflows/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "workflows.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "workflows"
         ],
@@ -139308,7 +139308,7 @@
     "/v2/auth/{id}/processes/{process}:signal": {
       "post": {
         "operationId": "auth.signalProcess",
-        "summary": "Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.",
+        "summary": "Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.",
         "tags": [
           "auth"
         ],
@@ -157057,7 +157057,7 @@
       },
       "ProcessSignal": {
         "type": "object",
-        "description": "A signal to send a process and its group.",
+        "description": "A signal to send a process: SIGKILL to all it started, but what began a session of its own; any other to its process group.",
         "properties": {
           "signal": {
             "type": "string",

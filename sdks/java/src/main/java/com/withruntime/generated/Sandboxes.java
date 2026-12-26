@@ -4153,7 +4153,7 @@ public final class Sandboxes {
     }
   }
 
-  /** A signal to send a process and its group. */
+  /** A signal to send a process: SIGKILL to all it started, but what began a session of its own; any other to its process group. */
   public static final class ProcessSignal {
     /** The signal; SIGTERM when omitted. */
     public String signal;
@@ -6936,7 +6936,7 @@ public final class Sandboxes {
     return ProcessWritten.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
   public Process signalProcess(String id, String process, ProcessSignal input, Transport.RequestOptions opts) {
     return Process.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

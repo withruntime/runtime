@@ -752,7 +752,7 @@ export interface ProcessWritten {
   process?: Process;
 }
 
-/** A signal to send a process and its group. */
+/** A signal to send a process: SIGKILL to all it started, but what began a session of its own; any other to its process group. */
 export interface ProcessSignal {
   /** The signal; SIGTERM when omitted. */
   signal?: "SIGINT" | "SIGTERM" | "SIGHUP" | "SIGQUIT" | "SIGUSR1" | "SIGUSR2" | "SIGKILL" | (string & {});
@@ -1459,7 +1459,7 @@ export class SandboxProcesses {
     return this.#c.writeProcess(this.#id, process, input, options);
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
   signal(process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
     return this.#c.signalProcess(this.#id, process, input, options);
   }
@@ -1942,7 +1942,7 @@ export class Sandboxes {
     return this.transport.request<ProcessWritten>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { body: input, options });
   }
 
-  /** Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
   signalProcess(id: string, process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { body: input, options, idempotent: true });
   }

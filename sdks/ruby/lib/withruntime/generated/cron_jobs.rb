@@ -109,7 +109,7 @@ module Withruntime
       ProcessWritten.from(@transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", body: { "data" => data, "offset" => offset, "eof" => eof }.compact, idempotency_key: idempotency_key))
     end
 
-    # Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
+    # Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
     def signal_process(id, process, signal: nil, idempotency_key: nil)
       Process.from(@transport.request("POST", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", body: { "signal" => signal }.compact, idempotency_key: idempotency_key, idempotent: true))
     end

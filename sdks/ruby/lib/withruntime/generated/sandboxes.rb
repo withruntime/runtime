@@ -1755,7 +1755,7 @@ module Withruntime
     end
   end
 
-  # A signal to send a process and its group.
+  # A signal to send a process: SIGKILL to all it started, but what began a session of its own; any other to its process group.
   # - +signal+: The signal; SIGTERM when omitted.
   ProcessSignal = Struct.new(:signal, keyword_init: true) do
     def self.from(h)
@@ -2885,7 +2885,7 @@ module Withruntime
       @c.write_process(@id, process, data: data, offset: offset, eof: eof, idempotency_key: idempotency_key)
     end
 
-    # Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
+    # Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
     def signal(process, signal: nil, idempotency_key: nil)
       @c.signal_process(@id, process, signal: signal, idempotency_key: idempotency_key)
     end
@@ -3323,7 +3323,7 @@ module Withruntime
       ProcessWritten.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", body: { "data" => data, "offset" => offset, "eof" => eof }.compact, idempotency_key: idempotency_key))
     end
 
-    # Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe.
+    # Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
     def signal_process(id, process, signal: nil, idempotency_key: nil)
       Process.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", body: { "signal" => signal }.compact, idempotency_key: idempotency_key, idempotent: true))
     end

@@ -2163,7 +2163,7 @@ class ProcessWritten:
 @told
 @dataclass
 class ProcessSignal:
-    """A signal to send a process and its group."""
+    """A signal to send a process: SIGKILL to all it started, but what began a session of its own; any other to its process group."""
 
     #: The signal; SIGTERM when omitted.
     signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None
@@ -3491,7 +3491,7 @@ class SandboxProcesses:
         return self._c.write_process(self._id, process, data=data, offset=offset, eof=eof, idempotency_key=idempotency_key)
 
     def signal(self, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None) -> ProcessItem:
-        """Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe."""
+        """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
         return self._c.signal_process(self._id, process, signal=signal, idempotency_key=idempotency_key)
 
     def resize(self, process: str, *, cols: int, rows: int, idempotency_key: Optional[str] = None) -> ProcessItem:
@@ -3866,7 +3866,7 @@ class ProcessCalls(OfProcess):
         return self._now(self._c.write_process(self._id, self.info.id, data=data, offset=offset, eof=eof, idempotency_key=idempotency_key), "process")
 
     def signal(self, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None) -> ProcessItem:
-        """Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe."""
+        """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
         return self._now(self._c.signal_process(self._id, self.info.id, signal=signal, idempotency_key=idempotency_key))
 
     def resize(self, *, cols: int, rows: int, idempotency_key: Optional[str] = None) -> ProcessItem:
@@ -3952,7 +3952,7 @@ class Sandboxes:
         return made(ProcessWritten.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", body=compact({"data": data, "offset": offset, "eof": eof}), idempotency_key=idempotency_key)), (ProcessCalls, self, id), "process")
 
     def signal_process(self, id: str, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None) -> ProcessItem:
-        """Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe."""
+        """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
         return made(Process.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", body=compact({"signal": signal}), idempotency_key=idempotency_key, idempotent=True)), (ProcessCalls, self, id))
 
     def resize_process(self, id: str, process: str, *, cols: int, rows: int, idempotency_key: Optional[str] = None) -> ProcessItem:
@@ -4186,7 +4186,7 @@ class AsyncSandboxProcesses:
         return await self._c.write_process(self._id, process, data=data, offset=offset, eof=eof, idempotency_key=idempotency_key)
 
     async def signal(self, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None) -> AsyncProcessItem:
-        """Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe."""
+        """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
         return await self._c.signal_process(self._id, process, signal=signal, idempotency_key=idempotency_key)
 
     async def resize(self, process: str, *, cols: int, rows: int, idempotency_key: Optional[str] = None) -> AsyncProcessItem:
@@ -4561,7 +4561,7 @@ class AsyncProcessCalls(OfProcess):
         return self._now(await self._c.write_process(self._id, self.info.id, data=data, offset=offset, eof=eof, idempotency_key=idempotency_key), "process")
 
     async def signal(self, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None) -> AsyncProcessItem:
-        """Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe."""
+        """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
         return self._now(await self._c.signal_process(self._id, self.info.id, signal=signal, idempotency_key=idempotency_key))
 
     async def resize(self, *, cols: int, rows: int, idempotency_key: Optional[str] = None) -> AsyncProcessItem:
@@ -4647,7 +4647,7 @@ class AsyncSandboxes:
         return made(ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", body=compact({"data": data, "offset": offset, "eof": eof}), idempotency_key=idempotency_key)), (AsyncProcessCalls, self, id), "process")
 
     async def signal_process(self, id: str, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None) -> AsyncProcessItem:
-        """Sends a signal to a process and its group; a process that ended is not signalled, so a retry is safe."""
+        """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
         return made(Process.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", body=compact({"signal": signal}), idempotency_key=idempotency_key, idempotent=True)), (AsyncProcessCalls, self, id))
 
     async def resize_process(self, id: str, process: str, *, cols: int, rows: int, idempotency_key: Optional[str] = None) -> AsyncProcessItem:
