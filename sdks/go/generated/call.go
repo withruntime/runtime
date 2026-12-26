@@ -79,8 +79,9 @@ func (k *Runtime) Run(ctx context.Context, a RunArgs, opts *RequestOptions) (ans
 	if err != nil {
 		return nil, err
 	}
+	// Made whatever ended ctx: with it, it would not be.
 	defer func() {
-		if _, e := k.Call(ctx, "sandboxes.delete", map[string]any{"id": AnswerField(a0, "id")}, opts); e != nil && err == nil {
+		if _, e := k.Call(context.WithoutCancel(ctx), "sandboxes.delete", map[string]any{"id": AnswerField(a0, "id")}, opts); e != nil && err == nil {
 			err = e
 		}
 	}()

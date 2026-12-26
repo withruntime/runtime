@@ -205,8 +205,9 @@ function meant(c: Command, name: string, commands: Command[]): string {
   return ours ?? (near.length === 1 ? `; did you mean --${near[0]!.flag}` : verb()) ?? (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "");
 }
 
-/** What a command is given of this terminal: its standard input (`-i`), and the terminal itself (`-t`). */
-type Here = { input?: boolean; tty?: boolean };
+/** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
+ * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced. */
+type Here = { input?: boolean; tty?: boolean; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -411,9 +412,46 @@ export async function follow(
   }
 }
 
+/** What stopped this command while something of its own runs there, whether its reader is gone, how that is told, and
+ * whether it could not be: it is followed no more. */
+type Halt = { by?: string; unread?: boolean; lost?: boolean; tell?: (signal: string) => void };
+
+/** `work`, given what stops this command in place of this process ending at once: what runs there would run on without
+ * it. The first signal is passed on as it is, and a second, a second or more after it, is SIGKILL. SIGHUP is a `tty`'s
+ * window closing; without one it ends nothing, as `nohup` asks. A reader of its output that is gone is a stop too. */
+async function halting<T>(tty: boolean, work: (halt: Halt) => Promise<T>): Promise<T> {
+  const halt: Halt = {};
+  let since = 0;
+  const stop = (signal: string) => {
+    if ((signal === "SIGHUP" && !tty) || (halt.by !== undefined && Date.now() - since < 1000)) return;
+    const does = halt.by === undefined ? signal : "SIGKILL";
+    [halt.by, since] = [signal, Date.now()];
+    halt.tell?.(does);
+  };
+  const unread = () => {
+    if (halt.unread) return;
+    halt.unread = true;
+    halt.by ??= "SIGHUP";
+    halt.tell?.("SIGHUP");
+  };
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  const theirs = process.stdout.listeners("error") as ((e: Error) => void)[];
+  for (const s of signals) process.on(s, stop);
+  process.stdout.removeAllListeners("error").on("error", unread);
+  try {
+    return await work(halt);
+  } finally {
+    for (const s of signals) process.off(s, stop);
+    process.stdout.off("error", unread);
+    for (const f of theirs) process.stdout.on("error", f);
+  }
+}
+
 /** A shortcut's steps in order, each verb by its route; a failed step ends
  * it, but for the steps that always run once what they read is in. */
-async function shortcut(
+const shortcut = (t: Transport, routes: Record<string, Route>, c: Command, args: Record<string, unknown>, here: Here) => halting(here.tty === true, (halt) => stepped(t, routes, c, args, { ...here, halt }));
+
+async function stepped(
   t: Transport,
   routes: Record<string, Route>,
   c: Command,
@@ -434,6 +472,7 @@ async function shortcut(
       if ("step" in from && answers[from.step] === undefined) ready = false;
       if (v !== undefined && v !== null) a[name] = v;
     }
+    if (here.halt?.by !== undefined && answers[s.answer] === undefined) failure ??= new Error("Stopped before it was done.");
     if (!ready || (failure !== undefined && !step.always)) {
       answers.push(undefined);
       continue;
@@ -465,11 +504,39 @@ export async function called(t: Transport, routes: Record<string, Route>, name: 
   const [product, verb] = name.split(".");
   if (!STREAMS.some((s) => s.start === verb)) return callRoute(t, routes[name]!, args);
   const tty = Boolean(here.input && here.tty && process.stdin.isTTY);
+  if (here.stops && !here.halt) return halting(tty, (halt) => called(t, routes, name, args, { ...here, halt }));
   const pty = { cols: process.stdout.columns || 80, rows: process.stdout.rows || 24 };
-  const run = streamOf(t, routes, name, { ...rest, ...(here.input ? { stdinOpen: true } : {}), ...(tty ? { pty } : {}) });
+  const run = streamOf(t, routes, name, { ...rest, ...(here.input ? { stdinOpen: true } : {}), ...(tty ? { pty } : {}) }, here.halt);
   if (!run) return callRoute(t, routes[name]!, rest);
-  if (!here.input) return written(run);
-  return fed(run, tty, (does, input) => callRoute(t, routes[`${product}.${does}`]!, { id: args["id"], ...input }));
+  const ask = (does: string, input: Record<string, unknown>) => callRoute(t, routes[`${product}.${does}`]!, { id: args["id"], ...input });
+  const follow = () => (here.input ? fed(run, tty, ask) : written(run, here.halt));
+  return here.halt ? stoppable(run, here.halt, ask, follow) : follow();
+}
+
+/** `follow` of `run`, which is told what stops this command (`halt`), and killed when it still runs 10 seconds on. */
+async function stoppable(run: Stream<Chunk, Thing>, halt: Halt, ask: (does: string, input: Record<string, unknown>) => Promise<unknown>, follow: () => Promise<Thing>): Promise<Thing> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const { id: child } = await run.started();
+  const untold = new Promise<never>((_, no) => {
+    halt.tell = (signal) => {
+      late ??= setTimeout(() => halt.tell?.("SIGKILL"), 10_000);
+      void ask("signalProcess", { process: child, signal }).catch((e: unknown) => {
+        process.stderr.write(`Its process ${String(child)} could not be stopped, and may still be running.\n`);
+        halt.lost = true;
+        no(e as Error);
+      });
+    };
+    if (halt.by !== undefined) halt.tell(halt.by);
+  });
+  try {
+    const thing = await Promise.race([follow(), untold]);
+    // A reader that closed its end (`runtime ... | head`) has all it wanted.
+    if (halt.unread) thing["exitCode"] = 0;
+    return thing;
+  } finally {
+    clearTimeout(late);
+    delete halt.tell;
+  }
 }
 
 /** Why the API refused a write to a process's input (`stdin_closed`, `stdin_busy`), when it says. */
@@ -539,7 +606,7 @@ type Chunk = { stream?: string; text?: string; base64?: string };
 
 /** `name`'s stream over `routes`, from the one definition every SDK's handle writes in ([`STREAMS`]); none when it
  * starts none here. */
-function streamOf(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>): Stream<Chunk, Thing> | undefined {
+function streamOf(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>, halt?: Halt): Stream<Chunk, Thing> | undefined {
   const [product, verb] = name.split(".");
   const s = STREAMS.find((x) => x.start === verb);
   const [start, read] = [routes[name], routes[`${product}.${s?.read}`]];
@@ -549,6 +616,7 @@ function streamOf(t: Transport, routes: Record<string, Route>, name: string, arg
     // Its output's own bytes, whatever they are: as text, an image or a dump would come back damaged.
     async () => (await callRoute(t, start, { outputEncoding: "base64", ...args, ...s.startWith })) as Thing,
     async (thing, cursor) => {
+      if (halt?.lost) throw new Error("Not followed any more.");
       const q = { ...at, [s.of.part]: thing[s.of.field], [s.cursor]: cursor, [s.wait]: s.waitMost, [s.hold]: s.holdMost };
       const a = (await callRoute(t, read, q)) as Thing;
       return { items: (a[s.items] as Chunk[] | undefined) ?? [], next: Number(a[s.next]), thing: a[s.thing] as Thing | undefined, truncated: a[s.lost.said] as boolean | undefined, dropped: a[s.lost.bytes] as number | undefined };
@@ -558,10 +626,10 @@ function streamOf(t: Transport, routes: Record<string, Route>, name: string, arg
 }
 
 /** Each chunk of `run` written as it comes, to standard error when it is its, and the thing as it ended ([`printed`]). */
-async function written(run: Stream<Chunk, Thing>): Promise<Thing> {
+async function written(run: Stream<Chunk, Thing>, halt?: Halt): Promise<Thing> {
   for await (const c of run) (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
   const thing = await run.wait();
-  if (run.truncated) process.stderr.write(run.droppedBytes > 0 ? `${run.droppedBytes} bytes of its output are missing above: it wrote faster than they were read. Write large output to a file.\n` : "Its last output may be missing above.\n");
+  if (run.truncated && !halt?.unread) process.stderr.write(run.droppedBytes > 0 ? `${run.droppedBytes} bytes of its output are missing above: it wrote faster than they were read. Write large output to a file.\n` : "Its last output may be missing above.\n");
   const why = thing["reason"] ?? (thing["state"] === "timed_out" ? "Its time ran out, and it was stopped." : undefined);
   if (typeof why === "string") process.stderr.write(`${why}\n`);
   printed.add(thing);
@@ -597,7 +665,7 @@ async function ssh(baseUrl: string, id: string | undefined, words: string[]): Pr
   }
   const line = words.slice(words[0] === "--" ? 1 : 0).join(" ");
   // A command's output kept in a file or read by a program is its own bytes, no terminal's.
-  const here = { input: true, tty: !line || Boolean(process.stdout.isTTY) };
+  const here = { input: true, stops: true, tty: !line || Boolean(process.stdout.isTTY) };
   return print(await called(new Transport({ baseUrl }), routesOf(document()), "sandboxes.exec", { id, cmd: line || ["bash", "-l"] }, here));
 }
 
@@ -707,7 +775,7 @@ export async function main(argv: string[]): Promise<number> {
       });
       return print(image);
     }
-    return print(await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, here)), baseUrl));
+    return print(await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, { ...here, stops: true })), baseUrl));
   });
 }
 

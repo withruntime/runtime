@@ -274,7 +274,7 @@ export class Runtime {
       const a1 = await this.call<Record<string, unknown>>("sandboxes.exec", defined({ id: a0["id"], cmd: args.cmd, cwd: args.cwd, env: args.env, stdin: args.stdin, timeoutSeconds: args.timeoutSeconds }), options);
       return a1 as unknown as Process;
     } finally {
-      await this.call("sandboxes.delete", defined({ id: a0["id"] }), options);
+      await this.call("sandboxes.delete", defined({ id: a0["id"] }));
     }
   }
 }
