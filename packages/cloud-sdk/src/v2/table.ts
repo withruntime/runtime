@@ -24,6 +24,8 @@ export interface Flag {
   fields?: string[];
   /** An object whose one field, sent as text in its place, is enough (`--run 'npm start'`). */
   text?: boolean;
+  /** Bytes, given in base64. */
+  bytes?: boolean;
   required: boolean;
   doc: string;
 }
@@ -38,10 +40,12 @@ export interface Command {
   /** Its positional arguments: its path's parts, in order. */
   args: string[];
   flags: Flag[];
-  /** The one field it takes bare, after its path's (the spec's `Verb::bare`). */
+  /** The one field it takes bare, after its path's: the spec's `Verb::bare`, and a create's name where that is none. */
   bare?: string;
   /** Its body is the bytes on standard input. */
   stdin: boolean;
+  /** It deletes what it names. */
+  deletes?: boolean;
   shortcut?: Shortcut;
 }
 
@@ -101,6 +105,7 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
         command: Array.isArray(s["oneOf"]),
         secret: s["writeOnly"] === true,
         text: either !== undefined,
+        bytes: s["contentEncoding"] === "base64",
         ...(Array.isArray(one["enum"])
           ? { choices: arr(one["enum"]).map((c) => String(c as string | number | boolean)) }
           : {}),
@@ -115,7 +120,7 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
 export function commandsOf(doc: Json): Command[] {
   const out: Command[] = [];
   for (const methods of Object.values(obj(doc["paths"]))) {
-    for (const v of Object.values(obj(methods))) {
+    for (const [method, v] of Object.entries(obj(methods))) {
       const op = obj(v);
       const id = str(op["operationId"]);
       if (id === undefined || !id.includes(".")) continue;
@@ -143,7 +148,8 @@ export function commandsOf(doc: Json): Command[] {
         doc: str(op["summary"]) ?? "",
         args: params.filter((p) => p["in"] === "path").map(named),
         flags,
-        bare: str(op["x-bare"]),
+        bare: str(op["x-bare"]) ?? (verb === "create" && flags.some((f) => f.field === "name") ? "name" : undefined),
+        deletes: method === "delete",
         stdin: "application/octet-stream" in content,
       });
     }

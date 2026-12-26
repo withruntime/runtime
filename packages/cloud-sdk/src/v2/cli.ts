@@ -10,7 +10,7 @@
    call made again until no person is waited on. */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { fstatSync, readFileSync } from "node:fs";
 import { STREAMS } from "../generated/routes.js";
 import { ELSEWHERE, Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
@@ -37,7 +37,7 @@ const OWN: Record<string, [string, string]> = {
   login: ["login", "Logs this computer in through the browser and saves its key."],
   logout: ["logout", "Deletes the key runtime login saved."],
   mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
-  ssh: ["ssh <id>", "Opens a shell in a sandbox in this terminal."],
+  ssh: ["ssh <id> [command]", "Opens a shell in a sandbox in this terminal, or runs a command in it."],
   up: ["up [folder]", "Runs the project in a folder (this one when none is named) and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed."],
 };
 
@@ -90,6 +90,7 @@ function verbs(commands: Command[], product: string): string | undefined {
 function form(f: Flag): string {
   if (f.command) return `'<command line>', or -- <program> <arguments>`;
   if (f.type === "map") return `KEY=value, once for each, or '{"KEY": "value"}'`;
+  if (f.bytes) return "base64";
   const object = `JSON of ${f.fields?.join(", ") || "its fields"}`;
   if (f.list) return f.type === "object" ? `${object}; once for each, or a JSON list of them` : `<${f.type}>, once for each, or a JSON list`;
   return f.type !== "object" ? f.type : f.text ? `'<its text alone>', or ${object}` : object;
@@ -111,6 +112,7 @@ function help(c: Command): string {
       );
   }
   if (c.stdin) lines.push("", "Its body is read from standard input.");
+  if (attaches(c)) lines.push(`  ${"-i, --interactive".padEnd(26)} Sends the command this one's standard input (\`-i ... < file\`).`, `  ${"-it, --tty".padEnd(26)} Gives it this terminal.`);
   return lines.join("\n");
 }
 
@@ -200,6 +202,26 @@ function meant(c: Command, name: string, commands: Command[]): string {
   return ours ?? (near.length === 1 ? `; did you mean --${near[0]!.flag}` : verb()) ?? (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "");
 }
 
+/** What a command is given of this terminal: its standard input (`-i`), and the terminal itself (`-t`). */
+type Here = { input?: boolean; tty?: boolean };
+const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
+
+/** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
+const attaches = (c: Command) => c.flags.some((f) => f.command) && c.flags.some((f) => f.field === "stdin");
+
+/** Where parse keeps it. */
+const GIVEN = "\u0000here";
+
+/** Whether something is piped or redirected to this command. */
+function piped(): boolean {
+  try {
+    const s = fstatSync(0);
+    return s.isFIFO() || (s.isFile() && s.size > 0);
+  } catch {
+    return false;
+  }
+}
+
 /** Where parse keeps --from-file's path until the secret is read. */
 const FROM_FILE = "\u0000fromFile";
 
@@ -235,7 +257,11 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   const command = c.flags.find((f) => f.command);
   const commands: string[] = [];
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i]!;
+    const a = argv[i] === "-e" && c.flags.some((f) => f.flag === "env") ? "--env" : argv[i]!;
+    if (attaches(c) && Object.hasOwn(HERE, a)) {
+      args[GIVEN] = { ...(args[GIVEN] as Here | undefined), ...HERE[a] };
+      continue;
+    }
     if (a === "--") {
       const rest = argv.slice(i + 1);
       if (!command) throw new Error(`${c.name} takes nothing after --.`);
@@ -281,6 +307,8 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   }
   // The one field its verb takes bare, after its path's (`runtime sandboxes read ID /etc/hosts`); a command's text a shell line.
   const bare = c.flags.find((f) => f.field === c.bare);
+  const other = c.verb === "create" && c.bare === "name" && all.find((x) => !x.shortcut && kebab(x.product) === positional[0] && x.product !== c.product);
+  if (other) throw new Error(`${c.name}: ${positional[0]} is a product: runtime ${kebab(other.product)} ${all.some((x) => x.product === other.product && x.verb === "create") ? "create" : "--help"}. For a name, --name ${positional[0]}.`);
   if (bare && positional.length === c.args.length + 1 && args[bare.field] === undefined) {
     const text = positional.pop()!;
     if (c.verb === "run" && !bare.command && json(text) === undefined)
@@ -302,6 +330,8 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     });
   }
   for (const n of c.args) if (args[n] === undefined) throw new Error(`${c.name} needs <${n}>.`);
+  if ((args[GIVEN] as Here | undefined)?.input && (args["stdin"] !== undefined || args["wait"] === false))
+    throw new Error(`${c.name}: -i sends this command's standard input while it runs: not with ${args["stdin"] === undefined ? "--wait false" : "--stdin"}.`);
   if (args["repository"] === undefined && c.flags.some((f) => f.field === "repository" && f.type === "string")) {
     const here = gitHubRepository();
     if (here) args["repository"] = here;
@@ -385,6 +415,7 @@ async function shortcut(
   routes: Record<string, Route>,
   c: Command,
   args: Record<string, unknown>,
+  here: Here,
 ): Promise<unknown> {
   const s = c.shortcut!;
   const answers: unknown[] = [];
@@ -407,7 +438,7 @@ async function shortcut(
     const route = routes[step.verb];
     if (!route) throw new Error(`${s.name}: the API serves no ${step.verb}.`);
     try {
-      answers.push(await called(t, routes, step.verb, a));
+      answers.push(await called(t, routes, step.verb, a, here));
     } catch (e) {
       failure ??= e instanceof Error ? e : new Error(String(e));
       answers.push(undefined);
@@ -423,13 +454,81 @@ const printed = new WeakSet<object>();
 /** A call of `name` (`product.verb`): run as its product's stream when it is one's start ([`STREAMS`]) and names none
  * of the fields the stream sets (`--wait false` answers the process at once), its output written as it comes; else the
  * verb's own call. 15 Dec: `runtime sandboxes exec` waited whole and printed nothing until its end, so an agent ran a
- * 10-minute build with wait false into a log and read the log's tail 44 times. */
-export async function called(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>): Promise<unknown> {
+ * 10-minute build with wait false into a log and read the log's tail 44 times. What `here` gives it of this terminal
+ * goes with it ([`fed`]). */
+export async function called(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>, here: Here = {}): Promise<unknown> {
   // It streams whenever it may: `--stream` asks for what it does.
   const { stream: _, ...rest } = args;
-  if (STREAMS.some((s) => s.start === name.split(".")[1])) args = rest;
-  const run = streamOf(t, routes, name, args);
-  return run ? written(run) : callRoute(t, routes[name]!, args);
+  const [product, verb] = name.split(".");
+  if (!STREAMS.some((s) => s.start === verb)) return callRoute(t, routes[name]!, args);
+  const tty = Boolean(here.input && here.tty && process.stdin.isTTY);
+  const pty = { cols: process.stdout.columns || 80, rows: process.stdout.rows || 24 };
+  const run = streamOf(t, routes, name, { ...rest, ...(here.input ? { stdinOpen: true } : {}), ...(tty ? { pty } : {}) });
+  if (!run) return callRoute(t, routes[name]!, rest);
+  if (!here.input) return written(run);
+  return fed(run, tty, (does, input) => callRoute(t, routes[`${product}.${does}`]!, { id: args["id"], ...input }));
+}
+
+/** Why the API refused a write to a process's input (`stdin_closed`, `stdin_busy`), when it says. */
+const reason = (e: unknown) => obj((e as { details?: unknown }).details)["reason"];
+
+/** The most of its input held to be sent at once. */
+const PIECE = 1 << 20;
+
+/** `run`, given this command's standard input as it comes, each piece once the one before was taken and then its end;
+ * `tty` when that is this terminal. It ends when the command does, whatever is left of its input. */
+async function fed(run: Stream<Chunk, Thing>, tty: boolean, ask: (does: string, input: Record<string, unknown>) => Promise<unknown>): Promise<Thing> {
+  const { id: child } = await run.started();
+  const from = process.stdin;
+  let [held, size, ended, over, more]: [Buffer[], number, boolean, boolean, () => void] = [[], 0, false, false, () => undefined];
+  // Sent again at its offset, where it is taken once, when its answer is lost or the first is still being read there.
+  const taken = async (input: Record<string, unknown>) => {
+    while (!over) {
+      try {
+        return await ask("writeProcess", { process: child, ...input });
+      } catch (e) {
+        if ((e as { status?: unknown }).status !== undefined && reason(e) !== "stdin_busy") throw e;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
+  };
+  const send = async () => {
+    for (let offset = 0; !over; ) {
+      while (!size && !ended) await new Promise<void>((r) => (more = r));
+      const data = Buffer.concat(held);
+      [held, size] = [[], 0];
+      from.resume();
+      await taken({ data: data.toString("base64"), offset, ...(data.length ? {} : { eof: true }) });
+      if (!data.length) return;
+      offset += data.length;
+    }
+  };
+  if (tty) from.setRawMode(true);
+  from.on("data", (d: Buffer) => {
+    held.push(d);
+    if ((size += d.length) >= PIECE) from.pause();
+    more();
+  });
+  from.on("end", () => {
+    ended = true;
+    more();
+  });
+  try {
+    // A command that reads no more of it runs on, and its own end says how it went. One whose input could not be sent is
+    // stopped, never left to act on a part of it.
+    const unsent = new Promise<never>((_, no) =>
+      void send().catch((e: unknown) => {
+        if (reason(e) === "stdin_closed") return;
+        no(e as Error);
+        return ask("signalProcess", { process: child, signal: "SIGKILL" }).catch(() => undefined);
+      }),
+    );
+    return await Promise.race([written(run), unsent]);
+  } finally {
+    over = true;
+    if (tty) from.setRawMode(false);
+    from.destroy();
+  }
 }
 
 type Thing = Record<string, unknown>;
@@ -444,7 +543,8 @@ function streamOf(t: Transport, routes: Record<string, Route>, name: string, arg
   if (!s || !start || !read || Object.keys(s.startWith).some((f) => args[f] !== undefined)) return undefined;
   const at = Object.fromEntries(start.params.map((p) => [p, args[p]]));
   return new Stream<Chunk, Thing>(
-    async () => (await callRoute(t, start, { ...args, ...s.startWith })) as Thing,
+    // Its output's own bytes, whatever they are: as text, an image or a dump would come back damaged.
+    async () => (await callRoute(t, start, { outputEncoding: "base64", ...args, ...s.startWith })) as Thing,
     async (thing, cursor) => {
       const q = { ...at, [s.of.part]: thing[s.of.field], [s.cursor]: cursor, [s.wait]: s.waitMost, [s.hold]: s.holdMost };
       const a = (await callRoute(t, read, q)) as Thing;
@@ -459,21 +559,22 @@ async function written(run: Stream<Chunk, Thing>): Promise<Thing> {
   for await (const c of run) (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
   const thing = await run.wait();
   if (run.truncated) process.stderr.write(run.droppedBytes > 0 ? `${run.droppedBytes} bytes of its output are missing above: it wrote faster than they were read. Write large output to a file.\n` : "Its last output may be missing above.\n");
-  const why = (thing as { reason?: unknown }).reason;
+  const why = thing["reason"] ?? (thing["state"] === "timed_out" ? "Its time ran out, and it was stopped." : undefined);
   if (typeof why === "string") process.stderr.write(`${why}\n`);
   printed.add(thing);
   return thing;
 }
 
-/** A command's exit code: a streamed thing's own (124 when it has none, as `timeout` says it), else 0. */
+/** A command's exit code: a streamed thing's own (124 when its time ran out or it has none, as `timeout` says it, and a
+ * signal's as a shell says it, 137 for SIGKILL), else 0. */
 function print(answer: unknown): number {
   if (answer instanceof Uint8Array) {
     process.stdout.write(answer);
     return 0;
   }
   if (answer && typeof answer === "object" && printed.has(answer)) {
-    const code = (answer as Thing)["exitCode"];
-    return typeof code === "number" ? code : 124;
+    const { exitCode: code, state } = answer as Thing;
+    return typeof code !== "number" || state === "timed_out" ? 124 : code < 0 ? 128 - code : code;
   }
   // An object's sentence for a person goes to them; the object itself to standard output.
   const said = answer as { object?: unknown; message?: unknown } | null | undefined;
@@ -483,36 +584,18 @@ function print(answer: unknown): number {
   return 0;
 }
 
-/** `runtime ssh <id>`: this terminal attached to a shell in the sandbox, a
- * process on a pty followed as every exec is ([`streamOf`]; no SSH server or key in it): its output written as it
- * comes, each keystroke sent as its input. */
-async function ssh(baseUrl: string, id: string | undefined): Promise<number> {
+/** `runtime ssh <id>`: a shell in the sandbox on this terminal, a process followed as every exec is ([`called`]; no SSH
+ * server or key in it); fed by a pipe or a file, a plain shell that ends when that does. `runtime ssh <id> <command>` runs
+ * a command line there, as ssh does. */
+async function ssh(baseUrl: string, id: string | undefined, words: string[]): Promise<number> {
   if (!id) {
-    process.stderr.write("Usage: runtime ssh <sandbox-id>\n");
+    process.stderr.write("Usage: runtime ssh <sandbox-id> [command]\n");
     return 2;
   }
-  const [t, routes] = [new Transport({ baseUrl }), routesOf(document())];
-  const pty = { cols: process.stdout.columns || 80, rows: process.stdout.rows || 24 };
-  const run = streamOf(t, routes, "sandboxes.exec", { id, cmd: ["bash", "-l"], pty, stdinOpen: true, outputEncoding: "base64" })!;
-  const shell = await run.started();
-  const tty = process.stdin.isTTY;
-  // Input in order: each write after the last, at the offset the shell has taken.
-  let offset = 0;
-  let sent: Promise<unknown> = Promise.resolve();
-  const send = (d: Buffer) => {
-    const at = offset;
-    offset += d.length;
-    const input = { id, process: shell["id"], data: d.toString("base64"), offset: at };
-    sent = sent.then(() => callRoute(t, routes["sandboxes.writeProcess"]!, input)).catch(() => undefined);
-  };
-  if (tty) process.stdin.setRawMode(true);
-  process.stdin.on("data", send);
-  try {
-    return print(await written(run));
-  } finally {
-    if (tty) process.stdin.setRawMode(false);
-    process.stdin.pause();
-  }
+  const line = words.slice(words[0] === "--" ? 1 : 0).join(" ");
+  // A command's output kept in a file or read by a program is its own bytes, no terminal's.
+  const here = { input: true, tty: !line || Boolean(process.stdout.isTTY) };
+  return print(await called(new Transport({ baseUrl }), routesOf(document()), "sandboxes.exec", { id, cmd: line || ["bash", "-l"] }, here));
 }
 
 /** The commands this file serves itself, ahead of the API's: each by its name, given the API's URL and what follows. */
@@ -520,7 +603,7 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
   login: (baseUrl) => login(baseUrl),
   logout: (baseUrl) => logout(baseUrl),
   mcp: (baseUrl) => serveMcp(baseUrl),
-  ssh: (baseUrl, rest) => keyed(baseUrl, () => ssh(baseUrl, rest[0])),
+  ssh: (baseUrl, rest) => keyed(baseUrl, () => ssh(baseUrl, rest[0], rest.slice(1))),
   up: (baseUrl, rest) => keyed(baseUrl, () => up(baseUrl, rest)),
   version: () => {
     process.stdout.write(`runtime ${version()}\n`);
@@ -538,9 +621,13 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
     commands.find((x) => x.shortcut && x.name === first) ??
     // Either spelling names it (`cronJobs`, `cron-jobs`), as the docs' addresses and its verbs are written.
     commands.find((x) => !x.shortcut && is(x) && x.verb === kebab(second ?? ""));
+  // A word that is no product is a sandbox's verb (`runtime exec dev -- npm test`), but for one that deletes: what it
+  // names may be another product's.
+  const verb = c || !first || commands.some(is) ? undefined : commands.find((x) => x.product === "sandboxes" && x.verb === kebab(first));
+  if (verb && !verb.deletes) return { c: verb, rest: argv.slice(1) };
   if (!c) {
     const own = first === undefined ? undefined : verbs(commands, first);
-    const near = first && (commands.find((x) => kebab(x.product).startsWith(kebab(first)))?.product ?? (commands.some((x) => x.name === `sandboxes.${first}`) ? `sandboxes ${first}` : undefined));
+    const near = first && (commands.find((x) => kebab(x.product).startsWith(kebab(first)))?.product ?? (verb ? `sandboxes ${first}` : undefined));
     // A verb of its product; with no such product, a command, a product, or the sandboxes' verb.
     const theirs = own ? elsewhere(second ?? "", (o) => commands.find((x) => is(x) && x.verb === kebab(o))?.verb)
       : elsewhere(first ?? "", (o) => (o === "up" ? "runtime up" : commands.some((x) => x.product === o) ? kebab(o) : commands.some((x) => x.name === `sandboxes.${o}`) ? `sandboxes ${kebab(o)}` : undefined));
@@ -558,7 +645,9 @@ export async function main(argv: string[]): Promise<number> {
   }
   const mine = Object.hasOwn(own, argv[0] ?? "") ? own[argv[0]!] : undefined;
   // An own command's `--help` tells of it, and begins nothing: no login that waits for someone, no shell, no folder sent.
-  const asks = Object.hasOwn(OWN, first ?? "") && argv.slice(1).some((a) => a === "--help" || a === "-h");
+  // Its flags end at `--`, and ssh's at its id: what follows is the command's (`ssh dev df -h`).
+  const asked = (words: string[]) => words.slice(0, words.includes("--") ? words.indexOf("--") : undefined).some((a) => a === "--help" || a === "-h");
+  const asks = Object.hasOwn(OWN, first ?? "") && asked(first === "ssh" ? argv.slice(1, 2) : argv.slice(1));
   if (mine && !asks) return Promise.resolve(mine(baseUrl, argv.slice(1))).catch(failed);
   const doc = document();
   const commands = commandsOf(doc);
@@ -583,14 +672,18 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   const { c, rest } = found;
-  if (rest.includes("--help") || rest.includes("-h")) {
+  if (asked(rest)) {
     process.stdout.write(`${help(c)}\n`);
     return 0;
   }
   const routes = routesOf(doc);
   let args: Record<string, unknown>;
+  let here: Here = {};
   try {
     args = parse(c, rest, commands);
+    here = (args[GIVEN] as Here | undefined) ?? {};
+    delete args[GIVEN];
+    if (attaches(c) && !here.input && args["stdin"] === undefined && piped()) process.stderr.write("runtime: the input piped to this is not sent to the command: -i sends it.\n");
     if (c.stdin) args["data"] = new Uint8Array(readFileSync(0));
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
   } catch (e) {
@@ -598,7 +691,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   return keyed(baseUrl, async () => {
     const t = new Transport({ baseUrl });
-    return print(await follow(() => (c.shortcut ? shortcut(t, routes, c, args) : called(t, routes, c.name, args)), baseUrl));
+    return print(await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, here)), baseUrl));
   });
 }
 
