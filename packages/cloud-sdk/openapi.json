@@ -5225,7 +5225,7 @@
     "/v2/sandboxes/{id}:restore": {
       "post": {
         "operationId": "sandboxes.restore",
-        "summary": "Restores a sandbox's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "sandboxes"
         ],
@@ -11349,7 +11349,7 @@
     "/v2/functions/{id}:restore": {
       "post": {
         "operationId": "functions.restore",
-        "summary": "Restores a function's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a function's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "functions"
         ],
@@ -18043,7 +18043,7 @@
     "/v2/web-services/{id}:restore": {
       "post": {
         "operationId": "webServices.restore",
-        "summary": "Restores a web service's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a web service's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "webServices"
         ],
@@ -24167,7 +24167,7 @@
     "/v2/workers/{id}:restore": {
       "post": {
         "operationId": "workers.restore",
-        "summary": "Restores a worker's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a worker's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "workers"
         ],
@@ -30291,7 +30291,7 @@
     "/v2/sites/{id}:restore": {
       "post": {
         "operationId": "sites.restore",
-        "summary": "Restores a site's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a site's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "sites"
         ],
@@ -36415,7 +36415,7 @@
     "/v2/ci-runners/{id}:restore": {
       "post": {
         "operationId": "ciRunners.restore",
-        "summary": "Restores a CI runner's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a CI runner's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "ciRunners"
         ],
@@ -42768,7 +42768,7 @@
     "/v2/browsers/{id}:restore": {
       "post": {
         "operationId": "browsers.restore",
-        "summary": "Restores a browser's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a browser's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "browsers"
         ],
@@ -48892,7 +48892,7 @@
     "/v2/desktops/{id}:restore": {
       "post": {
         "operationId": "desktops.restore",
-        "summary": "Restores a desktop's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a desktop's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "desktops"
         ],
@@ -66692,7 +66692,7 @@
     "/v2/containers/{id}:restore": {
       "post": {
         "operationId": "containers.restore",
-        "summary": "Restores a container's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a container's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "containers"
         ],
@@ -72816,7 +72816,7 @@
     "/v2/builds/{id}:restore": {
       "post": {
         "operationId": "builds.restore",
-        "summary": "Restores a build's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a build's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "builds"
         ],
@@ -80538,7 +80538,7 @@
     "/v2/cron-jobs/{id}:restore": {
       "post": {
         "operationId": "cronJobs.restore",
-        "summary": "Restores a cron job's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a cron job's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "cronJobs"
         ],
@@ -87394,7 +87394,7 @@
     "/v2/postgres/{id}:restore": {
       "post": {
         "operationId": "postgres.restore",
-        "summary": "Restores a Postgres database's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "postgres"
         ],
@@ -93518,7 +93518,7 @@
     "/v2/mysql/{id}:restore": {
       "post": {
         "operationId": "mysql.restore",
-        "summary": "Restores a MySQL database's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a MySQL database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "mysql"
         ],
@@ -99642,7 +99642,7 @@
     "/v2/key-value-stores/{id}:restore": {
       "post": {
         "operationId": "keyValueStores.restore",
-        "summary": "Restores a key-value store's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a key-value store's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "keyValueStores"
         ],
@@ -105766,7 +105766,7 @@
     "/v2/document-databases/{id}:restore": {
       "post": {
         "operationId": "documentDatabases.restore",
-        "summary": "Restores a document database's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a document database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "documentDatabases"
         ],
@@ -111890,7 +111890,7 @@
     "/v2/search/{id}:restore": {
       "post": {
         "operationId": "search.restore",
-        "summary": "Restores a search engine's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a search engine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "search"
         ],
@@ -118014,7 +118014,7 @@
     "/v2/queues/{id}:restore": {
       "post": {
         "operationId": "queues.restore",
-        "summary": "Restores a queue's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a queue's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "queues"
         ],
@@ -124138,7 +124138,7 @@
     "/v2/streams/{id}:restore": {
       "post": {
         "operationId": "streams.restore",
-        "summary": "Restores a stream's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a stream's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "streams"
         ],
@@ -130262,7 +130262,7 @@
     "/v2/analytics-databases/{id}:restore": {
       "post": {
         "operationId": "analyticsDatabases.restore",
-        "summary": "Restores an analytics database's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores an analytics database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "analyticsDatabases"
         ],
@@ -136386,7 +136386,7 @@
     "/v2/workflows/{id}:restore": {
       "post": {
         "operationId": "workflows.restore",
-        "summary": "Restores a workflow engine's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores a workflow engine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "workflows"
         ],
@@ -142510,7 +142510,7 @@
     "/v2/auth/{id}:restore": {
       "post": {
         "operationId": "auth.restore",
-        "summary": "Restores an auth server's disk to a past second and boots it fresh from it, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. Returns it once it runs. Asked again with the same Idempotency-Key, it returns the same.",
+        "summary": "Restores an auth server's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.",
         "tags": [
           "auth"
         ],
