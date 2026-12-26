@@ -68,7 +68,7 @@ export async function portUrl(k: Runtime, sandbox: string, port: number): Promis
 type Feed = { stdout?: ((text: string) => unknown) | undefined; stderr?: ((text: string) => unknown) | undefined };
 
 /** The verbs a process is read, written and signalled through: its sandbox's. */
-type Machines = Pick<Runtime["sandboxes"], "processOutput" | "writeProcess" | "signalProcess">;
+type Machines = Pick<Runtime["sandboxes"], "followProcess" | "processOutput" | "writeProcess" | "signalProcess">;
 
 /** A process in a sandbox, as a rival's process object reads it: its output in full once it ends, its input, and its
  * exit. A sandbox's own command is the process its label `dropin-command` names; null when it has none. */
@@ -110,21 +110,21 @@ export class Process {
     this.#end ??= (async () => {
       const id = await this.#process();
       const seen = { text: "", stdout: "", stderr: "" };
-      for (let cursor = 0; ; ) {
-        const out = await this.#m.processOutput(this.#sandbox, id, { cursor, waitSeconds: 8, maxBytes: HOLD });
-        // None counted: some may be missing (`tailsaid`), none of it past what Runtime keeps unread.
-        const wrote = `wrote ${out.droppedBytes} bytes more than Runtime keeps unread.`;
-        if (out.truncated) throw new Error(`Process ${id} ${out.droppedBytes ? wrote : "ended, and its last output may be incomplete."}`);
-        for (const c of out.chunks) {
-          const stream = c.stream === "stderr" ? "stderr" : "stdout";
-          seen.text += c.text;
-          seen[stream] += c.text;
-          feed[stream]?.(c.text);
-        }
-        cursor = out.nextCursor;
-        if (out.chunks.length === 0 && out.process && out.process.state !== "running")
-          return { ...seen, exitCode: (this.exitCode = out.process.exitCode ?? -1) };
+      const run = this.#m.followProcess(this.#sandbox, id);
+      // None counted: some may be missing (`tailsaid`), none of it past what Runtime keeps unread.
+      const whole = () => {
+        const wrote = `wrote ${run.droppedBytes} bytes more than Runtime keeps unread.`;
+        if (run.truncated) throw new Error(`Process ${id} ${run.droppedBytes ? wrote : "ended, and its last output may be incomplete."}`);
+      };
+      for await (const c of run) {
+        whole();
+        const stream = c.stream === "stderr" ? "stderr" : "stdout";
+        seen.text += c.text;
+        seen[stream] += c.text;
+        feed[stream]?.(c.text);
       }
+      whole();
+      return { ...seen, exitCode: (this.exitCode = (await run.wait()).exitCode ?? -1) };
     })();
     // Read in the background (a rival's background command): its failure reaches whoever awaits it, never the process.
     this.#end.catch(() => undefined);
@@ -160,6 +160,3 @@ export class Process {
     await this.#m.writeProcess(this.#sandbox, await this.#process(), { eof: true });
   }
 }
-
-/** The most output one read answers. */
-const HOLD = 196608;

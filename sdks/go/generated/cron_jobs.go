@@ -505,6 +505,9 @@ func (c *CronJobs) Write(ctx context.Context, id string, data []byte, q CronJobW
 
 // ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (c *CronJobs) ProcessOutput(ctx context.Context, id string, process string, q CronJobProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
+	if q.Follow != nil && *q.Follow {
+		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
+	}
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/cron-jobs/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err

@@ -1158,8 +1158,8 @@ class Stream(Generic[C, P]):
     reads it to its end and returns the thing as it ended."""
 
     def __init__(self, start: Callable[[], P], read: Callable[[P, int], Tuple[List[C], int, Optional[P], Tuple[bool, int]]],
-                 ended: Callable[[P, int], bool]) -> None:
-        self._start, self._read, self._ended = start, read, ended
+                 ended: Callable[[P, int], bool], from_: int = 0) -> None:
+        self._start, self._read, self._ended, self._from = start, read, ended, from_
         self._thing: Optional[P] = None
         self._done = False
         #: Whether some of what it wrote was let go before it was read, so far, and how much of it was counted.
@@ -1173,7 +1173,7 @@ class Stream(Generic[C, P]):
 
     def __iter__(self) -> Iterator[C]:
         thing = self.started()
-        cursor = 0
+        cursor = self._from
         if not self._done:
             self.truncated, self.dropped_bytes = False, 0
         while not self._done:
@@ -1197,8 +1197,8 @@ class AsyncStream(Generic[C, P]):
 
     def __init__(self, start: Callable[[], Awaitable[P]],
                  read: Callable[[P, int], Awaitable[Tuple[List[C], int, Optional[P], Tuple[bool, int]]]],
-                 ended: Callable[[P, int], bool]) -> None:
-        self._start, self._read, self._ended = start, read, ended
+                 ended: Callable[[P, int], bool], from_: int = 0) -> None:
+        self._start, self._read, self._ended, self._from = start, read, ended, from_
         self._thing: Optional[P] = None
         self._done = False
         #: Whether some of what it wrote was let go before it was read, so far, and how much of it was counted.
@@ -1211,7 +1211,7 @@ class AsyncStream(Generic[C, P]):
 
     async def __aiter__(self) -> AsyncIterator[C]:
         thing = await self.started()
-        cursor = 0
+        cursor = self._from
         if not self._done:
             self.truncated, self.dropped_bytes = False, 0
         while not self._done:

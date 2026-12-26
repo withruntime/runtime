@@ -429,6 +429,10 @@ class CiRunnerProcesses:
         """Lists a CI runner's processes, newest first: those running and those that ended lately."""
         return self._c.list_processes(self._id)
 
+    def follow(self, process: str, *, cursor: int = 0) -> Stream["OutputChunk", Process]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        return self._c.follow_process(self._id, process, cursor=cursor)
+
 
 @told
 class CiRunnerNetwork:
@@ -746,16 +750,7 @@ class CiRunner:
 
     def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> Stream["OutputChunk", Process]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
-        c, id = self._c, self.id
-
-        def start() -> Process:
-            return c.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False)
-
-        def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process], Tuple[bool, int]]:
-            a = c.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
-            return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
-
-        return Stream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes)
+        return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user)
 
     def __enter__(self) -> "CiRunner":
         return self
@@ -825,6 +820,8 @@ class CiRunners:
 
     def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
+        if follow:
+            raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     def write_process(self, id: str, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None) -> ProcessWritten:
@@ -953,6 +950,27 @@ class CiRunners:
         """Lists the installations of Runtime's GitHub App connected to this organization, newest first: its GitHub account, when it was connected and the key its jobs' runners are made with. Empty until GitHub is connected (`ciRunners.connect`). An installation whose key is revoked, or that is uninstalled on GitHub, leaves the list within a minute. Its repositories are the ones picked on GitHub; change them in the App's settings there."""
         return CiInstallationList.from_dict(self._transport.request("GET", f"/v2/ci-runners/connections", idempotent=True))
 
+    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> Stream["OutputChunk", Process]:
+        """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
+        return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False), 0)
+
+    def follow_process(self, id: str, process: str, *, cursor: int = 0) -> Stream["OutputChunk", Process]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        def start() -> Process:
+            a = self.process_output(id, process, cursor=cursor, max_bytes=4096)
+            if a.process is None:
+                raise RuntimeError(f"The answer names no process, so {process} can't be followed.")
+            return a.process
+
+        return self._followed(id, start, cursor)
+
+    def _followed(self, id: str, start: Any, cursor: int) -> Stream["OutputChunk", Process]:
+        def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process], Tuple[bool, int]]:
+            a = self.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
+            return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
+
+        return Stream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes, cursor)
+
 
 @told
 class AsyncCiRunnerRun:
@@ -1063,6 +1081,10 @@ class AsyncCiRunnerProcesses:
     async def list(self) -> ProcessList:
         """Lists a CI runner's processes, newest first: those running and those that ended lately."""
         return await self._c.list_processes(self._id)
+
+    def follow(self, process: str, *, cursor: int = 0) -> AsyncStream["OutputChunk", Process]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        return self._c.follow_process(self._id, process, cursor=cursor)
 
 
 @told
@@ -1381,16 +1403,7 @@ class AsyncCiRunner:
 
     def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> AsyncStream["OutputChunk", Process]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
-        c, id = self._c, self.id
-
-        async def start() -> Process:
-            return await c.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False)
-
-        async def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process], Tuple[bool, int]]:
-            a = await c.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
-            return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
-
-        return AsyncStream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes)
+        return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user)
 
     async def __aenter__(self) -> "AsyncCiRunner":
         return self
@@ -1460,6 +1473,8 @@ class AsyncCiRunners:
 
     async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
+        if follow:
+            raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     async def write_process(self, id: str, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None) -> ProcessWritten:
@@ -1587,6 +1602,27 @@ class AsyncCiRunners:
     async def list_connections(self) -> CiInstallationList:
         """Lists the installations of Runtime's GitHub App connected to this organization, newest first: its GitHub account, when it was connected and the key its jobs' runners are made with. Empty until GitHub is connected (`ciRunners.connect`). An installation whose key is revoked, or that is uninstalled on GitHub, leaves the list within a minute. Its repositories are the ones picked on GitHub; change them in the App's settings there."""
         return CiInstallationList.from_dict(await self._transport.request("GET", f"/v2/ci-runners/connections", idempotent=True))
+
+    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> AsyncStream["OutputChunk", Process]:
+        """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
+        return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False), 0)
+
+    def follow_process(self, id: str, process: str, *, cursor: int = 0) -> AsyncStream["OutputChunk", Process]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        async def start() -> Process:
+            a = await self.process_output(id, process, cursor=cursor, max_bytes=4096)
+            if a.process is None:
+                raise RuntimeError(f"The answer names no process, so {process} can't be followed.")
+            return a.process
+
+        return self._followed(id, start, cursor)
+
+    def _followed(self, id: str, start: Any, cursor: int) -> AsyncStream["OutputChunk", Process]:
+        async def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process], Tuple[bool, int]]:
+            a = await self.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
+            return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
+
+        return AsyncStream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes, cursor)
 
 
 __all__ = ["CiConnect", "CiNextStep", "CiConnection", "CiLastJob", "CiPullRequest", "CiInstallation", "CiInstallationList", "CiRunners", "CiRunner", "CiRunnerRun", "CiRunnerFiles", "CiRunnerProcesses", "CiRunnerNetwork", "AsyncCiRunners", "AsyncCiRunner", "AsyncCiRunnerRun", "AsyncCiRunnerFiles", "AsyncCiRunnerProcesses", "AsyncCiRunnerNetwork"]

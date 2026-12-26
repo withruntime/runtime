@@ -144,7 +144,10 @@ export type CronJobProcessOutputQuery = {
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
   maxBytes?: number;
-  /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. */
+  /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does.
+   *
+   * @deprecated true is refused: processOutput answers what is written so far: to follow it, use followProcess.
+   */
   follow?: boolean;
 };
 
@@ -323,6 +326,7 @@ export class CronJobs {
 
   /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
   processOutput(id: string, process: string, query: CronJobProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
+    if (query.follow) return Promise.reject(new TypeError("processOutput answers what is written so far: to follow it, use followProcess"));
     return this.transport.request<ProcessOutput>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
 

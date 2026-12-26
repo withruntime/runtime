@@ -112,7 +112,10 @@ export type AgentSessionProcessOutputQuery = {
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
   maxBytes?: number;
-  /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. */
+  /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does.
+   *
+   * @deprecated true is refused: processOutput answers what is written so far: to follow it, use followProcess.
+   */
   follow?: boolean;
 };
 
@@ -298,6 +301,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns an ended conversation with no messages.
    */
   processOutput(id: string, process: string, query: AgentSessionProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
+    if (query.follow) return Promise.reject(new TypeError("processOutput answers what is written so far: to follow it, use followProcess"));
     return this.transport.request<ProcessOutput>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
 

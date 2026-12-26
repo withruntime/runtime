@@ -100,6 +100,7 @@ module Withruntime
 
     # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
     def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
+      raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
       ProcessOutput.from(@transport.request("GET", "/v2/cron-jobs/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
     end
 

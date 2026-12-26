@@ -637,6 +637,7 @@ module Withruntime
     # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
       Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
+      raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
       ProcessOutput.from(@transport.request("GET", "/v2/dev-environments/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
     end
 

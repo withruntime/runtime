@@ -5,6 +5,7 @@ package generated
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"net/url"
 	"strconv"
@@ -446,6 +447,9 @@ func (c *Notebooks) Write(ctx context.Context, id string, q NotebookWriteQuery, 
 //
 // Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 func (c *Notebooks) ProcessOutput(ctx context.Context, id string, process string, q NotebookProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
+	if q.Follow != nil && *q.Follow {
+		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
+	}
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/notebooks/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err

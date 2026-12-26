@@ -134,7 +134,10 @@ export type ContainerProcessOutputQuery = {
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
   maxBytes?: number;
-  /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. */
+  /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does.
+   *
+   * @deprecated true is refused: processOutput answers what is written so far: to follow it, use followProcess.
+   */
   follow?: boolean;
 };
 
@@ -349,6 +352,11 @@ export class ContainerProcesses {
   /** Lists a container's processes, newest first: those running and those that ended lately. */
   list(options?: RequestOptions): Promise<ProcessList> {
     return this.#c.listProcesses(this.#id, options);
+  }
+
+  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
+  follow(process: string, query: { cursor?: number } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+    return this.#c.followProcess(this.#id, process, query, options);
   }
 }
 
@@ -694,16 +702,7 @@ export class Container {
 
   /** Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that. */
   execStream(cmd: string | string[], input: Omit<ExecRequest, "cmd"> = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
-    const c = this.#c;
-    const id = this.id;
-    return new Stream<OutputChunk, Process>(
-      () => c.exec(id, { ...input, cmd: cmd , wait: false } as ExecRequest, options),
-      async (t, cursor) => {
-        const a = await c.processOutput(id, t.id, { cursor: cursor, waitSeconds: 8, maxBytes: 196608 }, options);
-        return { items: a.chunks, next: a.nextCursor, thing: a.process, truncated: a.truncated, dropped: a.droppedBytes };
-      },
-      (t, cursor) => t.state !== "running" && cursor >= t.outputBytes,
-    );
+    return this.#c.execStream(this.id, { ...input, cmd }, options);
   }
 
   /** Deletes it when the `await using` block that holds it ends. */
@@ -789,6 +788,7 @@ export class Containers {
 
   /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
   processOutput(id: string, process: string, query: ContainerProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
+    if (query.follow) return Promise.reject(new TypeError("processOutput answers what is written so far: to follow it, use followProcess"));
     return this.transport.request<ProcessOutput>("GET", `/v2/containers/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
 
@@ -942,6 +942,33 @@ export class Containers {
       (o) => this.transport.request<unknown>("POST", `/v2/containers/${encodeURIComponent(id)}:runCode`, { body: input, options: o, idempotent: false, events: true, runsSeconds: input.timeoutSeconds }),
       {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."},
       options,
+    );
+  }
+
+  /** Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that. */
+  execStream(id: string, input: ExecRequest, options?: RequestOptions): Stream<OutputChunk, Process> {
+    return this.#followed(id, () => this.exec(id, { ...input, wait: false }, options), 0, options);
+  }
+
+  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
+  followProcess(id: string, process: string, query: { cursor?: number } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+    const start = async () => {
+      const now = (await this.processOutput(id, process, { ...query, maxBytes: 4096 }, options)).process;
+      if (!now) throw new Error(`The answer names no process, so ${process} can't be followed.`);
+      return now;
+    };
+    return this.#followed(id, start, query.cursor ?? 0, options);
+  }
+
+  #followed(id: string, start: () => Promise<Process>, from: number, options?: RequestOptions): Stream<OutputChunk, Process> {
+    return new Stream<OutputChunk, Process>(
+      start,
+      async (t, cursor) => {
+        const a = await this.processOutput(id, t.id, { cursor, waitSeconds: 8, maxBytes: 196608 }, options);
+        return { items: a.chunks, next: a.nextCursor, thing: a.process, truncated: a.truncated, dropped: a.droppedBytes };
+      },
+      (t, cursor) => t.state !== "running" && cursor >= t.outputBytes,
+      from,
     );
   }
 }

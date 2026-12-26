@@ -139,6 +139,7 @@ export class Stream<C, P> implements AsyncIterable<C> {
   readonly #start: () => Promise<P>;
   readonly #read: (thing: P, cursor: number) => Promise<{ items: C[]; next: number; thing?: P | undefined; truncated?: boolean | undefined; dropped?: number | undefined }>;
   readonly #ended: (thing: P, cursor: number) => boolean;
+  readonly #from: number;
   #thing: Promise<P> | undefined;
   #last: P | undefined;
   #done = false;
@@ -146,10 +147,12 @@ export class Stream<C, P> implements AsyncIterable<C> {
     start: () => Promise<P>,
     read: (thing: P, cursor: number) => Promise<{ items: C[]; next: number; thing?: P | undefined; truncated?: boolean | undefined; dropped?: number | undefined }>,
     ended: (thing: P, cursor: number) => boolean,
+    from = 0,
   ) {
     this.#start = start;
     this.#read = read;
     this.#ended = ended;
+    this.#from = from;
   }
 
   /** The thing as it started (a process: its ID). */
@@ -160,7 +163,7 @@ export class Stream<C, P> implements AsyncIterable<C> {
 
   async *[Symbol.asyncIterator](): AsyncIterator<C> {
     let thing: P = await this.started();
-    let cursor = 0;
+    let cursor = this.#from;
     if (!this.#done) [this.truncated, this.droppedBytes] = [false, 0];
     while (!this.#done) {
       const r = await this.#read(thing, cursor);

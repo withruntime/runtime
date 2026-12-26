@@ -430,6 +430,9 @@ func (c *Sites) Write(ctx context.Context, id string, data []byte, q SiteWriteQu
 
 // ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (c *Sites) ProcessOutput(ctx context.Context, id string, process string, q SiteProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
+	if q.Follow != nil && *q.Follow {
+		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
+	}
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/sites/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
@@ -696,6 +699,41 @@ func (c *Sites) RunCodeStream(id string, in RunCode, opts *RequestOptions) *Even
 	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
 }
 
+// ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
+func (c *Sites) ExecStream(id string, in ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	in.Wait = Ptr(false)
+	return c.followed(id, func(ctx context.Context) (*Process, error) { return c.Exec(ctx, id, in, opts) }, 0, opts)
+}
+
+// FollowProcess Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+func (c *Sites) FollowProcess(id string, process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	return c.followed(id, func(ctx context.Context) (*Process, error) {
+		a, err := c.ProcessOutput(ctx, id, process, SiteProcessOutputQuery{Cursor: Ptr(cursor), MaxBytes: Ptr(int64(4096))}, opts)
+		if err == nil && a.Process == nil {
+			err = errors.New("the answer names no process, so " + process + " can't be followed")
+		}
+		if err != nil {
+			return nil, err
+		}
+		return a.Process, nil
+	}, cursor, opts)
+}
+
+func (c *Sites) followed(id string, start func(context.Context) (*Process, error), from int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	return newStream(
+		start,
+		func(ctx context.Context, t *Process, cursor int64) ([]OutputChunk, int64, *Process, lost, error) {
+			a, err := c.ProcessOutput(ctx, id, t.ID, SiteProcessOutputQuery{Cursor: Ptr(cursor), WaitSeconds: Ptr(float64(8)), MaxBytes: Ptr(int64(196608))}, opts)
+			if err != nil {
+				return nil, 0, nil, lost{}, err
+			}
+			return a.Chunks, a.NextCursor, a.Process, lost{a.Truncated, a.DroppedBytes}, nil
+		},
+		func(t *Process, cursor int64) bool { return t.State != "running" && cursor >= t.OutputBytes },
+		from,
+	)
+}
+
 // SiteRun is a site's run.
 type SiteRun struct {
 	c  *Sites
@@ -896,6 +934,11 @@ func (g *SiteProcesses) List(ctx context.Context, opts *RequestOptions) (*Proces
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
 
+// Follow Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+func (g *SiteProcesses) Follow(process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	return g.c.FollowProcess(g.id, process, cursor, opts)
+}
+
 // SiteNetwork is a site's network.
 type SiteNetwork struct {
 	c  *Sites
@@ -1092,26 +1135,12 @@ func (s *Site) RunCode(ctx context.Context, code string, in *RunCode, opts *Requ
 
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
 func (s *Site) ExecStream(cmd string, in *ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
-	c, id := s.c, s.Info.ID
-	return newStream(
-		func(ctx context.Context) (*Process, error) {
-			var b ExecRequest
-			if in != nil {
-				b = *in
-			}
-			if cmd != "" {
-				b.Cmd = cmd
-			}
-			b.Wait = Ptr(false)
-			return c.Exec(ctx, id, b, opts)
-		},
-		func(ctx context.Context, t *Process, cursor int64) ([]OutputChunk, int64, *Process, lost, error) {
-			a, err := c.ProcessOutput(ctx, id, t.ID, SiteProcessOutputQuery{Cursor: Ptr(cursor), WaitSeconds: Ptr(float64(8)), MaxBytes: Ptr(int64(196608))}, opts)
-			if err != nil {
-				return nil, 0, nil, lost{}, err
-			}
-			return a.Chunks, a.NextCursor, a.Process, lost{a.Truncated, a.DroppedBytes}, nil
-		},
-		func(t *Process, cursor int64) bool { return t.State != "running" && cursor >= t.OutputBytes },
-	)
+	var b ExecRequest
+	if in != nil {
+		b = *in
+	}
+	if cmd != "" {
+		b.Cmd = cmd
+	}
+	return s.c.ExecStream(s.Info.ID, b, opts)
 }

@@ -201,6 +201,10 @@ class KeyValueStoreProcesses:
         """Lists a key-value store's processes, newest first: those running and those that ended lately."""
         return self._c.list_processes(self._id)
 
+    def follow(self, process: str, *, cursor: int = 0) -> Stream["OutputChunk", Process]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        return self._c.follow_process(self._id, process, cursor=cursor)
+
 
 @told
 class KeyValueStoreNetwork:
@@ -518,16 +522,7 @@ class KeyValueStore:
 
     def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> Stream["OutputChunk", Process]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
-        c, id = self._c, self.id
-
-        def start() -> Process:
-            return c.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False)
-
-        def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process], Tuple[bool, int]]:
-            a = c.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
-            return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
-
-        return Stream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes)
+        return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user)
 
     def __enter__(self) -> "KeyValueStore":
         return self
@@ -597,6 +592,8 @@ class KeyValueStores:
 
     def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
+        if follow:
+            raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     def write_process(self, id: str, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None) -> ProcessWritten:
@@ -717,6 +714,27 @@ class KeyValueStores:
         return EventStream(lambda key: self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=key, idempotent=False, events=True, runs_seconds=timeout_seconds), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}, CodeEvent.from_dict,
                 CodeRun.from_dict, idempotency_key)
 
+    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> Stream["OutputChunk", Process]:
+        """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
+        return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False), 0)
+
+    def follow_process(self, id: str, process: str, *, cursor: int = 0) -> Stream["OutputChunk", Process]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        def start() -> Process:
+            a = self.process_output(id, process, cursor=cursor, max_bytes=4096)
+            if a.process is None:
+                raise RuntimeError(f"The answer names no process, so {process} can't be followed.")
+            return a.process
+
+        return self._followed(id, start, cursor)
+
+    def _followed(self, id: str, start: Any, cursor: int) -> Stream["OutputChunk", Process]:
+        def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process], Tuple[bool, int]]:
+            a = self.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
+            return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
+
+        return Stream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes, cursor)
+
 
 @told
 class AsyncKeyValueStoreRun:
@@ -827,6 +845,10 @@ class AsyncKeyValueStoreProcesses:
     async def list(self) -> ProcessList:
         """Lists a key-value store's processes, newest first: those running and those that ended lately."""
         return await self._c.list_processes(self._id)
+
+    def follow(self, process: str, *, cursor: int = 0) -> AsyncStream["OutputChunk", Process]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        return self._c.follow_process(self._id, process, cursor=cursor)
 
 
 @told
@@ -1145,16 +1167,7 @@ class AsyncKeyValueStore:
 
     def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> AsyncStream["OutputChunk", Process]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
-        c, id = self._c, self.id
-
-        async def start() -> Process:
-            return await c.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False)
-
-        async def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process], Tuple[bool, int]]:
-            a = await c.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
-            return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
-
-        return AsyncStream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes)
+        return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user)
 
     async def __aenter__(self) -> "AsyncKeyValueStore":
         return self
@@ -1224,6 +1237,8 @@ class AsyncKeyValueStores:
 
     async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
+        if follow:
+            raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/key-value-stores/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     async def write_process(self, id: str, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None) -> ProcessWritten:
@@ -1343,6 +1358,27 @@ class AsyncKeyValueStores:
         """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
         return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/key-value-stores/{quote(id, safe='')}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}), idempotency_key=key, idempotent=False, events=True, runs_seconds=timeout_seconds), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}, CodeEvent.from_dict,
                 CodeRun.from_dict, idempotency_key)
+
+    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> AsyncStream["OutputChunk", Process]:
+        """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
+        return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False), 0)
+
+    def follow_process(self, id: str, process: str, *, cursor: int = 0) -> AsyncStream["OutputChunk", Process]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        async def start() -> Process:
+            a = await self.process_output(id, process, cursor=cursor, max_bytes=4096)
+            if a.process is None:
+                raise RuntimeError(f"The answer names no process, so {process} can't be followed.")
+            return a.process
+
+        return self._followed(id, start, cursor)
+
+    def _followed(self, id: str, start: Any, cursor: int) -> AsyncStream["OutputChunk", Process]:
+        async def read(t: Process, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[Process], Tuple[bool, int]]:
+            a = await self.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
+            return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
+
+        return AsyncStream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes, cursor)
 
 
 __all__ = ["KeyValueStores", "KeyValueStore", "KeyValueStoreRun", "KeyValueStoreFiles", "KeyValueStoreProcesses", "KeyValueStoreNetwork", "AsyncKeyValueStores", "AsyncKeyValueStore", "AsyncKeyValueStoreRun", "AsyncKeyValueStoreFiles", "AsyncKeyValueStoreProcesses", "AsyncKeyValueStoreNetwork"]

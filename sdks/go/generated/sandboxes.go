@@ -321,6 +321,8 @@ type ExecRequest struct {
 	// TimeoutSeconds Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
 	TimeoutSeconds *float64 `json:"timeoutSeconds,omitzero"`
 	// Stream Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does.
+	//
+	// Deprecated: true is refused: Exec answers once it ends: for its output as it comes, use ExecStream.
 	Stream *bool `json:"stream,omitzero"`
 	// Wait Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true.
 	Wait *bool `json:"wait,omitzero"`
@@ -1631,6 +1633,9 @@ func (c *Sandboxes) Write(ctx context.Context, id string, data []byte, q Sandbox
 
 // ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (c *Sandboxes) ProcessOutput(ctx context.Context, id string, process string, q SandboxProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
+	if q.Follow != nil && *q.Follow {
+		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
+	}
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/sandboxes/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
@@ -1897,6 +1902,41 @@ func (c *Sandboxes) RunCodeStream(id string, in RunCode, opts *RequestOptions) *
 	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
 }
 
+// ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
+func (c *Sandboxes) ExecStream(id string, in ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	in.Wait = Ptr(false)
+	return c.followed(id, func(ctx context.Context) (*Process, error) { return c.Exec(ctx, id, in, opts) }, 0, opts)
+}
+
+// FollowProcess Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+func (c *Sandboxes) FollowProcess(id string, process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	return c.followed(id, func(ctx context.Context) (*Process, error) {
+		a, err := c.ProcessOutput(ctx, id, process, SandboxProcessOutputQuery{Cursor: Ptr(cursor), MaxBytes: Ptr(int64(4096))}, opts)
+		if err == nil && a.Process == nil {
+			err = errors.New("the answer names no process, so " + process + " can't be followed")
+		}
+		if err != nil {
+			return nil, err
+		}
+		return a.Process, nil
+	}, cursor, opts)
+}
+
+func (c *Sandboxes) followed(id string, start func(context.Context) (*Process, error), from int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	return newStream(
+		start,
+		func(ctx context.Context, t *Process, cursor int64) ([]OutputChunk, int64, *Process, lost, error) {
+			a, err := c.ProcessOutput(ctx, id, t.ID, SandboxProcessOutputQuery{Cursor: Ptr(cursor), WaitSeconds: Ptr(float64(8)), MaxBytes: Ptr(int64(196608))}, opts)
+			if err != nil {
+				return nil, 0, nil, lost{}, err
+			}
+			return a.Chunks, a.NextCursor, a.Process, lost{a.Truncated, a.DroppedBytes}, nil
+		},
+		func(t *Process, cursor int64) bool { return t.State != "running" && cursor >= t.OutputBytes },
+		from,
+	)
+}
+
 // SandboxRunCalls is a sandbox's run.
 type SandboxRunCalls struct {
 	c  *Sandboxes
@@ -2095,6 +2135,11 @@ func (g *SandboxProcesses) Resize(ctx context.Context, process string, in *Termi
 // List Lists a sandbox's processes, newest first: those running and those that ended lately.
 func (g *SandboxProcesses) List(ctx context.Context, opts *RequestOptions) (*ProcessList, error) {
 	return g.c.ListProcesses(ctx, g.id, opts)
+}
+
+// Follow Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+func (g *SandboxProcesses) Follow(process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
+	return g.c.FollowProcess(g.id, process, cursor, opts)
 }
 
 // SandboxNetworkCalls is a sandbox's network.
@@ -2310,26 +2355,12 @@ func (s *Sandbox) RunCode(ctx context.Context, code string, in *RunCode, opts *R
 
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
 func (s *Sandbox) ExecStream(cmd string, in *ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
-	c, id := s.c, s.Info.ID
-	return newStream(
-		func(ctx context.Context) (*Process, error) {
-			var b ExecRequest
-			if in != nil {
-				b = *in
-			}
-			if cmd != "" {
-				b.Cmd = cmd
-			}
-			b.Wait = Ptr(false)
-			return c.Exec(ctx, id, b, opts)
-		},
-		func(ctx context.Context, t *Process, cursor int64) ([]OutputChunk, int64, *Process, lost, error) {
-			a, err := c.ProcessOutput(ctx, id, t.ID, SandboxProcessOutputQuery{Cursor: Ptr(cursor), WaitSeconds: Ptr(float64(8)), MaxBytes: Ptr(int64(196608))}, opts)
-			if err != nil {
-				return nil, 0, nil, lost{}, err
-			}
-			return a.Chunks, a.NextCursor, a.Process, lost{a.Truncated, a.DroppedBytes}, nil
-		},
-		func(t *Process, cursor int64) bool { return t.State != "running" && cursor >= t.OutputBytes },
-	)
+	var b ExecRequest
+	if in != nil {
+		b = *in
+	}
+	if cmd != "" {
+		b.Cmd = cmd
+	}
+	return s.c.ExecStream(s.Info.ID, b, opts)
 }

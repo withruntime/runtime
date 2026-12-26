@@ -215,8 +215,8 @@ type lost struct {
 	bytes int64
 }
 
-func newStream[C any, P any](start func(context.Context) (*P, error), read func(context.Context, *P, int64) ([]C, int64, *P, lost, error), ended func(*P, int64) bool) *Stream[C, P] {
-	return &Stream[C, P]{start: start, read: read, ended: ended}
+func newStream[C any, P any](start func(context.Context) (*P, error), read func(context.Context, *P, int64) ([]C, int64, *P, lost, error), ended func(*P, int64) bool, from int64) *Stream[C, P] {
+	return &Stream[C, P]{start: start, read: read, ended: ended, cursor: from}
 }
 
 // Started is the thing as it started (a process: its ID).

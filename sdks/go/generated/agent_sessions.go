@@ -5,6 +5,7 @@ package generated
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"net/url"
 	"strconv"
@@ -446,6 +447,9 @@ func (c *AgentSessions) Write(ctx context.Context, id string, q AgentSessionWrit
 //
 // Deprecated: Agents are not offered. Returns an ended conversation with no messages.
 func (c *AgentSessions) ProcessOutput(ctx context.Context, id string, process string, q AgentSessionProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
+	if q.Follow != nil && *q.Follow {
+		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
+	}
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/agent-sessions/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err

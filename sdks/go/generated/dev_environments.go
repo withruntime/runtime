@@ -5,6 +5,7 @@ package generated
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"net/url"
 	"strconv"
@@ -446,6 +447,9 @@ func (c *DevEnvironments) Write(ctx context.Context, id string, q DevEnvironment
 //
 // Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 func (c *DevEnvironments) ProcessOutput(ctx context.Context, id string, process string, q DevEnvironmentProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
+	if q.Follow != nil && *q.Follow {
+		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
+	}
 	out := new(ProcessOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err

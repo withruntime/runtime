@@ -108,10 +108,11 @@ module Withruntime
     # Whether some of what it wrote was let go before it was read, so far, and how much of it was counted.
     attr_reader :truncated, :dropped_bytes
 
-    def initialize(start, read, ended)
+    def initialize(start, read, ended, from = 0)
       @start = start
       @read = read
       @ended = ended
+      @from = from
       @thing = nil
       @done = false
       @truncated = false
@@ -127,7 +128,7 @@ module Withruntime
       return enum_for(:each) unless block_given?
 
       thing = started
-      cursor = 0
+      cursor = @from
       (@truncated, @dropped_bytes = false, 0) unless @done
       until @done
         items, cursor, now, truncated, dropped = @read.call(thing, cursor)

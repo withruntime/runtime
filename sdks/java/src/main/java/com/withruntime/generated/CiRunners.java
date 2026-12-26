@@ -649,7 +649,7 @@ public final class CiRunners {
     /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
     public Long maxBytes;
 
-    /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. */
+    /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, read on from its nextCursor. */
     public Boolean follow;
 
     public CiRunnerProcessOutputQuery cursor(Long v) {
@@ -981,6 +981,7 @@ public final class CiRunners {
 
   /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
   public ProcessOutput processOutput(String id, String process, CiRunnerProcessOutputQuery query, Transport.RequestOptions opts) {
+    if (query != null && Boolean.TRUE.equals(query.follow)) throw new IllegalArgumentException("processOutput answers what is written so far: to follow it, read on from its nextCursor");
     return ProcessOutput.of(t.request("GET", "/v2/ci-runners/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 

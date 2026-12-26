@@ -690,7 +690,7 @@ module Withruntime
   # - +env+: Environment variables to add.
   # - +stdin+: Bytes sent to its standard input, in base64.
   # - +timeout_seconds+: Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
-  # - +stream+: Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does.
+  # - +stream+: Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. Deprecated: true is refused: exec answers once it ends: for its output as it comes, use exec_stream.
   # - +wait+: Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true.
   # - +stdin_open+: Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end.
   # - +output_encoding+: How processOutput answers its output. Default: "utf8".
@@ -2896,6 +2896,11 @@ module Withruntime
     def list()
       @c.list_processes(@id)
     end
+
+    # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+    def follow(process, cursor: 0)
+      @c.follow_process(@id, process, cursor: cursor)
+    end
   end
 
   # A sandbox's network.
@@ -3225,14 +3230,7 @@ module Withruntime
 
     # Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
     def exec_stream(cmd, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil)
-      c = @c
-      id = @info.id
-      start = -> { c.exec(id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, wait: false) }
-      read = lambda do |t, cursor|
-        a = c.process_output(id, t.id, cursor: cursor, wait_seconds: 8, max_bytes: 196608)
-        [a.chunks, a.next_cursor, a.process, a.truncated, a.dropped_bytes]
-      end
-      Stream.new(start, read, ->(t, cursor) { t.state != "running" && cursor >= t.output_bytes })
+      @c.exec_stream(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user)
     end
   end
 
@@ -3308,6 +3306,7 @@ module Withruntime
 
     # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
     def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
+      raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
       ProcessOutput.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
     end
 
@@ -3457,5 +3456,27 @@ module Withruntime
       sent = ->(key, events) { @transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: key, idempotent: false, events: events, runs_seconds: timeout_seconds) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}'), CodeEvent.method(:from), CodeRun.method(:from), idempotency_key: idempotency_key)
     end
+
+    # Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
+    def exec_stream(id, cmd:, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil)
+      followed(id, -> { exec(id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, wait: false) }, 0)
+    end
+
+    # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+    def follow_process(id, process, cursor: 0)
+      start = lambda do
+        process_output(id, process, cursor: cursor, max_bytes: 4096).process || raise("The answer names no process, so #{process} can't be followed.")
+      end
+      followed(id, start, cursor)
+    end
+
+    def followed(id, start, from)
+      read = lambda do |t, cursor|
+        a = process_output(id, t.id, cursor: cursor, wait_seconds: 8, max_bytes: 196608)
+        [a.chunks, a.next_cursor, a.process, a.truncated, a.dropped_bytes]
+      end
+      Stream.new(start, read, ->(t, cursor) { t.state != "running" && cursor >= t.output_bytes }, from)
+    end
+    private :followed
   end
 end

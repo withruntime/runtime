@@ -105,6 +105,7 @@ class Process:
 
     def __init__(self, sandbox: str, id: Optional[str], feed: Optional[Dict[str, Any]] = None) -> None:
         self.sandbox, self.id, self.feed, self._end = sandbox, id, feed or {}, None
+        self.code: Optional[int] = None
 
     def _m(self) -> Any:
         """The verbs it is read, written and signalled through: its sandbox's."""
@@ -136,51 +137,44 @@ class Process:
             raise RuntimeError(f"Sandbox {self.sandbox} was made with no command of its own.")
         return self.id
 
-    def _whole(self, out: Any) -> None:
+    def _whole(self, run: Any) -> None:
         # Output Runtime dropped is an error, never a gap; none counted, some may be missing (`tailsaid`).
-        if out.truncated:
-            wrote = f"wrote {out.dropped_bytes} bytes more than Runtime keeps unread."
-            raise RuntimeError(f"Process {self.id} " + (wrote if out.dropped_bytes else "ended, and its last output may be incomplete."))
-
-    def _seen(self, out: Any, stream: Optional[str], text: List[str]) -> Optional[int]:
-        self._whole(out)
-        text.extend(c.text for c in out.chunks if stream is None or c.stream == stream)
-        if not out.chunks and out.process is not None and out.process.state != "running":
-            return out.process.exit_code if out.process.exit_code is not None else -1
-        return None
+        if run.truncated:
+            wrote = f"wrote {run.dropped_bytes} bytes more than Runtime keeps unread."
+            raise RuntimeError(f"Process {self.id} " + (wrote if run.dropped_bytes else "ended, and its last output may be incomplete."))
 
     # A process whose sandbox is deleted has ended as a kill does: 137.
     GONE = 137
 
-    def chunks(self, stream: Optional[str] = None) -> Any:
-        """Its output on one stream, or both, as it is written, until it ends; then its exit code (`StopIteration`)."""
-        id, cursor = self._process(), 0
-        while True:
-            try:
-                out = self._m().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8, max_bytes=HOLD)
-            except NotFoundError:
-                return Process.GONE
-            cursor = out.next_cursor
-            seen: List[str] = []
-            code = self._seen(out, stream, seen)
-            yield from seen
-            if code is not None:
-                return code
-
-    async def chunks_async(self, stream: Optional[str] = None) -> Any:
-        id, cursor = self._process(), 0
-        while True:
-            try:
-                out = await self._am().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8, max_bytes=HOLD)
-            except NotFoundError:
-                return
-            cursor = out.next_cursor
-            seen: List[str] = []
-            code = self._seen(out, stream, seen)
-            for c in seen:
+    def _said(self) -> Any:
+        """Its output as it is written, until it ends; then its exit code is its `code`."""
+        run = self._m().follow_process(self.sandbox, self._process())
+        try:
+            for c in run:
+                self._whole(run)
                 yield c
-            if code is not None:
-                return
+            self.code = run.started().exit_code
+        except NotFoundError:
+            self.code = Process.GONE
+        self._whole(run)
+
+    async def _said_async(self) -> Any:
+        run = self._am().follow_process(self.sandbox, self._process())
+        try:
+            async for c in run:
+                self._whole(run)
+                yield c
+            self.code = (await run.started()).exit_code
+        except NotFoundError:
+            self.code = Process.GONE
+        self._whole(run)
+
+    def chunks(self, stream: Optional[str] = None) -> Any:
+        """Its output on one stream, or both, as it is written, until it ends."""
+        return (c.text for c in self._said() if stream is None or c.stream == stream)
+
+    def chunks_async(self, stream: Optional[str] = None) -> Any:
+        return (c.text async for c in self._said_async() if stream is None or c.stream == stream)
 
     def lines(self, stream: str) -> Any:
         """Its output on one stream, a line at a time, as it is written."""
@@ -203,63 +197,38 @@ class Process:
         if rest:
             yield rest
 
-    def _fed(self, out: Any, seen: Dict[str, str]) -> Optional[int]:
-        self._whole(out)
-        for c in out.chunks:
-            stream = "stderr" if c.stream == "stderr" else "stdout"
-            seen[stream] += c.text
-            if self.feed.get(stream) is not None:
-                self.feed[stream](c.text)
-        if not out.chunks and out.process is not None and out.process.state != "running":
-            return out.process.exit_code if out.process.exit_code is not None else -1
-        return None
+    def _fed(self, c: Any, seen: Dict[str, str]) -> None:
+        stream = "stderr" if c.stream == "stderr" else "stdout"
+        seen[stream] += c.text
+        if self.feed.get(stream) is not None:
+            self.feed[stream](c.text)
+
+    def _exit(self) -> int:
+        return self.code if self.code is not None else -1
 
     def ran(self) -> Any:
         """Its end, read once, each piece given to its stream's function in `feed` as it is written (a rival's
         `on_stdout`): both streams' text and its exit code, as exec's answer names them."""
         if self._end is None:
-            id, cursor, seen = self._process(), 0, {"stdout": "", "stderr": ""}
-            while True:
-                try:
-                    out = self._m().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8, max_bytes=HOLD)
-                except NotFoundError:
-                    code: Optional[int] = Process.GONE
-                    break
-                cursor = out.next_cursor
-                code = self._fed(out, seen)
-                if code is not None:
-                    break
-            self._end = types.SimpleNamespace(**seen, exit_code=code)
+            seen = {"stdout": "", "stderr": ""}
+            for c in self._said():
+                self._fed(c, seen)
+            self._end = types.SimpleNamespace(**seen, exit_code=self._exit())
         return self._end
 
     async def ran_async(self) -> Any:
         if self._end is None:
-            id, cursor, seen = self._process(), 0, {"stdout": "", "stderr": ""}
-            while True:
-                try:
-                    out = await self._am().process_output(self.sandbox, id, cursor=cursor, wait_seconds=8, max_bytes=HOLD)
-                except NotFoundError:
-                    code: Optional[int] = Process.GONE
-                    break
-                cursor = out.next_cursor
-                code = self._fed(out, seen)
-                if code is not None:
-                    break
-            self._end = types.SimpleNamespace(**seen, exit_code=code)
+            seen = {"stdout": "", "stderr": ""}
+            async for c in self._said_async():
+                self._fed(c, seen)
+            self._end = types.SimpleNamespace(**seen, exit_code=self._exit())
         return self._end
 
     def read(self, stream: Optional[str] = None) -> Tuple[str, int]:
-        text: List[str] = []
-        it = self.chunks(stream)
-        while True:
-            try:
-                text.append(next(it))
-            except StopIteration as end:
-                return "".join(text), end.value if end.value is not None else -1
+        return "".join(self.chunks(stream)), self._exit()
 
     async def read_async(self, stream: Optional[str] = None) -> Tuple[str, int]:
-        text = [c async for c in self.chunks_async(stream)]
-        return "".join(text), await self.poll_async() or 0
+        return "".join([c async for c in self.chunks_async(stream)]), self._exit()
 
     def poll(self) -> Optional[int]:
         try:
@@ -294,6 +263,3 @@ class Process:
 
     async def signal_async(self, signal: str = "SIGTERM") -> None:
         await self._am().signal_process(self.sandbox, self._process(), signal=signal)
-
-# The most output one read answers.
-HOLD = 196608

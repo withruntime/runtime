@@ -730,6 +730,8 @@ class Notebooks:
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        if follow:
+            raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/notebooks/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> ProcessWritten:
@@ -1624,6 +1626,8 @@ class AsyncNotebooks:
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        if follow:
+            raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
 
     async def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> ProcessWritten:
