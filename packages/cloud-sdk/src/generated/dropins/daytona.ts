@@ -204,8 +204,8 @@ export class Daytona {
     });
   }
   async list(): Promise<Sandbox[]> {
-    const answer = await this.#k.sandboxes.list({
-    });
+    const answer = { items: await this.#k.sandboxes.list({
+    }).all() };
     return answer.items.map((item) => new Sandbox(this.#k, {
       ...(item.id !== undefined ? { id: item.id } : {}),
       ...(item.state !== undefined ? { state: item.state } : {}),

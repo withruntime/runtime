@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 
@@ -139,7 +139,7 @@ class Networks:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Network]:
         """Lists the org's private networks the key reaches every member of, by name."""
-        return page(self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Network.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Network.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
 
     def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
         """Renames a private network or replaces its members; one taken out reaches none of it from its next connection."""
@@ -161,9 +161,9 @@ class AsyncNetworks:
         """Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network."""
         return Network.from_dict(await self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}), idempotency_key=idempotency_key, idempotent=True))
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Network]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Network]:
         """Lists the org's private networks the key reaches every member of, by name."""
-        return async_page(await self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Network.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Network.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
 
     async def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
         """Renames a private network or replaces its members; one taken out reaches none of it from its next connection."""

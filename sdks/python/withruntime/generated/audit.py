@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 
@@ -95,7 +95,7 @@ class Audit:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, action: Optional[str] = None) -> Page[AuditLine]:
         """Lists the organization's audit log, newest first, paginated: each write and each refused call, over the days the plan keeps (365 on Scale). On other plans it returns 403."""
-        return page(self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), lambda d: AuditLine.from_dict(d), lambda c: self.list(cursor=c, limit=limit, action=action))
+        return page(self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), lambda d: AuditLine.from_dict(d), lambda c: self.list(cursor=c, limit=limit, action=action), limit)
 
 
 @told
@@ -105,9 +105,9 @@ class AsyncAudit:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, action: Optional[str] = None) -> AsyncPage[AuditLine]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, action: Optional[str] = None) -> AsyncPages[AuditLine]:
         """Lists the organization's audit log, newest first, paginated: each write and each refused call, over the days the plan keeps (365 on Scale). On other plans it returns 403."""
-        return async_page(await self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), lambda d: AuditLine.from_dict(d), lambda c: self.list(cursor=c, limit=limit, action=action))
+        return async_page(self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), lambda d: AuditLine.from_dict(d), lambda c: self.list(cursor=c, limit=limit, action=action), limit)
 
 
 __all__ = ["AuditLine", "Audit", "AsyncAudit"]

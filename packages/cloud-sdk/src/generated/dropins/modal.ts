@@ -157,9 +157,9 @@ export class Sandbox {
     throw new Refused("modal", "Sandbox.unmountImage", "an image cannot be mounted at a path in a running sandbox");
   }
   async tunnels(): Promise<Record<string, Tunnel>> {
-    const answer = await this.#k.previews.list({
+    const answer = { items: await this.#k.previews.list({
       sandboxId: this.id,
-    });
+    }).all() };
     return Object.fromEntries(await Promise.all(answer.items.map(async (item) => [item.port, new Tunnel(this.#k, {
       ...(item.port !== undefined ? { url: await portUrl(this.#k, this.id, item.port) } : {}),
       ...(item.port !== undefined ? { port: item.port } : {}),

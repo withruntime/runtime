@@ -123,8 +123,8 @@ export class MorphCloudClientSnapshots {
     await this.#k.snapshots.delete(o.snapshotId);
   }
   async list(): Promise<Snapshot[]> {
-    const answer = await this.#k.snapshots.list({
-    });
+    const answer = { items: await this.#k.snapshots.list({
+    }).all() };
     return answer.items.map((item) => new Snapshot(this.#k, {
       ...(item.id !== undefined ? { id: item.id } : {}),
     }));
@@ -154,8 +154,8 @@ export class MorphCloudClientInstances {
     });
   }
   async list(): Promise<Instance[]> {
-    const answer = await this.#k.sandboxes.list({
-    });
+    const answer = { items: await this.#k.sandboxes.list({
+    }).all() };
     return answer.items.map((item) => new Instance(this.#k, {
       ...(item.id !== undefined ? { id: item.id } : {}),
     }));

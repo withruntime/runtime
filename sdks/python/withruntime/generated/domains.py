@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 
@@ -273,7 +273,7 @@ class Domains:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[DomainItem]:
         """Lists the org's custom domains, by hostname."""
-        return page(self._transport.request("GET", f"/v2/domains", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(DomainInfo.from_dict(d), (Domain, self)), lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/domains", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(DomainInfo.from_dict(d), (Domain, self)), lambda c: self.list(cursor=c, limit=limit), limit)
 
     def get(self, hostname: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Domain:
         """Returns a custom domain and the DNS records it needs."""
@@ -409,9 +409,9 @@ class AsyncDomains:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
         return AsyncDomain(self, DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncDomainItem]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncDomainItem]:
         """Lists the org's custom domains, by hostname."""
-        return async_page(await self._transport.request("GET", f"/v2/domains", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(DomainInfo.from_dict(d), (AsyncDomain, self)), lambda c: self.list(cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/domains", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(DomainInfo.from_dict(d), (AsyncDomain, self)), lambda c: self.list(cursor=c, limit=limit), limit)
 
     async def get(self, hostname: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncDomain:
         """Returns a custom domain and the DNS records it needs."""

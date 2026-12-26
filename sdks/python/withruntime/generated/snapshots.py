@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
@@ -178,7 +178,7 @@ class Snapshots:
 
     def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SnapshotItem]:
         """Lists the project's snapshots, newest first."""
-        return page(self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Snapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Snapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit), limit)
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Snapshot:
         """Returns a snapshot."""
@@ -329,9 +329,9 @@ class AsyncSnapshots:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncSnapshotItem]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncSnapshotItem]:
         """Lists the project's snapshots, newest first."""
-        return async_page(await self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncSnapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncSnapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit), limit)
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncSnapshot:
         """Returns a snapshot."""

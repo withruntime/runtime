@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 
@@ -271,7 +271,7 @@ class Invitations:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Invitation]:
         """Lists the invitations still pending, newest first. A link is shown only in its create's answer."""
-        return page(self._transport.request("GET", f"/v2/invitations", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Invitation.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/invitations", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Invitation.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
 
     def create(self, *, emails: List[str], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None) -> InvitationsSent:
         """Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again: a new link and 7 more days, the old link dead. An address already a member returns 409 `already_member`; with single sign-on required, an address off the organization's domain returns 400 `sso_domain`. Each invitation is one audit log entry, `invitations:create`."""
@@ -297,9 +297,9 @@ class AsyncInvitations:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Invitation]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Invitation]:
         """Lists the invitations still pending, newest first. A link is shown only in its create's answer."""
-        return async_page(await self._transport.request("GET", f"/v2/invitations", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Invitation.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/invitations", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Invitation.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
 
     async def create(self, *, emails: List[str], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None) -> InvitationsSent:
         """Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again: a new link and 7 more days, the old link dead. An address already a member returns 409 `already_member`; with single sign-on required, an address off the organization's domain returns 400 `sso_domain`. Each invitation is one audit log entry, `invitations:create`."""

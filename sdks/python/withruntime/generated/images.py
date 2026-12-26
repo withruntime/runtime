@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
@@ -434,7 +434,7 @@ class Images:
 
     def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[ImageItem]:
         """Lists the project's images, newest first."""
-        return page(self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Image, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Image, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> ImageItem:
         """Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App."""
@@ -603,9 +603,9 @@ class AsyncImages:
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
         return AsyncImage(self, Stored.from_dict(await self._transport.request("GET", f"/v2/images/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncImageItem]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncImageItem]:
         """Lists the project's images, newest first."""
-        return async_page(await self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncImage, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncImage, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncImageItem:
         """Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App."""

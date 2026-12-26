@@ -25,8 +25,8 @@ import urllib.request
 import uuid
 import warnings
 from dataclasses import dataclass, field
-from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Deque, Dict, Generic, Iterator, List, Optional, Sequence, Set,
-                    Tuple, TypeVar, Union)
+from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Coroutine, Deque, Dict, Generator, Generic, Iterator, List,
+                    Optional, Sequence, Set, Tuple, TypeVar, Union)
 
 import anyio.to_thread
 import httpcore
@@ -511,57 +511,106 @@ T = TypeVar("T")
 
 @dataclass
 class Page(Generic[T]):
-    """A page of a list: its items, where the next page starts (``next``),
-    and ``auto_paging_iter()`` for every item of every page."""
+    """What a list answers: ``for`` it for every item there is, each page read as the last is used up. One asked for with a
+    ``limit`` is that many: ``auto_paging_iter()`` goes on past them. ``items`` are the first page's, and ``next`` is where
+    the page after it starts."""
 
     items: List[T]
     next: Optional[str] = None
     _fetch: Optional[Callable[[Optional[str]], "Page[T]"]] = field(default=None, repr=False, compare=False)
+    _limited: bool = field(default=False, repr=False, compare=False)
+    _after: Optional[str] = field(default=None, repr=False, compare=False)
 
     def __iter__(self) -> Iterator[T]:
-        return iter(self.items)
+        if self._limited:
+            yield from self.items
+            return
+        yield from self.auto_paging_iter()
+        # All was given: a program that asks for the next page by hand is at the end.
+        self.next, self._after = None, self.next or self._after
 
     def auto_paging_iter(self) -> Iterator[T]:
         """Every item of this page and the pages after it, each read as the last is used up."""
         page: Page[T] = self
         while True:
             yield from page.items
-            if not page.next or page._fetch is None:
+            after = page.next or page._after
+            if not after or page._fetch is None:
                 return
-            page = page._fetch(page.next)
+            page = page._fetch(after)
 
 
 @dataclass
 class AsyncPage(Generic[T]):
-    """A page of a list, read with ``await``: ``async for`` its
-    ``auto_paging_iter()`` for every item of every page."""
+    """What an awaited list answers: ``async for`` it for every item there is, as ``Page``'s ``for``."""
 
     items: List[T]
     next: Optional[str] = None
     _fetch: Optional[Callable[[Optional[str]], Awaitable["AsyncPage[T]"]]] = field(default=None, repr=False,
                                                                                     compare=False)
+    _limited: bool = field(default=False, repr=False, compare=False)
+    _after: Optional[str] = field(default=None, repr=False, compare=False)
 
     def __iter__(self) -> Iterator[T]:
+        if self.next and not self._limited:
+            warnings.warn(f"for gives the first {len(self.items)}, and there are more: async for gives them all", RuntimeWarning, 2)
         return iter(self.items)
+
+    async def __aiter__(self) -> AsyncIterator[T]:
+        if self._limited:
+            for item in self.items:
+                yield item
+            return
+        async for item in self.auto_paging_iter():
+            yield item
+        self.next, self._after = None, self.next or self._after
 
     async def auto_paging_iter(self) -> AsyncIterator[T]:
         page: AsyncPage[T] = self
         while True:
             for item in page.items:
                 yield item
-            if not page.next or page._fetch is None:
+            after = page.next or page._after
+            if not after or page._fetch is None:
                 return
-            page = await page._fetch(page.next)
+            page = await page._fetch(after)
 
 
-def page(d: Dict[str, Any], decode: Callable[[Dict[str, Any]], T],
-         fetch: Optional[Callable[[Optional[str]], Page[T]]] = None) -> Page[T]:
-    return Page([decode(i) for i in d.get("items") or []], d.get("next"), fetch)
+class AsyncPages(Coroutine[Any, Any, AsyncPage[T]]):
+    """A list that was asked for: ``await`` it for its page, or ``async for`` it for every item there is."""
+
+    def __init__(self, asked: Coroutine[Any, Any, AsyncPage[T]]) -> None:
+        self._asked = asked
+
+    def __await__(self) -> Generator[Any, Any, AsyncPage[T]]:
+        return self._asked.__await__()
+
+    async def __aiter__(self) -> AsyncIterator[T]:
+        async for item in await self:
+            yield item
+
+    def send(self, value: Any) -> Any:
+        return self._asked.send(value)
+
+    def throw(self, *error: Any) -> Any:
+        return self._asked.throw(*error)
+
+    def close(self) -> None:
+        self._asked.close()
 
 
-def async_page(d: Dict[str, Any], decode: Callable[[Dict[str, Any]], T],
-               fetch: Optional[Callable[[Optional[str]], Awaitable[AsyncPage[T]]]] = None) -> AsyncPage[T]:
-    return AsyncPage([decode(i) for i in d.get("items") or []], d.get("next"), fetch)
+def page(d: Dict[str, Any], decode: Callable[[Dict[str, Any]], T], fetch: Callable[[Optional[str]], Page[T]],
+         limit: Optional[int]) -> Page[T]:
+    return Page([decode(i) for i in d.get("items") or []], d.get("next"), fetch, limit is not None)
+
+
+def async_page(sent: Awaitable[Dict[str, Any]], decode: Callable[[Dict[str, Any]], T],
+               fetch: Callable[[Optional[str]], Awaitable[AsyncPage[T]]], limit: Optional[int]) -> AsyncPages[T]:
+    async def asked() -> AsyncPage[T]:
+        d = await sent
+        return AsyncPage([decode(i) for i in d.get("items") or []], d.get("next"), fetch, limit is not None)
+
+    return AsyncPages(asked())
 
 
 def wire(v: Any) -> Any:

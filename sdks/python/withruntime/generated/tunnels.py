@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 
@@ -203,7 +203,7 @@ class Tunnels:
         Deprecated: Always answers an empty page, as WireGuard tunnels are no longer offered.
         """
         deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
-        return page(self._transport.request("GET", f"/v2/tunnels", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Tunnel.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/tunnels", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Tunnel.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
 
 
 @told
@@ -213,13 +213,13 @@ class AsyncTunnels:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Tunnel]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Tunnel]:
         """Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
 
         Deprecated: Always answers an empty page, as WireGuard tunnels are no longer offered.
         """
         deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
-        return async_page(await self._transport.request("GET", f"/v2/tunnels", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Tunnel.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/tunnels", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Tunnel.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
 
 
 __all__ = ["TunnelPeer", "TunnelMember", "TunnelSettings", "Tunnel", "Tunnels", "AsyncTunnels"]

@@ -139,8 +139,8 @@ export class SpritesClient {
     });
   }
   async listAllSprites(): Promise<Sprite[]> {
-    const answer = await this.#k.sandboxes.list({
-    });
+    const answer = { items: await this.#k.sandboxes.list({
+    }).all() };
     return answer.items.map((item) => new Sprite(this.#k, {
       ...(item.id !== undefined ? { id: item.id } : {}),
       ...(item.name !== undefined ? { name: item.name } : {}),

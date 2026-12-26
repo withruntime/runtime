@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 from .projects import Rename
@@ -161,7 +161,7 @@ class Roles:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[RoleItem]:
         """Lists the organization's own roles, by name."""
-        return page(self._transport.request("GET", f"/v2/roles", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(RoleInfo.from_dict(d), (Role, self)), lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/roles", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(RoleInfo.from_dict(d), (Role, self)), lambda c: self.list(cursor=c, limit=limit), limit)
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Role:
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
@@ -256,9 +256,9 @@ class AsyncRoles:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncRoleItem]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncRoleItem]:
         """Lists the organization's own roles, by name."""
-        return async_page(await self._transport.request("GET", f"/v2/roles", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(RoleInfo.from_dict(d), (AsyncRole, self)), lambda c: self.list(cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/roles", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(RoleInfo.from_dict(d), (AsyncRole, self)), lambda c: self.list(cursor=c, limit=limit), limit)
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncRole:
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""

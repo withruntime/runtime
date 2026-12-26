@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 from .sandboxes import HostHeaders
@@ -473,7 +473,7 @@ class Agents:
         Deprecated: Agents are not offered. Returns an empty page.
         """
         deprecated("Agents are not offered. Returns an empty page.")
-        return page(self._transport.request("GET", f"/v2/agents", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(AgentInfo.from_dict(d), (Agent, self)), lambda c: self.list(label=label, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/agents", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(AgentInfo.from_dict(d), (Agent, self)), lambda c: self.list(label=label, cursor=c, limit=limit), limit)
 
     def update(self, id: str, *, idempotency_key: Optional[str] = None) -> AgentItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -702,13 +702,13 @@ class AsyncAgents:
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
         return AsyncAgent(self, AgentInfo.from_dict(await self._transport.request("GET", f"/v2/agents/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncAgentItem]:
+    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncAgentItem]:
         """Deprecated: agents are not offered. Returns an empty page.
 
         Deprecated: Agents are not offered. Returns an empty page.
         """
         deprecated("Agents are not offered. Returns an empty page.")
-        return async_page(await self._transport.request("GET", f"/v2/agents", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(AgentInfo.from_dict(d), (AsyncAgent, self)), lambda c: self.list(label=label, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/agents", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(AgentInfo.from_dict(d), (AsyncAgent, self)), lambda c: self.list(label=label, cursor=c, limit=limit), limit)
 
     async def update(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncAgentItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.

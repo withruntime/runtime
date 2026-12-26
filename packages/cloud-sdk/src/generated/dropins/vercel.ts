@@ -44,8 +44,8 @@ export class Snapshot {
   }
   static async list(): Promise<{ snapshots: Snapshot[] }> {
     const k = client();
-    const answer = await k.snapshots.list({
-    });
+    const answer = { items: await k.snapshots.list({
+    }).all() };
     return { snapshots: answer.items.map((item) => new Snapshot(k, {
       ...(item.id !== undefined ? { id: item.id } : {}),
       ...(item.id !== undefined ? { snapshotId: item.id } : {}),

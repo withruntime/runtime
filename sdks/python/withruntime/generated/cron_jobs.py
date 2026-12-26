@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -608,7 +608,7 @@ class CronJobs:
 
     def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[CronJobItem]:
         """Lists the project's cron-jobs, newest first."""
-        return page(self._transport.request("GET", f"/v2/cron-jobs", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (CronJob, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/cron-jobs", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (CronJob, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> CronJobItem:
         """Deletes a cron job, its memory and its disk, and answers it as it was, with `deletedAt`."""
@@ -1293,9 +1293,9 @@ class AsyncCronJobs:
         """Returns a cron job."""
         return made(SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)), (AsyncCronJob, self))
 
-    async def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncCronJobItem]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncCronJobItem]:
         """Lists the project's cron-jobs, newest first."""
-        return async_page(await self._transport.request("GET", f"/v2/cron-jobs", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncCronJob, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/cron-jobs", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncCronJob, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncCronJobItem:
         """Deletes a cron job, its memory and its disk, and answers it as it was, with `deletedAt`."""

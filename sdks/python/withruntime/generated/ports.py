@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 
@@ -135,7 +135,7 @@ class Ports:
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Port]:
         """Lists the org's public TCP ports, or those of one thing you run, by `connect`."""
-        return page(self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Port:
         """Closes a public TCP port and the connections through it."""
@@ -153,9 +153,9 @@ class AsyncPorts:
         """Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port."""
         return Port.from_dict(await self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}), idempotency_key=idempotency_key, idempotent=True))
 
-    async def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Port]:
+    def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Port]:
         """Lists the org's public TCP ports, or those of one thing you run, by `connect`."""
-        return async_page(await self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Port:
         """Closes a public TCP port and the connections through it."""

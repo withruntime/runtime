@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 from .sandboxes import JobRetry
@@ -503,7 +503,7 @@ class Jobs:
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return page(self._transport.request("GET", f"/v2/jobs", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobInfo.from_dict(d), (Job, self)), lambda c: self.list(label=label, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/jobs", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobInfo.from_dict(d), (Job, self)), lambda c: self.list(label=label, cursor=c, limit=limit), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> JobItem:
         """Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
@@ -745,13 +745,13 @@ class AsyncJobs:
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return AsyncJob(self, JobInfo.from_dict(await self._transport.request("GET", f"/v2/jobs/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncJobItem]:
+    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncJobItem]:
         """Lists the project's jobs, newest first.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return async_page(await self._transport.request("GET", f"/v2/jobs", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobInfo.from_dict(d), (AsyncJob, self)), lambda c: self.list(label=label, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/jobs", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobInfo.from_dict(d), (AsyncJob, self)), lambda c: self.list(label=label, cursor=c, limit=limit), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncJobItem:
         """Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.

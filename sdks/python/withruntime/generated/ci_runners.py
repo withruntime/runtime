@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -801,7 +801,7 @@ class CiRunners:
 
     def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[CiRunnerItem]:
         """Lists the project's ci-runners, newest first."""
-        return page(self._transport.request("GET", f"/v2/ci-runners", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (CiRunner, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/ci-runners", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (CiRunner, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> CiRunnerItem:
         """Deletes a CI runner, its memory and its disk, and answers it as it was, with `deletedAt`."""
@@ -1465,9 +1465,9 @@ class AsyncCiRunners:
         """Returns a CI runner."""
         return AsyncCiRunner(self, SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/ci-runners/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncCiRunnerItem]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncCiRunnerItem]:
         """Lists the project's ci-runners, newest first."""
-        return async_page(await self._transport.request("GET", f"/v2/ci-runners", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncCiRunner, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/ci-runners", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncCiRunner, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncCiRunnerItem:
         """Deletes a CI runner, its memory and its disk, and answers it as it was, with `deletedAt`."""

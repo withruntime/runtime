@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 
@@ -448,7 +448,7 @@ class Secrets:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SecretItem]:
         """Lists the organization's secrets by name, without their values."""
-        return page(self._transport.request("GET", f"/v2/secrets", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SecretInfo.from_dict(d), (Secret, self)), lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/secrets", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SecretInfo.from_dict(d), (Secret, self)), lambda c: self.list(cursor=c, limit=limit), limit)
 
     def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Secret:
         """Returns a secret, without its value."""
@@ -579,9 +579,9 @@ class AsyncSecrets:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncSecretItem]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncSecretItem]:
         """Lists the organization's secrets by name, without their values."""
-        return async_page(await self._transport.request("GET", f"/v2/secrets", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SecretInfo.from_dict(d), (AsyncSecret, self)), lambda c: self.list(cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/secrets", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SecretInfo.from_dict(d), (AsyncSecret, self)), lambda c: self.list(cursor=c, limit=limit), limit)
 
     async def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncSecret:
         """Returns a secret, without its value."""

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 
@@ -231,7 +231,7 @@ class Previews:
 
     def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[PreviewItem]:
         """Lists the previews of one thing you run, lowest port first."""
-        return page(self._transport.request("GET", f"/v2/previews", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(PreviewInfo.from_dict(d), (Preview, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/previews", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(PreviewInfo.from_dict(d), (Preview, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit), limit)
 
     def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Preview:
         """Returns a preview; `sign` returns one with a token."""
@@ -365,9 +365,9 @@ class AsyncPreviews:
         """Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
         return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncPreviewItem]:
+    def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncPreviewItem]:
         """Lists the previews of one thing you run, lowest port first."""
-        return async_page(await self._transport.request("GET", f"/v2/previews", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(PreviewInfo.from_dict(d), (AsyncPreview, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/previews", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(PreviewInfo.from_dict(d), (AsyncPreview, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit), limit)
 
     async def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncPreview:
         """Returns a preview; `sign` returns one with a token."""

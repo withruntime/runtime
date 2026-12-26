@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
@@ -289,7 +289,7 @@ class Volumes:
 
     def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[VolumeItem]:
         """Lists the project's volumes, newest first."""
-        return page(self._transport.request("GET", f"/v2/volumes", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Volume, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/volumes", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Volume, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit), limit)
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Volume:
         """Returns a volume."""
@@ -458,9 +458,9 @@ class AsyncVolumes:
         """Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one."""
         return AsyncVolume(self, Stored.from_dict(await self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "scratch": scratch}), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncVolumeItem]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncVolumeItem]:
         """Lists the project's volumes, newest first."""
-        return async_page(await self._transport.request("GET", f"/v2/volumes", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncVolume, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
+        return async_page(self._transport.request("GET", f"/v2/volumes", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncVolume, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit), limit)
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncVolume:
         """Returns a volume."""
