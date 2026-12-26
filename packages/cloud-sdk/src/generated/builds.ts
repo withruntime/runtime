@@ -412,7 +412,7 @@ export class Build {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }

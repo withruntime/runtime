@@ -312,7 +312,7 @@ class Notebook:
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
+        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
         return self.info.disk_gb
 
     @property
@@ -1206,7 +1206,7 @@ class AsyncNotebook:
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory, refused past it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
+        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
         return self.info.disk_gb
 
     @property
