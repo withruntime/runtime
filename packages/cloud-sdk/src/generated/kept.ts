@@ -35,7 +35,7 @@ const FRAME = 1 << 20;
 interface H2Stream {
   on(e: string, f: (...a: never[]) => void): void;
   once(e: string, f: (...a: never[]) => void): void;
-  end(data?: Uint8Array): void;
+  end(data?: Uint8Array | string, done?: () => void): void;
   write(data: Uint8Array, done: (e?: Error | null) => void): void;
   close(code?: number): void;
   pause(): void;
@@ -71,9 +71,8 @@ interface Zlib {
   };
 }
 interface Modules {
-  /** zstd's, where this runtime's node:zlib has it (Node.js 22.15 and 23.8 on, Bun): a file read crossing a port
-   * comes zstd. */
-  zlib?: Zlib;
+  /** Its zstd where this runtime has it (Node.js 22.15 and 23.8 on, Bun): a file read crossing a port comes zstd. */
+  zlib?: Partial<Zlib>;
   http2: { connect(authority: string, o: { createConnection(): Socket; settings: { initialWindowSize: number }; maxSessionMemory: number }): Session };
   tls: { connect(o: { host: string; port: number; servername?: string; ALPNProtocols: string[] }): Socket };
   dns: { promises: { lookup(host: string, o: { all: true }): Promise<{ address: string }[]> } };
@@ -91,43 +90,46 @@ interface Held {
   took?: number;
 }
 
-/** What the transport reads of an answer (`plainanswer`): of a web `Response`, or of a kept connection's, which makes none. */
-export type Answer = Pick<Response, "status" | "ok" | "statusText"> & { headers: Pick<Headers, "get">; body: ReadableStream<Uint8Array> | null };
+/** What the transport reads of an answer (`plainanswer`): of a web `Response`, or of a kept connection's, which makes
+ * none. Its body is read a piece at a time by one reader: a web stream's, or a kept connection's ([`Coming`]). */
+export type Answer = Pick<Response, "status" | "ok" | "statusText"> & { headers: Pick<Headers, "get">; body: { getReader(): Reader } | null };
+export interface Reader {
+  read(): Promise<{ done: boolean; value?: Uint8Array | undefined }>;
+  cancel(reason?: unknown): Promise<void>;
+}
 
-/** One call as the transport sends it, its headers' names in lower case. `heard`: told as the call begins and as each
- * piece of its body is taken. */
+/** One call as the transport sends it, its headers' names in lower case. `signal`: its caller's, and its own time's.
+ * `quiet`: told as the call begins and as each piece of its body is taken; once the call is silent past its limit it
+ * ends it, by `onEnd` where one is set, and by its `signal`, made only where a `fetch` takes one. */
 export interface Sent {
   method: string;
   headers: Record<string, string>;
   body: string | Uint8Array | undefined;
-  signal: AbortSignal;
-  heard: () => void;
+  signal: AbortSignal | undefined;
+  quiet: { heard(): void; onEnd: ((e: Error) => void) | undefined; readonly silent: boolean; readonly signal: AbortSignal };
 }
 
 /** An answer sent zstd is decoded as it comes, as a browser's fetch does. */
 export type Kept = (url: URL, sent: Sent) => Promise<Answer>;
 
-/** `headers` as fetch sends them, no web `Headers` named: each value without the spaces and newlines at its ends (a key
- * read from a file ends in one), and one no header can carry refused here, its name said and never its value. */
-const asSent = (headers: Record<string, string>): Record<string, string> =>
-  Object.fromEntries(Object.entries(headers).map(([name, value]) => {
-    const sent = String(value).replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");
-    if (/[\0\n\r]|[^\0-\xff]/.test(sent)) throw new TypeError(`the ${name} header's value holds a character no header can carry`);
-    return [name, sent];
-  }));
+/** `f`, a web `fetch`, as the transport calls it. */
+export const web = (f: (url: URL, init: RequestInit) => Promise<Response>): Kept => (url, { quiet, signal, ...sent }) =>
+  f(url, { ...sent, signal: signal ? AbortSignal.any([signal, quiet.signal]) : quiet.signal } as RequestInit);
 
-const modules = (): Modules | undefined => {
+/** What a kept connection is made of, loaded with this SDK and not in its first call, whose time it was (10 ms of a
+ * first create on a 4 vCPU Standard, 25 Dec 2026); undefined where `node:http2` is not. */
+const MODULES = ((): Modules | undefined => {
   const p = (globalThis as { process?: { versions?: Record<string, string>; getBuiltinModule?: (m: string) => unknown } }).process;
   if (!p?.getBuiltinModule || !p.versions?.node || p.versions["deno"]) return undefined;
   try {
     const m = { http2: p.getBuiltinModule("node:http2"), tls: p.getBuiltinModule("node:tls"), dns: p.getBuiltinModule("node:dns"), net: p.getBuiltinModule("node:net"), buffer: p.getBuiltinModule("node:buffer") };
     if (!Object.values(m).every((x) => x)) return undefined;
     const zlib = p.getBuiltinModule("node:zlib") as Partial<Zlib> | undefined;
-    return { ...m, zlib: zlib?.createZstdDecompress ? (zlib as Zlib) : undefined } as Modules;
+    return { ...m, zlib } as Modules;
   } catch {
     return undefined;
   }
-};
+})();
 
 const env = (name: string): string | undefined =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
@@ -155,16 +157,8 @@ const own = (() => {
   };
 })();
 
-let made: Kept | null | undefined;
-
-/** The process's kept connections, made at the first call; undefined where `node:http2` is not. */
-export function kept(): Kept | undefined {
-  if (made === undefined) {
-    const m = modules();
-    made = m ? keptOn(m) : null;
-  }
-  return made ?? undefined;
-}
+/** The process's kept connections; undefined where `node:http2` is not. */
+export const kept: Kept | undefined = MODULES && keptOn(MODULES);
 
 function keptOn(m: Modules): Kept {
   const held = new Map<string, Promise<Held>>();
@@ -259,9 +253,9 @@ function keptOn(m: Modules): Kept {
 
   /** One call on `h`: its answer once its head arrives, its body read as it comes. Rejects with `refused` when the
    * server took no part of it. */
-  function call(h: Held, url: URL, { method, headers, body, signal, heard }: Sent): Promise<Answer | "refused"> {
+  function call(h: Held, url: URL, { method, headers, body, signal, quiet }: Sent): Promise<Answer | "refused"> {
     return new Promise((ok, fail) => {
-      if (signal.aborted) return fail(signal.reason);
+      if (signal?.aborted || quiet.silent) return fail((signal?.aborted ? signal : quiet.signal).reason);
       let stream: H2Stream;
       try {
         stream = h.session.request({ ":method": method, ":path": url.pathname + url.search, ":authority": url.host, ...headers }, { endStream: body === undefined });
@@ -271,23 +265,25 @@ function keptOn(m: Modules): Kept {
       }
       if (h.calls++ === 0) h.session.ref();
       h.last = Date.now();
-      let headed = false;
-      let body_: ReadableStreamDefaultController<Uint8Array> | undefined;
-      const onAbort = () => {
-        const reason = signal.reason as Error;
+      let answer: Coming | undefined;
+      const end = (reason: Error) => {
         stream.close(CANCEL);
-        // A call silent past its limit may be a link whose path was lost: ended unless it answers a ping, so the next
-        // call opens a new one (a slow call on a live link leaves the others riding it alone).
-        if ((reason as { name?: string })?.name === "SilentError") void alive(h);
-        if (headed) body_?.error(reason);
+        if (answer) answer.fail(reason);
         else fail(reason);
       };
-      signal.addEventListener("abort", onAbort, { once: true });
+      const onAbort = () => end(signal!.reason as Error);
+      signal?.addEventListener("abort", onAbort, { once: true });
+      quiet.onEnd = (e) => {
+        end(e);
+        // A call silent past its limit may be a link whose path was lost: ended unless it answers a ping, so the next
+        // call opens a new one (a slow call on a live link leaves the others riding it alone).
+        void alive(h);
+      };
       stream.once("close", () => {
-        signal.removeEventListener("abort", onAbort);
+        signal?.removeEventListener("abort", onAbort);
         h.last = Date.now();
         if (--h.calls === 0) h.session.unref();
-        if (!headed) {
+        if (!answer) {
           // Sent again only when the server took no part of it: refused, never sent, or past its GOAWAY's last stream.
           // A connection lost under a call it may have run fails the call, which the transport sends again only when
           // its verb is safe to.
@@ -295,44 +291,15 @@ function keptOn(m: Modules): Kept {
           else fail(new TypeError("fetch failed", { cause: new Error(`stream closed (${stream.rstCode ?? "no code"}) before its answer`) }));
         }
       });
-      stream.on("error", (e: Error) => {
-        if (headed) body_?.error(e);
-      });
+      stream.on("error", (e: Error) => answer?.fail(e));
       stream.once("response", (head: Record<string, string | string[] | number>) => {
-        headed = true;
         const status = Number(head[":status"]);
         const get = (name: string) => (head[name] === undefined ? null : String(head[name]));
-        const empty = status === 204 || status === 304 || method === "HEAD";
-        const zstd = get("content-encoding")?.trim().toLowerCase() === "zstd" ? m.zlib : undefined;
-        const readable = empty
-          ? null
-          : new ReadableStream<Uint8Array>({
-              start(c) {
-                body_ = c;
-                if (zstd) return unzstd(zstd, stream, c);
-                stream.on("data", (d: Uint8Array) => {
-                  c.enqueue(new Uint8Array(d.buffer, d.byteOffset, d.byteLength));
-                  if ((c.desiredSize ?? 1) <= 0) stream.pause();
-                });
-                stream.once("end", () => {
-                  try {
-                    c.close();
-                  } catch {
-                    /* errored already */
-                  }
-                });
-              },
-              pull() {
-                stream.resume();
-              },
-              cancel() {
-                stream.close(CANCEL);
-              },
-            });
-        if (empty) stream.resume();
-        ok({ status, ok: status >= 200 && status < 300, statusText: "", headers: { get }, body: readable });
+        const zstd = get("content-encoding")?.trim().toLowerCase() === "zstd" && m.zlib?.createZstdDecompress ? (m.zlib as Zlib) : undefined;
+        answer = new Coming(stream, zstd);
+        ok({ status, ok: status >= 200 && status < 300, statusText: "", headers: { get }, body: answer });
       });
-      if (body !== undefined) send(stream, body, heard);
+      if (body !== undefined) send(stream, body, () => quiet.heard());
     });
   }
 
@@ -341,20 +308,21 @@ function keptOn(m: Modules): Kept {
     const key = url.origin;
     const body = sent.body;
     // Bun through a proxy takes a body whole however it is given: its sending is seen by none, so none begins its clock.
-    if (!own(f) || ("Bun" in globalThis && proxied(url.hostname))) return f(url, sent as RequestInit);
-    sent.heard();
-    if (url.protocol !== "https:" || plain.has(key) || proxied(url.hostname)) return f(url, inPieces(sent));
-    const headers = asSent(sent.headers);
+    if (!own(f) || ("Bun" in globalThis && proxied(url.hostname))) return web(f)(url, sent);
+    sent.quiet.heard();
+    // A proxy is looked for as a connection is opened, never by a call that rides one.
+    if (url.protocol !== "https:" || plain.has(key) || (!held.has(key) && proxied(url.hostname))) return web(f)(url, inPieces(sent));
+    const headers = { ...sent.headers };
     // A file read crossing a 1 Gbit port comes zstd when asked (`zstdfiles`): 0.75 of base64's bytes, 0.41-0.44 s less
     // per 128 MiB read across servers (19 Dec). Asked only where it decodes.
-    if (m.zlib && !headers["accept-encoding"]) headers["accept-encoding"] = "zstd";
+    if (m.zlib?.createZstdDecompress && !headers["accept-encoding"]) headers["accept-encoding"] = "zstd";
     if (body !== undefined) headers["content-length"] = String(typeof body === "string" ? m.buffer.Buffer.byteLength(body, "utf8") : body.byteLength);
     // A call the server took no part of (a closing connection's, or one it refused) is sent on a new connection.
     for (let tries = 0; ; tries++) {
       const h = await connection(url);
       if (h === "plain") {
         plain.add(key);
-        return f(url, inPieces(sent));
+        return web(f)(url, inPieces(sent));
       }
       const r = await call(h, url, { ...sent, headers });
       if (r !== "refused") return r;
@@ -367,27 +335,29 @@ function keptOn(m: Modules): Kept {
 /** `sent` for the runtime's own fetch, a body past one [`FRAME`] a piece at a time, each heard as it is asked for,
  * its length still said: fetch tells nothing of what it sent, and Node.js's ends a call 300 s after it was handed all of
  * a body at once. */
-function inPieces(sent: Sent): RequestInit {
-  const { body: whole, heard } = sent;
-  if (whole === undefined || whole.length <= FRAME) return sent as RequestInit;
+function inPieces(sent: Sent): Sent {
+  const { body: whole, quiet } = sent;
+  if (whole === undefined || whole.length <= FRAME) return sent;
   const body = typeof whole === "string" ? new TextEncoder().encode(whole) : whole;
   let at = 0;
   const pieces = new ReadableStream<Uint8Array>({
     pull(c) {
-      heard();
+      quiet.heard();
       c.enqueue(body.slice(at, (at += FRAME)));
       if (at >= body.byteLength) c.close();
     },
   });
-  return { ...sent, headers: { ...sent.headers, "content-length": String(body.byteLength) }, body: pieces, duplex: "half" } as RequestInit;
+  return { ...sent, headers: { ...sent.headers, "content-length": String(body.byteLength) }, body: pieces, duplex: "half" } as unknown as Sent;
 }
 
-/** `body` written to `stream`, [`FRAME`] at a time, two pieces ahead, `heard` as each is taken: bytes as they are; a
- * string as it is encoded into two buffers, each filled again once its last write was taken, never encoded whole before
- * its first byte leaves (179 MB on a Zen 3 guest: 0.36 s and a second copy of the body before it, 19 Dec; 0.09-0.22 s less per upload). Each piece is encoded from at
+/** `body` written to `stream`: one of a [`FRAME`] at most whole, as the stream's end; a longer one that much at a time,
+ * two pieces ahead, `heard` as each is taken: bytes as they are; a string as it is encoded into two buffers, each filled
+ * again once its last write was taken, never encoded whole before its first byte leaves (179 MB on a Zen 3 guest: 0.36 s
+ * and a second copy of the body before it, 19 Dec; 0.09-0.22 s less per upload). Each piece is encoded from at
  * most [`FRAME`] characters, which fill it before their last: encodeInto never splits a character, so a pair astride
  * a piece's end goes whole into the next. */
 function send(stream: H2Stream, body: string | Uint8Array, heard: () => void): void {
+  if (body.length <= FRAME) return stream.end(body, heard);
   const encoder = new TextEncoder();
   let at = 0;
   const fill = (piece: Uint8Array) => {
@@ -400,17 +370,74 @@ function send(stream: H2Stream, body: string | Uint8Array, heard: () => void): v
     at += read;
     if (at >= body.length) stream.end();
   };
-  // A short string's buffer is as long as it may encode to (3 bytes a character at most): a create's body of 80 bytes
-  // took 1 MiB, so ten thousand at once asked for 10 GB before the first left (25 Dec 2026: 2 s of their 8).
-  const size = typeof body === "string" ? Math.min(FRAME, body.length * 3) : 0;
+  const size = typeof body === "string" ? FRAME : 0;
   fill(new Uint8Array(size));
   if (at < body.length) fill(new Uint8Array(size));
 }
 
+/** An answer's body on its stream: what came and was not read yet, by its one reader. A web stream is
+ * 2 ms of a process's first create in Node.js, which loads it at its first (25 Dec 2026). */
+class Coming implements Reader {
+  #held: Uint8Array[] = [];
+  #over = false;
+  #failed: Error | undefined;
+  #told: (() => void) | undefined;
+  readonly #stream: H2Stream;
+  constructor(stream: H2Stream, zstd: Zlib | undefined) {
+    this.#stream = stream;
+    if (zstd) unzstd(zstd, stream, this);
+    else {
+      stream.on("data", (d: Uint8Array) => {
+        this.push(d);
+        if (this.#held.length > 0) stream.pause();
+      });
+      stream.once("end", () => this.end());
+    }
+  }
+
+  getReader(): Reader {
+    return this;
+  }
+
+  push(d: Uint8Array): void {
+    this.#held.push(new Uint8Array(d.buffer, d.byteOffset, d.byteLength));
+    this.#told?.();
+  }
+
+  end(): void {
+    this.#over = true;
+    this.#told?.();
+  }
+
+  fail(e: Error): void {
+    this.#failed ??= e;
+    this.#held = [];
+    this.#told?.();
+  }
+
+  read(): Promise<{ done: boolean; value?: Uint8Array }> {
+    return new Promise((ok, fail) => {
+      const told = (this.#told = () => {
+        const value = this.#held.shift();
+        if (value) ok({ done: false, value });
+        else if (this.#failed) fail(this.#failed);
+        else if (this.#over) ok({ done: true });
+        else return this.#stream.resume();
+        this.#told = undefined;
+      });
+      told();
+    });
+  }
+
+  async cancel(): Promise<void> {
+    if (!this.#over) this.#stream.close(CANCEL);
+  }
+}
+
 /** A zstd answer on `stream` decoded into `c` as it comes, in pieces of at least [`FRAME`] (zlib's thread pool is slow
  * fed the stream's 16 KiB: 950 ms for 179 MB, against 265 ms in 1 MiB pieces); an answer that ends inside a frame or
- * fails its checksum errors its reader. */
-function unzstd(z: Zlib, stream: H2Stream, c: ReadableStreamDefaultController<Uint8Array>): void {
+ * fails its checksum fails its reader. */
+function unzstd(z: Zlib, stream: H2Stream, c: Coming): void {
   const d = z.createZstdDecompress({ chunkSize: FRAME });
   let held: Uint8Array[] = [];
   let n = 0;
@@ -422,15 +449,9 @@ function unzstd(z: Zlib, stream: H2Stream, c: ReadableStreamDefaultController<Ui
     (held = []), (n = 0);
     d.write(all);
   };
-  d.on("data", (x: Uint8Array) => c.enqueue(new Uint8Array(x.buffer, x.byteOffset, x.byteLength)));
-  d.once("end", () => {
-    try {
-      c.close();
-    } catch {
-      /* errored already */
-    }
-  });
-  d.once("error", (e: Error) => (c.error(e), stream.close(CANCEL)));
+  d.on("data", (x: Uint8Array) => c.push(x));
+  d.once("end", () => c.end());
+  d.once("error", (e: Error) => (c.fail(e), stream.close(CANCEL)));
   stream.on("data", (x: Uint8Array) => {
     held.push(x);
     if ((n += x.byteLength) >= FRAME) flush();
