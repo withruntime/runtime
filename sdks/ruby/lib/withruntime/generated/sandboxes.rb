@@ -689,7 +689,7 @@ module Withruntime
 
   # A command to run: to its end, or started and answered at once (`wait: false`).
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`).
-  # - +cwd+: The directory it runs in; by default its image's `WORKDIR`, else the user's home.
+  # - +cwd+: The directory it runs in (only `runCode` in bash keeps a `cd`); by default its image's `WORKDIR`, else the user's home.
   # - +env+: Environment variables to add.
   # - +stdin+: Bytes sent to its standard input, in base64.
   # - +timeout_seconds+: Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
@@ -697,7 +697,7 @@ module Withruntime
   # - +wait+: Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true.
   # - +stdin_open+: Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end.
   # - +output_encoding+: How processOutput answers its output. Default: "utf8".
-  # - +pty+: Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end.
+  # - +pty+: Run it on a terminal of this size; not with a wait for its end.
   # - +user+: Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
   ExecRequest = Struct.new(:cmd, :cwd, :env, :stdin, :timeout_seconds, :stream, :wait, :stdin_open, :output_encoding, :pty, :user, keyword_init: true) do
     def self.from(h)

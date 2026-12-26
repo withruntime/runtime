@@ -155764,7 +155764,7 @@
           },
           "cwd": {
             "type": "string",
-            "description": "The directory it runs in; by default its image's `WORKDIR`, else the user's home."
+            "description": "The directory it runs in (only `runCode` in bash keeps a `cd`); by default its image's `WORKDIR`, else the user's home."
           },
           "env": {
             "type": "object",

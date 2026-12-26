@@ -1678,7 +1678,7 @@ public final class Sandboxes {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). */
     public Object cmd;
 
-    /** The directory it runs in; by default its image's `WORKDIR`, else the user's home. */
+    /** The directory it runs in (only `runCode` in bash keeps a `cd`); by default its image's `WORKDIR`, else the user's home. */
     public String cwd;
 
     /** Environment variables to add. */
@@ -1702,7 +1702,7 @@ public final class Sandboxes {
     /** How processOutput answers its output. Default: "utf8". */
     public String outputEncoding;
 
-    /** Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end. */
+    /** Run it on a terminal of this size; not with a wait for its end. */
     public Terminal pty;
 
     /** Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted. */

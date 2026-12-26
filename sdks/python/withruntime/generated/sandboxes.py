@@ -864,7 +864,7 @@ class ExecRequest:
 
     #: The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`).
     cmd: Union[str, List[str]]
-    #: The directory it runs in; by default its image's `WORKDIR`, else the user's home.
+    #: The directory it runs in (only `runCode` in bash keeps a `cd`); by default its image's `WORKDIR`, else the user's home.
     cwd: Optional[str] = None
     #: Environment variables to add.
     env: Optional[Dict[str, str]] = None
@@ -880,7 +880,7 @@ class ExecRequest:
     stdin_open: Optional[bool] = None
     #: How processOutput answers its output. Default: "utf8".
     output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None
-    #: Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end.
+    #: Run it on a terminal of this size; not with a wait for its end.
     pty: Optional["Terminal"] = None
     #: Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
     user: Optional[str] = None

@@ -314,7 +314,7 @@ type Terminal struct {
 type ExecRequest struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`).
 	Cmd any `json:"cmd"`
-	// Cwd The directory it runs in; by default its image's `WORKDIR`, else the user's home.
+	// Cwd The directory it runs in (only `runCode` in bash keeps a `cd`); by default its image's `WORKDIR`, else the user's home.
 	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitzero"`
@@ -332,7 +332,7 @@ type ExecRequest struct {
 	StdinOpen *bool `json:"stdinOpen,omitzero"`
 	// OutputEncoding How processOutput answers its output. Default: "utf8".
 	OutputEncoding *string `json:"outputEncoding,omitzero"`
-	// Pty Run it on a terminal of this size: its input, output and controlling terminal; not with a wait for its end.
+	// Pty Run it on a terminal of this size; not with a wait for its end.
 	Pty *Terminal `json:"pty,omitzero"`
 	// User Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
 	User *string `json:"user,omitzero"`
