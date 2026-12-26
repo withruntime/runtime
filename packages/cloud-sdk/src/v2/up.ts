@@ -9,6 +9,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, posix, relative } from "node:path";
 import { Transport, callRoute, routesOf } from "../generated/runtime.js";
+import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { exampleOf, insistsOf, needsOf, ownOf } from "./needs.js";
 import { BUILT, DJANGO, inside, projectOf } from "./project.js";
@@ -303,7 +304,7 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   // given an empty one.
   const aside: Record<string, string> = kind === "compose" && project.text ? { "compose.yaml": project.text.replace(/^    environment:\n/m, `$&${held.filter((k) => !project.text!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
   const beside = { Procfile: kind === "app" && project.web ? `web: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
-  const tar = execFileSync("tar", ["-czf", "-", "-C", dir, "--null", "-T", "-"], { input: sent.join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
+  const tar = tarOf(dir, sent);
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
   // hidden secret is never filled in and a network that allows the API alone does not reach (24 Dec: `up` failed there).
   await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(aside), ...(kind === "app" ? ["Procfile"] : [])])].join("\n")}\n`) });

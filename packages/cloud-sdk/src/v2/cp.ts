@@ -1,0 +1,69 @@
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, posix, resolve } from "node:path";
+import { type Route, type Transport, callRoute } from "../generated/runtime.js";
+
+/** `dir`'s `names` as a tar, gzipped; all it holds when none are given. */
+export function tarOf(dir: string, names: string[] = ["."]): Uint8Array {
+  return execFileSync("tar", ["-czf", "-", "-C", dir, "--null", "-T", "-"], { input: names.join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
+}
+
+/** Whether `path` is a folder on this computer. */
+export const folder = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+
+/** Where a thing named `name` lands when copied to `to`: in it by its name when `to` is empty, ends in `/`, or is `.` or
+ * `..`; else at `to` itself. */
+const lands = (to: string, name: string) => (/(^|\/)\.{0,2}$/.test(to) ? posix.join(to, name) : to);
+
+type At = { exists: boolean; type?: string; mode?: string; symlinkTarget?: string };
+
+/** `runtime cp <from> <to>`, one of the two `<sandbox>:<path>`: a file with its mode, or a folder's contents. */
+export async function cp(t: Transport, routes: Record<string, Route>, args: string[]): Promise<number> {
+  const [from, to] = args.map((a) => /^([^/:\\]{2,}):(.*)$/s.exec(a));
+  if (args.length !== 2 || !from === !to) {
+    process.stderr.write("Usage: runtime cp <from> <to>, one of the two <sandbox>:<path>\n");
+    return 2;
+  }
+  const id = (from ?? to)![1]!;
+  const call = (verb: string, a: Record<string, unknown>) => callRoute(t, routes[`sandboxes.${verb}`]!, { id, ...a });
+  /** What is at `path` there, a link followed to what it points to. */
+  const look = async (path: string): Promise<[string, At]> => {
+    for (let hop = 0; hop < 16; hop++) {
+      const at = (await call("stat", { path })) as At;
+      if (at.type !== "symlink" || !at.symlinkTarget) return [path, at];
+      path = posix.isAbsolute(at.symlinkTarget) ? at.symlinkTarget : `${posix.dirname(path)}/${at.symlinkTarget}`;
+    }
+    throw new Error(`${args[0] ?? path}: its links lead nowhere.`);
+  };
+  if (to) {
+    const [file, name] = [args[0]!, basename(resolve(args[0]!))];
+    let path = lands(to[2]!, name);
+    if (folder(file)) await call("uploadFolder", { path, data: tarOf(file) });
+    else {
+      const [mode, data] = [(statSync(file).mode & 0o777).toString(8), readFileSync(file)];
+      if ((await look(path))[1].type === "directory") path = posix.join(path, name);
+      await call("write", { path, mode, data });
+    }
+    return 0;
+  }
+  const asked = from![2] || ".";
+  const [path, at] = await look(asked);
+  if (!at.exists) throw new Error(`${args[0]}: no such file or folder.`);
+  const name = posix.basename(asked).replace(/^\.\.?$/, "");
+  let here = lands(args[1]!, name);
+  if (at.type === "directory") {
+    // The sandbox packs it, and what runs there may be anyone's: unpacked over files of yours, a link left by one copy
+    // would carry the next one's files out of the folder.
+    if (existsSync(here) && !(folder(here) && readdirSync(here).length === 0)) throw new Error(`${here} is there already: a folder is copied to a new path, or into one by its name (${posix.join(here, "/")}).`);
+    const data = (await call("downloadFolder", { path, gzip: true })) as Uint8Array;
+    mkdirSync(here, { recursive: true });
+    execFileSync("tar", ["-xzf", "-", "-C", here, "--no-same-owner", "--no-same-permissions"], { input: data });
+    return 0;
+  }
+  const data = (await call("read", { path })) as Uint8Array;
+  if (folder(here)) here = posix.join(here, name);
+  mkdirSync(dirname(here), { recursive: true });
+  writeFileSync(here, data);
+  if (at.mode) chmodSync(here, Number.parseInt(at.mode, 8) & 0o777);
+  return 0;
+}

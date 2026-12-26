@@ -16,6 +16,7 @@ import { ELSEWHERE, Stream, Transport, apiUrl, callRoute, routesOf, type Route }
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
+import { cp, folder, tarOf } from "./cp.js";
 import { up } from "./up.js";
 import { login, logout, openBrowser, savedKey, sitePage } from "./login.js";
 
@@ -34,6 +35,7 @@ function version(): string {
 
 /** What each command this file serves itself is, for its own `--help` and the list. */
 const OWN: Record<string, [string, string]> = {
+  cp: ["cp <from> <to>", "Copies a file or a folder to or from a sandbox: one of the two is <sandbox>:<path>. It lands at the path given, a folder's contents in it; a path that ends in / takes it in by its name."],
   login: ["login", "Logs this computer in through the browser and saves its key."],
   logout: ["logout", "Deletes the key runtime login saved."],
   mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
@@ -111,6 +113,7 @@ function help(c: Command): string {
         `  --${f.flag.padEnd(24)} ${form(f)}${f.choices ? ` (${f.choices.join(", ")})` : ""}${f.required ? ", required" : ""}. ${f.doc}`,
       );
   }
+  if (c.name === "images.create") lines.push("", "--context with a folder on this computer (`--context ./web`) sends all of it; its build leaves out what its .dockerignore names.");
   if (c.stdin) lines.push("", "Its body is read from standard input.");
   if (attaches(c)) lines.push(`  ${"-i, --interactive".padEnd(26)} Sends the command this one's standard input (\`-i ... < file\`).`, `  ${"-it, --tty".padEnd(26)} Gives it this terminal.`);
   return lines.join("\n");
@@ -600,6 +603,7 @@ async function ssh(baseUrl: string, id: string | undefined, words: string[]): Pr
 
 /** The commands this file serves itself, ahead of the API's: each by its name, given the API's URL and what follows. */
 export const own: Record<string, (baseUrl: string, rest: string[]) => number | Promise<number>> = {
+  cp: (baseUrl, rest) => keyed(baseUrl, () => cp(new Transport({ baseUrl }), routesOf(document()), rest)),
   login: (baseUrl) => login(baseUrl),
   logout: (baseUrl) => logout(baseUrl),
   mcp: (baseUrl) => serveMcp(baseUrl),
@@ -629,7 +633,7 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
     const own = first === undefined ? undefined : verbs(commands, first);
     const near = first && (commands.find((x) => kebab(x.product).startsWith(kebab(first)))?.product ?? (verb ? `sandboxes ${first}` : undefined));
     // A verb of its product; with no such product, a command, a product, or the sandboxes' verb.
-    const theirs = own ? elsewhere(second ?? "", (o) => commands.find((x) => is(x) && x.verb === kebab(o))?.verb)
+    const theirs = own && Object.hasOwn(OWN, second ?? "") ? `; did you mean runtime ${second}` : own ? elsewhere(second ?? "", (o) => commands.find((x) => is(x) && x.verb === kebab(o))?.verb)
       : elsewhere(first ?? "", (o) => (o === "up" ? "runtime up" : commands.some((x) => x.product === o) ? kebab(o) : commands.some((x) => x.name === `sandboxes.${o}`) ? `sandboxes ${kebab(o)}` : undefined));
     throw new Error(own ? `runtime ${first} ${second ? `has no verb ${second}${theirs ?? ""}` : "needs a verb"}.\n\n${own}` : `runtime: no command ${first}${theirs ?? (near ? `; did you mean ${near}` : "")}. runtime --help lists them.`);
   }
@@ -689,8 +693,20 @@ export async function main(argv: string[]): Promise<number> {
   } catch (e) {
     return failed(e);
   }
+  // A folder of this computer's as an image's context is sent once its build waits for it.
+  const context = args["context"];
+  const ours = c.name === "images.create" && typeof context === "string" && context !== "upload" && folder(context) ? context : undefined;
   return keyed(baseUrl, async () => {
     const t = new Transport({ baseUrl });
+    if (ours) {
+      const data = tarOf(ours);
+      const { uploadTo, ...image } = (await called(t, routes, c.name, { ...args, context: "upload" })) as Thing;
+      await t.request("PUT", String(uploadTo), { data, idempotent: true }).catch((e: Error) => {
+        process.stderr.write(`${String(image["id"])} was made, but its folder could not be sent, so it will fail.\n`);
+        throw e;
+      });
+      return print(image);
+    }
     return print(await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, here)), baseUrl));
   });
 }
