@@ -115,10 +115,19 @@ export class Sandbox {
   async readFile(o: { path: string; [option: string]: unknown }): Promise<ReadableStream<Uint8Array> | null> {
     refuseOthers("vercel", "Sandbox.readFile", o, ["path"]);
     try {
-      const answer = await this.#k.sandboxes.read(this.id, {
+      const answer = this.#k.sandboxes.readStream(this.id, {
       path: ((p: string | undefined) => (p === undefined ? "/vercel/sandbox" : p.startsWith("/") ? p : `/vercel/sandbox/${p}`))(o.path),
     });
-      return new ReadableStream<Uint8Array>({ start: (c) => (c.enqueue(answer), c.close()) });
+      const first = await answer.next();
+      return new ReadableStream<Uint8Array>({
+        start: (c) => void (first.value && c.enqueue(first.value)),
+        pull: async (c) => {
+          const next = await answer.next();
+          if (next.done) c.close();
+          else c.enqueue(next.value);
+        },
+        cancel: async () => void (await answer.return()),
+      });
     } catch (e) {
       if (e instanceof NotFoundError) return null;
       throw e;

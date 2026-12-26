@@ -25,8 +25,8 @@ import urllib.request
 import uuid
 import warnings
 from dataclasses import dataclass, field
-from typing import (Any, AsyncIterator, Awaitable, Callable, Deque, Dict, Generic, Iterator, List, Optional, Sequence, Set, Tuple,
-                    TypeVar, Union)
+from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Deque, Dict, Generic, Iterator, List, Optional, Sequence, Set,
+                    Tuple, TypeVar, Union)
 
 import anyio.to_thread
 import httpcore
@@ -95,9 +95,56 @@ def _card_said(error: "RuntimeApiError") -> float:
 def _billed(me: Any) -> bool:
     """Whether ``GET /v2/me``'s answer says a card was added: its billing no longer ``test``."""
     return isinstance(me, dict) and me.get("billing") not in (None, "test")
-def to_bytes(data: Union[bytes, bytearray, str]) -> bytes:
-    """Bytes, from text (UTF-8) or bytes."""
-    return data.encode() if isinstance(data, str) else bytes(data)
+
+
+#: What a call that sends bytes takes: text (sent as UTF-8), bytes, a file by its path, or one open in binary.
+Data = Union[str, bytes, bytearray, memoryview, os.PathLike[str], BinaryIO]
+
+
+class _File:
+    """A file as a call's body: its ``size`` bytes from ``at``, read a piece at a time as they are sent and never held whole,
+    from its start again when the call is sent again. ``file`` is its path, open while it is sent, or one its caller opened."""
+
+    def __init__(self, file: Any, at: int, size: int) -> None:
+        self.file, self.at, self.size = file, at, size
+
+    def __len__(self) -> int:
+        return self.size
+
+    def __iter__(self) -> Iterator[bytes]:
+        with open(self.file, "rb") if isinstance(self.file, str) else contextlib.nullcontext(self.file) as f:
+            f.seek(self.at)
+            left = self.size
+            while left:
+                piece = f.read(min(PIECE, left))
+                left -= len(piece)
+                if not piece:
+                    raise ValueError(f"{getattr(f, 'name', 'the file')} became shorter as it was sent: write it again.")
+                yield piece
+
+
+def to_send(data: Data) -> Union[bytes, _File]:
+    """``data`` as its call sends it."""
+    if isinstance(data, (str, bytes)):
+        return data.encode() if isinstance(data, str) else data
+    if isinstance(data, os.PathLike):
+        size = os.path.getsize(data)
+        # A kernel's own file, or a pipe, says it is empty and is not.
+        if size:
+            return _File(os.fsdecode(data), 0, size)
+        with open(data, "rb") as f:
+            return f.read()
+    file: Any = data
+    if hasattr(data, "seekable") and file.seekable() and isinstance(file.read(0), bytes):
+        at = file.tell()
+        size = file.seek(0, os.SEEK_END) - at
+        file.seek(at)
+        return _File(file, at, size)
+    try:
+        return bytes(memoryview(file))
+    except TypeError:
+        raise TypeError("data is text, bytes, a pathlib.Path (its file's bytes) or a file opened with open(path, \"rb\"), "
+                        f"whose length is known, not {type(data).__name__}.") from None
 
 
 # This package's folder: a deprecated call is warned at the first line outside it.
@@ -539,7 +586,7 @@ class _Request:
     """One request's parts, shared by both transports."""
 
     def __init__(self, t: "_Base", method: str, path: str, query: Optional[Dict[str, Any]], body: Any,
-                 idempotency_key: Optional[str], data: Optional[bytes], raw: bool, runs: bool,
+                 idempotency_key: Optional[str], data: Union[bytes, _File, None], raw: bool, runs: bool,
                  runs_seconds: Optional[float], events: bool = False) -> None:
         self.method = method
         # Asked for its events (``Accept: application/x-ndjson``): an answer of them is read as it comes (``_Live``),
@@ -579,7 +626,7 @@ class _Request:
         return _origin(self.t.base_url, self.target, self.t.api_key) + self.target
 
     def attempt_headers(self) -> Dict[str, str]:
-        if self.data is not None and len(self.data) > PIECE:
+        if isinstance(self.data, _File) or self.data is not None and len(self.data) > PIECE:
             self.headers["content-length"] = str(len(self.data))
         # Read at each attempt: a GitHub Actions job's key is assumed anew near its end.
         if not self.t.api_key:
@@ -587,11 +634,11 @@ class _Request:
         return {**self.headers, "authorization": "Bearer " + self.t.api_key}
 
     def content(self, pieces: Any) -> Any:
-        return self.data if self.data is None or len(self.data) <= PIECE else pieces(self.data)
+        return self.data if self.data is None or isinstance(self.data, bytes) and len(self.data) <= PIECE else pieces(self.data)
 
     def live(self, res: httpx.Response) -> bool:
         """Whether ``res`` is its events, to be read as they come."""
-        return self.events and res.is_success and "ndjson" in res.headers.get("content-type", "")
+        return self.events and res.is_success and (self.raw or "ndjson" in res.headers.get("content-type", ""))
 
     def answer(self, res: httpx.Response) -> Any:
         if self.raw:
@@ -736,19 +783,22 @@ class _Base:
 class _Pieces:
     """A body as its call sends it, a piece at a time."""
 
-    def __init__(self, data: bytes) -> None:
+    def __init__(self, data: Union[bytes, _File]) -> None:
         self.data = data
 
     def __iter__(self) -> Iterator[bytes]:
-        return (self.data[i:i + PIECE] for i in range(0, len(self.data), PIECE))
+        return iter(self.data) if isinstance(self.data, _File) else (self.data[i:i + PIECE] for i in range(0, len(self.data), PIECE))
 
 
 class _AsyncPieces:
-    def __init__(self, data: bytes) -> None:
+    def __init__(self, data: Union[bytes, _File]) -> None:
         self.data = data
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
-        for piece in _Pieces(self.data):
+        pieces = iter(_Pieces(self.data))
+        # A disk's read is no other call's wait.
+        disk = isinstance(self.data, _File)
+        while piece := (await anyio.to_thread.run_sync(next, pieces, None) if disk else next(pieces, None)):
             yield piece
 
 
@@ -1053,7 +1103,7 @@ class Transport(_Base):
         self.http.close()
 
     def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
-                idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
+                idempotency_key: Optional[str] = None, data: Union[bytes, _File, None] = None, raw: bool = False,
                 idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
                 events: bool = False) -> Any:
         if not self._held():
@@ -1127,7 +1177,7 @@ class AsyncTransport(_Base):
         await self.http.aclose()
 
     async def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
-                      idempotency_key: Optional[str] = None, data: Optional[bytes] = None, raw: bool = False,
+                      idempotency_key: Optional[str] = None, data: Union[bytes, _File, None] = None, raw: bool = False,
                       idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
                       events: bool = False) -> Any:
         if not self._held():
@@ -1315,7 +1365,43 @@ _CUT = (httpx.TransportError, httpx.StreamError, ValueError)
 
 
 class StreamCutError(Exception):
-    """A call's events ended before its last one, and the call is not sent again, as that would run it twice."""
+    """An answer read as it comes ended before its last piece, and the call is not sent again: that would run it twice, or
+    read another version of its file."""
+
+
+_FILE_CUT = "The file's bytes ended before its last one: read it again."
+
+
+def chunks(send: Callable[[], _Live]) -> Iterator[bytes]:
+    """A file's bytes as they come, of one answer: sent again only while none of it was given."""
+    for left in range(MAX_RETRIES, -1, -1):
+        res, begun = send().res, False
+        try:
+            for piece in res.iter_bytes():
+                begun = True
+                yield piece
+            return
+        except (httpx.TransportError, httpx.StreamError) as e:
+            if begun or not left:
+                raise StreamCutError(_FILE_CUT) from e
+        finally:
+            res.close()
+
+
+async def async_chunks(send: Callable[[], Awaitable[_AsyncLive]]) -> AsyncIterator[bytes]:
+    """``chunks`` for asyncio."""
+    for left in range(MAX_RETRIES, -1, -1):
+        res, begun = (await send()).res, False
+        try:
+            async for piece in res.aiter_bytes():
+                begun = True
+                yield piece
+            return
+        except (httpx.TransportError, httpx.StreamError) as e:
+            if begun or not left:
+                raise StreamCutError(_FILE_CUT) from e
+        finally:
+            await res.aclose()
 
 
 class _Folded:

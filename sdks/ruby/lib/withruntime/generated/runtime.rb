@@ -437,6 +437,8 @@ module Withruntime
       # every project.
       headers["runtime-project"] = @project if @project && !@project.empty?
       headers["idempotency-key"] = idempotency_key || SecureRandom.uuid unless method == "GET"
+      raise TypeError, "data is text or bytes, not #{data.class}: for a file, File.binread(path)." unless data.nil? || data.is_a?(String)
+
       if !data.nil?
         headers["content-type"] = "application/octet-stream"
       elsif !body.nil?

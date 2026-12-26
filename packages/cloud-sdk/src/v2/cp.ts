@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, openAsBlob, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { basename, dirname, posix, resolve } from "node:path";
-import { type Route, type Transport, callRoute } from "../generated/runtime.js";
+import { type Live, type Route, type Transport, callRoute, chunks } from "../generated/runtime.js";
 
 /** `dir`'s `names` as a tar, gzipped; all it holds when none are given. */
 export function tarOf(dir: string, names: string[] = ["."]): Uint8Array {
@@ -40,7 +41,9 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
     let path = lands(to[2]!, name);
     if (folder(file)) await call("uploadFolder", { path, data: tarOf(file) });
     else {
-      const [mode, data] = [(statSync(file).mode & 0o777).toString(8), readFileSync(file)];
+      const stat = statSync(file);
+      // A pipe's length, or a kernel's own file's, is known once it is read.
+      const [mode, data] = [(stat.mode & 0o777).toString(8), stat.isFile() && stat.size > 0 ? await openAsBlob(file) : readFileSync(file)];
       if ((await look(path))[1].type === "directory") path = posix.join(path, name);
       await call("write", { path, mode, data });
     }
@@ -60,10 +63,18 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
     execFileSync("tar", ["-xzf", "-", "-C", here, "--no-same-owner", "--no-same-permissions"], { input: data });
     return 0;
   }
-  const data = (await call("read", { path })) as Uint8Array;
   if (folder(here)) here = posix.join(here, name);
   mkdirSync(dirname(here), { recursive: true });
-  writeFileSync(here, data);
+  if (existsSync(here)) here = realpathSync(here);
+  // Beside its name until it is whole, or into what is there when that is no file (`/dev/stdout`).
+  const into = existsSync(here) && !statSync(here).isFile() ? here : `${here}.part-${process.pid}`;
+  try {
+    await writeFile(into, chunks(() => callRoute(t, routes["sandboxes.read"]!, { id, path }, undefined, true) as Promise<Live>));
+    if (into !== here) renameSync(into, here);
+  } catch (e) {
+    if (into !== here) rmSync(into, { force: true });
+    throw e;
+  }
   if (at.mode) chmodSync(here, Number.parseInt(at.mode, 8) & 0o777);
   return 0;
 }

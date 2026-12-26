@@ -6,11 +6,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
+from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       told, unsaid)
 from .sandboxes import MachineStart
 from .sandboxes import Door
 from .sandboxes import JobRetry
@@ -117,7 +118,11 @@ class PostgresMachineFiles:
         """Returns a file's bytes."""
         return self._c.read(self._id, path=path)
 
-    def write(self, path: str, data: Union[bytes, str], *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
+    def read_stream(self, path: str) -> Iterator[bytes]:
+        """Yields a file's bytes as they come, never held whole, so a file of any size: one read of one version of it. A connection lost once it began raises StreamCutError, never a short end."""
+        return self._c.read_stream(self._id, path=path)
+
+    def write(self, path: str, data: Data, *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return self._c.write(self._id, data, mode=mode, offset=offset, sha256=sha256, path=path, idempotency_key=idempotency_key)
 
@@ -137,7 +142,7 @@ class PostgresMachineFiles:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a Postgres database. A paused one is woken first."""
         return self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path)
 
-    def upload_folder(self, path: str, data: Union[bytes, str], *, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    def upload_folder(self, path: str, data: Data, *, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first."""
         return self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key)
 
@@ -145,7 +150,7 @@ class PostgresMachineFiles:
         """Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first."""
         return self._c.begin_folder_upload(self._id, gzip=gzip, user=user, path=path, idempotency_key=idempotency_key)
 
-    def write_folder_upload(self, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
+    def write_folder_upload(self, upload: str, data: Data, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
         """Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order."""
         return self._c.write_folder_upload(self._id, upload, data, offset=offset, idempotency_key=idempotency_key)
 
@@ -592,9 +597,13 @@ class Postgres:
         """Returns a file's bytes."""
         return self._transport.request("GET", f"/v2/postgres/{quote(id, safe='')}/files", query={"path": path}, raw=True, idempotent=True)
 
-    def write(self, id: str, data: Union[bytes, str], *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
+    def read_stream(self, id: str, *, path: str) -> Iterator[bytes]:
+        """Yields a file's bytes as they come, never held whole, so a file of any size: one read of one version of it. A connection lost once it began raises StreamCutError, never a short end."""
+        return chunks(lambda: self._transport.request("GET", f"/v2/postgres/{quote(id, safe='')}/files", query={"path": path}, raw=True, idempotent=True, events=True))
+
+    def write(self, id: str, data: Data, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
-        return FileWritten.from_dict(self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FileWritten.from_dict(self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
@@ -639,17 +648,17 @@ class Postgres:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a Postgres database. A paused one is woken first."""
         return self._transport.request("GET", f"/v2/postgres/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
 
-    def upload_folder(self, id: str, data: Union[bytes, str], *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    def upload_folder(self, id: str, data: Data, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first."""
-        return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
         """Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first."""
         return FolderUpload.from_dict(self._transport.request("POST", f"/v2/postgres/{quote(id, safe='')}/files/archive/uploads", body=compact({"path": path, "gzip": gzip, "user": user}), idempotency_key=idempotency_key))
 
-    def write_folder_upload(self, id: str, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
+    def write_folder_upload(self, id: str, upload: str, data: Data, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
         """Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order."""
-        return FolderUploadReceived.from_dict(self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadReceived.from_dict(self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended."""
@@ -767,7 +776,11 @@ class AsyncPostgresMachineFiles:
         """Returns a file's bytes."""
         return await self._c.read(self._id, path=path)
 
-    async def write(self, path: str, data: Union[bytes, str], *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
+    def read_stream(self, path: str) -> AsyncIterator[bytes]:
+        """Yields a file's bytes as they come, never held whole, so a file of any size: one read of one version of it. A connection lost once it began raises StreamCutError, never a short end."""
+        return self._c.read_stream(self._id, path=path)
+
+    async def write(self, path: str, data: Data, *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return await self._c.write(self._id, data, mode=mode, offset=offset, sha256=sha256, path=path, idempotency_key=idempotency_key)
 
@@ -787,7 +800,7 @@ class AsyncPostgresMachineFiles:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a Postgres database. A paused one is woken first."""
         return await self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path)
 
-    async def upload_folder(self, path: str, data: Union[bytes, str], *, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    async def upload_folder(self, path: str, data: Data, *, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first."""
         return await self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key)
 
@@ -795,7 +808,7 @@ class AsyncPostgresMachineFiles:
         """Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first."""
         return await self._c.begin_folder_upload(self._id, gzip=gzip, user=user, path=path, idempotency_key=idempotency_key)
 
-    async def write_folder_upload(self, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
+    async def write_folder_upload(self, upload: str, data: Data, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
         """Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order."""
         return await self._c.write_folder_upload(self._id, upload, data, offset=offset, idempotency_key=idempotency_key)
 
@@ -1242,9 +1255,13 @@ class AsyncPostgres:
         """Returns a file's bytes."""
         return await self._transport.request("GET", f"/v2/postgres/{quote(id, safe='')}/files", query={"path": path}, raw=True, idempotent=True)
 
-    async def write(self, id: str, data: Union[bytes, str], *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
+    def read_stream(self, id: str, *, path: str) -> AsyncIterator[bytes]:
+        """Yields a file's bytes as they come, never held whole, so a file of any size: one read of one version of it. A connection lost once it began raises StreamCutError, never a short end."""
+        return async_chunks(lambda: self._transport.request("GET", f"/v2/postgres/{quote(id, safe='')}/files", query={"path": path}, raw=True, idempotent=True, events=True))
+
+    async def write(self, id: str, data: Data, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
-        return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
@@ -1289,17 +1306,17 @@ class AsyncPostgres:
         """Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a Postgres database. A paused one is woken first."""
         return await self._transport.request("GET", f"/v2/postgres/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, raw=True, idempotent=True)
 
-    async def upload_folder(self, id: str, data: Union[bytes, str], *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    async def upload_folder(self, id: str, data: Data, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first."""
-        return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     async def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUpload:
         """Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first."""
         return FolderUpload.from_dict(await self._transport.request("POST", f"/v2/postgres/{quote(id, safe='')}/files/archive/uploads", body=compact({"path": path, "gzip": gzip, "user": user}), idempotency_key=idempotency_key))
 
-    async def write_folder_upload(self, id: str, upload: str, data: Union[bytes, str], *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
+    async def write_folder_upload(self, id: str, upload: str, data: Data, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
         """Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order."""
-        return FolderUploadReceived.from_dict(await self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, data=to_bytes(data), idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadReceived.from_dict(await self._transport.request("PUT", f"/v2/postgres/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     async def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUnpacked:
         """Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended."""

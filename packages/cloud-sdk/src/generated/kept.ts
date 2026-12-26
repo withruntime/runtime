@@ -30,7 +30,7 @@ const CONNECTION_WINDOW = 8 << 20;
  * time to stay under it, an upload across a shaped link ran at 38-40 MB/s where the line is 98 (17 Dec). */
 const BODIES_MB = 2 ** 30;
 /** The piece a body is handled in: an answer sent zstd (`zstdfiles`) decoded at least this at a time, a string sent this. */
-const FRAME = 1 << 20;
+export const FRAME = 1 << 20;
 
 interface H2Stream {
   on(e: string, f: (...a: never[]) => void): void;
@@ -104,7 +104,7 @@ export interface Reader {
 export interface Sent {
   method: string;
   headers: Record<string, string>;
-  body: string | Uint8Array | undefined;
+  body: string | Uint8Array | Blob | undefined;
   signal: AbortSignal | undefined;
   quiet: { heard(): void; onEnd: ((e: Error) => void) | undefined; readonly silent: boolean; readonly signal: AbortSignal };
 }
@@ -296,10 +296,11 @@ function keptOn(m: Modules): Kept {
         const status = Number(head[":status"]);
         const get = (name: string) => (head[name] === undefined ? null : String(head[name]));
         const zstd = get("content-encoding")?.trim().toLowerCase() === "zstd" && m.zlib?.createZstdDecompress ? (m.zlib as Zlib) : undefined;
-        answer = new Coming(stream, zstd);
+        answer = new Coming(stream, zstd, get("content-length"));
         ok({ status, ok: status >= 200 && status < 300, statusText: "", headers: { get }, body: answer });
       });
-      if (body !== undefined) send(stream, body, () => quiet.heard());
+      if (body instanceof Blob) sendFile(stream, body, () => quiet.heard()).catch(end);
+      else if (body !== undefined) send(stream, body, () => quiet.heard());
     });
   }
 
@@ -316,7 +317,7 @@ function keptOn(m: Modules): Kept {
     // A file read crossing a 1 Gbit port comes zstd when asked (`zstdfiles`): 0.75 of base64's bytes, 0.41-0.44 s less
     // per 128 MiB read across servers (19 Dec). Asked only where it decodes.
     if (m.zlib?.createZstdDecompress && !headers["accept-encoding"]) headers["accept-encoding"] = "zstd";
-    if (body !== undefined) headers["content-length"] = String(typeof body === "string" ? m.buffer.Buffer.byteLength(body, "utf8") : body.byteLength);
+    if (body !== undefined) headers["content-length"] = String(typeof body === "string" ? m.buffer.Buffer.byteLength(body, "utf8") : body instanceof Blob ? body.size : body.byteLength);
     // A call the server took no part of (a closing connection's, or one it refused) is sent on a new connection.
     for (let tries = 0; ; tries++) {
       const h = await connection(url);
@@ -334,20 +335,23 @@ function keptOn(m: Modules): Kept {
 
 /** `sent` for the runtime's own fetch, a body past one [`FRAME`] a piece at a time, each heard as it is asked for,
  * its length still said: fetch tells nothing of what it sent, and Node.js's ends a call 300 s after it was handed all of
- * a body at once. */
+ * a body at once. A redirect refused and no window: else fetch keeps all it sent, to send it elsewhere. */
 function inPieces(sent: Sent): Sent {
   const { body: whole, quiet } = sent;
-  if (whole === undefined || whole.length <= FRAME) return sent;
+  if (whole === undefined || (!(whole instanceof Blob) && whole.length <= FRAME)) return sent;
   const body = typeof whole === "string" ? new TextEncoder().encode(whole) : whole;
+  const size = body instanceof Blob ? body.size : body.byteLength;
   let at = 0;
   const pieces = new ReadableStream<Uint8Array>({
-    pull(c) {
+    async pull(c) {
       quiet.heard();
-      c.enqueue(body.slice(at, (at += FRAME)));
-      if (at >= body.byteLength) c.close();
+      const from = at;
+      at += FRAME;
+      c.enqueue(body instanceof Blob ? await read(body, from) : body.slice(from, at));
+      if (at >= size) c.close();
     },
   });
-  return { ...sent, headers: { ...sent.headers, "content-length": String(body.byteLength) }, body: pieces, duplex: "half" } as unknown as Sent;
+  return { ...sent, headers: { ...sent.headers, "content-length": String(size) }, body: pieces, duplex: "half", redirect: "error", window: null } as unknown as Sent;
 }
 
 /** `body` written to `stream`: one of a [`FRAME`] at most whole, as the stream's end; a longer one that much at a time,
@@ -375,6 +379,26 @@ function send(stream: H2Stream, body: string | Uint8Array, heard: () => void): v
   if (at < body.length) fill(new Uint8Array(size));
 }
 
+/** The [`FRAME`] of `file` at `at`. */
+async function read(file: Blob, at: number): Promise<Uint8Array> {
+  const piece = new Uint8Array(await file.slice(at, at + FRAME).arrayBuffer());
+  if (piece.length < Math.min(FRAME, file.size - at)) throw new TypeError("the file became shorter as it was sent: write it again.");
+  return piece;
+}
+
+/** `file` written to `stream` a [`FRAME`] at a time, the next one read as each is taken, `heard` then. Rejects when the
+ * file cannot be read; a stream that ended says so itself. */
+async function sendFile(stream: H2Stream, file: Blob, heard: () => void): Promise<void> {
+  let next = read(file, 0);
+  for (let at = FRAME; ; at += FRAME) {
+    const piece = await next;
+    if (at < file.size) (next = read(file, at)).catch(() => {});
+    if (!(await new Promise<boolean>((ok) => stream.write(piece, (e) => ok(!e))))) return;
+    heard();
+    if (at >= file.size) return stream.end();
+  }
+}
+
 /** An answer's body on its stream: what came and was not read yet, by its one reader. A web stream is
  * 2 ms of a process's first create in Node.js, which loads it at its first (25 Dec 2026). */
 class Coming implements Reader {
@@ -383,14 +407,16 @@ class Coming implements Reader {
   #failed: Error | undefined;
   #told: (() => void) | undefined;
   readonly #stream: H2Stream;
-  constructor(stream: H2Stream, zstd: Zlib | undefined) {
+  constructor(stream: H2Stream, zstd: Zlib | undefined, length: string | null) {
     this.#stream = stream;
+    let got = 0;
+    stream.on("data", (d: Uint8Array) => (got += d.byteLength));
+    // Its connection lost, a stream ends as one that is whole does, and only its length or its code tells: before (26 Dec),
+    // half a file was read as all of it.
+    stream.once("end", () => (length === null ? stream.rstCode : got < Number(length)) && this.fail(new TypeError("fetch failed", { cause: new Error(`the connection was lost ${got} bytes into its answer`) })));
     if (zstd) unzstd(zstd, stream, this);
     else {
-      stream.on("data", (d: Uint8Array) => {
-        this.push(d);
-        if (this.#held.length > 0) stream.pause();
-      });
+      stream.on("data", (d: Uint8Array) => this.push(d));
       stream.once("end", () => this.end());
     }
   }
@@ -402,6 +428,7 @@ class Coming implements Reader {
   push(d: Uint8Array): void {
     this.#held.push(new Uint8Array(d.buffer, d.byteOffset, d.byteLength));
     this.#told?.();
+    if (this.#held.length > 0) this.#stream.pause();
   }
 
   end(): void {
