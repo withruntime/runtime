@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "withruntime"
-version = "1.47.1"
+version = "1.47.2"
 description = "Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: AI agent sandboxes, code interpreters, headless browsers, desktops, GitHub Actions runners, containers and functions. Drop-ins for E2B, Daytona, Blaxel and Modal. Sync and async."
 readme = "README.md"
 keywords = ["sandbox", "ai-sandbox", "agent-sandbox", "code-sandbox", "cloud-sandbox", "sandbox-sdk", "sandboxing", "untrusted-code", "microvm", "firecracker", "code-execution", "code-interpreter", "jupyter", "ai-agents", "coding-agents", "agents", "mcp", "mcp-server", "computer-use", "desktop", "headless-browser", "browser", "browser-automation", "github-actions", "github-actions-runner", "self-hosted-runner", "ci", "dev-environment", "devbox", "serverless", "serverless-functions", "containers", "cloud", "blaxel", "daytona", "e2b", "modal"]

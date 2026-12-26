@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 
 
 @told
@@ -134,7 +134,7 @@ class Ports:
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Port]:
         """Lists the org's public TCP ports, or those of one thing you run, by `connect`."""
-        return page(self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), Port.from_dict, lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Port:
         """Closes a public TCP port and the connections through it."""
@@ -154,7 +154,7 @@ class AsyncPorts:
 
     async def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Port]:
         """Lists the org's public TCP ports, or those of one thing you run, by `connect`."""
-        return async_page(await self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), Port.from_dict, lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Port:
         """Closes a public TCP port and the connections through it."""

@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 from .sandboxes import Door
 from .sandboxes import RepoSource
 from .sandboxes import JobRetry
@@ -288,7 +288,7 @@ class DevEnvironment:
     def __init__(self, client: "DevEnvironments", info: SandboxInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
         self.run = DevEnvironmentRun(client, info.id)
         self.files = DevEnvironmentFiles(client, info.id)
         self.processes = DevEnvironmentProcesses(client, info.id)
@@ -526,10 +526,10 @@ class DevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
-    def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    def delete(self, *, idempotency_key: Optional[str] = None) -> DevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -541,7 +541,7 @@ class DevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = self._c.pause(self.id, idempotency_key=idempotency_key)
+        keep(self, self._c.pause(self.id, idempotency_key=idempotency_key))
         return self
 
     def resume(self, *, idempotency_key: Optional[str] = None) -> "DevEnvironment":
@@ -549,7 +549,7 @@ class DevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = self._c.resume(self.id, idempotency_key=idempotency_key)
+        keep(self, self._c.resume(self.id, idempotency_key=idempotency_key))
         return self
 
     def exec(self, *, idempotency_key: Optional[str] = None) -> Process:
@@ -566,7 +566,7 @@ class DevEnvironment:
         """
         return self._c.metrics(self.id, range=range)
 
-    def fork(self, *, idempotency_key: Optional[str] = None) -> Forked:
+    def fork(self, *, idempotency_key: Optional[str] = None) -> ForkedItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -578,10 +578,10 @@ class DevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = self._c.restore(self.id, idempotency_key=idempotency_key)
+        keep(self, self._c.restore(self.id, idempotency_key=idempotency_key))
         return self
 
-    def snapshot(self, *, idempotency_key: Optional[str] = None) -> Stored:
+    def snapshot(self, *, idempotency_key: Optional[str] = None) -> SnapshotItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -593,7 +593,7 @@ class DevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = self._c.update(self.id, idempotency_key=idempotency_key)
+        keep(self, self._c.update(self.id, idempotency_key=idempotency_key))
         return self
 
     def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> None:
@@ -655,7 +655,7 @@ class DevEnvironments:
     def run_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[RunEvent, Run]:
         """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
         return EventStream(lambda key: self._transport.request("POST", f"/v2/dev-environments:run", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
-                Run.from_dict, idempotency_key)
+                lambda d: Run.from_dict(d), idempotency_key)
 
     def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -673,37 +673,37 @@ class DevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return DevEnvironment(self, SandboxInfo.from_dict(self._transport.request("GET", f"/v2/dev-environments/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SandboxInfo]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[DevEnvironmentItem]:
         """Deprecated: dev environments were removed. Returns an empty page.
 
         Deprecated: Dev environments were removed. Returns an empty page.
         """
         deprecated("Dev environments were removed. Returns an empty page.")
-        return page(self._transport.request("GET", f"/v2/dev-environments", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/dev-environments", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (DevEnvironment, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
-    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> DevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/dev-environments/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/dev-environments/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (DevEnvironment, self))
 
-    def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> DevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True)), (DevEnvironment, self))
 
-    def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> DevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True)), (DevEnvironment, self))
 
     def exec(self, id: str, *, idempotency_key: Optional[str] = None) -> Process:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -907,37 +907,37 @@ class DevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/dev-environments/{quote(id, safe='')}/network", idempotency_key=idempotency_key, idempotent=True))
 
-    def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> Forked:
+    def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> ForkedItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return Forked.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True))
+        return made(Forked.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True)), (DevEnvironment, self), "sandboxes")
 
-    def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> DevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True)), (DevEnvironment, self))
 
-    def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
+    def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> SnapshotItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return Stored.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
 
-    def update(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    def update(self, id: str, *, idempotency_key: Optional[str] = None) -> DevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True)), (DevEnvironment, self))
 
     def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -966,7 +966,7 @@ class DevEnvironments:
     def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
         """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
         return EventStream(lambda key: self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:runCode", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
-                CodeRun.from_dict, idempotency_key)
+                lambda d: CodeRun.from_dict(d), idempotency_key)
 
 
 @told
@@ -1189,7 +1189,7 @@ class AsyncDevEnvironment:
     def __init__(self, client: "AsyncDevEnvironments", info: SandboxInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
         self.run = AsyncDevEnvironmentRun(client, info.id)
         self.files = AsyncDevEnvironmentFiles(client, info.id)
         self.processes = AsyncDevEnvironmentProcesses(client, info.id)
@@ -1427,10 +1427,10 @@ class AsyncDevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
-    async def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncDevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1442,7 +1442,7 @@ class AsyncDevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = await self._c.pause(self.id, idempotency_key=idempotency_key)
+        keep(self, await self._c.pause(self.id, idempotency_key=idempotency_key))
         return self
 
     async def resume(self, *, idempotency_key: Optional[str] = None) -> "AsyncDevEnvironment":
@@ -1450,7 +1450,7 @@ class AsyncDevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = await self._c.resume(self.id, idempotency_key=idempotency_key)
+        keep(self, await self._c.resume(self.id, idempotency_key=idempotency_key))
         return self
 
     async def exec(self, *, idempotency_key: Optional[str] = None) -> Process:
@@ -1467,7 +1467,7 @@ class AsyncDevEnvironment:
         """
         return await self._c.metrics(self.id, range=range)
 
-    async def fork(self, *, idempotency_key: Optional[str] = None) -> Forked:
+    async def fork(self, *, idempotency_key: Optional[str] = None) -> AsyncForkedItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1479,10 +1479,10 @@ class AsyncDevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = await self._c.restore(self.id, idempotency_key=idempotency_key)
+        keep(self, await self._c.restore(self.id, idempotency_key=idempotency_key))
         return self
 
-    async def snapshot(self, *, idempotency_key: Optional[str] = None) -> Stored:
+    async def snapshot(self, *, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1494,7 +1494,7 @@ class AsyncDevEnvironment:
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        self.info = await self._c.update(self.id, idempotency_key=idempotency_key)
+        keep(self, await self._c.update(self.id, idempotency_key=idempotency_key))
         return self
 
     async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> None:
@@ -1556,7 +1556,7 @@ class AsyncDevEnvironments:
     def run_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[RunEvent, Run]:
         """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
         return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/dev-environments:run", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
-                Run.from_dict, idempotency_key)
+                lambda d: Run.from_dict(d), idempotency_key)
 
     async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1574,37 +1574,37 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return AsyncDevEnvironment(self, SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/dev-environments/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[SandboxInfo]:
+    async def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncDevEnvironmentItem]:
         """Deprecated: dev environments were removed. Returns an empty page.
 
         Deprecated: Dev environments were removed. Returns an empty page.
         """
         deprecated("Dev environments were removed. Returns an empty page.")
-        return async_page(await self._transport.request("GET", f"/v2/dev-environments", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), SandboxInfo.from_dict, lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/dev-environments", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncDevEnvironment, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit))
 
-    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncDevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/dev-environments/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/dev-environments/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncDevEnvironment, self))
 
-    async def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    async def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncDevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True)), (AsyncDevEnvironment, self))
 
-    async def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    async def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncDevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True)), (AsyncDevEnvironment, self))
 
     async def exec(self, id: str, *, idempotency_key: Optional[str] = None) -> Process:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1808,37 +1808,37 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/dev-environments/{quote(id, safe='')}/network", idempotency_key=idempotency_key, idempotent=True))
 
-    async def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> Forked:
+    async def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncForkedItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return Forked.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True))
+        return made(Forked.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True)), (AsyncDevEnvironment, self), "sandboxes")
 
-    async def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    async def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncDevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True)), (AsyncDevEnvironment, self))
 
-    async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
+    async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return Stored.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
 
-    async def update(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxInfo:
+    async def update(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncDevEnvironmentItem:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True)), (AsyncDevEnvironment, self))
 
     async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1867,7 +1867,24 @@ class AsyncDevEnvironments:
     def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
         """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
         return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/dev-environments/{quote(id, safe='')}:runCode", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
-                CodeRun.from_dict, idempotency_key)
+                lambda d: CodeRun.from_dict(d), idempotency_key)
 
+
+if TYPE_CHECKING:
+    class DevEnvironmentItem(SandboxInfo, DevEnvironment): ...  # type: ignore
+    class ForkedItem(Forked):
+        sandboxes: List["DevEnvironmentItem"]  # type: ignore
+    from .snapshots import SnapshotItem
+    class AsyncDevEnvironmentItem(SandboxInfo, AsyncDevEnvironment): ...  # type: ignore
+    class AsyncForkedItem(Forked):
+        sandboxes: List["AsyncDevEnvironmentItem"]  # type: ignore
+    from .snapshots import AsyncSnapshotItem
+else:
+    DevEnvironmentItem = SandboxInfo
+    ForkedItem = Forked
+    SnapshotItem = Stored
+    AsyncDevEnvironmentItem = SandboxInfo
+    AsyncForkedItem = Forked
+    AsyncSnapshotItem = Stored
 
 __all__ = ["DevEnvironments", "DevEnvironment", "DevEnvironmentRun", "DevEnvironmentFiles", "DevEnvironmentProcesses", "DevEnvironmentWatch", "DevEnvironmentNetwork", "AsyncDevEnvironments", "AsyncDevEnvironment", "AsyncDevEnvironmentRun", "AsyncDevEnvironmentFiles", "AsyncDevEnvironmentProcesses", "AsyncDevEnvironmentWatch", "AsyncDevEnvironmentNetwork"]

@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 
 
 @told
@@ -74,7 +74,7 @@ class Events:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, type: Optional[str] = None, resource_id: Optional[str] = None) -> Page[Event]:
         """Lists the organization's lifecycle events of the last 14 days, newest first, paginated: each one a webhook is sent, with the same `id` and `type`."""
-        return page(self._transport.request("GET", f"/v2/events", query={"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, idempotent=True), Event.from_dict, lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id))
+        return page(self._transport.request("GET", f"/v2/events", query={"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, idempotent=True), lambda d: Event.from_dict(d), lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id))
 
 
 @told
@@ -86,7 +86,7 @@ class AsyncEvents:
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, type: Optional[str] = None, resource_id: Optional[str] = None) -> AsyncPage[Event]:
         """Lists the organization's lifecycle events of the last 14 days, newest first, paginated: each one a webhook is sent, with the same `id` and `type`."""
-        return async_page(await self._transport.request("GET", f"/v2/events", query={"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, idempotent=True), Event.from_dict, lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id))
+        return async_page(await self._transport.request("GET", f"/v2/events", query={"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, idempotent=True), lambda d: Event.from_dict(d), lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id))
 
 
 __all__ = ["Event", "Events", "AsyncEvents"]

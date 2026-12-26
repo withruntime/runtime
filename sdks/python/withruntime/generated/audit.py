@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 
 
 @told
@@ -94,7 +94,7 @@ class Audit:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, action: Optional[str] = None) -> Page[AuditLine]:
         """Lists the organization's audit log, newest first, paginated: each write and each refused call, over the days the plan keeps (365 on Scale). On other plans it returns 403."""
-        return page(self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), AuditLine.from_dict, lambda c: self.list(cursor=c, limit=limit, action=action))
+        return page(self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), lambda d: AuditLine.from_dict(d), lambda c: self.list(cursor=c, limit=limit, action=action))
 
 
 @told
@@ -106,7 +106,7 @@ class AsyncAudit:
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, action: Optional[str] = None) -> AsyncPage[AuditLine]:
         """Lists the organization's audit log, newest first, paginated: each write and each refused call, over the days the plan keeps (365 on Scale). On other plans it returns 403."""
-        return async_page(await self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), AuditLine.from_dict, lambda c: self.list(cursor=c, limit=limit, action=action))
+        return async_page(await self._transport.request("GET", f"/v2/audit", query={"cursor": cursor, "limit": limit, "action": action}, idempotent=True), lambda d: AuditLine.from_dict(d), lambda c: self.list(cursor=c, limit=limit, action=action))
 
 
 __all__ = ["AuditLine", "Audit", "AsyncAudit"]

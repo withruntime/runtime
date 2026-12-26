@@ -11,6 +11,7 @@ import contextlib
 import dataclasses
 import datetime
 import difflib
+import importlib
 import inspect
 import json
 import os
@@ -175,6 +176,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
 )
 
 C_ = TypeVar("C_", bound=type)
+T_ = TypeVar("T_")
 
 
 def _plain(name: str) -> str:
@@ -220,27 +222,68 @@ def _worded(f: Any) -> Any:
     return call
 
 
-def _by_id(record: Any, name: str) -> Optional[str]:
-    """The call that does ``name`` to what ``record``, a list's or a delete's answer, tells of: its product's, by its id."""
-    # Its own fields alone: asked by `getattr`, one with no `object` asked this again, without end.
-    of, what = type(record).__name__, _plain(str(vars(record).get("object", "")))
-    lists = [c for c in _CLIENTS if name in vars(c) and of in str(getattr(vars(c).get("list"), "__annotations__", {}).get("return"))]
-    client = next((c for c in lists if what and c.__name__.lower().startswith(what)), lists[0] if lists else None)
-    return f"it is an answer: call {re.sub('(?<!^)(?=[A-Z])', '_', re.sub('^Sandbox(?=[A-Z])', '', client.__name__)).lower()}.{name}(its id)" if client else None
+class Answer:
+    """What a call answers of a thing that has calls: its fields, and the thing's calls, so each ``s`` of
+    ``sandboxes.list()`` has ``s.delete()``. What makes the thing is no field, and holds nothing of the record: neither
+    ``vars`` nor a copy has it, and the record is freed when its last name is."""
+
+    __slots__ = ("_make", "_used")
+    #: What makes its thing, called with the rest and then the record; whether a call was made through it.
+    _make: Tuple[Any, ...]
+    _used: bool
+
+    def __getstate__(self) -> Dict[str, Any]:
+        return dict(vars(self))
+
+
+def made(answer: T_, make: Any, *at: str) -> T_:
+    """``answer``, each thing it holds (by the fields ``at``; none, itself) doing what ``make`` makes of it."""
+    things: List[Any] = [answer]
+    for name in at:
+        held = [getattr(t, name) for t in things]
+        things = [t for h in held if h is not None for t in (h if isinstance(h, list) else [h])]
+    for t in things:
+        t._make = make if isinstance(make, tuple) else make(answer)
+    return answer
+
+
+def owned(handle: Any, info: Any) -> Any:
+    """``info``, which does what ``handle`` does."""
+    if not hasattr(info, "_make"):
+        info._make = (type(handle), handle._c)
+    return info
+
+
+def keep(handle: Any, now: Any) -> None:
+    """``handle``'s thing as a call just answered it: a record that calls are made through is itself that."""
+    if getattr(handle.info, "_used", False):
+        vars(handle.info).update(vars(now))
+    else:
+        handle.info = owned(handle, now)
+
+
+def theirs(client: Any, kept: Dict[str, Tuple[str, str, str]], record: Any) -> Any:
+    """What a thing another product keeps does, by its ``object``: its file, client and handle; the first when it says none."""
+    file, its, one = kept.get(getattr(record, "object", "")) or next(iter(kept.values()))
+    module = importlib.import_module(f".{file}", __package__)
+    return getattr(module, one)(getattr(module, its)(client._transport), record)
 
 
 def _missing(self: Any, name: str) -> Any:
     said = f"'{type(self).__name__}' object has no attribute '{name}'"
-    by_id = _by_id(self, name) if hasattr(type(self), "from_dict") and not name.startswith("_") else None
-    if by_id:
-        said += "; " + by_id
-    elif not name.startswith("_"):
-        own = [n for n in dir(self) if not n.startswith("_")]
-        # What a group of it has (`sandbox.files.upload_folder`), after its own.
-        groups = [(g, v) for g, v in vars(self).items() if getattr(type(v), "__getattr__", None) is _missing and not g.startswith("_")]
-        meant = _meant(name, own + [f"{g}.{n}" for g, v in groups for n in dir(v) if not n.startswith("_")])
-        said += "; " + (meant if meant.startswith("did") else "it has " + ", ".join(own))
-    raise AttributeError(said)
+    if name.startswith("_"):
+        raise AttributeError(said)
+    if isinstance(self, Answer):
+        if not hasattr(self, "_make"):
+            raise AttributeError(said + "; this copy of an answer holds no client: what a get of its id answers has its calls")
+        call = getattr(self._make[0](*self._make[1:], self), name)
+        self._used = True
+        return call
+    own = [n for n in dir(self) if not n.startswith("_")]
+    # What a group of it has (`sandbox.files.upload_folder`), after its own.
+    groups = [(g, v) for g, v in vars(self).items() if getattr(type(v), "__getattr__", None) is _missing and not g.startswith("_")]
+    meant = _meant(name, own + [f"{g}.{n}" for g, v in groups for n in dir(v) if not n.startswith("_")])
+    raise AttributeError(f"{said}; {meant if meant.startswith('did') else 'it has ' + ', '.join(own)}")
 
 
 def told(cls: C_) -> C_:
@@ -252,15 +295,9 @@ def told(cls: C_) -> C_:
         if inspect.isfunction(f) and f.__code__.co_kwonlyargcount:
             setattr(cls, name, _worded(f))
     setattr(cls, "__getattr__", _missing)
-    if "list" in vars(cls) and not cls.__name__.startswith("Async"):
-        _CLIENTS.append(cls)
     if cls.__name__.endswith("RunCalls"):
         setattr(cls, "__call__", _no_call)
     return cls
-
-
-# Each product's client, for what an answer cannot do itself.
-_CLIENTS: List[type] = []
 
 
 def _no_call(self: Any, *_: Any, **__: Any) -> Any:
@@ -1228,6 +1265,19 @@ class AsyncStream(Generic[C, P]):
         async for _ in self:
             pass
         return await self.started()
+
+
+class OfProcess:
+    """What a started process does: ``info``, its record, is kept as each call answers it."""
+
+    def __init__(self, client: Any, id: str, info: Any) -> None:
+        self._c, self._id, self.info = client, id, info
+
+    def _now(self, answer: T_, at: Optional[str] = None) -> T_:
+        now = getattr(answer, at) if at else answer
+        # What an answer leaves out (an ended one's stdout) is as it was.
+        vars(self.info).update({k: v for k, v in vars(now).items() if v is not None} if now else {})
+        return answer
 
 
 class _Live:

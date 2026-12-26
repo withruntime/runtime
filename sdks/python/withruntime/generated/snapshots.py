@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 
@@ -46,7 +46,7 @@ class Snapshot:
     def __init__(self, client: "Snapshots", info: Stored) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -148,16 +148,16 @@ class Snapshot:
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Snapshot":
         """Returns a snapshot."""
-        self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
-    def delete(self, *, idempotency_key: Optional[str] = None) -> Stored:
+    def delete(self, *, idempotency_key: Optional[str] = None) -> SnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Snapshot":
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        self.info = self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key))
         return self
 
     def __enter__(self) -> "Snapshot":
@@ -175,21 +175,21 @@ class Snapshots:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Stored]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SnapshotItem]:
         """Lists the project's snapshots, newest first."""
-        return page(self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), Stored.from_dict, lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Snapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Snapshot:
         """Returns a snapshot."""
         return Snapshot(self, Stored.from_dict(self._transport.request("GET", f"/v2/snapshots/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
+    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
-        return Stored.from_dict(self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Snapshot, self))
 
-    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
+    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> SnapshotItem:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        return Stored.from_dict(self._transport.request("POST", f"/v2/snapshots/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/snapshots/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)), (Snapshot, self))
 
 
 @told
@@ -199,7 +199,7 @@ class AsyncSnapshot:
     def __init__(self, client: "AsyncSnapshots", info: Stored) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -301,16 +301,16 @@ class AsyncSnapshot:
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncSnapshot":
         """Returns a snapshot."""
-        self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
-    async def delete(self, *, idempotency_key: Optional[str] = None) -> Stored:
+    async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncSnapshot":
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        self.info = await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key))
         return self
 
     async def __aenter__(self) -> "AsyncSnapshot":
@@ -328,21 +328,28 @@ class AsyncSnapshots:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Stored]:
+    async def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncSnapshotItem]:
         """Lists the project's snapshots, newest first."""
-        return async_page(await self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), Stored.from_dict, lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncSnapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncSnapshot:
         """Returns a snapshot."""
         return AsyncSnapshot(self, Stored.from_dict(await self._transport.request("GET", f"/v2/snapshots/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
+    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
-        return Stored.from_dict(await self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(await self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSnapshot, self))
 
-    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
+    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        return Stored.from_dict(await self._transport.request("POST", f"/v2/snapshots/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/snapshots/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)), (AsyncSnapshot, self))
 
+
+if TYPE_CHECKING:
+    class SnapshotItem(Stored, Snapshot): ...  # type: ignore
+    class AsyncSnapshotItem(Stored, AsyncSnapshot): ...  # type: ignore
+else:
+    SnapshotItem = Stored
+    AsyncSnapshotItem = Stored
 
 __all__ = ["StoredUpdate", "Snapshots", "Snapshot", "AsyncSnapshots", "AsyncSnapshot"]

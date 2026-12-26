@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 
 
 @told
@@ -98,7 +98,7 @@ class Webhooks:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Webhook]:
         """Lists the org's, oldest first."""
-        return page(self._transport.request("GET", f"/v2/webhooks", query={"cursor": cursor, "limit": limit}, idempotent=True), Webhook.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/webhooks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Webhook.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Webhook:
         """Deletes it: nothing more is sent to it."""
@@ -118,7 +118,7 @@ class AsyncWebhooks:
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Webhook]:
         """Lists the org's, oldest first."""
-        return async_page(await self._transport.request("GET", f"/v2/webhooks", query={"cursor": cursor, "limit": limit}, idempotent=True), Webhook.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/webhooks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Webhook.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Webhook:
         """Deletes it: nothing more is sent to it."""

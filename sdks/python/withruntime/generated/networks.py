@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 
 
 @told
@@ -138,7 +138,7 @@ class Networks:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Network]:
         """Lists the org's private networks the key reaches every member of, by name."""
-        return page(self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), Network.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Network.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
 
     def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
         """Renames a private network or replaces its members; one taken out reaches none of it from its next connection."""
@@ -162,7 +162,7 @@ class AsyncNetworks:
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Network]:
         """Lists the org's private networks the key reaches every member of, by name."""
-        return async_page(await self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), Network.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/networks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Network.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
 
     async def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Network:
         """Renames a private network or replaces its members; one taken out reaches none of it from its next connection."""

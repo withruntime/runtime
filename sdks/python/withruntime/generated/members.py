@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 
 
 @told
@@ -150,7 +150,7 @@ class Members:
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Member]:
         """Lists the people who hold a role in the organization, owners first, then by address."""
-        return page(self._transport.request("GET", f"/v2/members", query={"cursor": cursor, "limit": limit}, idempotent=True), Member.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/members", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Member.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
 
     def update(self, id: str, *, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None) -> Member:
         """Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after."""
@@ -170,7 +170,7 @@ class AsyncMembers:
 
     async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Member]:
         """Lists the people who hold a role in the organization, owners first, then by address."""
-        return async_page(await self._transport.request("GET", f"/v2/members", query={"cursor": cursor, "limit": limit}, idempotent=True), Member.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/members", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Member.from_dict(d), lambda c: self.list(cursor=c, limit=limit))
 
     async def update(self, id: str, *, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None) -> Member:
         """Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after."""

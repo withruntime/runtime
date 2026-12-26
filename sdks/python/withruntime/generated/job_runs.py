@@ -6,17 +6,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 from .sandboxes import OutputChunk
 
 
 @told
 @dataclass
-class JobRunInfo:
+class JobRunInfo(Answer):
     """One run of a job: a fresh copy of it made at one of its times, deleted when its command ended."""
 
     #: Its ID.
@@ -129,7 +129,7 @@ class JobRun:
     def __init__(self, client: "JobRuns", info: JobRunInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -214,7 +214,7 @@ class JobRun:
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
     def output(self, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
@@ -232,13 +232,13 @@ class JobRuns:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[JobRunInfo]:
+    def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[JobRunItem]:
         """Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return page(self._transport.request("GET", f"/v2/job-runs", query={"job": job, "order": order, "cursor": cursor, "limit": limit}, idempotent=True), JobRunInfo.from_dict, lambda c: self.list(job=job, order=order, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/job-runs", query={"job": job, "order": order, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobRunInfo.from_dict(d), (JobRun, self)), lambda c: self.list(job=job, order=order, cursor=c, limit=limit))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> JobRun:
         """Returns a run.
@@ -264,7 +264,7 @@ class AsyncJobRun:
     def __init__(self, client: "AsyncJobRuns", info: JobRunInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -349,7 +349,7 @@ class AsyncJobRun:
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
     async def output(self, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
@@ -367,13 +367,13 @@ class AsyncJobRuns:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[JobRunInfo]:
+    async def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncJobRunItem]:
         """Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return async_page(await self._transport.request("GET", f"/v2/job-runs", query={"job": job, "order": order, "cursor": cursor, "limit": limit}, idempotent=True), JobRunInfo.from_dict, lambda c: self.list(job=job, order=order, cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/job-runs", query={"job": job, "order": order, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobRunInfo.from_dict(d), (AsyncJobRun, self)), lambda c: self.list(job=job, order=order, cursor=c, limit=limit))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncJobRun:
         """Returns a run.
@@ -391,5 +391,12 @@ class AsyncJobRuns:
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return JobRunOutput.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}/output", query={"cursor": cursor, "maxBytes": max_bytes}, idempotent=True))
 
+
+if TYPE_CHECKING:
+    class JobRunItem(JobRunInfo, JobRun): ...  # type: ignore
+    class AsyncJobRunItem(JobRunInfo, AsyncJobRun): ...  # type: ignore
+else:
+    JobRunItem = JobRunInfo
+    AsyncJobRunItem = JobRunInfo
 
 __all__ = ["JobRunInfo", "JobRunOutput", "JobRuns", "JobRun", "AsyncJobRuns", "AsyncJobRun"]

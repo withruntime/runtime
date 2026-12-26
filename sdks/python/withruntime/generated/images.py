@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import MachineStart
@@ -288,7 +288,7 @@ class Image:
     def __init__(self, client: "Images", info: Stored) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -396,10 +396,10 @@ class Image:
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Image":
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
-        self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
-    def delete(self, *, idempotency_key: Optional[str] = None) -> Stored:
+    def delete(self, *, idempotency_key: Optional[str] = None) -> ImageItem:
         """Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
@@ -409,7 +409,7 @@ class Image:
 
     def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Image":
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        self.info = self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key))
         return self
 
     def __enter__(self) -> "Image":
@@ -431,13 +431,13 @@ class Images:
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
         return Image(self, Stored.from_dict(self._transport.request("GET", f"/v2/images/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Stored]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[ImageItem]:
         """Lists the project's images, newest first."""
-        return page(self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), Stored.from_dict, lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Image, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
 
-    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
+    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> ImageItem:
         """Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App."""
-        return Stored.from_dict(self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Image, self))
 
     def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Image:
         """Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one."""
@@ -447,9 +447,9 @@ class Images:
         """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
         return ImageLogs.from_dict(self._transport.request("GET", f"/v2/images/{quote(id, safe='')}/logs", query={"after": after, "limit": limit, "follow": follow}, idempotent=True))
 
-    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
+    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> ImageItem:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        return Stored.from_dict(self._transport.request("POST", f"/v2/images/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/images/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)), (Image, self))
 
 
 @told
@@ -459,7 +459,7 @@ class AsyncImage:
     def __init__(self, client: "AsyncImages", info: Stored) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -567,10 +567,10 @@ class AsyncImage:
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncImage":
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
-        self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
-    async def delete(self, *, idempotency_key: Optional[str] = None) -> Stored:
+    async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncImageItem:
         """Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
@@ -580,7 +580,7 @@ class AsyncImage:
 
     async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncImage":
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        self.info = await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key)
+        keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key))
         return self
 
     async def __aenter__(self) -> "AsyncImage":
@@ -602,13 +602,13 @@ class AsyncImages:
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
         return AsyncImage(self, Stored.from_dict(await self._transport.request("GET", f"/v2/images/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[Stored]:
+    async def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncImageItem]:
         """Lists the project's images, newest first."""
-        return async_page(await self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), Stored.from_dict, lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/images", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncImage, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit))
 
-    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Stored:
+    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncImageItem:
         """Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App."""
-        return Stored.from_dict(await self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(await self._transport.request("DELETE", f"/v2/images/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncImage, self))
 
     async def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncImage:
         """Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one."""
@@ -618,9 +618,16 @@ class AsyncImages:
         """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
         return ImageLogs.from_dict(await self._transport.request("GET", f"/v2/images/{quote(id, safe='')}/logs", query={"after": after, "limit": limit, "follow": follow}, idempotent=True))
 
-    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Stored:
+    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncImageItem:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        return Stored.from_dict(await self._transport.request("POST", f"/v2/images/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True))
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/images/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)), (AsyncImage, self))
 
+
+if TYPE_CHECKING:
+    class ImageItem(Stored, Image): ...  # type: ignore
+    class AsyncImageItem(Stored, AsyncImage): ...  # type: ignore
+else:
+    ImageItem = Stored
+    AsyncImageItem = Stored
 
 __all__ = ["ImageFile", "ImageRecipe", "ImageBuild", "ImageCreate", "ImageLogLine", "ImageLogs", "Images", "Image", "AsyncImages", "AsyncImage"]

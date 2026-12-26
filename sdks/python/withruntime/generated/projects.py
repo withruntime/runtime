@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 
 
 @told
@@ -51,7 +51,7 @@ class ProjectLimits:
 
 @told
 @dataclass
-class ProjectInfo:
+class ProjectInfo(Answer):
     """A project: where everything you run, its storage, addresses and keys sit."""
 
     #: Its ID.
@@ -168,7 +168,7 @@ class Project:
     def __init__(self, client: "Projects", info: ProjectInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -216,20 +216,20 @@ class Project:
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Project":
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
-        self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
     def limits(self, limits: "ProjectLimits", *, idempotency_key: Optional[str] = None) -> "Project":
         """Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's."""
-        self.info = self._c.limits(self.id, limits=limits, idempotency_key=idempotency_key)
+        keep(self, self._c.limits(self.id, limits=limits, idempotency_key=idempotency_key))
         return self
 
     def update(self, name: str, *, idempotency_key: Optional[str] = None) -> "Project":
         """Renames a project; what is in it stays as it is. A name another project has returns 409."""
-        self.info = self._c.update(self.id, name=name, idempotency_key=idempotency_key)
+        keep(self, self._c.update(self.id, name=name, idempotency_key=idempotency_key))
         return self
 
-    def delete(self, *, idempotency_key: Optional[str] = None) -> ProjectInfo:
+    def delete(self, *, idempotency_key: Optional[str] = None) -> ProjectItem:
         """Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
@@ -248,9 +248,9 @@ class Projects:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[ProjectInfo]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[ProjectItem]:
         """Lists the organization's projects, the default first, then by name."""
-        return page(self._transport.request("GET", f"/v2/projects", query={"cursor": cursor, "limit": limit}, idempotent=True), ProjectInfo.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/projects", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(ProjectInfo.from_dict(d), (Project, self)), lambda c: self.list(cursor=c, limit=limit))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Project:
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
@@ -260,17 +260,17 @@ class Projects:
         """Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one."""
         return Project(self, ProjectInfo.from_dict(self._transport.request("POST", f"/v2/projects", body=compact({"name": name, "limits": limits}), idempotency_key=idempotency_key, idempotent=True)))
 
-    def limits(self, id: str, *, limits: "ProjectLimits", idempotency_key: Optional[str] = None) -> ProjectInfo:
+    def limits(self, id: str, *, limits: "ProjectLimits", idempotency_key: Optional[str] = None) -> ProjectItem:
         """Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's."""
-        return ProjectInfo.from_dict(self._transport.request("POST", f"/v2/projects/{quote(id, safe='')}:limits", body=compact({"limits": limits}), idempotency_key=idempotency_key, idempotent=True))
+        return made(ProjectInfo.from_dict(self._transport.request("POST", f"/v2/projects/{quote(id, safe='')}:limits", body=compact({"limits": limits}), idempotency_key=idempotency_key, idempotent=True)), (Project, self))
 
-    def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> ProjectInfo:
+    def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> ProjectItem:
         """Renames a project; what is in it stays as it is. A name another project has returns 409."""
-        return ProjectInfo.from_dict(self._transport.request("POST", f"/v2/projects/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True))
+        return made(ProjectInfo.from_dict(self._transport.request("POST", f"/v2/projects/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True)), (Project, self))
 
-    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> ProjectInfo:
+    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> ProjectItem:
         """Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does."""
-        return ProjectInfo.from_dict(self._transport.request("DELETE", f"/v2/projects/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(ProjectInfo.from_dict(self._transport.request("DELETE", f"/v2/projects/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Project, self))
 
 
 @told
@@ -280,7 +280,7 @@ class AsyncProject:
     def __init__(self, client: "AsyncProjects", info: ProjectInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -328,20 +328,20 @@ class AsyncProject:
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncProject":
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
-        self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
     async def limits(self, limits: "ProjectLimits", *, idempotency_key: Optional[str] = None) -> "AsyncProject":
         """Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's."""
-        self.info = await self._c.limits(self.id, limits=limits, idempotency_key=idempotency_key)
+        keep(self, await self._c.limits(self.id, limits=limits, idempotency_key=idempotency_key))
         return self
 
     async def update(self, name: str, *, idempotency_key: Optional[str] = None) -> "AsyncProject":
         """Renames a project; what is in it stays as it is. A name another project has returns 409."""
-        self.info = await self._c.update(self.id, name=name, idempotency_key=idempotency_key)
+        keep(self, await self._c.update(self.id, name=name, idempotency_key=idempotency_key))
         return self
 
-    async def delete(self, *, idempotency_key: Optional[str] = None) -> ProjectInfo:
+    async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncProjectItem:
         """Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
@@ -360,9 +360,9 @@ class AsyncProjects:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[ProjectInfo]:
+    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncProjectItem]:
         """Lists the organization's projects, the default first, then by name."""
-        return async_page(await self._transport.request("GET", f"/v2/projects", query={"cursor": cursor, "limit": limit}, idempotent=True), ProjectInfo.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/projects", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(ProjectInfo.from_dict(d), (AsyncProject, self)), lambda c: self.list(cursor=c, limit=limit))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncProject:
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
@@ -372,17 +372,24 @@ class AsyncProjects:
         """Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one."""
         return AsyncProject(self, ProjectInfo.from_dict(await self._transport.request("POST", f"/v2/projects", body=compact({"name": name, "limits": limits}), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def limits(self, id: str, *, limits: "ProjectLimits", idempotency_key: Optional[str] = None) -> ProjectInfo:
+    async def limits(self, id: str, *, limits: "ProjectLimits", idempotency_key: Optional[str] = None) -> AsyncProjectItem:
         """Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's."""
-        return ProjectInfo.from_dict(await self._transport.request("POST", f"/v2/projects/{quote(id, safe='')}:limits", body=compact({"limits": limits}), idempotency_key=idempotency_key, idempotent=True))
+        return made(ProjectInfo.from_dict(await self._transport.request("POST", f"/v2/projects/{quote(id, safe='')}:limits", body=compact({"limits": limits}), idempotency_key=idempotency_key, idempotent=True)), (AsyncProject, self))
 
-    async def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> ProjectInfo:
+    async def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> AsyncProjectItem:
         """Renames a project; what is in it stays as it is. A name another project has returns 409."""
-        return ProjectInfo.from_dict(await self._transport.request("POST", f"/v2/projects/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True))
+        return made(ProjectInfo.from_dict(await self._transport.request("POST", f"/v2/projects/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True)), (AsyncProject, self))
 
-    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> ProjectInfo:
+    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncProjectItem:
         """Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does."""
-        return ProjectInfo.from_dict(await self._transport.request("DELETE", f"/v2/projects/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(ProjectInfo.from_dict(await self._transport.request("DELETE", f"/v2/projects/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncProject, self))
 
+
+if TYPE_CHECKING:
+    class ProjectItem(ProjectInfo, Project): ...  # type: ignore
+    class AsyncProjectItem(ProjectInfo, AsyncProject): ...  # type: ignore
+else:
+    ProjectItem = ProjectInfo
+    AsyncProjectItem = ProjectInfo
 
 __all__ = ["ProjectLimits", "ProjectInfo", "ProjectCreate", "ProjectLimitsSet", "Rename", "Projects", "Project", "AsyncProjects", "AsyncProject"]

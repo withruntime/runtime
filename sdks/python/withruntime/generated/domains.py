@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 
 
 @told
@@ -79,7 +79,7 @@ class DomainSettings:
 
 @told
 @dataclass
-class DomainInfo:
+class DomainInfo(Answer):
     """A custom domain: your own hostname serving a port of anything you run."""
 
     #: The port it serves. At least 1. At most 65535.
@@ -156,7 +156,7 @@ class Domain:
     def __init__(self, client: "Domains", info: DomainInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def hostname(self) -> str:
@@ -239,15 +239,15 @@ class Domain:
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Domain":
         """Returns a custom domain and the DNS records it needs."""
-        self.info = (self._c.get(self.hostname, wait=wait, if_state=if_state)).info
+        keep(self, (self._c.get(self.hostname, wait=wait, if_state=if_state)).info)
         return self
 
     def verify(self, *, idempotency_key: Optional[str] = None) -> "Domain":
         """Checks the TXT record now; the name is served once it matches."""
-        self.info = self._c.verify(self.hostname, idempotency_key=idempotency_key)
+        keep(self, self._c.verify(self.hostname, idempotency_key=idempotency_key))
         return self
 
-    def delete(self, *, idempotency_key: Optional[str] = None) -> DomainInfo:
+    def delete(self, *, idempotency_key: Optional[str] = None) -> DomainItem:
         """Stops serving the hostname. Remove its DNS records too."""
         return self._c.delete(self.hostname, idempotency_key=idempotency_key)
 
@@ -270,21 +270,21 @@ class Domains:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
         return Domain(self, DomainInfo.from_dict(self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[DomainInfo]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[DomainItem]:
         """Lists the org's custom domains, by hostname."""
-        return page(self._transport.request("GET", f"/v2/domains", query={"cursor": cursor, "limit": limit}, idempotent=True), DomainInfo.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/domains", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(DomainInfo.from_dict(d), (Domain, self)), lambda c: self.list(cursor=c, limit=limit))
 
     def get(self, hostname: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Domain:
         """Returns a custom domain and the DNS records it needs."""
         return Domain(self, DomainInfo.from_dict(self._transport.request("GET", f"/v2/domains/{quote(hostname, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    def verify(self, hostname: str, *, idempotency_key: Optional[str] = None) -> DomainInfo:
+    def verify(self, hostname: str, *, idempotency_key: Optional[str] = None) -> DomainItem:
         """Checks the TXT record now; the name is served once it matches."""
-        return DomainInfo.from_dict(self._transport.request("POST", f"/v2/domains/{quote(hostname, safe='')}:verify", idempotency_key=idempotency_key, idempotent=True))
+        return made(DomainInfo.from_dict(self._transport.request("POST", f"/v2/domains/{quote(hostname, safe='')}:verify", idempotency_key=idempotency_key, idempotent=True)), (Domain, self))
 
-    def delete(self, hostname: str, *, idempotency_key: Optional[str] = None) -> DomainInfo:
+    def delete(self, hostname: str, *, idempotency_key: Optional[str] = None) -> DomainItem:
         """Stops serving the hostname. Remove its DNS records too."""
-        return DomainInfo.from_dict(self._transport.request("DELETE", f"/v2/domains/{quote(hostname, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(DomainInfo.from_dict(self._transport.request("DELETE", f"/v2/domains/{quote(hostname, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Domain, self))
 
 
 @told
@@ -294,7 +294,7 @@ class AsyncDomain:
     def __init__(self, client: "AsyncDomains", info: DomainInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def hostname(self) -> str:
@@ -377,15 +377,15 @@ class AsyncDomain:
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncDomain":
         """Returns a custom domain and the DNS records it needs."""
-        self.info = (await self._c.get(self.hostname, wait=wait, if_state=if_state)).info
+        keep(self, (await self._c.get(self.hostname, wait=wait, if_state=if_state)).info)
         return self
 
     async def verify(self, *, idempotency_key: Optional[str] = None) -> "AsyncDomain":
         """Checks the TXT record now; the name is served once it matches."""
-        self.info = await self._c.verify(self.hostname, idempotency_key=idempotency_key)
+        keep(self, await self._c.verify(self.hostname, idempotency_key=idempotency_key))
         return self
 
-    async def delete(self, *, idempotency_key: Optional[str] = None) -> DomainInfo:
+    async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncDomainItem:
         """Stops serving the hostname. Remove its DNS records too."""
         return await self._c.delete(self.hostname, idempotency_key=idempotency_key)
 
@@ -408,21 +408,28 @@ class AsyncDomains:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
         return AsyncDomain(self, DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[DomainInfo]:
+    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncDomainItem]:
         """Lists the org's custom domains, by hostname."""
-        return async_page(await self._transport.request("GET", f"/v2/domains", query={"cursor": cursor, "limit": limit}, idempotent=True), DomainInfo.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/domains", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(DomainInfo.from_dict(d), (AsyncDomain, self)), lambda c: self.list(cursor=c, limit=limit))
 
     async def get(self, hostname: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncDomain:
         """Returns a custom domain and the DNS records it needs."""
         return AsyncDomain(self, DomainInfo.from_dict(await self._transport.request("GET", f"/v2/domains/{quote(hostname, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def verify(self, hostname: str, *, idempotency_key: Optional[str] = None) -> DomainInfo:
+    async def verify(self, hostname: str, *, idempotency_key: Optional[str] = None) -> AsyncDomainItem:
         """Checks the TXT record now; the name is served once it matches."""
-        return DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains/{quote(hostname, safe='')}:verify", idempotency_key=idempotency_key, idempotent=True))
+        return made(DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains/{quote(hostname, safe='')}:verify", idempotency_key=idempotency_key, idempotent=True)), (AsyncDomain, self))
 
-    async def delete(self, hostname: str, *, idempotency_key: Optional[str] = None) -> DomainInfo:
+    async def delete(self, hostname: str, *, idempotency_key: Optional[str] = None) -> AsyncDomainItem:
         """Stops serving the hostname. Remove its DNS records too."""
-        return DomainInfo.from_dict(await self._transport.request("DELETE", f"/v2/domains/{quote(hostname, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(DomainInfo.from_dict(await self._transport.request("DELETE", f"/v2/domains/{quote(hostname, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncDomain, self))
 
+
+if TYPE_CHECKING:
+    class DomainItem(DomainInfo, Domain): ...  # type: ignore
+    class AsyncDomainItem(DomainInfo, AsyncDomain): ...  # type: ignore
+else:
+    DomainItem = DomainInfo
+    AsyncDomainItem = DomainInfo
 
 __all__ = ["DomainCreate", "DomainSettings", "DomainInfo", "Domains", "Domain", "AsyncDomains", "AsyncDomain"]

@@ -6,17 +6,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
 from urllib.parse import quote
 
-from ._runtime import (AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
-                       async_page, compact, deprecated, open_enum, page, to_bytes, told, unsaid)
+from ._runtime import (Answer, AsyncEventStream, AsyncPage, AsyncStream, AsyncTransport, EventStream, Page, Stream, Transport,
+                       async_page, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_bytes, told, unsaid)
 from .projects import Rename
 
 
 @told
 @dataclass
-class IdentityInfo:
+class IdentityInfo(Answer):
     """An agent or CI pipeline: who a key acts as, besides a person."""
 
     #: Its ID, a key's `agentId`.
@@ -65,7 +65,7 @@ class Identity:
     def __init__(self, client: "Identities", info: IdentityInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -107,15 +107,15 @@ class Identity:
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Identity":
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
-        self.info = (self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
     def update(self, name: str, *, idempotency_key: Optional[str] = None) -> "Identity":
         """Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409."""
-        self.info = self._c.update(self.id, name=name, idempotency_key=idempotency_key)
+        keep(self, self._c.update(self.id, name=name, idempotency_key=idempotency_key))
         return self
 
-    def delete(self, *, idempotency_key: Optional[str] = None) -> IdentityInfo:
+    def delete(self, *, idempotency_key: Optional[str] = None) -> IdentityItem:
         """Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
@@ -134,21 +134,21 @@ class Identities:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[IdentityInfo]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[IdentityItem]:
         """Lists the organization's agents and CI pipelines, by name."""
-        return page(self._transport.request("GET", f"/v2/identities", query={"cursor": cursor, "limit": limit}, idempotent=True), IdentityInfo.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return page(self._transport.request("GET", f"/v2/identities", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(IdentityInfo.from_dict(d), (Identity, self)), lambda c: self.list(cursor=c, limit=limit))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Identity:
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
         return Identity(self, IdentityInfo.from_dict(self._transport.request("GET", f"/v2/identities/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> IdentityInfo:
+    def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> IdentityItem:
         """Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409."""
-        return IdentityInfo.from_dict(self._transport.request("POST", f"/v2/identities/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True))
+        return made(IdentityInfo.from_dict(self._transport.request("POST", f"/v2/identities/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True)), (Identity, self))
 
-    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> IdentityInfo:
+    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> IdentityItem:
         """Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does."""
-        return IdentityInfo.from_dict(self._transport.request("DELETE", f"/v2/identities/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(IdentityInfo.from_dict(self._transport.request("DELETE", f"/v2/identities/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Identity, self))
 
 
 @told
@@ -158,7 +158,7 @@ class AsyncIdentity:
     def __init__(self, client: "AsyncIdentities", info: IdentityInfo) -> None:
         self._c = client
         #: What it was when last read.
-        self.info = info
+        self.info = owned(self, info)
 
     @property
     def id(self) -> str:
@@ -200,15 +200,15 @@ class AsyncIdentity:
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncIdentity":
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
-        self.info = (await self._c.get(self.id, wait=wait, if_state=if_state)).info
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
         return self
 
     async def update(self, name: str, *, idempotency_key: Optional[str] = None) -> "AsyncIdentity":
         """Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409."""
-        self.info = await self._c.update(self.id, name=name, idempotency_key=idempotency_key)
+        keep(self, await self._c.update(self.id, name=name, idempotency_key=idempotency_key))
         return self
 
-    async def delete(self, *, idempotency_key: Optional[str] = None) -> IdentityInfo:
+    async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncIdentityItem:
         """Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
@@ -227,21 +227,28 @@ class AsyncIdentities:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[IdentityInfo]:
+    async def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPage[AsyncIdentityItem]:
         """Lists the organization's agents and CI pipelines, by name."""
-        return async_page(await self._transport.request("GET", f"/v2/identities", query={"cursor": cursor, "limit": limit}, idempotent=True), IdentityInfo.from_dict, lambda c: self.list(cursor=c, limit=limit))
+        return async_page(await self._transport.request("GET", f"/v2/identities", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(IdentityInfo.from_dict(d), (AsyncIdentity, self)), lambda c: self.list(cursor=c, limit=limit))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncIdentity:
         """Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404."""
         return AsyncIdentity(self, IdentityInfo.from_dict(await self._transport.request("GET", f"/v2/identities/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
 
-    async def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> IdentityInfo:
+    async def update(self, id: str, *, name: str, idempotency_key: Optional[str] = None) -> AsyncIdentityItem:
         """Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409."""
-        return IdentityInfo.from_dict(await self._transport.request("POST", f"/v2/identities/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True))
+        return made(IdentityInfo.from_dict(await self._transport.request("POST", f"/v2/identities/{quote(id, safe='')}:update", body=compact({"name": name}), idempotency_key=idempotency_key, idempotent=True)), (AsyncIdentity, self))
 
-    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> IdentityInfo:
+    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncIdentityItem:
         """Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does."""
-        return IdentityInfo.from_dict(await self._transport.request("DELETE", f"/v2/identities/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return made(IdentityInfo.from_dict(await self._transport.request("DELETE", f"/v2/identities/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncIdentity, self))
 
+
+if TYPE_CHECKING:
+    class IdentityItem(IdentityInfo, Identity): ...  # type: ignore
+    class AsyncIdentityItem(IdentityInfo, AsyncIdentity): ...  # type: ignore
+else:
+    IdentityItem = IdentityInfo
+    AsyncIdentityItem = IdentityInfo
 
 __all__ = ["IdentityInfo", "Identities", "Identity", "AsyncIdentities", "AsyncIdentity"]
