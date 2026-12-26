@@ -61,6 +61,9 @@ module Withruntime
       @retryable = RETRIES.any? { |s, c, w| s == status && (c.nil? || c == code) && (!retry_after_ms.nil? || !w) }
     end
 
+    # What Ruby says of it when nothing rescues it (3.2 on): what to do next below its message.
+    def detailed_message(**) = [super, hint].compact.join("\n")
+
     # The error whose body is +body+, answered +status+; what the body leaves out is +message+ and +request_id+.
     def self.of(status, body, message: nil, request_id: "", retry_after_ms: nil)
       new(status: status, code: body["code"] || "http_#{status}", message: body["message"] || message, request_id: body["requestId"] || request_id,

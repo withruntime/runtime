@@ -302,6 +302,8 @@ class RuntimeApiError(Exception):
         self.hint = hint
         # Where the code is explained: its section of the errors guide.
         self.doc_url = doc_url
+        # What a traceback says below the error (Python 3.11 on): what to do next, and the request to name in asking for help.
+        self.__notes__ = [n for n in (hint, request_id and f"Request ID: {request_id}") if n]
         self.param = param
         self.details = details
         self.retry_after_ms = retry_after_ms

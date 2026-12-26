@@ -892,9 +892,9 @@ async function keyed(baseUrl: string, command: () => Promise<number>): Promise<n
   return command().catch(failed);
 }
 
-/** A command that threw: why, on standard error, and its exit code. */
+/** A command that threw: why and what cures it, on standard error, and its exit code. */
 function failed(e: unknown): number {
-  const err = e as { code?: string; message?: string; requestId?: string };
-  process.stderr.write(`runtime: ${err.code ? `${err.code}: ` : ""}${err.message ?? String(e)}${err.requestId ? ` (${err.requestId})` : ""}\n`);
+  const err = e as { code?: string; message?: string; requestId?: string; hint?: string };
+  process.stderr.write(`runtime: ${err.code ? `${err.code}: ` : ""}${err.message ?? String(e)}${err.requestId ? ` (${err.requestId})` : ""}\n${err.hint ? `${err.hint}\n` : ""}`);
   return 1;
 }

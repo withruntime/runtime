@@ -203,6 +203,12 @@ public final class Transport {
       this.details = e.get("details") instanceof Map ? KitJson.object(e.get("details")) : null;
     }
 
+    /** What a stack trace begins with: the error, then what to do next. */
+    @Override
+    public String toString() {
+      return hint == null ? super.toString() : super.toString() + "\n" + hint;
+    }
+
     /** The body {@code err} with what its answer says beside it. */
     static Map<String, Object> answered(Map<String, Object> err, String code, int status, String message, String requestId, boolean retryable, Long retryAfterMs) {
       Map<String, Object> e = new LinkedHashMap<>(err);
