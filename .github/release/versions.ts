@@ -25,8 +25,8 @@ export type Pkg = "js" | "python" | "ruby" | "go" | "java" | Integration;
 
 /** The framework adapters on PyPI, each `<name>-withruntime`, each a package of its own: committed as it ships (export.sh
  * copies it), its version counted from its registry as every SDK's is and written into its files by `due` ([`stamp`]).
- * Each is its own line: nothing changed, nothing published. openai-agents-withruntime is not one yet: it is still built
- * on withruntime 0.x and goes out once it is not. */
+ * Each is its own line: nothing changed, nothing published. The OpenAI Agents SDK has none: its own E2B client runs on
+ * Runtime by E2B's variables. */
 export type Integration = "langchain" | "pydantic-ai" | "google-adk" | "smolagents";
 export const INTEGRATIONS: readonly Integration[] = ["langchain", "pydantic-ai", "google-adk", "smolagents"];
 

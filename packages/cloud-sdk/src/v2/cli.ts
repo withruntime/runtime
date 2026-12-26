@@ -207,9 +207,9 @@ function meant(c: Command, name: string, commands: Command[]): string {
 }
 
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
- * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; and whether a list is
- * printed there as a `table`. */
-type Here = { input?: boolean; tty?: boolean; table?: boolean; stops?: boolean; halt?: Halt };
+ * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; whether a list is
+ * printed there as a `table`; and `each` thing a delete of several names. */
+type Here = { input?: boolean; tty?: boolean; table?: boolean; each?: string[]; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -277,6 +277,9 @@ function split(c: Command, argv: string[], all: Command[]): { argv: string[]; gi
   return theirs && at >= 0 ? { argv: [...argv.slice(0, at), "--", ...argv.slice(at)], given } : { argv, given: [] };
 }
 
+/** What docker's and kubectl's short letters say, in words {@link meant} answers with ours. */
+const SHORT: Record<string, string> = { w: "workdir", d: "background", n: "name", v: "volume", m: "memory", p: "port", u: "user", l: "label" };
+
 /** Whether `raw` is a value of flag `f`'s. */
 function fits(f: Flag, raw: string | undefined): boolean {
   try {
@@ -314,6 +317,10 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       if (!command) throw new Error(`${c.name} takes nothing after --.`);
       args[command.field] = rest;
       break;
+    }
+    if (/^-[a-z]/i.test(a) && !(c.args.length === 0 && attaches(c) && positional.length)) {
+      const word = SHORT[a[1]!];
+      throw new Error(`${c.name} has no flag ${a}${word ? meant(c, word, all) : ""}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`);
     }
     if (!a.startsWith("--")) {
       positional.push(a);
@@ -366,6 +373,9 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       throw new Error(`${c.name} makes a new one, runs its steps on it and deletes it: ${text} is no step. For one you have: runtime ${kebab(c.product)} exec ${text} -- <command>${all.some((x) => x.product === c.product && x.verb === "trigger") ? `, or its run now: runtime ${kebab(c.product)} trigger ${text}` : ""}.`);
     args[bare.field] = bare.command ? text : given(bare, text);
   }
+  // An empty word is an unset variable's: nothing of its line is deleted.
+  if (c.deletes && positional.includes("")) throw new Error(`${c.name}: one of its names is empty.`);
+  if (c.deletes && positional.length > 1 && c.args.length === 1) args[GIVEN] = { each: positional.splice(1) };
   if (positional.length > c.args.length) {
     // A shortcut's command after its flags, without `--`.
     if (c.args.length === 0 && command && args[command.field] === undefined) {
@@ -836,6 +846,19 @@ export async function main(argv: string[]): Promise<number> {
         throw e;
       });
       return print(image);
+    }
+    if (here.each) {
+      let code = 0;
+      for (const one of [args[c.args[0]!], ...here.each]) {
+        try {
+          print(await called(t, routes, c.name, { [c.args[0]!]: one }));
+        } catch (e) {
+          if ((e as { status?: unknown }).status === 401) throw e;
+          process.stderr.write(`${String(one)}: `);
+          code = failed(e);
+        }
+      }
+      return code;
     }
     if (here.table) {
       const answer = (await called(t, routes, c.name, args)) as Thing;
