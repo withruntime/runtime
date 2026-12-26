@@ -1,6 +1,6 @@
 {
   "name": "withruntime",
-  "version": "1.44.24",
+  "version": "1.44.25",
   "description": "Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: AI agent sandboxes, code interpreters, headless browsers, desktops, GitHub Actions runners, containers and functions. Drop-ins for E2B, Daytona, Vercel Sandbox and Modal. SDK, CLI, MCP.",
   "license": "Apache-2.0",
   "type": "module",

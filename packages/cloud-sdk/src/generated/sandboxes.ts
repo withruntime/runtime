@@ -9,7 +9,7 @@ import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./
 export interface MachineStart {
   /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
   cmd: string | string[];
-  /** The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing. */
+  /** The directory it runs in: when omitted, its image's `WORKDIR`, else its create's relative `files`', else `/` (`/app` on an app, worker or function); made when missing. */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
@@ -103,7 +103,7 @@ export interface RepoSource {
 export interface SandboxRun {
   /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
   cmd: string | string[];
-  /** The directory it runs in: its image's `WORKDIR` when omitted, else `/`, as a service runs, so a program that becomes its own user can reach it. */
+  /** The directory it runs in; by default its image's `WORKDIR`, else the user's home. */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;

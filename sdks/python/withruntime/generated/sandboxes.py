@@ -24,7 +24,7 @@ class MachineStart:
 
     #: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
     cmd: Union[str, List[str]]
-    #: The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing.
+    #: The directory it runs in: when omitted, its image's `WORKDIR`, else its create's relative `files`', else `/` (`/app` on an app, worker or function); made when missing.
     cwd: Optional[str] = None
     #: Environment variables to add.
     env: Optional[Dict[str, str]] = None
@@ -268,7 +268,7 @@ class SandboxRun:
 
     #: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
     cmd: Union[str, List[str]]
-    #: The directory it runs in: its image's `WORKDIR` when omitted, else `/`, as a service runs, so a program that becomes its own user can reach it.
+    #: The directory it runs in; by default its image's `WORKDIR`, else the user's home.
     cwd: Optional[str] = None
     #: Environment variables to add.
     env: Optional[Dict[str, str]] = None
@@ -556,7 +556,7 @@ class MachineStartState:
 
     #: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
     cmd: Union[str, List[str]]
-    #: The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing.
+    #: The directory it runs in: when omitted, its image's `WORKDIR`, else its create's relative `files`', else `/` (`/app` on an app, worker or function); made when missing.
     cwd: Optional[str] = None
     #: Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
     user: Optional[str] = None

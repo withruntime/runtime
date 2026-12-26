@@ -15,7 +15,7 @@ import (
 type MachineStart struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
 	Cmd any `json:"cmd"`
-	// Cwd The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing.
+	// Cwd The directory it runs in: when omitted, its image's `WORKDIR`, else its create's relative `files`', else `/` (`/app` on an app, worker or function); made when missing.
 	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitzero"`
@@ -109,7 +109,7 @@ type RepoSource struct {
 type SandboxRun struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
 	Cmd any `json:"cmd"`
-	// Cwd The directory it runs in: its image's `WORKDIR` when omitted, else `/`, as a service runs, so a program that becomes its own user can reach it.
+	// Cwd The directory it runs in; by default its image's `WORKDIR`, else the user's home.
 	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitzero"`

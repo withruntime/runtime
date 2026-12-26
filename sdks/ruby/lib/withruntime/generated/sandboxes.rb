@@ -8,7 +8,7 @@ require_relative "previews"
 module Withruntime
   # A command it starts at every fresh boot.
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
-  # - +cwd+: The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing.
+  # - +cwd+: The directory it runs in: when omitted, its image's `WORKDIR`, else its create's relative `files`', else `/` (`/app` on an app, worker or function); made when missing.
   # - +env+: Environment variables to add.
   # - +user+: Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
   # - +ready_port+: A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535.
@@ -212,7 +212,7 @@ module Withruntime
 
   # A command it runs once it starts: when the command ends, it stops.
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
-  # - +cwd+: The directory it runs in: its image's `WORKDIR` when omitted, else `/`, as a service runs, so a program that becomes its own user can reach it.
+  # - +cwd+: The directory it runs in; by default its image's `WORKDIR`, else the user's home.
   # - +env+: Environment variables to add.
   # - +timeout_seconds+: Seconds it may run before it is stopped (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0.
   SandboxRun = Struct.new(:cmd, :cwd, :env, :timeout_seconds, keyword_init: true) do
@@ -443,7 +443,7 @@ module Withruntime
 
   # Its start as it runs it, and how it went in this life.
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
-  # - +cwd+: The directory it runs in: its image's `WORKDIR` when omitted, else `/` (`/app` on a web service, a worker and a function); made when missing.
+  # - +cwd+: The directory it runs in: when omitted, its image's `WORKDIR`, else its create's relative `files`', else `/` (`/app` on an app, worker or function); made when missing.
   # - +user+: Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
   # - +ready_port+: A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535.
   # - +from+: Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for one made before 3 Dec 2026.

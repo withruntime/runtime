@@ -326,13 +326,13 @@ export class ModalClientImages {
 export class ModalClientSecrets {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: a Runtime secret is sent only to the hosts it names, never put in a sandbox's environment; pass env. */
+  /** @deprecated Not served on Runtime: Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env. */
   fromName(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.secrets.fromName", "a Runtime secret is sent only to the hosts it names, never put in a sandbox's environment; pass env");
+    throw new Refused("modal", "ModalClient.secrets.fromName", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env");
   }
-  /** @deprecated Not served on Runtime: a Runtime secret is sent only to the hosts it names, never put in a sandbox's environment; pass env. */
+  /** @deprecated Not served on Runtime: Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env. */
   fromObject(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.secrets.fromObject", "a Runtime secret is sent only to the hosts it names, never put in a sandbox's environment; pass env");
+    throw new Refused("modal", "ModalClient.secrets.fromObject", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env");
   }
 }
 

@@ -674,18 +674,18 @@ class Secret:
         self.name = name
 
     def _from_name(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Secret.from_name", "a Runtime secret is sent only to the hosts it names, never put in a sandbox's environment; pass env")
+        raise Refused("modal", "Secret.from_name", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env")
 
     async def _from_name_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Secret.from_name", "a Runtime secret is sent only to the hosts it names, never put in a sandbox's environment; pass env")
+        raise Refused("modal", "Secret.from_name", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env")
 
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
     def _from_dict(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Secret.from_dict", "a Runtime secret is sent only to the hosts it names, never put in a sandbox's environment; pass env")
+        raise Refused("modal", "Secret.from_dict", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env")
 
     async def _from_dict_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Secret.from_dict", "a Runtime secret is sent only to the hosts it names, never put in a sandbox's environment; pass env")
+        raise Refused("modal", "Secret.from_dict", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env")
 
     from_dict = aio(_from_dict, _from_dict_async, on_class=True)
 
