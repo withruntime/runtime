@@ -1482,7 +1482,7 @@ module Withruntime
   # A run's answer: what it made and each step's answer, in order.
   # - +object+: Always `run`.
   # - +machine+: What it made; none when its create failed (its `error` says why).
-  # - +steps+: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
+  # - +steps+: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and what it has printed so far, stdout and stderr together in `stdout`.
   # - +error+: The call's error that stopped the run, naming its step; none when every step answered.
   # - +preview+: True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent.
   # - +ended_at+: When its last step answered; none while it runs (read it again with `wait` for its end).

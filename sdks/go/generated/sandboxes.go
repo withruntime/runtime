@@ -644,7 +644,7 @@ type Run struct {
 	Object string `json:"object"`
 	// Machine What it made; none when its create failed (its `error` says why).
 	Machine *RunMachine `json:"machine,omitzero"`
-	// Steps Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
+	// Steps Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and what it has printed so far, stdout and stderr together in `stdout`.
 	Steps []RunAnswer `json:"steps"`
 	// Error The call's error that stopped the run, naming its step; none when every step answered.
 	Error *RunError `json:"error,omitzero"`

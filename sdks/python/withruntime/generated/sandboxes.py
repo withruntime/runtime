@@ -1832,7 +1832,7 @@ class Run:
 
     #: Always `run`.
     object: str
-    #: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered.
+    #: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and what it has printed so far, stdout and stderr together in `stdout`.
     steps: List["RunAnswer"]
     #: What it made; none when its create failed (its `error` says why).
     machine: Optional["RunMachine"] = None
