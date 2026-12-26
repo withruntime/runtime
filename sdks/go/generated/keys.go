@@ -48,6 +48,10 @@ type Key struct {
 	AgentID *string `json:"agentId,omitzero"`
 	// ProjectID The one project it acts in; every project its holder reaches when omitted.
 	ProjectID *string `json:"projectId,omitzero"`
+	// RoleID The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow.
+	RoleID *string `json:"roleId,omitzero"`
+	// Actions That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+	Actions []string `json:"actions,omitzero"`
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
 	// ExpiresAt When it stops working; never when omitted.

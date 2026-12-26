@@ -136,6 +136,12 @@ public final class Keys {
     /** The one project it acts in; every project its holder reaches when omitted. */
     public String projectId;
 
+    /** The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow. */
+    public String roleId;
+
+    /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. */
+    public List<String> actions;
+
     /** When it was made. */
     public String createdAt;
 
@@ -204,6 +210,16 @@ public final class Keys {
       return this;
     }
 
+    public Key roleId(String v) {
+      this.roleId = v;
+      return this;
+    }
+
+    public Key actions(List<String> v) {
+      this.actions = v;
+      return this;
+    }
+
     public Key createdAt(String v) {
       this.createdAt = v;
       return this;
@@ -269,6 +285,8 @@ public final class Keys {
       o.accountId = KitJson.asString(m.get("accountId"));
       o.agentId = KitJson.asString(m.get("agentId"));
       o.projectId = KitJson.asString(m.get("projectId"));
+      o.roleId = KitJson.asString(m.get("roleId"));
+      o.actions = KitJson.asStringList(m.get("actions"));
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.expiresAt = KitJson.asString(m.get("expiresAt"));
       o.lastUsedAt = KitJson.asString(m.get("lastUsedAt"));
@@ -292,6 +310,8 @@ public final class Keys {
       if (accountId != null) m.put("accountId", accountId);
       if (agentId != null) m.put("agentId", agentId);
       if (projectId != null) m.put("projectId", projectId);
+      if (roleId != null) m.put("roleId", roleId);
+      if (actions != null) m.put("actions", actions);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (expiresAt != null) m.put("expiresAt", expiresAt);
       if (lastUsedAt != null) m.put("lastUsedAt", lastUsedAt);
@@ -552,6 +572,12 @@ public final class Keys {
     /** The one project it acts in; every project its holder reaches when omitted. */
     public String projectId;
 
+    /** The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow. */
+    public String roleId;
+
+    /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. */
+    public List<String> actions;
+
     /** When it was made. */
     public String createdAt;
 
@@ -623,6 +649,16 @@ public final class Keys {
 
     public KeyCreated projectId(String v) {
       this.projectId = v;
+      return this;
+    }
+
+    public KeyCreated roleId(String v) {
+      this.roleId = v;
+      return this;
+    }
+
+    public KeyCreated actions(List<String> v) {
+      this.actions = v;
       return this;
     }
 
@@ -701,6 +737,8 @@ public final class Keys {
       o.accountId = KitJson.asString(m.get("accountId"));
       o.agentId = KitJson.asString(m.get("agentId"));
       o.projectId = KitJson.asString(m.get("projectId"));
+      o.roleId = KitJson.asString(m.get("roleId"));
+      o.actions = KitJson.asStringList(m.get("actions"));
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.expiresAt = KitJson.asString(m.get("expiresAt"));
       o.lastUsedAt = KitJson.asString(m.get("lastUsedAt"));
@@ -726,6 +764,8 @@ public final class Keys {
       if (accountId != null) m.put("accountId", accountId);
       if (agentId != null) m.put("agentId", agentId);
       if (projectId != null) m.put("projectId", projectId);
+      if (roleId != null) m.put("roleId", roleId);
+      if (actions != null) m.put("actions", actions);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (expiresAt != null) m.put("expiresAt", expiresAt);
       if (lastUsedAt != null) m.put("lastUsedAt", lastUsedAt);

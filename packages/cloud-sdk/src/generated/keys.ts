@@ -42,6 +42,10 @@ export interface Key {
   agentId?: string;
   /** The one project it acts in; every project its holder reaches when omitted. */
   projectId?: string;
+  /** The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow. */
+  roleId?: string;
+  /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. */
+  actions?: string[];
   /** When it was made. */
   createdAt: string;
   /** When it stops working; never when omitted. */

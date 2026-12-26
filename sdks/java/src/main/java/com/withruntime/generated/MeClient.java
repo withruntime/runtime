@@ -98,6 +98,12 @@ public final class MeClient {
     /** The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role. */
     public String role;
 
+    /** The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow. */
+    public String roleId;
+
+    /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. */
+    public List<String> actions;
+
     /** What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone). */
     public String scope;
 
@@ -152,6 +158,16 @@ public final class MeClient {
       return this;
     }
 
+    public Me roleId(String v) {
+      this.roleId = v;
+      return this;
+    }
+
+    public Me actions(List<String> v) {
+      this.actions = v;
+      return this;
+    }
+
     public Me scope(String v) {
       this.scope = v;
       return this;
@@ -179,6 +195,8 @@ public final class MeClient {
       o.projectId = KitJson.asString(m.get("projectId"));
       o.projectName = KitJson.asString(m.get("projectName"));
       o.role = KitJson.asString(m.get("role"));
+      o.roleId = KitJson.asString(m.get("roleId"));
+      o.actions = KitJson.asStringList(m.get("actions"));
       o.scope = KitJson.asString(m.get("scope"));
       o.billing = KitJson.asString(m.get("billing"));
       o.start = (m.get("start") == null ? null : Start.of(m.get("start")));
@@ -196,6 +214,8 @@ public final class MeClient {
       if (projectId != null) m.put("projectId", projectId);
       if (projectName != null) m.put("projectName", projectName);
       if (role != null) m.put("role", role);
+      if (roleId != null) m.put("roleId", roleId);
+      if (actions != null) m.put("actions", actions);
       if (scope != null) m.put("scope", scope);
       if (billing != null) m.put("billing", billing);
       if (start != null) m.put("start", start.toMap());

@@ -42,10 +42,12 @@ module Withruntime
   # - +project_id+: The project the call acts in.
   # - +project_name+: The project's name.
   # - +role+: The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role.
+  # - +role_id+: The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow.
+  # - +actions+: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
   # - +scope+: What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
   # - +billing+: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
   # - +start+: How far its start has come.
-  Me = Struct.new(:object, :org_id, :org_name, :plan, :key_id, :agent_id, :project_id, :project_name, :role, :scope, :billing, :start, keyword_init: true) do
+  Me = Struct.new(:object, :org_id, :org_name, :plan, :key_id, :agent_id, :project_id, :project_name, :role, :role_id, :actions, :scope, :billing, :start, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -59,6 +61,8 @@ module Withruntime
         project_id: h["projectId"],
         project_name: h["projectName"],
         role: h["role"],
+        role_id: h["roleId"],
+        actions: h["actions"],
         scope: h["scope"],
         billing: h["billing"],
         start: Start.from(h["start"]),
@@ -76,6 +80,8 @@ module Withruntime
         "projectId" => self.project_id,
         "projectName" => self.project_name,
         "role" => self.role,
+        "roleId" => self.role_id,
+        "actions" => self.actions,
         "scope" => self.scope,
         "billing" => self.billing,
         "start" => self.start,

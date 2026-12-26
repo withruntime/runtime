@@ -70,6 +70,10 @@ class Me:
     project_name: Optional[str] = None
     #: The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role.
     role: Optional[str] = None
+    #: The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow.
+    role_id: Optional[str] = None
+    #: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+    actions: Optional[List[str]] = None
     #: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
     billing: Optional[Literal["test", "trial", "live", "grace", "paused", "unknown"]] = None
     #: How far its start has come.
@@ -88,6 +92,8 @@ class Me:
             agent_id=d.get("agentId"),
             project_name=d.get("projectName"),
             role=d.get("role"),
+            role_id=d.get("roleId"),
+            actions=d["actions"] if d.get("actions") is not None else None,
             billing=open_enum(d["billing"], ("test", "trial", "live", "grace", "paused",)) if d.get("billing") is not None else None,
             start=Start.from_dict(d["start"]) if d.get("start") is not None else None,
         )
@@ -104,6 +110,8 @@ class Me:
             "agentId": self.agent_id,
             "projectName": self.project_name,
             "role": self.role,
+            "roleId": self.role_id,
+            "actions": self.actions,
             "billing": self.billing,
             "start": self.start,
         })

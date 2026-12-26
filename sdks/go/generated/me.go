@@ -39,6 +39,10 @@ type Me struct {
 	ProjectName *string `json:"projectName,omitzero"`
 	// Role The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role.
 	Role *string `json:"role,omitzero"`
+	// RoleID The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow.
+	RoleID *string `json:"roleId,omitzero"`
+	// Actions That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+	Actions []string `json:"actions,omitzero"`
 	// Scope What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
 	Scope string `json:"scope"`
 	// Billing How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).

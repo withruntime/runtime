@@ -94,6 +94,10 @@ class Key:
     agent_id: Optional[str] = None
     #: The one project it acts in; every project its holder reaches when omitted.
     project_id: Optional[str] = None
+    #: The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow.
+    role_id: Optional[str] = None
+    #: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+    actions: Optional[List[str]] = None
     #: When it stops working; never when omitted.
     expires_at: Optional[str] = None
     #: When it was last used.
@@ -126,6 +130,8 @@ class Key:
             account_id=d.get("accountId"),
             agent_id=d.get("agentId"),
             project_id=d.get("projectId"),
+            role_id=d.get("roleId"),
+            actions=d["actions"] if d.get("actions") is not None else None,
             expires_at=d.get("expiresAt"),
             last_used_at=d.get("lastUsedAt"),
             max_cost=d.get("maxCost"),
@@ -148,6 +154,8 @@ class Key:
             "accountId": self.account_id,
             "agentId": self.agent_id,
             "projectId": self.project_id,
+            "roleId": self.role_id,
+            "actions": self.actions,
             "expiresAt": self.expires_at,
             "lastUsedAt": self.last_used_at,
             "maxCost": self.max_cost,
@@ -302,6 +310,10 @@ class KeyCreated:
     agent_id: Optional[str] = None
     #: The one project it acts in; every project its holder reaches when omitted.
     project_id: Optional[str] = None
+    #: The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow.
+    role_id: Optional[str] = None
+    #: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+    actions: Optional[List[str]] = None
     #: When it stops working; never when omitted.
     expires_at: Optional[str] = None
     #: When it was last used.
@@ -338,6 +350,8 @@ class KeyCreated:
             account_id=d.get("accountId"),
             agent_id=d.get("agentId"),
             project_id=d.get("projectId"),
+            role_id=d.get("roleId"),
+            actions=d["actions"] if d.get("actions") is not None else None,
             expires_at=d.get("expiresAt"),
             last_used_at=d.get("lastUsedAt"),
             max_cost=d.get("maxCost"),
@@ -362,6 +376,8 @@ class KeyCreated:
             "accountId": self.account_id,
             "agentId": self.agent_id,
             "projectId": self.project_id,
+            "roleId": self.role_id,
+            "actions": self.actions,
             "expiresAt": self.expires_at,
             "lastUsedAt": self.last_used_at,
             "maxCost": self.max_cost,

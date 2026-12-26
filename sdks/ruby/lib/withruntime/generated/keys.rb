@@ -64,6 +64,8 @@ module Withruntime
   # - +account_id+: The person it acts as or for.
   # - +agent_id+: The agent or CI pipeline it acts as.
   # - +project_id+: The one project it acts in; every project its holder reaches when omitted.
+  # - +role_id+: The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow.
+  # - +actions+: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
   # - +created_at+: When it was made.
   # - +expires_at+: When it stops working; never when omitted.
   # - +last_used_at+: When it was last used.
@@ -75,7 +77,7 @@ module Withruntime
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
   # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
-  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :github, keyword_init: true) do
+  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :github, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -87,6 +89,8 @@ module Withruntime
         account_id: h["accountId"],
         agent_id: h["agentId"],
         project_id: h["projectId"],
+        role_id: h["roleId"],
+        actions: h["actions"],
         created_at: h["createdAt"],
         expires_at: h["expiresAt"],
         last_used_at: h["lastUsedAt"],
@@ -110,6 +114,8 @@ module Withruntime
         "accountId" => self.account_id,
         "agentId" => self.agent_id,
         "projectId" => self.project_id,
+        "roleId" => self.role_id,
+        "actions" => self.actions,
         "createdAt" => self.created_at,
         "expiresAt" => self.expires_at,
         "lastUsedAt" => self.last_used_at,
@@ -232,6 +238,8 @@ module Withruntime
   # - +account_id+: The person it acts as or for.
   # - +agent_id+: The agent or CI pipeline it acts as.
   # - +project_id+: The one project it acts in; every project its holder reaches when omitted.
+  # - +role_id+: The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow.
+  # - +actions+: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
   # - +created_at+: When it was made.
   # - +expires_at+: When it stops working; never when omitted.
   # - +last_used_at+: When it was last used.
@@ -245,7 +253,7 @@ module Withruntime
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   # - +secret+: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
   # - +redirect_to+: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
-  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :github, :secret, :redirect_to, keyword_init: true) do
+  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :github, :secret, :redirect_to, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -257,6 +265,8 @@ module Withruntime
         account_id: h["accountId"],
         agent_id: h["agentId"],
         project_id: h["projectId"],
+        role_id: h["roleId"],
+        actions: h["actions"],
         created_at: h["createdAt"],
         expires_at: h["expiresAt"],
         last_used_at: h["lastUsedAt"],
@@ -282,6 +292,8 @@ module Withruntime
         "accountId" => self.account_id,
         "agentId" => self.agent_id,
         "projectId" => self.project_id,
+        "roleId" => self.role_id,
+        "actions" => self.actions,
         "createdAt" => self.created_at,
         "expiresAt" => self.expires_at,
         "lastUsedAt" => self.last_used_at,

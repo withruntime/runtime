@@ -159912,6 +159912,17 @@
             "type": "string",
             "description": "The one project it acts in; every project its holder reaches when omitted."
           },
+          "roleId": {
+            "type": "string",
+            "description": "The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -160127,6 +160138,17 @@
           "projectId": {
             "type": "string",
             "description": "The one project it acts in; every project its holder reaches when omitted."
+          },
+          "roleId": {
+            "type": "string",
+            "description": "The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them."
           },
           "createdAt": {
             "type": "string",
@@ -160646,6 +160668,17 @@
           "role": {
             "type": "string",
             "description": "The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role."
+          },
+          "roleId": {
+            "type": "string",
+            "description": "The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them."
           },
           "scope": {
             "type": "string",
@@ -162898,6 +162931,7 @@
                       "card_declined",
                       "permission_denied",
                       "plan_required",
+                      "action_missing",
                       "other_address",
                       "preview_token_refused",
                       "org_closing",
