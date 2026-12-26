@@ -2134,7 +2134,7 @@ module Withruntime
   end
 
   # A file link to make: an expiring address for one file of it (or, with `archive`, a folder) that anyone may open with no API key.
-  # - +path+: The file's absolute path in it. For GET it must exist when the link is made.
+  # - +path+: The file's absolute path in it.
   # - +method+: `GET` (default): a download link. `PUT`: an upload link; the request's body becomes the file.
   # - +expires_in_seconds+: How long the link works, in seconds. At least 60. At most 604800. Default: 3600.
   # - +filename+: Download as this name (`Content-Disposition: attachment`). Without it a picture, video, sound or plain text shows in the browser; anything else downloads.

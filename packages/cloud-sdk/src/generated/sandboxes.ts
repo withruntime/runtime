@@ -910,7 +910,7 @@ export interface FileRenamed {
 
 /** A file link to make: an expiring address for one file of it (or, with `archive`, a folder) that anyone may open with no API key. */
 export interface FileLinkCreate {
-  /** The file's absolute path in it. For GET it must exist when the link is made. */
+  /** The file's absolute path in it. */
   path: string;
   /** `GET` (default): a download link. `PUT`: an upload link; the request's body becomes the file. */
   method?: "GET" | "PUT" | (string & {});

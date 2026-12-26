@@ -4839,7 +4839,7 @@ public final class Sandboxes {
 
   /** A file link to make: an expiring address for one file of it (or, with `archive`, a folder) that anyone may open with no API key. */
   public static final class FileLinkCreate {
-    /** The file's absolute path in it. For GET it must exist when the link is made. */
+    /** The file's absolute path in it. */
     public String path;
 
     /** `GET` (default): a download link. `PUT`: an upload link; the request's body becomes the file. */

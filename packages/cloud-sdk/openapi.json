@@ -157429,7 +157429,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "The file's absolute path in it. For GET it must exist when the link is made."
+            "description": "The file's absolute path in it."
           },
           "method": {
             "type": "string",

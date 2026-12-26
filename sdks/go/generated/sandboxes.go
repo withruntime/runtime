@@ -921,7 +921,7 @@ type FileRenamed struct {
 
 // FileLinkCreate A file link to make: an expiring address for one file of it (or, with `archive`, a folder) that anyone may open with no API key.
 type FileLinkCreate struct {
-	// Path The file's absolute path in it. For GET it must exist when the link is made.
+	// Path The file's absolute path in it.
 	Path string `json:"path"`
 	// Method `GET` (default): a download link. `PUT`: an upload link; the request's body becomes the file.
 	Method *string `json:"method,omitzero"`
