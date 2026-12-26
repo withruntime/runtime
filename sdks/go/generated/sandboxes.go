@@ -268,6 +268,8 @@ type SandboxInfo struct {
 	RestoredTo *string `json:"restoredTo,omitzero"`
 	// MaxCost The most it may cost in all, in US dollars; none when it has no such cap.
 	MaxCost *string `json:"maxCost,omitzero"`
+	// Spent What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID.
+	Spent *string `json:"spent,omitzero"`
 	// AutoWake Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
 	AutoWake *bool `json:"autoWake,omitzero"`
 	// ExitCode Its run's exit code, once its run ended; none for one a signal or its timeout ended.

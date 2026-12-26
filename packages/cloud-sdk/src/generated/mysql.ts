@@ -525,6 +525,11 @@ export class MySQL {
     return this.info.maxCost;
   }
 
+  /** What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID. */
+  get spent(): string | undefined {
+    return this.info.spent;
+  }
+
   /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */
   get autoWake(): boolean | undefined {
     return this.info.autoWake;

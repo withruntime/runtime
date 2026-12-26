@@ -349,6 +349,11 @@ module Withruntime
       @info.max_cost
     end
 
+    # What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID.
+    def spent
+      @info.spent
+    end
+
     # Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`.
     def auto_wake
       @info.auto_wake

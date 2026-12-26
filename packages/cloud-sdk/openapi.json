@@ -155642,6 +155642,12 @@
             "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,9})?$",
             "description": "The most it may cost in all, in US dollars; none when it has no such cap."
           },
+          "spent": {
+            "type": "string",
+            "format": "decimal",
+            "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,9})?$",
+            "description": "What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID."
+          },
           "autoWake": {
             "type": "boolean",
             "description": "Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`.",

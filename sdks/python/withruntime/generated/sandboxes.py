@@ -708,6 +708,8 @@ class SandboxInfo:
     restored_to: Optional[str] = None
     #: The most it may cost in all, in US dollars; none when it has no such cap.
     max_cost: Optional[str] = None
+    #: What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID.
+    spent: Optional[str] = None
     #: Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
     auto_wake: Optional[bool] = None
     #: Its run's exit code, once its run ended; none for one a signal or its timeout ended.
@@ -767,6 +769,7 @@ class SandboxInfo:
             restore_history_days=d.get("restoreHistoryDays"),
             restored_to=d.get("restoredTo"),
             max_cost=d.get("maxCost"),
+            spent=d.get("spent"),
             auto_wake=d.get("autoWake"),
             exit_code=d.get("exitCode"),
             ended_at=d.get("endedAt"),
@@ -811,6 +814,7 @@ class SandboxInfo:
             "restoreHistoryDays": self.restore_history_days,
             "restoredTo": self.restored_to,
             "maxCost": self.max_cost,
+            "spent": self.spent,
             "autoWake": self.auto_wake,
             "exitCode": self.exit_code,
             "endedAt": self.ended_at,
@@ -3670,6 +3674,11 @@ class Sandbox:
         return self.info.max_cost
 
     @property
+    def spent(self) -> Optional[str]:
+        """What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID."""
+        return self.info.spent
+
+    @property
     def auto_wake(self) -> Optional[bool]:
         """Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`."""
         return self.info.auto_wake
@@ -4328,6 +4337,11 @@ class AsyncSandbox:
     def max_cost(self) -> Optional[str]:
         """The most it may cost in all, in US dollars; none when it has no such cap."""
         return self.info.max_cost
+
+    @property
+    def spent(self) -> Optional[str]:
+        """What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID."""
+        return self.info.spent
 
     @property
     def auto_wake(self) -> Optional[bool]:

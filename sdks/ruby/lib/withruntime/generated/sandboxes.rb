@@ -554,6 +554,7 @@ module Withruntime
   # - +restore_history_days+: Days of its disk's history kept off-site; 0 none. Default: 0.
   # - +restored_to+: The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
   # - +max_cost+: The most it may cost in all, in US dollars; none when it has no such cap.
+  # - +spent+: What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID.
   # - +auto_wake+: Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true.
   # - +exit_code+: Its run's exit code, once its run ended; none for one a signal or its timeout ended.
   # - +ended_at+: When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`.
@@ -569,7 +570,7 @@ module Withruntime
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +v1_limit+: The time limit a v1 call set, read-only; none on one no v1 call gave one.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :copies, :source, :make_password, :id, :schedule, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :copies, :source, :make_password, :id, :schedule, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -599,6 +600,7 @@ module Withruntime
         restore_history_days: h["restoreHistoryDays"],
         restored_to: h["restoredTo"],
         max_cost: h["maxCost"],
+        spent: h["spent"],
         auto_wake: h["autoWake"],
         exit_code: h["exitCode"],
         ended_at: h["endedAt"],
@@ -644,6 +646,7 @@ module Withruntime
         "restoreHistoryDays" => self.restore_history_days,
         "restoredTo" => self.restored_to,
         "maxCost" => self.max_cost,
+        "spent" => self.spent,
         "autoWake" => self.auto_wake,
         "exitCode" => self.exit_code,
         "endedAt" => self.ended_at,
@@ -3067,6 +3070,11 @@ module Withruntime
     # The most it may cost in all, in US dollars; none when it has no such cap.
     def max_cost
       @info.max_cost
+    end
+
+    # What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID.
+    def spent
+      @info.spent
     end
 
     # Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`.

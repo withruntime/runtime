@@ -357,6 +357,11 @@ class PostgresMachine:
         return self.info.max_cost
 
     @property
+    def spent(self) -> Optional[str]:
+        """What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID."""
+        return self.info.spent
+
+    @property
     def auto_wake(self) -> Optional[bool]:
         """Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`."""
         return self.info.auto_wake
@@ -1000,6 +1005,11 @@ class AsyncPostgresMachine:
     def max_cost(self) -> Optional[str]:
         """The most it may cost in all, in US dollars; none when it has no such cap."""
         return self.info.max_cost
+
+    @property
+    def spent(self) -> Optional[str]:
+        """What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID."""
+        return self.info.spent
 
     @property
     def auto_wake(self) -> Optional[bool]:

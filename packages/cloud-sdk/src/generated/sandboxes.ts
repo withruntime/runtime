@@ -259,6 +259,8 @@ export interface SandboxInfo extends SandboxSettings {
   restoredTo?: string;
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
   maxCost?: string;
+  /** What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID. */
+  spent?: string;
   /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */
   autoWake?: boolean;
   /** Its run's exit code, once its run ended; none for one a signal or its timeout ended. */
@@ -1661,6 +1663,11 @@ export class Sandbox {
   /** The most it may cost in all, in US dollars; none when it has no such cap. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
+  }
+
+  /** What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID. */
+  get spent(): string | undefined {
+    return this.info.spent;
   }
 
   /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */

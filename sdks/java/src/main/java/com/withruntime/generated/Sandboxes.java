@@ -1292,6 +1292,9 @@ public final class Sandboxes {
     /** The most it may cost in all, in US dollars; none when it has no such cap. */
     public String maxCost;
 
+    /** What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID. */
+    public String spent;
+
     /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */
     public Boolean autoWake;
 
@@ -1462,6 +1465,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox spent(String v) {
+      this.spent = v;
+      return this;
+    }
+
     public Sandbox autoWake(Boolean v) {
       this.autoWake = v;
       return this;
@@ -1565,6 +1573,7 @@ public final class Sandboxes {
       o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
       o.restoredTo = KitJson.asString(m.get("restoredTo"));
       o.maxCost = KitJson.asString(m.get("maxCost"));
+      o.spent = KitJson.asString(m.get("spent"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.exitCode = KitJson.asLong(m.get("exitCode"));
       o.endedAt = KitJson.asString(m.get("endedAt"));
@@ -1610,6 +1619,7 @@ public final class Sandboxes {
       if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
       if (restoredTo != null) m.put("restoredTo", restoredTo);
       if (maxCost != null) m.put("maxCost", maxCost);
+      if (spent != null) m.put("spent", spent);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (exitCode != null) m.put("exitCode", exitCode);
       if (endedAt != null) m.put("endedAt", endedAt);
