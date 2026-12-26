@@ -447,7 +447,7 @@ export interface Process {
   state: "running" | "exited" | "killed" | "timed_out" | (string & {});
   /** Its exit code once it exited; negative when a signal ended it. */
   exitCode?: number;
-  /** Why it ended, when its time ran out, or its machine's memory was full while it ran: when, and the program the kernel ended. */
+  /** Why it ended, when its time ran out, its machine's memory was full while it ran (when, and the program the kernel ended), or it failed with no room left on the machine's disk. */
   reason?: string;
   /** The command it runs. */
   command: string;
@@ -695,7 +695,7 @@ export interface ExecEvent {
   timedOut?: boolean;
   /** `exit`: how long it ran. */
   durationSeconds?: number;
-  /** `exit`: why it ended, when its time ran out or its machine's memory was full. */
+  /** `exit`: why it ended, when its time ran out or its machine's memory or disk was full. */
   reason?: string;
   /** `continue`: the cursor to follow its output on from (processOutput). */
   cursor?: number;

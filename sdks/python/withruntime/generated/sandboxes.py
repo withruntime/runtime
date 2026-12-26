@@ -1350,7 +1350,7 @@ class Process:
     first_offset: int
     #: Its exit code once it exited; negative when a signal ended it.
     exit_code: Optional[int] = None
-    #: Why it ended, when its time ran out, or its machine's memory was full while it ran: when, and the program the kernel ended.
+    #: Why it ended, when its time ran out, its machine's memory was full while it ran (when, and the program the kernel ended), or it failed with no room left on the machine's disk.
     reason: Optional[str] = None
     #: The directory it runs in.
     cwd: Optional[str] = None
@@ -1990,7 +1990,7 @@ class ExecEvent:
     timed_out: Optional[bool] = None
     #: `exit`: how long it ran.
     duration_seconds: Optional[float] = None
-    #: `exit`: why it ended, when its time ran out or its machine's memory was full.
+    #: `exit`: why it ended, when its time ran out or its machine's memory or disk was full.
     reason: Optional[str] = None
     #: `continue`: the cursor to follow its output on from (processOutput).
     cursor: Optional[int] = None
