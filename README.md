@@ -4,8 +4,8 @@
 
 The SDKs, CLI, MCP server and agent integrations for [Runtime Cloud](https://withruntime.com),
 a cheaper, faster, and better cloud for everything your code and your AI agents run: sandboxes, web services,
-cron jobs, functions, sites, containers, CI runners, browsers and desktops, all on one API, each billed for the
-CPU it uses, not the CPU it reserves.
+cron jobs, functions, sites, containers, CI runners, browsers and desktops, all on one API. You pay for the
+CPU your code uses, not the CPU you reserve, and for a CI runner by the second.
 
 ```bash
 npm install withruntime   # TypeScript SDK, the `runtime` CLI and the MCP server
