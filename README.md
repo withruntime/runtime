@@ -29,7 +29,7 @@ with Sandbox.create() as sbx:
 ```
 
 The client reads `RUNTIME_API_KEY`, or the connection `npx withruntime login`
-saved on this machine. Signing up takes no card; adding one starts the free
+saved on this machine. Your card starts the free
 trial, $0 today. The [quickstart](https://withruntime.com/docs/start) takes it from there.
 
 ## MCP server
