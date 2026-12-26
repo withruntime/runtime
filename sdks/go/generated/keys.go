@@ -139,7 +139,7 @@ type KeyUpdate struct {
 	SpendCap *string `json:"spendCap,omitzero"`
 	// SpendCapWindowSeconds The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
 	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitzero"`
-	// Remove Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with and of its holder's grants.
+	// Remove Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with.
 	Remove []string `json:"remove,omitzero"`
 }
 

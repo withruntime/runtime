@@ -304,7 +304,7 @@ module Withruntime
   # - +max_cost+: The most one request made with it may commit, in US dollars (`"5.00"`). Never more than a key it was made with, nor than the key that changes it: a key never raises its own caps.
   # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
-  # - +remove+: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with and of its holder's grants.
+  # - +remove+: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with.
   KeyUpdate = Struct.new(:name, :max_cost, :spend_cap, :spend_cap_window_seconds, :remove, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?

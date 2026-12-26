@@ -304,7 +304,7 @@ class Usage:
     spend_cap: Optional[str] = None
     #: One key's spend, when the call names it (`key`).
     key: Optional["KeyUsage"] = None
-    #: The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it.
+    #: The spend cap this key's creates are held to: the tightest of its own and those of the keys it was made with. Omitted when none holds it.
     key_spend_cap: Optional["KeySpendCap"] = None
     #: With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
     hours: Optional[List["UsageHour"]] = None

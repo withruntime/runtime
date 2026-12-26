@@ -528,7 +528,7 @@ public final class UsageClient {
     /** One key's spend, when the call names it (`key`). */
     public KeyUsage key;
 
-    /** The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it. */
+    /** The spend cap this key's creates are held to: the tightest of its own and those of the keys it was made with. Omitted when none holds it. */
     public KeySpendCap keySpendCap;
 
     /** With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it. */

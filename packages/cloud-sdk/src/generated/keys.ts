@@ -132,7 +132,7 @@ export interface KeyUpdate {
   spendCap?: string;
   /** The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000. */
   spendCapWindowSeconds?: number;
-  /** Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with and of its holder's grants. */
+  /** Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with. */
   remove?: ("maxCost" | "spendCap" | (string & {}))[];
 }
 

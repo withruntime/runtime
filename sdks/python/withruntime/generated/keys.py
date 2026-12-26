@@ -390,7 +390,7 @@ class KeyUpdate:
     spend_cap: Optional[str] = None
     #: The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
     spend_cap_window_seconds: Optional[int] = None
-    #: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with and of its holder's grants.
+    #: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with.
     remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None
 
     @classmethod

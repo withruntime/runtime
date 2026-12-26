@@ -236,7 +236,7 @@ module Withruntime
   # - +limits+: Every limit it is held to, with what it uses of each now: the figures a create past one is refused by.
   # - +spend_cap+: The org's own cap on a month's charges, in US dollars.
   # - +key+: One key's spend, when the call names it (`key`).
-  # - +key_spend_cap+: The spend cap this key's creates are held to: the tightest of its own, those of the keys it was made with, and its holder's grants'. Omitted when none holds it.
+  # - +key_spend_cap+: The spend cap this key's creates are held to: the tightest of its own and those of the keys it was made with. Omitted when none holds it.
   # - +hours+: With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
   # - +lines+: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
   # - +keys+: With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.

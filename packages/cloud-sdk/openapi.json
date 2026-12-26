@@ -160237,7 +160237,7 @@
                 "spendCap"
               ]
             },
-            "description": "Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with and of its holder's grants."
+            "description": "Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with."
           }
         }
       },
