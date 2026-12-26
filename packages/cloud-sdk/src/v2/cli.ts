@@ -687,8 +687,7 @@ async function written(run: Stream<Chunk, Thing>, halt?: Halt): Promise<Thing> {
   for await (const c of run) (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
   const thing = await run.wait();
   if (run.truncated && !halt?.unread) process.stderr.write(run.droppedBytes > 0 ? `${run.droppedBytes} bytes of its output are missing above: it wrote faster than they were read. Write large output to a file.\n` : "Its last output may be missing above.\n");
-  const why = thing["reason"] ?? (thing["state"] === "timed_out" ? "Its time ran out, and it was stopped." : undefined);
-  if (typeof why === "string") process.stderr.write(`${why}\n`);
+  if (typeof thing["reason"] === "string") process.stderr.write(`${thing["reason"]}\n`);
   printed.add(thing);
   return thing;
 }

@@ -2587,7 +2587,7 @@ public final class Sandboxes {
     /** Its exit code once it exited; negative when a signal ended it. */
     public Long exitCode;
 
-    /** Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended. */
+    /** Why it ended, when its time ran out, or its machine's memory was full while it ran: when, and the program the kernel ended. */
     public String reason;
 
     /** The command it runs. */
@@ -3821,7 +3821,7 @@ public final class Sandboxes {
     /** `exit`: how long it ran. */
     public Double durationSeconds;
 
-    /** `exit`: why it ended, when its machine's memory was full. */
+    /** `exit`: why it ended, when its time ran out or its machine's memory was full. */
     public String reason;
 
     /** `continue`: the cursor to follow its output on from (processOutput). */

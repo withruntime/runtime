@@ -1070,7 +1070,7 @@ module Withruntime
   # - +object+: Always `process`.
   # - +state+: Where it is.
   # - +exit_code+: Its exit code once it exited; negative when a signal ended it.
-  # - +reason+: Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended.
+  # - +reason+: Why it ended, when its time ran out, or its machine's memory was full while it ran: when, and the program the kernel ended.
   # - +command+: The command it runs.
   # - +cwd+: The directory it runs in.
   # - +pty+: It runs on a terminal.
@@ -1603,7 +1603,7 @@ module Withruntime
   # - +state+: `exit`: how it ended.
   # - +timed_out+: `exit`: it was stopped at its timeout.
   # - +duration_seconds+: `exit`: how long it ran.
-  # - +reason+: `exit`: why it ended, when its machine's memory was full.
+  # - +reason+: `exit`: why it ended, when its time ran out or its machine's memory was full.
   # - +cursor+: `continue`: the cursor to follow its output on from (processOutput).
   # - +error+: `error`: what failed.
   ExecEvent = Struct.new(:type, :process_id, :replayed, :data, :base64, :offset, :dropped_bytes, :resume_at, :exit_code, :state, :timed_out, :duration_seconds, :reason, :cursor, :error, keyword_init: true) do

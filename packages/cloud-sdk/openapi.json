@@ -156314,7 +156314,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why it ended, when its machine's memory was full while it ran: when, and the program the machine's kernel ended."
+            "description": "Why it ended, when its time ran out, or its machine's memory was full while it ran: when, and the program the kernel ended."
           },
           "command": {
             "type": "string",
@@ -156934,7 +156934,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "`exit`: why it ended, when its machine's memory was full."
+            "description": "`exit`: why it ended, when its time ran out or its machine's memory was full."
           },
           "cursor": {
             "type": "integer",
