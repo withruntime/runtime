@@ -35,6 +35,8 @@ export interface JobRunInfo {
   succeeded: boolean;
   /** How many bytes its command wrote, stdout and stderr together. */
   outputBytes?: number;
+  /** The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there. */
+  lastLines?: string;
 }
 
 /** A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept. */
@@ -157,6 +159,11 @@ export class JobRun {
   /** How many bytes its command wrote, stdout and stderr together. */
   get outputBytes(): number | undefined {
     return this.info.outputBytes;
+  }
+
+  /** The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there. */
+  get lastLines(): string | undefined {
+    return this.info.lastLines;
   }
 
   /**

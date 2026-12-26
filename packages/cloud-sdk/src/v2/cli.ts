@@ -865,7 +865,13 @@ export async function main(argv: string[]): Promise<number> {
       if (answer["next"]) process.stderr.write(`More follow: --cursor ${String(answer["next"])}\n`);
       return 0;
     }
-    return print(await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, { ...here, stops: true })), baseUrl));
+    const answer = await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, { ...here, stops: true })), baseUrl);
+    // Made larger than asked, to hold the disk or the memory asked with it: said, as it is billed.
+    const { vcpu, memoryGB } = (answer ?? {}) as { vcpu?: number; memoryGB?: number };
+    if (c.name.endsWith(".create") && (Number(args["vcpu"]) < vcpu! || Number(args["memoryGB"]) < memoryGB!)) {
+      process.stderr.write(`runtime: made with ${vcpu} vCPU and ${memoryGB} GB of memory, more than asked: the rest of what was asked needs it.\n`);
+    }
+    return print(answer);
   });
 }
 

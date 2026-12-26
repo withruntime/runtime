@@ -47,6 +47,8 @@ class JobRunInfo:
     exit_code: Optional[int] = None
     #: How many bytes its command wrote, stdout and stderr together.
     output_bytes: Optional[int] = None
+    #: The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
+    last_lines: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRunInfo":
@@ -65,6 +67,7 @@ class JobRunInfo:
             ended_at=d.get("endedAt"),
             exit_code=d.get("exitCode"),
             output_bytes=d.get("outputBytes"),
+            last_lines=d.get("lastLines"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -83,6 +86,7 @@ class JobRunInfo:
             "endedAt": self.ended_at,
             "exitCode": self.exit_code,
             "outputBytes": self.output_bytes,
+            "lastLines": self.last_lines,
         })
 
 
@@ -196,6 +200,11 @@ class JobRun:
     def output_bytes(self) -> Optional[int]:
         """How many bytes its command wrote, stdout and stderr together."""
         return self.info.output_bytes
+
+    @property
+    def last_lines(self) -> Optional[str]:
+        """The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there."""
+        return self.info.last_lines
 
     def __repr__(self) -> str:
         return f"JobRun({self.info!r})"
@@ -326,6 +335,11 @@ class AsyncJobRun:
     def output_bytes(self) -> Optional[int]:
         """How many bytes its command wrote, stdout and stderr together."""
         return self.info.output_bytes
+
+    @property
+    def last_lines(self) -> Optional[str]:
+        """The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there."""
+        return self.info.last_lines
 
     def __repr__(self) -> str:
         return f"AsyncJobRun({self.info!r})"

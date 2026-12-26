@@ -21,7 +21,8 @@ module Withruntime
   # - +exit_code+: Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
   # - +succeeded+: It ended with exit code 0.
   # - +output_bytes+: How many bytes its command wrote, stdout and stderr together.
-  JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :manual, :created_at, :started_at, :late_ms, :ended_at, :exit_code, :succeeded, :output_bytes, keyword_init: true) do
+  # - +last_lines+: The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
+  JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :manual, :created_at, :started_at, :late_ms, :ended_at, :exit_code, :succeeded, :output_bytes, :last_lines, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -40,6 +41,7 @@ module Withruntime
         exit_code: h["exitCode"],
         succeeded: h["succeeded"],
         output_bytes: h["outputBytes"],
+        last_lines: h["lastLines"],
       )
     end
 
@@ -59,6 +61,7 @@ module Withruntime
         "exitCode" => self.exit_code,
         "succeeded" => self.succeeded,
         "outputBytes" => self.output_bytes,
+        "lastLines" => self.last_lines,
       }.compact
     end
   end
@@ -168,6 +171,11 @@ module Withruntime
     # How many bytes its command wrote, stdout and stderr together.
     def output_bytes
       @info.output_bytes
+    end
+
+    # The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
+    def last_lines
+      @info.last_lines
     end
 
     def inspect

@@ -40,6 +40,8 @@ type JobRunInfo struct {
 	Succeeded bool `json:"succeeded"`
 	// OutputBytes How many bytes its command wrote, stdout and stderr together.
 	OutputBytes *int64 `json:"outputBytes,omitzero"`
+	// LastLines The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
+	LastLines *string `json:"lastLines,omitzero"`
 }
 
 // JobRunOutput A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept.

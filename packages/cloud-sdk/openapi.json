@@ -159157,6 +159157,10 @@
           "outputBytes": {
             "type": "integer",
             "description": "How many bytes its command wrote, stdout and stderr together."
+          },
+          "lastLines": {
+            "type": "string",
+            "description": "The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there."
           }
         },
         "required": [

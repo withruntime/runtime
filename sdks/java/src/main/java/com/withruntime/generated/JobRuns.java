@@ -60,6 +60,9 @@ public final class JobRuns {
     /** How many bytes its command wrote, stdout and stderr together. */
     public Long outputBytes;
 
+    /** The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there. */
+    public String lastLines;
+
     public JobRun id(String v) {
       this.id = v;
       return this;
@@ -130,6 +133,11 @@ public final class JobRuns {
       return this;
     }
 
+    public JobRun lastLines(String v) {
+      this.lastLines = v;
+      return this;
+    }
+
     static JobRun of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       JobRun o = new JobRun();
@@ -147,6 +155,7 @@ public final class JobRuns {
       o.exitCode = KitJson.asLong(m.get("exitCode"));
       o.succeeded = (m.get("succeeded") instanceof Boolean b ? b : null);
       o.outputBytes = KitJson.asLong(m.get("outputBytes"));
+      o.lastLines = KitJson.asString(m.get("lastLines"));
       return o;
     }
 
@@ -166,6 +175,7 @@ public final class JobRuns {
       if (exitCode != null) m.put("exitCode", exitCode);
       if (succeeded != null) m.put("succeeded", succeeded);
       if (outputBytes != null) m.put("outputBytes", outputBytes);
+      if (lastLines != null) m.put("lastLines", lastLines);
       return m;
     }
   }
