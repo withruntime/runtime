@@ -259,8 +259,8 @@ module Withruntime
   end
 
   # Where it may connect out, past the walls each one has.
-  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
-  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
+  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. At most 1000 items.
+  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 1000 items.
   # - +headers+: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
   NetworkRules = Struct.new(:allow_outbound, :deny_outbound, :headers, keyword_init: true) do
     def self.from(h)
@@ -2227,8 +2227,8 @@ module Withruntime
   end
 
   # Where it may connect out.
-  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
-  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
+  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. At most 1000 items.
+  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 1000 items.
   # - +headers+: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
   # - +id+: Its ID.
   SandboxNetwork = Struct.new(:allow_outbound, :deny_outbound, :headers, :id, keyword_init: true) do

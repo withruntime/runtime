@@ -322,9 +322,9 @@ class HostHeaders:
 class NetworkRules:
     """Where it may connect out, past the walls each one has."""
 
-    #: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
+    #: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. At most 1000 items.
     allow_outbound: Optional[List[str]] = None
-    #: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
+    #: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 1000 items.
     deny_outbound: Optional[List[str]] = None
     #: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
     headers: Optional[List["HostHeaders"]] = None
@@ -2720,9 +2720,9 @@ class SandboxNetwork:
 
     #: Its ID.
     id: str
-    #: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
+    #: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. At most 1000 items.
     allow_outbound: Optional[List[str]] = None
-    #: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
+    #: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 1000 items.
     deny_outbound: Optional[List[str]] = None
     #: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
     headers: Optional[List["HostHeaders"]] = None

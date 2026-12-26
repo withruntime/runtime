@@ -109,7 +109,7 @@ module Withruntime
   # - +dockerfile+: A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
   # - +recipe+: Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
   # - +files+: The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
-  # - +context+: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create: that call needs `builds:write`.
+  # - +context+: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create. Each call needs `builds:write`.
   # - +dockerfile_path+: The Dockerfile's path in `context`; `Dockerfile` when omitted.
   # - +target+: The stage to build instead of the last.
   # - +build_args+: The Dockerfile's `ARG` values.

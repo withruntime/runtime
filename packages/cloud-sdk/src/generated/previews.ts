@@ -10,7 +10,7 @@ export interface PreviewCreate {
   port: number;
   /** `private` (default): a token is needed. `public`: anyone with the address. */
   visibility?: "private" | "public" | (string & {});
-  /** The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. */
+  /** The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items. */
   embedOrigins?: string[];
   /** The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400. */
   ttlSeconds?: number;

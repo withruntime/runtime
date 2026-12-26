@@ -16,7 +16,7 @@ type PreviewCreate struct {
 	Port int64 `json:"port"`
 	// Visibility `private` (default): a token is needed. `public`: anyone with the address.
 	Visibility *string `json:"visibility,omitzero"`
-	// EmbedOrigins The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site.
+	// EmbedOrigins The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
 	EmbedOrigins []string `json:"embedOrigins,omitzero"`
 	// TtlSeconds The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400.
 	TtlSeconds *int64 `json:"ttlSeconds,omitzero"`

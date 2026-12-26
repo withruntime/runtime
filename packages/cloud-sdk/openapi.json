@@ -155065,14 +155065,16 @@
             "items": {
               "type": "string"
             },
-            "description": "The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none."
+            "description": "The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.",
+            "maxItems": 1000
           },
           "denyOutbound": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Places it may never reach, as in allowOutbound with no port; a deny wins over every allow."
+            "description": "Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.",
+            "maxItems": 1000
           },
           "headers": {
             "type": "array",
@@ -157540,14 +157542,16 @@
             "items": {
               "type": "string"
             },
-            "description": "The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none."
+            "description": "The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.",
+            "maxItems": 1000
           },
           "denyOutbound": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Places it may never reach, as in allowOutbound with no port; a deny wins over every allow."
+            "description": "Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.",
+            "maxItems": 1000
           },
           "headers": {
             "type": "array",
@@ -159406,7 +159410,7 @@
           },
           "context": {
             "type": "string",
-            "description": "A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create: that call needs `builds:write`."
+            "description": "A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create. Each call needs `builds:write`."
           },
           "dockerfilePath": {
             "type": "string",
@@ -161713,7 +161717,8 @@
             "items": {
               "type": "string"
             },
-            "description": "The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site."
+            "description": "The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site.",
+            "maxItems": 16
           },
           "ttlSeconds": {
             "type": "integer",

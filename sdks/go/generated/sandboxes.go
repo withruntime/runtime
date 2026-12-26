@@ -127,9 +127,9 @@ type HostHeaders struct {
 
 // NetworkRules Where it may connect out, past the walls each one has.
 type NetworkRules struct {
-	// AllowOutbound The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none.
+	// AllowOutbound The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. At most 1000 items.
 	AllowOutbound []string `json:"allowOutbound,omitzero"`
-	// DenyOutbound Places it may never reach, as in allowOutbound with no port; a deny wins over every allow.
+	// DenyOutbound Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 1000 items.
 	DenyOutbound []string `json:"denyOutbound,omitzero"`
 	// Headers Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
 	Headers []HostHeaders `json:"headers,omitzero"`
