@@ -15,6 +15,9 @@ const IDLE_MS = 30_000;
 /** How long a ping waits for its answer before its connection is taken for dead. */
 const PING_MS = 3_000;
 const NEXT_ADDRESS_MS = 250;
+/** How many seconds nothing comes of a connection under a call before it is pinged, and again before it is dead. */
+const PROBE_S = 5000 / 1000;
+const SMALL_BODY = 65536;
 /** RST_STREAM's CANCEL, and REFUSED_STREAM: a stream the server took no part of (RFC 9113 8.7). */
 const CANCEL = 8;
 const REFUSED = 7;
@@ -80,11 +83,15 @@ interface Modules {
   buffer: { Buffer: { byteLength(s: string, encoding: "utf8"): number } };
 }
 
-/** A connection held: the session, its calls in flight, when it last carried one, whether it is gone, and the last
- * stream its server's GOAWAY said it took (every later one it took no part of). */
+/** A connection held: the session, its calls in flight, the bytes of their bodies, what watches it meanwhile and for how
+ * many seconds nothing came of it, when it last carried one, whether it is gone, and the last stream its server's GOAWAY said it took (every
+ * later one it took no part of). */
 interface Held {
   session: Session;
   calls: number;
+  bodies: number;
+  quiet: number;
+  watch?: ReturnType<typeof setInterval>;
   last: number;
   gone: boolean;
   took?: number;
@@ -188,7 +195,7 @@ function keptOn(m: Modules): Kept {
         }
         const session = m.http2.connect(url.origin, { createConnection: () => socket, settings: { initialWindowSize: WINDOW }, maxSessionMemory: BODIES_MB });
         session.setLocalWindowSize?.(CONNECTION_WINDOW);
-        const h: Held = { session, calls: 0, last: Date.now(), gone: false };
+        const h: Held = { session, calls: 0, bodies: 0, quiet: 0, last: Date.now(), gone: false };
         const gone = () => {
           h.gone = true;
         };
@@ -251,6 +258,23 @@ function keptOn(m: Modules): Kept {
     });
   }
 
+  /** `h` while it carries calls: pinged once nothing came of it for PROBE_S, dead once nothing did for as long again, so
+   * its calls end in seconds and are sent again on a new one (`deadpath`). Counted in seconds this process ran: one that
+   * stood still (a laptop asleep) first hears what came meanwhile, and by what its calls heard, since Bun's sockets
+   * count nothing read. Not while its calls' bodies are past SMALL_BODY in
+   * all: a ping waits behind them on a slow line. */
+  function watch(h: Held): ReturnType<typeof setInterval> {
+    h.quiet = 0;
+    return setInterval(() => {
+      if (h.bodies > SMALL_BODY) h.quiet = 0;
+      else if (++h.quiet === PROBE_S && !h.session.destroyed) h.session.ping((e) => e || (h.quiet = 0));
+      else if (h.quiet === 2 * PROBE_S) {
+        h.gone = true;
+        h.session.destroy(new Error(`nothing came of its connection for ${h.quiet} s, nor an answer to a ping`));
+      }
+    }, 1000);
+  }
+
   /** One call on `h`: its answer once its head arrives, its body read as it comes. Rejects with `refused` when the
    * server took no part of it. */
   function call(h: Held, url: URL, { method, headers, body, signal, quiet }: Sent): Promise<Answer | "refused"> {
@@ -263,7 +287,9 @@ function keptOn(m: Modules): Kept {
         h.gone = true;
         return ok("refused");
       }
-      if (h.calls++ === 0) h.session.ref();
+      if (h.calls++ === 0) (h.session.ref(), (h.watch = watch(h)));
+      const size = Number(headers["content-length"] ?? 0);
+      h.bodies += size;
       h.last = Date.now();
       let answer: Coming | undefined;
       const end = (reason: Error) => {
@@ -275,14 +301,15 @@ function keptOn(m: Modules): Kept {
       signal?.addEventListener("abort", onAbort, { once: true });
       quiet.onEnd = (e) => {
         end(e);
-        // A call silent past its limit may be a link whose path was lost: ended unless it answers a ping, so the next
-        // call opens a new one (a slow call on a live link leaves the others riding it alone).
+        // A call silent past its limit, a large body's too (`watch`), may be a link whose path was lost: ended unless it
+        // answers a ping, so the next call opens a new one (a slow call on a live link leaves the others riding it alone).
         void alive(h);
       };
       stream.once("close", () => {
         signal?.removeEventListener("abort", onAbort);
         h.last = Date.now();
-        if (--h.calls === 0) h.session.unref();
+        h.bodies -= size;
+        if (--h.calls === 0) (h.session.unref(), clearInterval(h.watch));
         if (!answer) {
           // Sent again only when the server took no part of it: refused, never sent, or past its GOAWAY's last stream.
           // A connection lost under a call it may have run fails the call, which the transport sends again only when
@@ -292,7 +319,9 @@ function keptOn(m: Modules): Kept {
         }
       });
       stream.on("error", (e: Error) => answer?.fail(e));
+      stream.on("data", () => void (h.quiet = 0));
       stream.once("response", (head: Record<string, string | string[] | number>) => {
+        h.quiet = 0;
         const status = Number(head[":status"]);
         const get = (name: string) => (head[name] === undefined ? null : String(head[name]));
         const zstd = get("content-encoding")?.trim().toLowerCase() === "zstd" && m.zlib?.createZstdDecompress ? (m.zlib as Zlib) : undefined;

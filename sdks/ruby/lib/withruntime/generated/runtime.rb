@@ -352,22 +352,50 @@ module Withruntime
     end
 
     # A kept connection to +uri+'s origin (+KEPT+), opened when none is idle, given to the block and kept after it; one
-    # a call failed on is closed.
-    def self.kept(uri, timeout)
+    # a call failed on is closed, and every one not heard since that call was sent with it, or the call, sent again,
+    # rides each dead one in turn (`deadpath`). +size+: the bytes of its body.
+    def self.kept(uri, timeout, size)
       key = "#{uri.scheme}://#{uri.host}:#{uri.port}"
-      http = KEEPING.synchronize { KEPT[key].pop } || connect(uri, timeout)
+      sent = ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)
+      http, heard = KEEPING.synchronize { KEPT[key].pop }
+      # Idle too long, or closed by the server: Net::HTTP would open it again to the address it had, dead or not.
+      if http && (sent - heard > KEPT_IDLE || closed?(http))
+        http.finish
+        http = nil
+      end
+      http ||= connect(uri, timeout)
       http.read_timeout = http.write_timeout = timeout
+      # What was sent and never taken ends a small body's call: a larger one may wait on who reads it.
+      prove(http, TCP_USER_TIMEOUT: size > 65536 ? 0 : 10000)
       res = yield http
-      KEEPING.synchronize { KEPT[key].push(http) }
+      KEEPING.synchronize { KEPT[key].push([http, ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)]) }
       kept = true
       res
     ensure
       unless kept
-        begin
-          http.finish if http&.started?
+        dead, live = KEEPING.synchronize { KEPT[key].partition { |_, heard| heard <= sent }.tap { |_, l| KEPT[key] = l } }
+        [http, *dead.map(&:first)].each do |h|
+          h.finish if h&.started?
         rescue IOError
           nil
         end
+      end
+    end
+
+    def self.closed?(http)
+      at = http.instance_variable_get(:@socket)
+      at.nil? || at.closed? || (at.io.to_io.wait_readable(0) && at.eof?)
+    rescue SystemCallError, IOError, OpenSSL::SSL::SSLError
+      true
+    end
+
+    # +http+'s socket told each of +options+ this system has.
+    def self.prove(http, options)
+      at = http.instance_variable_get(:@socket)&.io&.to_io
+      options.each do |name, value|
+        at&.setsockopt(Socket::IPPROTO_TCP, Socket.const_get(name), value) if Socket.const_defined?(name)
+      rescue SystemCallError, IOError
+        nil
       end
     end
 
@@ -395,11 +423,16 @@ module Withruntime
         http.ipaddr = at if at
         http.use_ssl = uri.scheme == "https"
         http.keep_alive_timeout = KEPT_IDLE
+        # A call is sent again here alone: Net::HTTP sends a GET twice, to the same address.
+        http.max_retries = 0
         http.open_timeout = i < ips.length - 1 ? NEXT_ADDRESS_MS / 1000.0 : timeout
         http.read_timeout = http.write_timeout = timeout
         begin
           http.start
           http.open_timeout = timeout
+          # Its kernel proves the way there alive: a call in flight on a dead one ends in seconds, not at its own limit.
+          http.instance_variable_get(:@socket).io.to_io.setsockopt(Socket::SOL_SOCKET, Socket::SO_KEEPALIVE, true)
+          prove(http, TCP_KEEPIDLE: 5000 / 1000, TCP_KEEPINTVL: 2000 / 1000, TCP_KEEPCNT: 3)
           return http
         rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError
           raise if i == ips.length - 1
@@ -454,7 +487,7 @@ module Withruntime
         sent = false
         begin
           live = false
-          res = Transport.kept(uri, timeout) do |http|
+          res = Transport.kept(uri, timeout, data.to_s.bytesize) do |http|
             sent = true
             next http.send_request(method, uri.request_uri, data, headers) unless events
 

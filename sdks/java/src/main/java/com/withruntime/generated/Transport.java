@@ -90,7 +90,9 @@ public final class Transport {
   private final String project;
   private final String baseUrl;
   private final int maxRetries;
-  private final HttpClient http = HttpClient.newHttpClient();
+  /** Replaced by the first call lost on it ({@code deadpath}): HTTP/2 gives every call one connection, a dead one until the
+   * kernel gives it up. The calls still on the old one end there. */
+  private volatile HttpClient http = HttpClient.newHttpClient();
 
   /** Reads RUNTIME_API_KEY, RUNTIME_PROJECT and RUNTIME_API_URL. */
   public Transport() {
@@ -242,7 +244,7 @@ public final class Transport {
   /** Sends {@code b} with {@code payload}, its answer read whole: ended once nothing of either moved for
    * CALL_TIMEOUT_MS, never for how long they take. It is counted in tenths while this process runs: one that stood
    * still (a laptop asleep) first hears what came meanwhile. */
-  private HttpResponse<?> bySilence(HttpRequest.Builder b, String method, byte[] payload) throws IOException, InterruptedException {
+  private HttpResponse<?> bySilence(HttpClient by, HttpRequest.Builder b, String method, byte[] payload) throws IOException, InterruptedException {
     AtomicInteger quiet = new AtomicInteger();
     if (payload != null && payload.length > 0) {
       b.method(method, HttpRequest.BodyPublishers.fromPublisher(HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(payload) {
@@ -253,7 +255,7 @@ public final class Transport {
         }
       }), payload.length));
     }
-    CompletableFuture<HttpResponse<byte[]>> answer = http.sendAsync(b.build(), info -> {
+    CompletableFuture<HttpResponse<byte[]>> answer = by.sendAsync(b.build(), info -> {
       ByteArrayOutputStream all = new ByteArrayOutputStream();
       quiet.set(0);
       return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofByteArrayConsumer(part -> {
@@ -468,9 +470,11 @@ public final class Transport {
         b.method(method, HttpRequest.BodyPublishers.noBody());
       }
       HttpResponse<?> res;
+      HttpClient by = http;
       try {
-        res = bySilence ? bySilence(b, method, payload) : events ? http.send(b.build(), events(silentMs)) : http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
+        res = bySilence ? bySilence(by, b, method, payload) : events ? by.send(b.build(), events(silentMs)) : by.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
       } catch (IOException e) {
+        if (http == by) http = HttpClient.newHttpClient();
         // A lost connection or a timeout: sent again only when a second send cannot run it twice.
         if (call.idempotent() && attempt < maxRetries) {
           sleep(backoff);

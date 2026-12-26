@@ -887,22 +887,53 @@ class _AsyncNext(_Next):
             return await (await self.again(self.left)).start_tls(*a, **k)
 
 
-class _Addresses(httpcore.SyncBackend):
+class _Path:
+    """One connection's: its origin, when its call was sent, and its socket, whose kernel proves the way there alive
+    (`deadpath`): a call in flight on a dead one ends in PROBE_AFTER_MS and its probes, not at its own limit. What was
+    sent and never taken ends it for a body of SMALL_BODY at most: a larger one may wait on who reads it."""
+
+    origin: Any = None
+    sent = 0.0
+    small = True
+    sock: Any = None
+
+    def carries(self, headers: httpx.Headers) -> None:
+        self.small = int(headers.get("content-length", 0)) <= 65536 and "transfer-encoding" not in headers
+        self._set("TCP_USER_TIMEOUT", 10000 if self.small else 0)
+
+    def opened(self, stream: Any) -> Any:
+        self.sock = stream.get_extra_info("socket")
+        if self.sock is not None:
+            with contextlib.suppress(OSError):
+                self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        self._set("TCP_KEEPIDLE" if hasattr(socket, "TCP_KEEPIDLE") else "TCP_KEEPALIVE", 5000 // 1000)
+        self._set("TCP_KEEPINTVL", 2000 // 1000)
+        self._set("TCP_KEEPCNT", 3)
+        self._set("TCP_USER_TIMEOUT", 10000 if self.small else 0)
+        return stream
+
+    def _set(self, option: str, value: int) -> None:
+        if self.sock is not None and hasattr(socket, option):
+            with contextlib.suppress(OSError):
+                self.sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, option), value)
+
+
+class _Addresses(_Path, httpcore.SyncBackend):
     def connect_tcp(self, host: str, port: int, timeout: Optional[float] = None, local_address: Optional[str] = None,
                     socket_options: Any = None) -> Any:
         def again(left: List[str]) -> Any:
             while True:
                 ip = left.pop(0)
                 try:
-                    return _Next(httpcore.SyncBackend.connect_tcp(self, ip, port, _cut(timeout, left), local_address, socket_options),
-                                 left, again)
+                    return _Next(self.opened(httpcore.SyncBackend.connect_tcp(self, ip, port, _cut(timeout, left), local_address,
+                                                                              socket_options)), left, again)
                 except (httpcore.ConnectError, httpcore.ConnectTimeout):
                     if not left:
                         raise
         return again(list(dict.fromkeys(str(a[4][0]) for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM))) or [host])
 
 
-class _AsyncAddresses(httpcore.AnyIOBackend):
+class _AsyncAddresses(_Path, httpcore.AnyIOBackend):
     async def connect_tcp(self, host: str, port: int, timeout: Optional[float] = None,
                           local_address: Optional[str] = None, socket_options: Any = None) -> Any:
         async def again(left: List[str]) -> Any:
@@ -911,7 +942,7 @@ class _AsyncAddresses(httpcore.AnyIOBackend):
                 try:
                     stream = await httpcore.AnyIOBackend.connect_tcp(self, ip, port, _cut(timeout, left), local_address,
                                                                      socket_options)
-                    return _AsyncNext(stream, left, again)
+                    return _AsyncNext(self.opened(stream), left, again)
                 except (httpcore.ConnectError, httpcore.ConnectTimeout):
                     if not left:
                         raise
@@ -990,21 +1021,30 @@ class _Lent:
         for i in range(len(self.idle) - 1, -1, -1):
             if self.idle[i][0].can_handle_request(origin):
                 if not self.idle[i][0].has_expired():
+                    self.idle[i][0].path.sent = time.monotonic()
                     return self.idle.pop(i)[0]
                 self._drop(i, over)
         if len(self.held) >= MOST_OPEN:
             if not self.idle:
                 return None
             self._drop(0, over)
-        connection = self.kind(origin, ssl_context=self.ssl, keepalive_expiry=KEPT_IDLE, network_backend=self.backend)
+        path = self.backend()
+        path.origin, path.sent = origin, time.monotonic()
+        connection = self.kind(origin, ssl_context=self.ssl, keepalive_expiry=KEPT_IDLE, network_backend=path)
+        connection.path = path
         self.held.add(connection)
         return connection
 
     def back(self, connection: Any, over: List[Any]) -> None:
-        """`connection` let go by its call: kept while it can carry another, and the first call waiting given its turn."""
+        """`connection` let go by its call: kept while it can carry another, and the first call waiting given its turn.
+        One that cannot was lost, or cut by its caller's own limit: every one kept to its origin and not heard since its
+        call was sent goes with it, or that call, sent again, rides each dead one in turn."""
         if self.ended or connection.is_closed() or not connection.is_idle():
             self.held.discard(connection)
             over.append(connection)
+            for i in range(len(self.idle) - 1, -1, -1):
+                if self.idle[i][1] <= connection.path.sent and self.idle[i][0].can_handle_request(connection.path.origin):
+                    self._drop(i, over)
         else:
             self.idle.append((connection, time.monotonic()))
         while self.waiting:
@@ -1038,7 +1078,7 @@ def _answer(r: httpcore.Response, ended: Any) -> httpx.Response:
 
 class _Kept(httpx.BaseTransport):
     def __init__(self) -> None:
-        self.lent, self.lock = _Lent(httpcore.HTTPConnection, _Addresses()), threading.Lock()
+        self.lent, self.lock = _Lent(httpcore.HTTPConnection, _Addresses), threading.Lock()
 
     def _lend(self, origin: httpcore.Origin, timeout: Optional[float], over: List[Any]) -> Any:
         with self.lock:
@@ -1077,6 +1117,7 @@ class _Kept(httpx.BaseTransport):
         try:
             for c in over:
                 c.close()
+            connection.path.carries(request.headers)
             with _mapped():
                 return _answer(connection.handle_request(sent), lambda: self._back(connection))
         except BaseException:
@@ -1092,7 +1133,7 @@ class _Kept(httpx.BaseTransport):
 
 class _AsyncKept(httpx.AsyncBaseTransport):
     def __init__(self) -> None:
-        self.lent = _Lent(httpcore.AsyncHTTPConnection, _AsyncAddresses())
+        self.lent = _Lent(httpcore.AsyncHTTPConnection, _AsyncAddresses)
 
     async def _turn(self, origin: httpcore.Origin, timeout: Optional[float]) -> Any:
         turn = asyncio.get_running_loop().create_future()
@@ -1129,6 +1170,7 @@ class _AsyncKept(httpx.AsyncBaseTransport):
             connection = await self._turn(sent.url.origin, request.extensions.get("timeout", {}).get("pool"))
         try:
             await self._close(over)
+            connection.path.carries(request.headers)
             with _mapped():
                 return _answer(await connection.handle_async_request(sent), lambda: self._back(connection))
         except BaseException:

@@ -48,6 +48,10 @@ const waitMargin = 10000 * time.Millisecond
 
 const nextAddress = 250 * time.Millisecond
 
+// probes prove the way to the API alive while a call waits: a call in flight
+// on a dead one ends in seconds, not at its own limit.
+var probes = net.KeepAliveConfig{Enable: true, Idle: 5000 * time.Millisecond, Interval: 2000 * time.Millisecond, Count: 3}
+
 // runGoesOn is the reason a run's answer was cut while the run goes on:
 // followed on under the same key.
 const runGoesOn = "run_goes_on"
@@ -641,7 +645,7 @@ func (t *Transport) jobKey(ctx context.Context) (string, error) {
 		return "", err
 	}
 	req.Header.Set("authorization", "bearer "+asking)
-	res, err := t.http.Do(req)
+	res, err := t.client().Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -694,9 +698,6 @@ func NewTransport(o Options) *Transport {
 	if t.maxRetries == 0 {
 		t.maxRetries = 3
 	}
-	if t.http == nil {
-		t.http = defaultClient
-	}
 	return t
 }
 
@@ -730,10 +731,33 @@ func sleep(ctx context.Context, d time.Duration) error {
 
 // defaultClient is http.DefaultClient's transport, except that each of the API's addresses but the last gets
 // nextAddress to connect, and one that refuses the TLS handshake is passed over for the next. A request through a
-// proxy never comes here.
-var defaultClient = func() *http.Client {
+// proxy never comes here. Every Transport with no HTTPClient shares it, and the first call lost on it replaces it (leave).
+var defaultClient = func() *atomic.Pointer[http.Client] {
+	p := new(atomic.Pointer[http.Client])
+	p.Store(newClient())
+	return p
+}()
+
+// client is what the next send goes by.
+func (t *Transport) client() *http.Client {
+	if t.http != nil {
+		return t.http
+	}
+	return defaultClient.Load()
+}
+
+// leave has no later call ride a connection of by, on which one was just lost: HTTP/2 gives every call the same one,
+// dead or not, until its kernel gives it up. The calls still on it end there.
+func leave(by *http.Client) {
+	if by == defaultClient.Load() {
+		defaultClient.CompareAndSwap(by, newClient())
+	}
+	by.CloseIdleConnections()
+}
+
+func newClient() *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
-	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAliveConfig: probes, Control: bounded}
 	tr.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
@@ -763,7 +787,7 @@ var defaultClient = func() *http.Client {
 		return nil, err
 	}
 	return &http.Client{Transport: tr}
-}()
+}
 
 // notSent is whether a request failed before any of it was sent: no
 // connection was handed to it, and its error is a dial's, a name's or a TLS
@@ -901,12 +925,16 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		gotConn := false
 		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { gotConn = true }}))
-		res, err := t.http.Do(req)
+		by := t.client()
+		res, err := by.Do(req)
 		if err != nil {
 			if context.Cause(actx) == errSilent {
 				err = errSilent
 			}
 			cancel()
+			if gotConn && context.Cause(ctx) != context.Canceled {
+				leave(by)
+			}
 			// A lost connection or a timeout may have run the call: sent
 			// again only when the verb is safe to (it reads, or dedupes), or
 			// when none of it was sent.
@@ -932,6 +960,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		res.Body.Close()
 		cancel()
 		if err != nil {
+			leave(by)
 			// Cut after its head: a lost connection, sent again as one is.
 			if call.Idempotent && ctx.Err() == nil && attempt < t.maxRetries && sleep(ctx, backoff) == nil {
 				continue
