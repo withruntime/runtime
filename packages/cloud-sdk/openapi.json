@@ -146349,7 +146349,7 @@
     "/v2/keys/{id}:assume": {
       "post": {
         "operationId": "keys.assume",
-        "summary": "Not on Runtime yet. Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.",
+        "summary": "Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.",
         "tags": [
           "keys"
         ],
@@ -146482,8 +146482,7 @@
           }
         },
         "x-mcp-tool": "runtime_keys_assume",
-        "x-idempotent": true,
-        "x-not-yet": true
+        "x-idempotent": true
       }
     },
     "/v2/keys/{id}:update": {
@@ -160122,8 +160121,7 @@
             "$ref": "#/components/schemas/KeyAuthorization"
           },
           "github": {
-            "$ref": "#/components/schemas/KeyGitHub",
-            "description": "Not on Runtime yet. The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's."
+            "$ref": "#/components/schemas/KeyGitHub"
           }
         },
         "required": [
