@@ -40,6 +40,30 @@ class KeysStillWorking:
 
 @told
 @dataclass
+class KeysMembersJoined:
+    """The people who joined by invitations sent with a deleted key, or with a key made with it."""
+
+    #: How many.
+    count: int
+    #: Their member IDs, newest first, at most 100.
+    ids: List[str]
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "KeysMembersJoined":
+        return cls(
+            count=d["count"] if "count" in d else unsaid(),
+            ids=d["ids"] if "ids" in d else unsaid(),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "count": self.count,
+            "ids": self.ids,
+        })
+
+
+@told
+@dataclass
 class KeyGitHubTrust:
     """The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers."""
 
@@ -117,6 +141,8 @@ class Key:
     deleted_at: Optional[str] = None
     #: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
     still_working: Optional["KeysStillWorking"] = None
+    #: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
+    members_joined: Optional["KeysMembersJoined"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None
 
@@ -142,6 +168,7 @@ class Key:
             made_with=d["madeWith"] if d.get("madeWith") is not None else None,
             deleted_at=d.get("deletedAt"),
             still_working=KeysStillWorking.from_dict(d["stillWorking"]) if d.get("stillWorking") is not None else None,
+            members_joined=KeysMembersJoined.from_dict(d["membersJoined"]) if d.get("membersJoined") is not None else None,
             github=KeyGitHubTrust.from_dict(d["github"]) if d.get("github") is not None else None,
         )
 
@@ -166,6 +193,7 @@ class Key:
             "madeWith": self.made_with,
             "deletedAt": self.deleted_at,
             "stillWorking": self.still_working,
+            "membersJoined": self.members_joined,
             "github": self.github,
         })
 
@@ -333,6 +361,8 @@ class KeyCreated:
     deleted_at: Optional[str] = None
     #: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
     still_working: Optional["KeysStillWorking"] = None
+    #: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
+    members_joined: Optional["KeysMembersJoined"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None
     #: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
@@ -362,6 +392,7 @@ class KeyCreated:
             made_with=d["madeWith"] if d.get("madeWith") is not None else None,
             deleted_at=d.get("deletedAt"),
             still_working=KeysStillWorking.from_dict(d["stillWorking"]) if d.get("stillWorking") is not None else None,
+            members_joined=KeysMembersJoined.from_dict(d["membersJoined"]) if d.get("membersJoined") is not None else None,
             github=KeyGitHubTrust.from_dict(d["github"]) if d.get("github") is not None else None,
             secret=d.get("secret"),
             redirect_to=d.get("redirectTo"),
@@ -388,6 +419,7 @@ class KeyCreated:
             "madeWith": self.made_with,
             "deletedAt": self.deleted_at,
             "stillWorking": self.still_working,
+            "membersJoined": self.members_joined,
             "github": self.github,
             "secret": self.secret,
             "redirectTo": self.redirect_to,
@@ -458,7 +490,7 @@ class Keys:
         return Key.from_dict(self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
-        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them; no one is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
         return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
 
 
@@ -490,8 +522,8 @@ class AsyncKeys:
         return Key.from_dict(await self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
-        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them; no one is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
         return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["KeysStillWorking", "KeyGitHubTrust", "Key", "KeyAuthorization", "KeyGitHub", "KeyCreate", "KeyCreated", "KeyUpdate", "Keys", "AsyncKeys"]
+__all__ = ["KeysStillWorking", "KeysMembersJoined", "KeyGitHubTrust", "Key", "KeyAuthorization", "KeyGitHub", "KeyCreate", "KeyCreated", "KeyUpdate", "Keys", "AsyncKeys"]

@@ -12,6 +12,14 @@ export interface KeysStillWorking {
   ids: string[];
 }
 
+/** The people who joined by invitations sent with a deleted key, or with a key made with it. */
+export interface KeysMembersJoined {
+  /** How many. */
+  count: number;
+  /** Their member IDs, newest first, at most 100. */
+  ids: string[];
+}
+
 /** The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers. */
 export interface KeyGitHubTrust {
   /** The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change. */
@@ -66,6 +74,8 @@ export interface Key {
   deletedAt?: string;
   /** The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too. */
   stillWorking?: KeysStillWorking;
+  /** The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`. */
+  membersJoined?: KeysMembersJoined;
   /** The GitHub Actions jobs that may assume it: such a key has no secret. */
   github?: KeyGitHubTrust;
 }
@@ -181,7 +191,7 @@ export class Keys {
     return this.transport.request<Key>("DELETE", `/v2/keys/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
+  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them; no one is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
   deleteWithMade(id: string, options?: RequestOptions): Promise<Key> {
     return this.transport.request<Key>("POST", `/v2/keys/${encodeURIComponent(id)}:deleteWithMade`, { options, idempotent: true });
   }

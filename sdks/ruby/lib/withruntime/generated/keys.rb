@@ -26,6 +26,27 @@ module Withruntime
     end
   end
 
+  # The people who joined by invitations sent with a deleted key, or with a key made with it.
+  # - +count+: How many.
+  # - +ids+: Their member IDs, newest first, at most 100.
+  KeysMembersJoined = Struct.new(:count, :ids, keyword_init: true) do
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        count: h["count"],
+        ids: h["ids"],
+      )
+    end
+
+    def to_wire
+      {
+        "count" => self.count,
+        "ids" => self.ids,
+      }.compact
+    end
+  end
+
   # The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
   # - +repository+: The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
   # - +repository_id+: GitHub's number for the repository, which a rename keeps.
@@ -76,8 +97,9 @@ module Withruntime
   # - +made_with+: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
   # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
+  # - +members_joined+: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
-  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :github, keyword_init: true) do
+  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :github, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -101,6 +123,7 @@ module Withruntime
         made_with: h["madeWith"],
         deleted_at: h["deletedAt"],
         still_working: KeysStillWorking.from(h["stillWorking"]),
+        members_joined: KeysMembersJoined.from(h["membersJoined"]),
         github: KeyGitHubTrust.from(h["github"]),
       )
     end
@@ -126,6 +149,7 @@ module Withruntime
         "madeWith" => self.made_with,
         "deletedAt" => self.deleted_at,
         "stillWorking" => self.still_working,
+        "membersJoined" => self.members_joined,
         "github" => self.github,
       }.compact
     end
@@ -250,10 +274,11 @@ module Withruntime
   # - +made_with+: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
   # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
+  # - +members_joined+: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   # - +secret+: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
   # - +redirect_to+: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
-  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :github, :secret, :redirect_to, keyword_init: true) do
+  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :github, :secret, :redirect_to, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -277,6 +302,7 @@ module Withruntime
         made_with: h["madeWith"],
         deleted_at: h["deletedAt"],
         still_working: KeysStillWorking.from(h["stillWorking"]),
+        members_joined: KeysMembersJoined.from(h["membersJoined"]),
         github: KeyGitHubTrust.from(h["github"]),
         secret: h["secret"],
         redirect_to: h["redirectTo"],
@@ -304,6 +330,7 @@ module Withruntime
         "madeWith" => self.made_with,
         "deletedAt" => self.deleted_at,
         "stillWorking" => self.still_working,
+        "membersJoined" => self.members_joined,
         "github" => self.github,
         "secret" => self.secret,
         "redirectTo" => self.redirect_to,
@@ -374,7 +401,7 @@ module Withruntime
       Key.from(@transport.request("DELETE", "/v2/keys/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+    # Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them; no one is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
     def delete_with_made(id, idempotency_key: nil)
       Key.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:deleteWithMade", idempotency_key: idempotency_key, idempotent: true))
     end

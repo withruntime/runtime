@@ -18,6 +18,14 @@ type KeysStillWorking struct {
 	Ids []string `json:"ids"`
 }
 
+// KeysMembersJoined The people who joined by invitations sent with a deleted key, or with a key made with it.
+type KeysMembersJoined struct {
+	// Count How many.
+	Count int64 `json:"count"`
+	// Ids Their member IDs, newest first, at most 100.
+	Ids []string `json:"ids"`
+}
+
 // KeyGitHubTrust The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
 type KeyGitHubTrust struct {
 	// Repository The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
@@ -72,6 +80,8 @@ type Key struct {
 	DeletedAt *string `json:"deletedAt,omitzero"`
 	// StillWorking The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
 	StillWorking *KeysStillWorking `json:"stillWorking,omitzero"`
+	// MembersJoined The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
+	MembersJoined *KeysMembersJoined `json:"membersJoined,omitzero"`
 	// Github The GitHub Actions jobs that may assume it: such a key has no secret.
 	Github *KeyGitHubTrust `json:"github,omitzero"`
 }
@@ -224,7 +234,7 @@ func (c *Keys) Delete(ctx context.Context, id string, opts *RequestOptions) (*Ke
 	return out, nil
 }
 
-// DeleteWithMade Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+// DeleteWithMade Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them; no one is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
 func (c *Keys) DeleteWithMade(ctx context.Context, id string, opts *RequestOptions) (*Key, error) {
 	out := new(Key)
 	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":deleteWithMade", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
