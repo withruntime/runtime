@@ -151432,7 +151432,7 @@
             "name": "ttlSeconds",
             "in": "query",
             "required": false,
-            "description": "The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner.",
+            "description": "How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once.",
             "schema": {
               "type": "integer",
               "default": 86400,
@@ -161792,7 +161792,7 @@
           },
           "ttlSeconds": {
             "type": "integer",
-            "description": "The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner.",
+            "description": "How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once.",
             "minimum": 60,
             "maximum": 31536000,
             "default": 86400

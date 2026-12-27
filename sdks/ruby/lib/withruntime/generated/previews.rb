@@ -9,7 +9,7 @@ module Withruntime
   # - +port+: The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535.
   # - +visibility+: `private` (default): a token is needed. `public`: anyone with the address.
   # - +embed_origins+: The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
-  # - +ttl_seconds+: The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400.
+  # - +ttl_seconds+: How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
   PreviewCreate = Struct.new(:port, :visibility, :embed_origins, :ttl_seconds, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?

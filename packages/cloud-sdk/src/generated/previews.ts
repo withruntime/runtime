@@ -12,7 +12,7 @@ export interface PreviewCreate {
   visibility?: "private" | "public" | (string & {});
   /** The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items. */
   embedOrigins?: string[];
-  /** The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400. */
+  /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
   ttlSeconds?: number;
 }
 
@@ -64,7 +64,7 @@ export type PreviewGetQuery = {
 
 /** What sign takes in its query. */
 export type PreviewSignQuery = {
-  /** The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400. */
+  /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
   ttlSeconds?: number;
 };
 

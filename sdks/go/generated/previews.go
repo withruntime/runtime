@@ -18,7 +18,7 @@ type PreviewCreate struct {
 	Visibility *string `json:"visibility,omitzero"`
 	// EmbedOrigins The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
 	EmbedOrigins []string `json:"embedOrigins,omitzero"`
-	// TtlSeconds The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400.
+	// TtlSeconds How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
 	TtlSeconds *int64 `json:"ttlSeconds,omitzero"`
 }
 
@@ -95,7 +95,7 @@ func (q PreviewGetQuery) values() url.Values {
 
 // PreviewSignQuery is what Sign takes in its query.
 type PreviewSignQuery struct {
-	// TtlSeconds The token's lifetime in seconds, from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. At least 60. At most 31536000. Default: 86400.
+	// TtlSeconds How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
 	TtlSeconds *int64
 }
 
