@@ -23,7 +23,7 @@ from pydantic_ai.toolsets import AbstractToolset, FunctionToolset, ToolsetTool
 from typing_extensions import Self
 from withruntime import AsyncRuntime, AsyncSandbox
 
-from ._sandbox import (
+from withruntime.adapters import (
     DEFAULT_MAX_OUTPUT_CHARS,
     DEFAULT_TIMEOUT_SECONDS,
     WORKSPACE,
@@ -35,7 +35,7 @@ from ._sandbox import (
 )
 
 __all__ = ["RuntimeToolset"]
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 
 _INSTRUCTIONS = (
     "You have a Linux sandbox (Ubuntu 24.04 with Python, Node.js, git and passwordless sudo). "

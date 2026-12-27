@@ -12,7 +12,7 @@ import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { exampleOf, insistsOf, needsOf, ownOf } from "./needs.js";
-import { BUILT, DJANGO, inside, projectOf } from "./project.js";
+import { BUILT, DJANGO, inside, projectOf, type Project } from "./project.js";
 import { commandsOf, document } from "./table.js";
 
 type Thing = Record<string, unknown>;
@@ -223,11 +223,14 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   const doc = document();
   const { sent: all, left } = filesOf(dir);
   const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => readFileSync(join(dir, f), "utf8")];
-  const project = projectOf(own, read);
+  // What no file of the folder says, whoever runs up may: `--start` is then its start, as a Procfile's `web:` would
+  // say it, and no file is added to the project. Before (27 Dec), up ended here whatever it was told.
+  const flag = argv.indexOf("--start"), word = flag < 0 ? undefined : argv[flag + 1], start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
+  const found = projectOf(own, read), project: Project | undefined = found ?? (start ? { kind: "app", web: start } : undefined);
   if (!project) {
     const top = basename(realpathSync(dir)), its = inside(own, read).map((d) => `  npx withruntime up ${join(dir, d)} --name ${nameOf(`${top}-${d}`)}`);
     if (its.length) throw new Error(`nothing at the top of ${dir} says how it runs, and ${its.length > 1 ? "these folders in it do. Run the one you want" : "a folder in it does. Run that one"}:\n${its.join("\n")}`);
-    throw new Error(`nothing in ${dir} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>), a package.json, a Python app or an index.html.`);
+    throw new Error(`nothing in ${dir} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>), a package.json, a Python app or an index.html. Or say its start, a command that listens on $PORT: npx withruntime up ${dir} --start '<command>'`);
   }
   const { kind } = project;
   const product = { compose: "containers", app: "webServices", site: "sites" }[kind];
@@ -247,6 +250,8 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     if (e.status !== 404) throw e;
     return undefined;
   });
+  // A start it was told in place of a file is the app's own, never its machine's.
+  if (!found) delete asked["start"];
   const { name: named, ...settings } = asked;
   const labels = { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder, [PRODUCT]: product };
   if (!made) {

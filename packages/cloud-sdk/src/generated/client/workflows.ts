@@ -5,7 +5,7 @@
    each `step.run`'s result is kept in the customer's workflow engine (its engine, workflows.sql, installed by the
    first connect) before the run goes on, so a run replayed after any crash skips every step already kept. A step runs
    at least once, and again only when its worker died between running it and keeping it. The same engine and rules as
-   the Python, Go, Ruby and Java clients, so workers of each share one database. Node.js 22+ and Bun, on pg, Postgres's
+   the Python, Go and Ruby clients, so workers of each share one database. Node.js 22+ and Bun, on pg, Postgres's
    own Node driver (`npm install pg`; the SDK does not bring it), each call bounded, so a cut link fails a call in
    seconds and the call is tried again, never hung on TCP's minutes of retrying.
 

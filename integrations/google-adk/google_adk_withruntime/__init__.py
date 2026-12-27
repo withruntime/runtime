@@ -32,7 +32,7 @@ from google.adk.tools.base_toolset import BaseToolset
 from pydantic import Field, PrivateAttr
 from withruntime import AsyncRuntime, AsyncSandbox, Runtime, Sandbox
 
-from ._sandbox import (
+from withruntime.adapters import (
     DEFAULT_MAX_OUTPUT_CHARS,
     DEFAULT_TIMEOUT_SECONDS,
     WORKSPACE,
@@ -46,7 +46,7 @@ from ._sandbox import (
 )
 
 __all__ = ["RuntimeCodeExecutor", "RuntimeToolset"]
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 
 _TIMEOUT_EXIT_CODE = 124
 

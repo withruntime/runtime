@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pydantic-ai-withruntime"
-version = "0.2.3"
+version = "0.2.4"
 description = "Runtime Cloud (withruntime.com) sandboxes as a Pydantic AI toolset, on a cheaper, faster, and better cloud: shell, files and listings in an isolated sandbox, deleted when the run ends"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -27,7 +27,8 @@ dependencies = [
     # a toolset's get_instructions reaching the model, which 1.73 still drops.
     "pydantic-ai-slim>=1.74",
     # 1.x: AsyncSandbox.delete, and update(delete_after_seconds=...) for the lease.
-    "withruntime>=1.2.0,<2.0",
+    # 1.28.0: withruntime.adapters as this package held it, what an adapter does with a sandbox it makes.
+    "withruntime>=1.28.0,<2.0",
 ]
 
 [project.urls]

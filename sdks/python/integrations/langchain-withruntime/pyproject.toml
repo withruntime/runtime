@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-withruntime"
-version = "0.2.4"
+version = "0.2.5"
 description = "Runtime Cloud (withruntime.com) sandboxes for Deep Agents, on a cheaper, faster, and better cloud: a sandbox backend, and a provider that deletes the sandboxes it made"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -25,7 +25,8 @@ dependencies = [
     "deepagents>=0.7.0,<0.8.0",
     # 1.x: Sandbox.delete, update(delete_after_seconds=...) for the lease, and a
     # Files API that reads and writes any path.
-    "withruntime>=1.2.0,<2.0",
+    # 1.28.0: withruntime.adapters as this package held it, what an adapter does with a sandbox it makes.
+    "withruntime>=1.28.0,<2.0",
 ]
 
 [project.urls]

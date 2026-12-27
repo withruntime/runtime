@@ -35,10 +35,10 @@ from smolagents.remote_executors import RemotePythonExecutor
 from smolagents.utils import AgentError
 from withruntime import Sandbox
 
-from ._sandbox import Lease, create_fields, delete, logger
+from withruntime.adapters import Lease, create_fields, delete, logger
 
 __all__ = ["RuntimeExecutor"]
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 
 # The richest representation first, as smolagents' E2B executor reads a result.
 _DATA_TYPES = ("json", "html", "markdown", "latex", "svg", "text")

@@ -18,7 +18,7 @@ from typing import Any
 
 from withruntime import NotFoundError, Runtime
 
-from langchain_withruntime._sandbox import Lease, create_fields
+from withruntime.adapters import Lease, create_fields
 from langchain_withruntime.sandbox import RuntimeSandbox
 
 WORKING_DIR = "/workspace"
