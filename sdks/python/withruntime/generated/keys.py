@@ -458,7 +458,7 @@ class Keys:
         return Key.from_dict(self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
-        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
         return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
 
 
@@ -490,7 +490,7 @@ class AsyncKeys:
         return Key.from_dict(await self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
-        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
         return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
 
 

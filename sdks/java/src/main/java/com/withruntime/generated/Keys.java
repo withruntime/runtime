@@ -898,7 +898,7 @@ public final class Keys {
     return Key.of(t.request("DELETE", "/v2/keys/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
+  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
   public Key deleteWithMade(String id, Transport.RequestOptions opts) {
     return Key.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":deleteWithMade", null, null, new Transport.Call(true, null), opts));
   }

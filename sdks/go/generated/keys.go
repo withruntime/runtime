@@ -224,7 +224,7 @@ func (c *Keys) Delete(ctx context.Context, id string, opts *RequestOptions) (*Ke
 	return out, nil
 }
 
-// DeleteWithMade Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+// DeleteWithMade Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
 func (c *Keys) DeleteWithMade(ctx context.Context, id string, opts *RequestOptions) (*Key, error) {
 	out := new(Key)
 	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":deleteWithMade", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
