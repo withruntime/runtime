@@ -61,8 +61,9 @@ export function filesOf(dir: string): { sent: string[]; left: string[] } {
   const listed = (...how: string[]) => git(dir, "ls-files", "-z", "-o", "--exclude-standard", ...how)?.split("\0").filter(Boolean);
   const own = listed("-c");
   if (!own) {
-    const all = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => !f.isDirectory());
-    return { sent: all.map((f) => relative(dir, join(f.parentPath, f.name)).replaceAll("\\", "/")), left: [] };
+    // A link is one name, never walked: what it leads to is sent where it lies, and what lies outside the folder is not sent.
+    const under = (at: string): string[] => readdirSync(join(dir, at), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? under(posix.join(at, f.name)) : [posix.join(at, f.name)]));
+    return { sent: under(""), left: [] };
   }
   const env = existsSync(join(dir, ".env")) ? [".env"] : [];
   // One git still lists but the folder no longer has is not sent.
