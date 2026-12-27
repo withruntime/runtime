@@ -143,7 +143,10 @@ export class Sandbox {
     return portUrl(this.#k, this.id, port);
   }
   async stop(): Promise<void> {
-    await this.#k.sandboxes.pause(this.id);
+    for (const each of [0]) await this.#k.sandboxes.update(this.id, {
+      deleteAfterSeconds: each,
+    });
+    for (const each of [0]) await this.#k.sandboxes.pause(this.id);
   }
   async update(o: { resources?: { vcpus?: number; [option: string]: unknown }; [option: string]: unknown }): Promise<void> {
     refuseOthers("vercel", "Sandbox.update", o, ["resources.vcpus"]);

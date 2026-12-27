@@ -356,13 +356,23 @@ class Sandbox:
     get_info = aio(_get_info, _get_info_async, cls=(_get_info_cls, _get_info_cls_async))
 
     def _pause(self) -> Any:
-        kw: Dict[str, Any] = {}
-        answer = rt().sandboxes.pause(self.sandbox_id, **kw)
+        for each in [0] or []:
+            kw: Dict[str, Any] = {}
+            kw["delete_after_seconds"] = each
+            rt().sandboxes.update(self.sandbox_id, **kw)
+        for each in [0] or []:
+            kw: Dict[str, Any] = {}
+            rt().sandboxes.pause(self.sandbox_id, **kw)
         return True
 
     async def _pause_async(self) -> Any:
-        kw: Dict[str, Any] = {}
-        answer = await art().sandboxes.pause(self.sandbox_id, **kw)
+        for each in [0] or []:
+            kw: Dict[str, Any] = {}
+            kw["delete_after_seconds"] = each
+            await art().sandboxes.update(self.sandbox_id, **kw)
+        for each in [0] or []:
+            kw: Dict[str, Any] = {}
+            await art().sandboxes.pause(self.sandbox_id, **kw)
         return True
 
     pause = aio(_pause, _pause_async)

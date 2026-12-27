@@ -247,7 +247,10 @@ export class Sandbox {
     });
   }
   async pause(): Promise<boolean> {
-    await this.#k.sandboxes.pause(this.id);
+    for (const each of [0]) await this.#k.sandboxes.update(this.id, {
+      deleteAfterSeconds: each,
+    });
+    for (const each of [0]) await this.#k.sandboxes.pause(this.id);
     return true;
   }
   /** @deprecated Not served on Runtime: a port opens at its preview's URL, with its token when private: previews.create (withruntime). */
