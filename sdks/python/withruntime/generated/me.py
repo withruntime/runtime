@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -84,7 +83,7 @@ class Me:
     role_id: Optional[str] = None
     #: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
     actions: Optional[List[str]] = None
-    #: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
+    #: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end).
     billing: Optional[Literal["test", "trial", "live", "grace", "paused", "unknown"]] = None
     #: How far its start has come.
     start: Optional["Start"] = None
@@ -153,9 +152,9 @@ class MeClient:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def get(self) -> Me:
+    def get(self, **given: NoReturn) -> Me:
         """Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it."""
-        return Me.from_dict(self._transport.request("GET", f"/v2/me", idempotent=True))
+        return Me.from_dict(self._transport.request("GET", f"/v2/me", query=compact({}, given), idempotent=True))
 
 
 @told
@@ -165,9 +164,9 @@ class AsyncMeClient:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def get(self) -> Me:
+    async def get(self, **given: NoReturn) -> Me:
         """Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it."""
-        return Me.from_dict(await self._transport.request("GET", f"/v2/me", idempotent=True))
+        return Me.from_dict(await self._transport.request("GET", f"/v2/me", query=compact({}, given), idempotent=True))
 
 
 __all__ = ["Start", "Me", "MeClient", "AsyncMeClient"]

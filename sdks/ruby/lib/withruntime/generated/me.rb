@@ -11,6 +11,8 @@ module Withruntime
   # - +asked+: Something you run was refused 402 `card_required` for the organization at least once.
   # - +landing+: The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first.
   Start = Struct.new(:agent, :connected, :asked, :landing, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -45,9 +47,11 @@ module Withruntime
   # - +role_id+: The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow.
   # - +actions+: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
   # - +scope+: What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
-  # - +billing+: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
+  # - +billing+: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end).
   # - +start+: How far its start has come.
   Me = Struct.new(:object, :org_id, :org_name, :plan, :key_id, :agent_id, :project_id, :project_name, :role, :role_id, :actions, :scope, :billing, :start, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -91,6 +95,8 @@ module Withruntime
 
   # Who is calling: the key, the organization it acts for, its project, and the role that admits it.
   class MeClient
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -98,8 +104,8 @@ module Withruntime
     end
 
     # Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it.
-    def get()
-      Me.from(@transport.request("GET", "/v2/me", idempotent: true))
+    def get(**given)
+      Me.from(@transport.request("GET", "/v2/me", query: Withruntime.fields({  }, given), idempotent: true))
     end
   end
 end

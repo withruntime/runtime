@@ -10,6 +10,8 @@ module Withruntime
   # - +labels_any+: What you run with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`.
   # - +none+: `true`: none. Runtime alone uses the secret: nothing you run has it in its requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`.
   SecretScope = Struct.new(:projects, :labels_any, :none, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -33,6 +35,8 @@ module Withruntime
   # - +methods+: Only these methods (`POST`); every method when omitted.
   # - +paths+: Only these paths: exact (`/v1/chat/completions`), or a prefix ending in `/*`.
   SecretRule = Struct.new(:methods, :paths, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -53,6 +57,8 @@ module Withruntime
   # What a git push carrying a secret may update.
   # - +push+: The branches a push may update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` then a branch name, `*` only at the end, and `{label.<key>}` for a label of what pushes, right below a fixed first segment (`refs/heads/task/{label.task}`). A tag, a delete or any other ref is refused, and so is every API write that moves a ref. Opening or editing a pull request, reviewing it, and commenting on a pull request or an issue go under any rule that allows the path. Any other API write goes only when a rule names its exact path, with no `*`. A secret with no rules makes no API write.
   SecretGit = Struct.new(:push, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -72,6 +78,8 @@ module Withruntime
   # - +path+: The GraphQL endpoint's path; `/graphql` when omitted.
   # - +mutations+: Only these mutations, by name (at most 64); a request making any other is refused.
   SecretGraphql = Struct.new(:path, :mutations, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -92,6 +100,8 @@ module Withruntime
   # What API calls carrying a secret may do.
   # - +graphql+: Its GraphQL mutations.
   SecretApi = Struct.new(:graphql, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -112,6 +122,8 @@ module Withruntime
   # - +git+: Its git pushes' branches. Only a set with the value changes it; one that leaves it out removes it.
   # - +api+: Its API calls' limits. Only a set with the value changes it; one that leaves it out removes it.
   SecretPolicies = Struct.new(:rules, :git, :api, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -137,9 +149,11 @@ module Withruntime
   # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
   # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
   # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
-  # - +scope+: What may use it; everything the organization runs when omitted.
+  # - +scope+: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
   # - +policies+: How it may be used. Hidden secrets only.
   SecretSettings = Struct.new(:visible, :hosts, :header, :format, :env_name, :scope, :policies, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -173,7 +187,7 @@ module Withruntime
   # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
   # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
   # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
-  # - +scope+: What may use it; everything the organization runs when omitted.
+  # - +scope+: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
   # - +policies+: How it may be used. Hidden secrets only.
   # - +name+: Its name.
   # - +object+: Always `secret`.
@@ -184,6 +198,8 @@ module Withruntime
   # - +updated_at+: When it was last changed.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   SecretInfo = Struct.new(:visible, :hosts, :header, :format, :env_name, :scope, :policies, :name, :object, :state, :placeholder, :version, :value_bytes, :updated_at, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -233,11 +249,13 @@ module Withruntime
   # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
   # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
   # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
-  # - +scope+: What may use it; everything the organization runs when omitted.
+  # - +scope+: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
   # - +policies+: How it may be used. Hidden secrets only.
   # - +value+: Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole, as its fields say. Without it, the set changes only the hosts, `policies.rules` and scope it names, and keeps the rest: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope, since what it reaches holds its value; any other field is refused 400.
   # - +expected_version+: Replaced only from this version; 409 otherwise.
   SecretSet = Struct.new(:visible, :hosts, :header, :format, :env_name, :scope, :policies, :value, :expected_version, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -269,8 +287,11 @@ module Withruntime
     end
   end
 
+
   # One of secrets: A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>.
   class Secret
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -309,7 +330,7 @@ module Withruntime
       @info.env_name
     end
 
-    # What may use it; everything the organization runs when omitted.
+    # What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
     def scope
       @info.scope
     end
@@ -355,22 +376,22 @@ module Withruntime
     end
 
     def inspect
-      "#<Secret #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Returns a secret, without its value.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.name, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.name, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404).
-    def set(visible: nil, hosts: nil, header: nil, format: nil, env_name: nil, scope: nil, policies: nil, value: nil, expected_version: nil, idempotency_key: nil)
-      @info = @c.set(@info.name, visible: visible, hosts: hosts, header: header, format: format, env_name: env_name, scope: scope, policies: policies, value: value, expected_version: expected_version, idempotency_key: idempotency_key)
+    # Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404).
+    def set(visible: nil, hosts: nil, header: nil, format: nil, env_name: nil, scope: nil, policies: nil, value: nil, expected_version: nil, idempotency_key: nil, **given)
+      @info = @c.set(@info.name, visible: visible, hosts: hosts, header: header, format: format, env_name: env_name, scope: scope, policies: policies, value: value, expected_version: expected_version, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret.
+    # Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404.
     def delete(idempotency_key: nil)
       @c.delete(@info.name, idempotency_key: idempotency_key)
     end
@@ -378,6 +399,8 @@ module Withruntime
 
   # A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>.
   class Secrets
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -385,23 +408,23 @@ module Withruntime
     end
 
     # Lists the organization's secrets by name, without their values.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/secrets", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SecretInfo.from(i) }
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/secrets", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| SecretInfo.from(i) }
     end
 
     # Returns a secret, without its value.
-    def get(name, wait: nil, if_state: nil)
-      Secret.new(self, SecretInfo.from(@transport.request("GET", "/v2/secrets/#{URI.encode_www_form_component(name)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+    def get(name, wait: nil, if_state: nil, **given)
+      Secret.new(self, SecretInfo.from(@transport.request("GET", "/v2/secrets/#{Withruntime.quoted(name)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404).
-    def set(name, visible: nil, hosts: nil, header: nil, format: nil, env_name: nil, scope: nil, policies: nil, value: nil, expected_version: nil, idempotency_key: nil)
-      SecretInfo.from(@transport.request("PUT", "/v2/secrets/#{URI.encode_www_form_component(name)}", body: { "visible" => visible, "hosts" => hosts, "header" => header, "format" => format, "envName" => env_name, "scope" => scope, "policies" => policies, "value" => value, "expectedVersion" => expected_version }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404).
+    def set(name, visible: nil, hosts: nil, header: nil, format: nil, env_name: nil, scope: nil, policies: nil, value: nil, expected_version: nil, idempotency_key: nil, **given)
+      SecretInfo.from(@transport.request("PUT", "/v2/secrets/#{Withruntime.quoted(name)}", body: Withruntime.fields({ "visible" => visible, "hosts" => hosts, "header" => header, "format" => format, "envName" => env_name, "scope" => scope, "policies" => policies, "value" => value, "expectedVersion" => expected_version }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret.
+    # Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404.
     def delete(name, idempotency_key: nil)
-      SecretInfo.from(@transport.request("DELETE", "/v2/secrets/#{URI.encode_www_form_component(name)}", idempotency_key: idempotency_key, idempotent: true))
+      SecretInfo.from(@transport.request("DELETE", "/v2/secrets/#{Withruntime.quoted(name)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

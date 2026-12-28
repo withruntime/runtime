@@ -2,21 +2,8 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, told } from "./runtime.js";
-import type { HostHeaders } from "./sandboxes.js";
+import { Paginated, told, Transport } from "./runtime.js";
 import type { NetworkRules } from "./sandboxes.js";
-import type { Door } from "./sandboxes.js";
-import type { RepoSource } from "./sandboxes.js";
-import type { JobRetry } from "./sandboxes.js";
-import type { VolumeMount } from "./sandboxes.js";
-import type { JobError } from "./sandboxes.js";
-import type { Schedule } from "./sandboxes.js";
-import type { SandboxRun } from "./sandboxes.js";
-import type { MachineStart } from "./sandboxes.js";
-import type { MachineStartState } from "./sandboxes.js";
-import type { MachineReady } from "./sandboxes.js";
-import type { V1Limit } from "./sandboxes.js";
-import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 
 /** A tool's policy in an agent's sessions. */

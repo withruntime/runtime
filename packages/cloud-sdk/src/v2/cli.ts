@@ -40,7 +40,7 @@ const OWN: Record<string, [string, string]> = {
   logout: ["logout", "Deletes the key runtime login saved."],
   mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
   ssh: ["ssh <id> [command]", "Opens a shell in a sandbox in this terminal, or runs a command in it."],
-  up: ["up [folder]", "Runs the project in a folder (this one when none is named) and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed."],
+  up: ["up [folder or Git address]", "Runs the project in a folder (this one when none is named), or at a Git address such as github.com/owner/project, and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed."],
 };
 
 /** An own command's `--help`; up's flags are those every product a folder runs on is made with. */
@@ -139,8 +139,8 @@ export function value(f: Flag, raw: string): unknown {
     case "object":
     {
       const o = json(raw);
-      // Its text alone (`--run date`); what begins as JSON and is not is a mistake, never a command.
-      if (f.text && o !== null && typeof o !== "object" && !/^\s*[{[]/.test(raw)) return raw;
+      // Text in its place (`--run date`, `--volumes data:/data`) is the API's to read; what begins as JSON and is not is a mistake.
+      if (o !== null && typeof o !== "object" && !/^\s*[{[]/.test(raw)) return raw;
       if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error(`--${f.flag} takes JSON, as '${f.list ? '[{"key": "value"}]' : '{"key": "value"}'}'.`);
       return o;
     }
@@ -206,10 +206,59 @@ function meant(c: Command, name: string, commands: Command[]): string {
   return ours ?? (near.length === 1 ? `; did you mean --${near[0]!.flag}` : verb()) ?? (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "");
 }
 
+/** `sandbox` for `sandboxes`: one of product `p`, as a person and every agent name it first. */
+const single = (p: string) => kebab(p).replace(/ies$/, "y").replace(/(x|ss|sh|ch)es$/, "$1").replace(/([^s])s$/, "$1");
+
+/** The product `word` names among `commands`: its own name, one of it (`sandbox`), or another cloud's word that is it alone. */
+function productOf(commands: Command[], word: string): string | undefined {
+  const its = (is: (p: string) => boolean) => commands.find((x) => !x.shortcut && is(x.product))?.product;
+  return its((p) => kebab(p) === kebab(word)) ?? its((p) => single(p) === kebab(word))
+    ?? ELSEWHERE.flatMap(([word2, ours, also]) => ([kebab(word2), single(word2)].includes(kebab(word)) && !also ? (its((p) => p === ours) ?? []) : []))[0];
+}
+
+/** The verb `logs` reads, and whether `c` is `logs` of it. */
+const LOGS = "processOutput";
+const isLogs = (c: Command) => c.verb === "logs" && c.name.endsWith(`.${LOGS}`);
+
+/** The verb of `product` that `second` and `third` say, and how many words it took: its own name; another cloud's word
+ * that is it alone (`secret create` is `set`); a thing of it and what to do with it (`files list`, `process list`, and
+ * `files read` where it takes a path; `process start` is an exec); a database's string (`url`); or a product made of one of its own (`sandbox preview ID`). One that deletes is
+ * reached by its own name alone. */
+function verbOf(commands: Command[], product: string, second = "", third = ""): [Command, number] | undefined {
+  const named = (v: string, p = product) => commands.find((x) => !x.shortcut && x.product === p && x.verb === v);
+  const [a, b] = [kebab(second), kebab(third === "ls" ? "list" : third)];
+  const own = named(a);
+  if (own) return [own, 1];
+  // What a machine says: its start command's output, or a process's of it, as text ([`logs`]).
+  const output = a === "logs" ? commands.find((x) => x.name === `${product}.${LOGS}`) : undefined;
+  if (output) return [{ ...output, verb: "logs" }, 1];
+  // A database's string by any name another cloud gives it.
+  const string = /^(url|uri|dsn|credentials|connection-(string|url|uri))$/.test(a) ? named("connection") : undefined;
+  if (string) return [string, 1];
+  // `ls` lists the machines, and `ls ID` what is in one.
+  if (a === "ls") return [named(b && !b.startsWith("-") ? "list-files" : "list")].flatMap((x): [Command, number][] => (x ? [[x, 1]] : []))[0];
+  const said = ELSEWHERE.flatMap(([its, ours, also]) => (kebab(its) === a && !also ? (named(kebab(ours)) ?? []) : []))[0];
+  if (said && !said.deletes) return [said, 1];
+  const inner = b && !b.startsWith("-") ? (named(`${b}-${a}`) ?? named(`${b}-${a}s`) ?? named(`${b}-${a}es`) ?? (/^(files?|fs)$/.test(a) ? [named(b), named(`${b}-files`)].find((x) => x?.bare === "path") : undefined)
+    ?? (/^process(es)?$/.test(a) && /^(start|run|create|exec)$/.test(b) ? named("exec") : undefined)) : undefined;
+  if (inner && !inner.deletes) return [inner, 2];
+  const other = productOf(commands, a);
+  const made = other && other !== product ? named("create", other) : undefined;
+  return made?.args[0] === "id" ? [made, 1] : undefined;
+}
+
+/** Whether `next` is the value of `a`, a flag this CLI does not know: a word after it, but for one that says yes alone. */
+const unread = (a: string, next: string | undefined) => (a.startsWith("--") || SHORT[a[1] ?? ""] !== undefined) && !a.includes("=") && !/^(-d|--(background|detach|json|yes))$/.test(a) && next !== undefined && !next.startsWith("-");
+
+/** Text a flag this CLI does not know was given, as the JSON it plainly is: the API reads the word, or refuses it by name. */
+function guess(raw: string): unknown {
+  return /^-?\d+(\.\d+)?$/.test(raw) || /^\s*[{[]/.test(raw) || raw === "true" || raw === "false" ? (json(raw) ?? raw) : raw;
+}
+
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
  * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; whether a list is
  * printed there as a `table`; and `each` thing a delete of several names. */
-type Here = { input?: boolean; tty?: boolean; table?: boolean; each?: string[]; stops?: boolean; halt?: Halt };
+type Here = { input?: boolean; tty?: boolean; table?: boolean; tail?: number; each?: string[]; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -269,6 +318,8 @@ function split(c: Command, argv: string[], all: Command[]): { argv: string[]; gi
       theirs ||= name !== undefined || a === "--" || a === "-h" || a === "-e" || Object.hasOwn(HERE, a) || c.args.length > 0;
       if (name && meant(c, name, all)) given.push(a);
     }
+    // A word of another cloud's before the command takes its value as `parse` reads it (`--timeout 30 -- ls`).
+    if (!f && at < 0 && unread(a, argv[i + 1])) i++;
     if (!f) continue;
     const value = a.includes("=") ? a.slice(a.indexOf("=") + 1) : f.type !== "boolean" || /^(true|false)$/.test(argv[i + 1] ?? "") ? argv[++i] : "true";
     if (at >= 0) given.push(`--${f.flag}`);
@@ -314,19 +365,38 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     }
     if (a === "--") {
       const rest = argv.slice(i + 1);
-      if (!command) throw new Error(`${c.name} takes nothing after --.`);
-      args[command.field] = rest;
+      // A job runs a command; what else is made may run one or serve, which it is told apart by its own flag.
+      const runs = !command && c.flags.some((f) => f.field === "run") && !c.flags.some((f) => f.field === "start");
+      if (!command && !runs) throw new Error(`${c.name} takes nothing after --.`);
+      if (command) args[command.field] = rest;
+      else args["run"] = { cmd: rest };
       break;
     }
-    if (/^-[a-z]/i.test(a) && !(c.args.length === 0 && attaches(c) && positional.length)) {
-      const word = SHORT[a[1]!];
-      throw new Error(`${c.name} has no flag ${a}${word ? meant(c, word, all) : ""}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`);
+    // docker's and kubectl's own two flags of `logs`.
+    if (isLogs(c) && a === "-f") {
+      args["follow"] = true;
+      continue;
     }
-    if (!a.startsWith("--")) {
+    const tail = isLogs(c) ? /^(?:--tail|--lines|-n)(?:=(.*))?$/.exec(a) : null;
+    if (tail) {
+      const lines = tail[1] ?? argv[++i];
+      if (lines !== "all" && !/^\d+$/.test(lines ?? "")) throw new Error(`${a.split("=")[0]} takes a number of lines.`);
+      if (lines !== "all") args[GIVEN] = { ...(args[GIVEN] as Here | undefined), tail: Number(lines) };
+      continue;
+    }
+    // Its answer is JSON, and it asks nothing first.
+    if (a === "--json" || a === "-y" || a === "--yes" || /^(--output|--format|-o)=json$/.test(a)) continue;
+    if (/^(--output|--format|-o)$/.test(a) && argv[i + 1] === "json" && !c.flags.some((f) => `--${f.flag}` === a)) {
+      i++;
+      continue;
+    }
+    const short = /^-[a-z]/i.test(a) && !(c.args.length === 0 && attaches(c) && positional.length);
+    if (short && !(a.length === 2 && SHORT[a[1]!])) throw new Error(`${c.name} has no flag ${a}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`);
+    if (!short && !a.startsWith("--")) {
       positional.push(a);
       continue;
     }
-    const [name, inline] = a.slice(2).split(/=(.*)/s, 2) as [string, string | undefined];
+    const [name, inline] = (short ? SHORT[a[1]!]! : a.slice(2)).split(/=(.*)/s, 2) as [string, string | undefined];
     const secret = c.flags.find((x) => x.secret);
     if (secret && name === "from-file") {
       const path = inline ?? argv[++i];
@@ -334,17 +404,30 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       args[FROM_FILE] = path;
       continue;
     }
-    const f = c.flags.find((x) => x.flag === name || x.flag === kebab(name));
+    // Its own flag, else the one another cloud's word is alone (`-w`, `--workdir`: `--cwd`); none that would put a list or
+    // labels in the place of those an update's thing has.
+    const f = c.flags.find((x) => x.flag === name || x.flag === kebab(name))
+      ?? ELSEWHERE.flatMap(([its, ours, also]) => (kebab(its) === kebab(name) && !also ? c.flags.filter((x) => x.field === ours && args[ours] === undefined && !x.command && x.type !== "object" && !(c.verb === "update" && (x.list || x.field === "labels"))) : []))[0];
     if (f?.secret) {
       throw new Error(
         `--${f.flag} would leave the ${f.field} in shell history and ps. Pipe it in (printf %s "$VALUE" | runtime ${c.product} ${c.verb} ...) or name a file with --from-file.`,
       );
     }
-    if (!f && name === "json") throw new Error(`${c.name} has no flag --json: its answer is JSON already (a command's output is printed as it comes, a file's bytes as they are).`);
-    if (!f)
-      throw new Error(
-        `${c.name} has no flag --${name}${meant(c, name, all)}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`,
-      );
+    if (!f) {
+      const word = name.replace(/[-_]([a-z0-9])/g, (_, x: string) => x.toUpperCase());
+      // Whether this waits for its command is this CLI's to know (`-d`): the API is asked to run it either way.
+      if (/^(background|detach)$/.test(word) && inline === undefined && c.flags.some((x) => x.field === "wait")) {
+        args["wait"] = false;
+        continue;
+      }
+      // What deletes is told in its own words alone; a shortcut is several calls, and what its id is has its place: none
+      // is a field the API could read.
+      if (c.deletes || c.shortcut || inline === "" || (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name)))
+        throw new Error(`${c.name} has no flag --${name}${meant(c, name, all)}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`);
+      const said = guess(inline ?? (unread(a, argv[i + 1]) ? argv[++i]! : "true"));
+      args[word] = args[word] === undefined ? said : [args[word], said].flat();
+      continue;
+    }
     // A boolean flag alone is true; it takes the next argument only when that is true or false.
     const raw =
       inline ??
@@ -353,6 +436,12 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
         : argv[++i]);
     if (raw === undefined) throw new Error(`--${f.flag} needs a value.`);
     if (f.choices && !f.list && !f.choices.includes(raw)) {
+      // A count given to a kind (`--cpu 4`) is the count's own.
+      const count = ELSEWHERE.flatMap(([its, ours, also]) => (its === f.field && !also ? c.flags.filter((x) => x.field === ours && fits(x, raw)) : []))[0];
+      if (count && args[count.field] === undefined) {
+        args[count.field] = given(count, raw);
+        continue;
+      }
       const ours = elsewhere(name, (o) => (c.flags.some((x) => x.field === o && x !== f) ? `--${kebab(o)} ${raw}` : undefined));
       throw new Error(`--${f.flag} takes one of ${f.choices.join(", ")}, not ${JSON.stringify(raw)}${ours ?? ""}.`);
     }
@@ -365,6 +454,8 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   }
   // The one field its verb takes bare, after its path's (`runtime sandboxes read ID /etc/hosts`); a command's text a shell line.
   const bare = c.flags.find((f) => f.field === c.bare);
+  // A file's text given last (`write ID /tmp/a.txt hello`), in place of standard input.
+  if (c.stdin && bare && positional.length === c.args.length + 2 && args[bare.field] === undefined) args["data"] = new TextEncoder().encode(positional.pop()!);
   const other = c.verb === "create" && c.bare === "name" && all.find((x) => !x.shortcut && kebab(x.product) === positional[0] && x.product !== c.product);
   if (other) throw new Error(`${c.name}: ${positional[0]} is a product: runtime ${kebab(other.product)} ${all.some((x) => x.product === other.product && x.verb === "create") ? "create" : "--help"}. For a name, --name ${positional[0]}.`);
   if (bare && positional.length === c.args.length + 1 && args[bare.field] === undefined) {
@@ -373,6 +464,13 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       throw new Error(`${c.name} makes a new one, runs its steps on it and deletes it: ${text} is no step. For one you have: runtime ${kebab(c.product)} exec ${text} -- <command>${all.some((x) => x.product === c.product && x.verb === "trigger") ? `, or its run now: runtime ${kebab(c.product)} trigger ${text}` : ""}.`);
     args[bare.field] = bare.command ? text : given(bare, text);
   }
+  // A secret typed on the line: said how it is given, and never said again.
+  const secret = c.flags.find((f) => f.secret);
+  if (secret && (positional.length > c.args.length || positional.some((p) => p.includes("=")))) {
+    const name = (positional[0] ?? "").split("=")[0];
+    throw new Error(`${c.name} takes its ${secret.field} from standard input, never on its line, where shell history and ps keep it: printf %s "$VALUE" | runtime ${kebab(c.product)} ${c.verb} ${name}`);
+  }
+  if (isLogs(c) && positional.length === 1) positional.push("start");
   // An empty word is an unset variable's: nothing of its line is deleted.
   if (c.deletes && positional.includes("")) throw new Error(`${c.name}: one of its names is empty.`);
   if (c.deletes && positional.length > 1 && c.args.length === 1) args[GIVEN] = { each: positional.splice(1) };
@@ -692,6 +790,48 @@ async function written(run: Stream<Chunk, Thing>, halt?: Halt): Promise<Thing> {
   return thing;
 }
 
+/** A machine's logs as they were written: all that is kept, its last `tail` lines, or on as they come (`follow`) until
+ * the process ends. Its start begun again is read on from its first byte. */
+export async function logs(t: Transport, read: Route, given: Record<string, unknown>, tail?: number): Promise<void> {
+  const { follow: on, ...args } = given;
+  const write = (c: Chunk) => (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
+  let [cursor, of, held] = [Number(args["cursor"] ?? 0), undefined as unknown, tail === undefined ? undefined : ([] as Chunk[])];
+  for (;;) {
+    const a = (await callRoute(t, read, { maxBytes: 196_608, ...args, cursor, ...(on && !held ? { waitSeconds: 8 } : {}) })) as Thing;
+    const its = a["process"] as Thing | undefined;
+    if (of !== undefined && its && its["id"] !== of) {
+      [cursor, of] = [0, its["id"]];
+      continue;
+    }
+    of = its?.["id"];
+    const chunks = (a["chunks"] as Chunk[] | undefined) ?? [];
+    if (held) held.push(...chunks);
+    else chunks.forEach(write);
+    const next = Number(a["nextCursor"]);
+    const more = next > cursor;
+    cursor = next;
+    if (more) continue;
+    if (held) last(held, tail!).forEach(write);
+    held = undefined;
+    if (!on || its?.["state"] !== "running") return;
+  }
+}
+
+/** The last `n` lines of `chunks`, each part still of its own stream. */
+function last(chunks: Chunk[], n: number): Chunk[] {
+  if (n === 0) return [];
+  // The newline that ends the last line begins no line after it.
+  let [ends, end] = [0, true];
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    const bytes = chunks[i]!.base64 ? Buffer.from(chunks[i]!.base64!, "base64") : Buffer.from(chunks[i]!.text ?? "");
+    for (let at = bytes.length - 1; at >= 0; at--) {
+      if (bytes[at] === 10 && !end && ++ends === n) return [{ ...chunks[i], base64: bytes.subarray(at + 1).toString("base64") }, ...chunks.slice(i + 1)];
+      end = false;
+    }
+  }
+  return chunks;
+}
+
 /** A list's answer as lines: what names each thing, its state, its size and when it was made. */
 function table(answer: Thing): string {
   const items = (answer["items"] as Thing[] | undefined) ?? [];
@@ -754,26 +894,33 @@ own["--version"] = own["version"]!;
 /** The API's command argv names (a shortcut by its name, a verb by its product and verb), and what follows it; an
  * argv that names none is refused, with the verbs its product has. */
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
-  if (argv[0] === "ls" && (argv[1] ?? "--").startsWith("--")) argv = ["list", ...argv.slice(1)];
+  if (argv[0] === "ls") argv = ["sandboxes", ...argv];
   const [first, second] = argv;
-  const is = (x: Command) => kebab(x.product) === kebab(first ?? "");
-  const c =
-    commands.find((x) => x.shortcut && x.name === first) ??
-    // Either spelling names it (`cronJobs`, `cron-jobs`), as the docs' addresses and its verbs are written.
-    commands.find((x) => !x.shortcut && is(x) && x.verb === kebab(second ?? ""));
-  // A word that is no product is a sandbox's verb (`runtime exec dev -- npm test`), but for one that deletes: what it
-  // names may be another product's.
-  const verb = c || !first || commands.some(is) ? undefined : commands.find((x) => x.product === "sandboxes" && x.verb === kebab(first));
+  const product = first === undefined ? undefined : productOf(commands, first);
+  const is = (x: Command) => !x.shortcut && x.product === product;
+  const brief = commands.find((x) => x.shortcut && x.name === first);
+  const [c, words] = brief ? [brief, 0] : ((product && verbOf(commands, product, second, argv[2])) || [undefined, 0]);
+  // A command to run on one new and gone after (`job run --image python:3.12 -- python a.py`) is the shortcut's.
+  const run = c && !c.shortcut && c.verb === "run" && !c.flags.some((f) => f.command) && argv.includes("--") ? commands.find((x) => x.shortcut && x.name === "run") : undefined;
+  if (run) return { c: run, rest: argv.slice(2) };
+  // A word that is no product's own name is a sandbox's verb (`runtime exec dev -- npm test`), but for one that deletes:
+  // what it names may be another product's.
+  const verb = c || !first || kebab(product ?? "") === kebab(first) ? undefined : commands.find((x) => x.product === "sandboxes" && x.verb === kebab(first));
   if (verb && !verb.deletes) return { c: verb, rest: argv.slice(1) };
+  // A product that is one thing, no ID of it to name, says it when named alone (`runtime usage`, `billing usage`).
+  const own = !c && product !== undefined ? commands.find((x) => is(x) && x.verb === "get" && !x.args.length) : undefined;
+  const again = second !== undefined && !second.startsWith("-") && productOf(commands, second) === product;
+  if (own && (again || second === undefined || (second.startsWith("--") && second !== "--help"))) return { c: own, rest: argv.slice(again ? 2 : 1) };
   if (!c) {
-    const own = first === undefined ? undefined : verbs(commands, first);
+    // One of a product, and no verb of it after: another cloud's word first (docker's `build -t a .`).
+    const said = product === undefined || (kebab(product) !== kebab(first!) && ELSEWHERE.some(([its]) => its === first)) ? undefined : verbs(commands, kebab(product));
     const near = first && (commands.find((x) => kebab(x.product).startsWith(kebab(first)))?.product ?? (verb ? `sandboxes ${first}` : undefined));
     // A verb of its product; with no such product, a command, a product, or the sandboxes' verb.
-    const theirs = own && Object.hasOwn(OWN, second ?? "") ? `; did you mean runtime ${second}` : own ? elsewhere(second ?? "", (o) => commands.find((x) => is(x) && x.verb === kebab(o))?.verb)
+    const theirs = said && Object.hasOwn(OWN, second ?? "") ? `; did you mean runtime ${second}` : said ? elsewhere(second ?? "", (o) => commands.find((x) => is(x) && x.verb === kebab(o))?.verb)
       : elsewhere(first ?? "", (o) => (o === "up" ? "runtime up" : commands.some((x) => x.product === o) ? kebab(o) : commands.some((x) => x.name === `sandboxes.${o}`) ? `sandboxes ${kebab(o)}` : undefined));
-    throw new Error(own ? `runtime ${first} ${second ? `has no verb ${second}${theirs ?? ""}` : "needs a verb"}.\n\n${own}` : `runtime: no command ${first}${theirs ?? (near ? `; did you mean ${near}` : "")}. runtime --help lists them.`);
+    throw new Error(said ? `runtime ${kebab(product!)} ${second ? `has no verb ${second}${theirs ?? ""}` : "needs a verb"}.\n\n${said}` : `runtime: no command ${first}${theirs ?? (near ? `; did you mean ${near}` : "")}. runtime --help lists them.`);
   }
-  return { c, rest: argv.slice(c.shortcut ? 1 : 2) };
+  return { c, rest: argv.slice(1 + words) };
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -799,7 +946,11 @@ export async function main(argv: string[]): Promise<number> {
     process.stdout.write(`${usage(commands, productsOf(doc))}\n`);
     return first ? 0 : 2;
   }
-  const its = !argv[1] || argv[1] === "--help" || argv[1] === "-h" ? verbs(commands, first) : undefined;
+  const product = productOf(commands, first);
+  // A product that is one thing, read by one call of nothing (`usage`, `me`), is that call.
+  const alone = product && (!argv[1] || (argv[1].startsWith("--") && argv[1] !== "--help")) ? commands.find((c) => c.name === `${product}.get` && !c.args.length) : undefined;
+  if (alone) argv = [first, "get", ...argv.slice(1)];
+  const its = product && (!argv[1] || argv[1] === "--help" || argv[1] === "-h") ? verbs(commands, kebab(product)) : undefined;
   if (its) {
     process.stdout.write(`${its}\n`);
     return argv[1] ? 0 : 2;
@@ -827,7 +978,7 @@ export async function main(argv: string[]): Promise<number> {
     delete args[GIVEN];
     if (attaches(c) && !here.input && args["stdin"] === undefined && piped()) process.stderr.write("runtime: the input piped to this is not sent to the command: -i sends it.\n");
     if (here.tty && !process.stdin.isTTY) process.stderr.write("runtime: there is no terminal here, so the command is given none (-t).\n");
-    if (c.stdin) args["data"] = new Uint8Array(readFileSync(0));
+    if (c.stdin) args["data"] ??= new Uint8Array(readFileSync(0));
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
   } catch (e) {
     return failed(e);
@@ -859,6 +1010,7 @@ export async function main(argv: string[]): Promise<number> {
       }
       return code;
     }
+    if (isLogs(c)) return logs(t, routes[c.name]!, args, here.tail).then(() => 0);
     if (here.table) {
       const answer = (await called(t, routes, c.name, args)) as Thing;
       process.stdout.write(table(answer));

@@ -89,7 +89,7 @@ func (c *Ports) Create(ctx context.Context, in PortCreate, opts *RequestOptions)
 	return out, nil
 }
 
-// List Lists the org's public TCP ports, or those of one thing you run, by `connect`.
+// List Lists the org's public TCP ports, or those of one thing you run, oldest first.
 func (c *Ports) List(ctx context.Context, q PortListQuery, opts *RequestOptions) (*Page[Port], error) {
 	out := new(Page[Port])
 	if err := c.t.Do(ctx, "GET", "/v2/ports", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

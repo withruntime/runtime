@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, told } from "./runtime.js";
+import { Paginated, told, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
@@ -159,7 +159,7 @@ export class Volume {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
+  /** Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }

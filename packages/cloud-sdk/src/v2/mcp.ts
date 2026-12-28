@@ -14,7 +14,7 @@
 
 import { createInterface } from "node:readline";
 import { type Fetch, RuntimeApiError, SILENT_MS, Transport } from "../generated/runtime.js";
-import { type LoginOptions, NOT_YET, begun, login, savedKey } from "./login.js";
+import { type LoginOptions, NOT_YET, UNSAVED, begun, keyFile, keySafe, login, savedKey } from "./login.js";
 
 const CONNECT = "runtime_connect";
 
@@ -67,10 +67,14 @@ export function bridge(
   };
   const text = (t: string, isError = false) => ({ content: [{ type: "text", text: t }], ...(isError ? { isError } : {}) });
 
+  /** What this computer is told to do when no sign-in can be finished on it. */
+  const BY_HAND = "Set RUNTIME_API_KEY to a key from https://withruntime.com/account/keys and start this server again.";
+
   /** runtime_connect: a login ([`login`]), which keeps what is begun, so a server started again, or the CLI, takes up the
    * link already shown. The first call answers it at once; a later one waits for the approval. */
   async function connectCall(): Promise<unknown> {
     if (key) return text("Connected. Runtime's tools are listed.");
+    if (!keySafe(baseUrl)) return text(`${baseUrl} is not https: a key is never sent over plain http but to this computer. Set RUNTIME_API_URL to an https address, or leave it out, and start this server again.`, true);
     const said: string[] = [];
     let ask = "";
     const code = await login(baseUrl, {
@@ -85,9 +89,14 @@ export function bridge(
       started: (link, code) =>
         void (ask = `Open ${link} and check that the page shows the code ${code}, then choose Connect. Show the link and code to the person you work for. When they have approved, call runtime_connect again.`),
     });
+    // The call after the approval takes up the login this one kept: with none kept, it would begin another.
+    if (code === NOT_YET && !begun(baseUrl, env, Date.now())) return text(`This computer keeps no file at ${keyFile(baseUrl, env)}, so a sign-in cannot be finished here. ${BY_HAND}`, true);
     if (code === NOT_YET) return text(`Not approved yet. ${ask}`);
     key = code === 0 ? savedKey(baseUrl, env) : undefined;
-    if (!key) return text(`The sign-in ended: ${said.at(-1)?.replace(/^runtime login: /, "") ?? ""} Call runtime_connect for a new link.`, true);
+    if (!key) {
+      const why = said.at(-1)?.replace(/^runtime login: /, "") ?? "";
+      return text(`The sign-in ended: ${why} ${why.startsWith(UNSAVED) ? BY_HAND : "Call runtime_connect for a new link."}`, true);
+    }
     write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
     return text("Connected. Runtime's tools are listed.");
   }

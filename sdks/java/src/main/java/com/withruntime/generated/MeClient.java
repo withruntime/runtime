@@ -107,7 +107,7 @@ public final class MeClient {
     /** What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone). */
     public String scope;
 
-    /** How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted). */
+    /** How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end). */
     public String billing;
 
     /** How far its start has come. */

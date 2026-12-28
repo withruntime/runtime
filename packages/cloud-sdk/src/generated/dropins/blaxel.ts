@@ -192,9 +192,9 @@ export class SandboxInstanceFs {
   find(..._: unknown[]): never {
     throw new Refused("blaxel", "SandboxInstance.fs.find", "a search is a command: sandboxes.exec with grep or find");
   }
-  /** @deprecated Not served on Runtime: a folder's changes are not yet watched on Runtime. */
+  /** @deprecated Not served on Runtime: a folder is watched with the core's sandboxes.watchFiles (withruntime; Python: sandboxes.watch_files). */
   watch(..._: unknown[]): never {
-    throw new Refused("blaxel", "SandboxInstance.fs.watch", "a folder's changes are not yet watched on Runtime");
+    throw new Refused("blaxel", "SandboxInstance.fs.watch", "a folder is watched with the core's sandboxes.watchFiles (withruntime; Python: sandboxes.watch_files)");
   }
 }
 

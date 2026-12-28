@@ -10,6 +10,8 @@ module Withruntime
   # - +expires_in_seconds+: Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400.
   # - +name+: Its name: your own handle for it, such as the user it is for. At least 1 character. At most 64 characters.
   SessionCreate = Struct.new(:machine_id, :expires_in_seconds, :name, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -41,6 +43,8 @@ module Withruntime
   # - +expires_at+: When it stops working: its own end, or the end of the key that made it, the sooner.
   # - +deleted_at+: When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`.
   Session = Struct.new(:id, :object, :machine_id, :name, :account_id, :agent_id, :state, :created_at, :expires_at, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -87,6 +91,8 @@ module Withruntime
   # - +deleted_at+: When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`.
   # - +token+: The token, to send as `Authorization: Bearer <token>` from the frontend.
   SessionCreated = Struct.new(:id, :object, :machine_id, :name, :account_id, :agent_id, :state, :created_at, :expires_at, :deleted_at, :token, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -124,6 +130,8 @@ module Withruntime
 
   # A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key.
   class Sessions
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -131,13 +139,14 @@ module Withruntime
     end
 
     # Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`.
-    def create(machine_id:, expires_in_seconds: nil, name: nil, idempotency_key: nil)
-      SessionCreated.from(@transport.request("POST", "/v2/sessions", body: { "machineId" => machine_id, "expiresInSeconds" => expires_in_seconds, "name" => name }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def create(machine_id: nil, expires_in_seconds: nil, name: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, machine_id: machine_id)
+      SessionCreated.from(@transport.request("POST", "/v2/sessions", body: Withruntime.fields({ "machineId" => machine_id, "expiresInSeconds" => expires_in_seconds, "name" => name }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Ends a session now: its next call is refused. Its maker ends its own; an owner or an admin, any of the organization's. Ended already, it returns 404.
     def delete(id, idempotency_key: nil)
-      Session.from(@transport.request("DELETE", "/v2/sessions/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      Session.from(@transport.request("DELETE", "/v2/sessions/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

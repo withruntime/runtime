@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -113,13 +112,13 @@ class EgressIps:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[EgressIp]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[EgressIp]:
         """Deprecated: always answers an empty page, as static egress IPs are no longer offered.
 
         Deprecated: Always answers an empty page, as static egress IPs are no longer offered.
         """
         deprecated("Always answers an empty page, as static egress IPs are no longer offered.")
-        return page(self._transport.request("GET", f"/v2/egress-ips", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: EgressIp.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/egress-ips", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: EgressIp.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
 
 @told
@@ -129,13 +128,13 @@ class AsyncEgressIps:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[EgressIp]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[EgressIp]:
         """Deprecated: always answers an empty page, as static egress IPs are no longer offered.
 
         Deprecated: Always answers an empty page, as static egress IPs are no longer offered.
         """
         deprecated("Always answers an empty page, as static egress IPs are no longer offered.")
-        return async_page(self._transport.request("GET", f"/v2/egress-ips", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: EgressIp.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/egress-ips", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: EgressIp.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
 
 __all__ = ["EgressIpSettings", "EgressIp", "EgressIps", "AsyncEgressIps"]

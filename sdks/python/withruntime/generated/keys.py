@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -722,29 +721,29 @@ class Keys:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Key]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[Key]:
         """Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise."""
-        return page(self._transport.request("GET", f"/v2/keys", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Key.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/keys", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Key.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None) -> KeyCreated:
+    def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret."""
-        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}), idempotency_key=idempotency_key, idempotent=True))
+        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def assume(self, id: str, *, idempotency_key: Optional[str] = None) -> KeyCreated:
+    def assume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
-        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:assume", idempotency_key=idempotency_key, idempotent=True))
+        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys/{quoted(id)}:assume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None) -> Key:
+    def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
         """Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own."""
-        return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "remove": remove}), idempotency_key=idempotency_key, idempotent=True))
+        return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quoted(id)}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "remove": remove}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
         """Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does."""
-        return Key.from_dict(self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return Key.from_dict(self._transport.request("DELETE", f"/v2/keys/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
-    def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
+    def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
         """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
-        return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
+        return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quoted(id)}:deleteWithMade", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
 @told
@@ -754,29 +753,29 @@ class AsyncKeys:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Key]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[Key]:
         """Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise."""
-        return async_page(self._transport.request("GET", f"/v2/keys", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Key.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/keys", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Key.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    async def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None) -> KeyCreated:
+    async def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret."""
-        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}), idempotency_key=idempotency_key, idempotent=True))
+        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def assume(self, id: str, *, idempotency_key: Optional[str] = None) -> KeyCreated:
+    async def assume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
-        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:assume", idempotency_key=idempotency_key, idempotent=True))
+        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys/{quoted(id)}:assume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None) -> Key:
+    async def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
         """Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own."""
-        return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "remove": remove}), idempotency_key=idempotency_key, idempotent=True))
+        return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quoted(id)}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "remove": remove}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
         """Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does."""
-        return Key.from_dict(await self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return Key.from_dict(await self._transport.request("DELETE", f"/v2/keys/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
-    async def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
+    async def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
         """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
-        return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
+        return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quoted(id)}:deleteWithMade", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
 __all__ = ["KeysStillWorking", "KeysMembersJoined", "KeysMade", "KeysStillStanding", "KeyGitHubTrust", "Key", "KeyAuthorization", "KeyGitHub", "KeyCreate", "KeyCreated", "KeyUpdate", "Keys", "AsyncKeys"]

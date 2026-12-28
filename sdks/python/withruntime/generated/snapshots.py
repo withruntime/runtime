@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
@@ -47,6 +46,7 @@ class StoredUpdate:
         })
 
 
+
 @told
 class Snapshot:
     """One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume."""
@@ -59,113 +59,113 @@ class Snapshot:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def object(self) -> Literal["snapshot", "image", "volume", "unknown"]:
         """Its kind: `snapshot`, `image` or `volume`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def name(self) -> Optional[str]:
         """Its name in its project."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def state(self) -> Literal["making", "ready", "failed", "deleted", "unknown"]:
         """Where it is."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def labels(self) -> Dict[str, str]:
         """Its labels."""
-        return self.info.labels
+        return read(self, "labels")
 
     @property
     def size_bytes(self) -> int:
         """What it was made to hold, in bytes."""
-        return self.info.size_bytes
+        return read(self, "size_bytes")
 
     @property
     def stored_bytes(self) -> int:
         """What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`."""
-        return self.info.stored_bytes
+        return read(self, "stored_bytes")
 
     @property
     def parent_id(self) -> Optional[str]:
         """What it was made from (what a snapshot was taken of, an image's base), if anything."""
-        return self.info.parent_id
+        return read(self, "parent_id")
 
     @property
     def attached_to(self) -> Optional[str]:
         """What it is attached to now, if any."""
-        return self.info.attached_to
+        return read(self, "attached_to")
 
     @property
     def created_at(self) -> Optional[str]:
         """When it was made."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def version(self) -> Optional[int]:
         """An image's version of its name: each build or keep of a name is its next."""
-        return self.info.version
+        return read(self, "version")
 
     @property
     def upload_to(self) -> Optional[str]:
         """Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it."""
-        return self.info.upload_to
+        return read(self, "upload_to")
 
     @property
     def tags(self) -> Optional[List[str]]:
         """An image's tags, each `name:tag`."""
-        return self.info.tags
+        return read(self, "tags")
 
     @property
     def error(self) -> Optional[str]:
         """Why an image's build failed."""
-        return self.info.error
+        return read(self, "error")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     @property
     def delete_at(self) -> Optional[str]:
         """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
-        return self.info.delete_at
+        return read(self, "delete_at")
 
     @property
     def delete_waits_for(self) -> Optional[str]:
-        """Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does."""
-        return self.info.delete_waits_for
+        """Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is."""
+        return read(self, "delete_waits_for")
 
     @property
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
-        return self.info.delete_protection
+        return read(self, "delete_protection")
 
     @property
     def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
         """A volume's snapshot schedule; none: off."""
-        return self.info.snapshot_schedule
+        return read(self, "snapshot_schedule")
 
     def __repr__(self) -> str:
-        return f"Snapshot({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
-    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Snapshot":
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Snapshot":
         """Returns a snapshot."""
-        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> SnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Snapshot":
+    def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Snapshot":
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key))
+        keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given))
         return self
 
     def __enter__(self) -> "Snapshot":
@@ -183,21 +183,22 @@ class Snapshots:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SnapshotItem]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[SnapshotItem]:
         """Lists the project's snapshots, newest first."""
-        return page(self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Snapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/snapshots", query=compact({"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(Stored.from_dict(d), (Snapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit, **given), limit)
 
-    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Snapshot:
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Snapshot:
         """Returns a snapshot."""
-        return Snapshot(self, Stored.from_dict(self._transport.request("GET", f"/v2/snapshots/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return Snapshot(self, Stored.from_dict(self._transport.request("GET", f"/v2/snapshots/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
-        return made(Stored.from_dict(self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Snapshot, self))
+        return made(Stored.from_dict(self._transport.request("DELETE", f"/v2/snapshots/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Snapshot, self))
 
-    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> SnapshotItem:
+    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        return made(Stored.from_dict(self._transport.request("POST", f"/v2/snapshots/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)), (Snapshot, self))
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/snapshots/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (Snapshot, self))
+
 
 
 @told
@@ -212,113 +213,113 @@ class AsyncSnapshot:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def object(self) -> Literal["snapshot", "image", "volume", "unknown"]:
         """Its kind: `snapshot`, `image` or `volume`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def name(self) -> Optional[str]:
         """Its name in its project."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def state(self) -> Literal["making", "ready", "failed", "deleted", "unknown"]:
         """Where it is."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def labels(self) -> Dict[str, str]:
         """Its labels."""
-        return self.info.labels
+        return read(self, "labels")
 
     @property
     def size_bytes(self) -> int:
         """What it was made to hold, in bytes."""
-        return self.info.size_bytes
+        return read(self, "size_bytes")
 
     @property
     def stored_bytes(self) -> int:
         """What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`."""
-        return self.info.stored_bytes
+        return read(self, "stored_bytes")
 
     @property
     def parent_id(self) -> Optional[str]:
         """What it was made from (what a snapshot was taken of, an image's base), if anything."""
-        return self.info.parent_id
+        return read(self, "parent_id")
 
     @property
     def attached_to(self) -> Optional[str]:
         """What it is attached to now, if any."""
-        return self.info.attached_to
+        return read(self, "attached_to")
 
     @property
     def created_at(self) -> Optional[str]:
         """When it was made."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def version(self) -> Optional[int]:
         """An image's version of its name: each build or keep of a name is its next."""
-        return self.info.version
+        return read(self, "version")
 
     @property
     def upload_to(self) -> Optional[str]:
         """Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it."""
-        return self.info.upload_to
+        return read(self, "upload_to")
 
     @property
     def tags(self) -> Optional[List[str]]:
         """An image's tags, each `name:tag`."""
-        return self.info.tags
+        return read(self, "tags")
 
     @property
     def error(self) -> Optional[str]:
         """Why an image's build failed."""
-        return self.info.error
+        return read(self, "error")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     @property
     def delete_at(self) -> Optional[str]:
         """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
-        return self.info.delete_at
+        return read(self, "delete_at")
 
     @property
     def delete_waits_for(self) -> Optional[str]:
-        """Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does."""
-        return self.info.delete_waits_for
+        """Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is."""
+        return read(self, "delete_waits_for")
 
     @property
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
-        return self.info.delete_protection
+        return read(self, "delete_protection")
 
     @property
     def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
         """A volume's snapshot schedule; none: off."""
-        return self.info.snapshot_schedule
+        return read(self, "snapshot_schedule")
 
     def __repr__(self) -> str:
-        return f"AsyncSnapshot({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
-    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncSnapshot":
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncSnapshot":
         """Returns a snapshot."""
-        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncSnapshot":
+    async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSnapshot":
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key))
+        keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given))
         return self
 
     async def __aenter__(self) -> "AsyncSnapshot":
@@ -336,21 +337,21 @@ class AsyncSnapshots:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncSnapshotItem]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, sandbox: Optional[str] = None, volume: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncSnapshotItem]:
         """Lists the project's snapshots, newest first."""
-        return async_page(self._transport.request("GET", f"/v2/snapshots", query={"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncSnapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/snapshots", query=compact({"name": name, "state": state, "label": label, "sandbox": sandbox, "volume": volume, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncSnapshot, self)), lambda c: self.list(name=name, state=state, label=label, sandbox=sandbox, volume=volume, cursor=c, limit=limit, **given), limit)
 
-    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncSnapshot:
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncSnapshot:
         """Returns a snapshot."""
-        return AsyncSnapshot(self, Stored.from_dict(await self._transport.request("GET", f"/v2/snapshots/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return AsyncSnapshot(self, Stored.from_dict(await self._transport.request("GET", f"/v2/snapshots/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
-        return made(Stored.from_dict(await self._transport.request("DELETE", f"/v2/snapshots/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSnapshot, self))
+        return made(Stored.from_dict(await self._transport.request("DELETE", f"/v2/snapshots/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSnapshot, self))
 
-    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
+    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
-        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/snapshots/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}), idempotency_key=idempotency_key, idempotent=True)), (AsyncSnapshot, self))
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/snapshots/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSnapshot, self))
 
 
 if TYPE_CHECKING:

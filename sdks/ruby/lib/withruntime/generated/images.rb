@@ -13,6 +13,8 @@ module Withruntime
   # - +encoding+: `utf8` (the default) or `base64`.
   # - +mode+: Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511.
   ImageFile = Struct.new(:path, :content, :encoding, :mode, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -44,6 +46,8 @@ module Withruntime
   # - +files+: Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items.
   # - +workdir+: Where its commands run and everything you run from it starts: `/workspace` by default.
   ImageRecipe = Struct.new(:base, :apt, :pip, :npm, :commands, :env, :files, :workdir, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -79,6 +83,8 @@ module Withruntime
   # - +disk_gb+: Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32.
   # - +timeout_seconds+: Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800.
   ImageBuild = Struct.new(:vcpu, :memory_gb, :disk_gb, :timeout_seconds, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -116,9 +122,11 @@ module Withruntime
   # - +env+: Environment everything you run from it starts with, over the Dockerfile's `ENV`.
   # - +start+: What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
   # - +build+: What its build runs on.
-  # - +delete_after_seconds+: Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone; one an App boots is deleted once none does. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
   ImageCreate = Struct.new(:name, :labels, :tags, :image, :pull_secret, :dockerfile, :recipe, :files, :context, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -172,6 +180,8 @@ module Withruntime
   # - +stream+: `build` (the build's output) or `system` (Runtime's).
   # - +text+: The line, without its newline.
   ImageLogLine = Struct.new(:seq, :at, :stream, :text, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -200,6 +210,8 @@ module Withruntime
   # - +truncated+: Whether lines before these were dropped.
   # - +done+: Whether the build has ended: no line comes after these.
   ImageLogs = Struct.new(:lines, :next_after, :state, :truncated, :done, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -223,8 +235,11 @@ module Withruntime
     end
   end
 
+
   # One of images: What anything you run boots: a root filesystem, its environment and its start.
   class Image
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -313,7 +328,7 @@ module Withruntime
       @info.delete_at
     end
 
-    # Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
+    # Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
     def delete_waits_for
       @info.delete_waits_for
     end
@@ -329,34 +344,36 @@ module Withruntime
     end
 
     def inspect
-      "#<Image #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`).
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
+    # Deletes an image version, for good. Everything already started from it keeps running.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
     # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
-    def logs(after: nil, limit: nil, follow: nil)
-      @c.logs(@info.id, after: after, limit: limit, follow: follow)
+    def logs(after: nil, limit: nil, follow: nil, **given)
+      @c.logs(@info.id, after: after, limit: limit, follow: follow, **given)
     end
 
     # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.
-    def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key)
+    def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key, **given)
       self
     end
   end
 
   # What anything you run boots: a root filesystem, its environment and its start.
   class Images
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -364,33 +381,33 @@ module Withruntime
     end
 
     # Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`).
-    def get(id, wait: nil, if_state: nil)
-      Image.new(self, Stored.from(@transport.request("GET", "/v2/images/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+    def get(id, wait: nil, if_state: nil, **given)
+      Image.new(self, Stored.from(@transport.request("GET", "/v2/images/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Lists the project's images, newest first.
-    def list(name: nil, state: nil, label: nil, cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/images", query: { "name" => name, "state" => state, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Stored.from(i) }
+    def list(name: nil, state: nil, label: nil, cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/images", query: Withruntime.fields({ "name" => name, "state" => state, "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(name: name, state: state, label: label, cursor: c, limit: limit, **given) }) { |i| Stored.from(i) }
     end
 
-    # Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
+    # Deletes an image version, for good. Everything already started from it keeps running.
     def delete(id, idempotency_key: nil)
-      Stored.from(@transport.request("DELETE", "/v2/images/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      Stored.from(@transport.request("DELETE", "/v2/images/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(name: nil, labels: nil, tags: nil, image: nil, pull_secret: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: { "name" => name, "labels" => labels, "tags" => tags, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(name: nil, labels: nil, tags: nil, image: nil, pull_secret: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "tags" => tags, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
-    def logs(id, after: nil, limit: nil, follow: nil)
-      ImageLogs.from(@transport.request("GET", "/v2/images/#{URI.encode_www_form_component(id)}/logs", query: { "after" => after, "limit" => limit, "follow" => follow }, idempotent: true))
+    def logs(id, after: nil, limit: nil, follow: nil, **given)
+      ImageLogs.from(@transport.request("GET", "/v2/images/#{Withruntime.quoted(id)}/logs", query: Withruntime.fields({ "after" => after, "limit" => limit, "follow" => follow }, given), idempotent: true))
     end
 
     # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.
-    def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Stored.from(@transport.request("POST", "/v2/images/#{URI.encode_www_form_component(id)}:update", body: { "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      Stored.from(@transport.request("POST", "/v2/images/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

@@ -84,6 +84,7 @@ import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 import com.withruntime.generated.Sandboxes.CodeEvent;
+import com.withruntime.generated.Postgres.Connection;
 
 /** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 public final class Mysql {
@@ -591,7 +592,7 @@ public final class Mysql {
     return FileWritten.of(t.requestData("PUT", "/v2/mysql/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
   public ProcessOutput processOutput(String id, String process, MySQLProcessOutputQuery query, Transport.RequestOptions opts) {
     if (query != null && Boolean.TRUE.equals(query.follow)) throw new IllegalArgumentException("processOutput answers what is written so far: to follow it, read on from its nextCursor");
     return ProcessOutput.of(t.request("GET", "/v2/mysql/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
@@ -643,7 +644,7 @@ public final class Mysql {
     return t.requestBytes("GET", "/v2/mysql/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first. */
+  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
   public FolderUnpacked uploadFolder(String id, byte[] data, MySQLUploadFolderQuery query, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.requestData("PUT", "/v2/mysql/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
@@ -653,12 +654,12 @@ public final class Mysql {
     return FolderUpload.of(t.request("POST", "/v2/mysql/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. */
+  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be. */
   public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, MySQLWriteFolderUploadQuery query, Transport.RequestOptions opts) {
     return FolderUploadReceived.of(t.requestData("PUT", "/v2/mysql/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.request("POST", "/v2/mysql/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
   }
@@ -742,6 +743,11 @@ public final class Mysql {
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/mysql/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), new Transport.RequestOptions().idempotencyKey(key), input != null ? input.timeoutSeconds : null),
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
+  }
+
+  /** Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  public Connection connection(String id, Transport.RequestOptions opts) {
+    return Connection.of(t.request("GET", "/v2/mysql/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
 }

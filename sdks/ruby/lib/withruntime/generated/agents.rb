@@ -10,6 +10,8 @@ module Withruntime
   # - +name+: The tool's name, as its harness names it (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of one of its MCP servers.
   # - +policy+: `allow` (it runs), `ask` (it waits for an answer to its ask), or `deny` (it never runs); `allow` when omitted. Default: "allow".
   AgentTool = Struct.new(:name, :policy, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -31,6 +33,8 @@ module Withruntime
   # - +name+: Its name, unique in the agent: its tools are `mcp:<name>`.
   # - +url+: Its URL (Streamable HTTP).
   McpServer = Struct.new(:name, :url, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -65,6 +69,8 @@ module Withruntime
   # - +max_cost+: The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
   # - +max_concurrent+: The most sessions open at once; a start past it is refused 429. At least 1. At most 10000.
   AgentSettings = Struct.new(:harness, :image, :model, :accounts, :instructions, :tools, :mcp_servers, :secrets, :vcpu, :memory_gb, :disk_gb, :network, :idle_pause_seconds, :max_cost, :max_concurrent, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -134,6 +140,8 @@ module Withruntime
   # - +updated_at+: When its current version was made.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   AgentInfo = Struct.new(:harness, :image, :model, :accounts, :instructions, :tools, :mcp_servers, :secrets, :vcpu, :memory_gb, :disk_gb, :network, :idle_pause_seconds, :max_cost, :max_concurrent, :id, :object, :name, :version, :state, :labels, :created_at, :updated_at, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -195,8 +203,11 @@ module Withruntime
     end
   end
 
+
   # One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
   class Agent
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -326,22 +337,22 @@ module Withruntime
     end
 
     def inspect
-      "#<Agent #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
     #
     # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def update(idempotency_key: nil)
-      @info = @c.update(@info.id, idempotency_key: idempotency_key)
+    def update(idempotency_key: nil, **given)
+      @info = @c.update(@info.id, idempotency_key: idempotency_key, **given)
       self
     end
 
@@ -355,13 +366,15 @@ module Withruntime
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def start(idempotency_key: nil)
-      @c.start(@info.id, idempotency_key: idempotency_key)
+    def start(idempotency_key: nil, **given)
+      @c.start(@info.id, idempotency_key: idempotency_key, **given)
     end
   end
 
   # A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
   class Agents
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -371,33 +384,33 @@ module Withruntime
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def create(idempotency_key: nil)
+    def create(idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Agent.new(self, AgentInfo.from(@transport.request("POST", "/v2/agents", idempotency_key: idempotency_key, idempotent: true)))
+      Agent.new(self, AgentInfo.from(@transport.request("POST", "/v2/agents", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
     #
     # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
-    def get(id, wait: nil, if_state: nil)
+    def get(id, wait: nil, if_state: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-      Agent.new(self, AgentInfo.from(@transport.request("GET", "/v2/agents/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+      Agent.new(self, AgentInfo.from(@transport.request("GET", "/v2/agents/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Deprecated: agents are not offered. Returns an empty page.
     #
     # @deprecated Agents are not offered. Returns an empty page.
-    def list(label: nil, cursor: nil, limit: nil)
+    def list(label: nil, cursor: nil, limit: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an empty page.")
-      Withruntime.page(@transport.request("GET", "/v2/agents", query: { "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| AgentInfo.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/agents", query: Withruntime.fields({ "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(label: label, cursor: c, limit: limit, **given) }) { |i| AgentInfo.from(i) }
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def update(id, idempotency_key: nil)
+    def update(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      AgentInfo.from(@transport.request("POST", "/v2/agents/#{URI.encode_www_form_component(id)}:update", idempotency_key: idempotency_key, idempotent: true))
+      AgentInfo.from(@transport.request("POST", "/v2/agents/#{Withruntime.quoted(id)}:update", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -405,15 +418,15 @@ module Withruntime
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def delete(id, idempotency_key: nil)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      AgentInfo.from(@transport.request("DELETE", "/v2/agents/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      AgentInfo.from(@transport.request("DELETE", "/v2/agents/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def start(id, idempotency_key: nil)
+    def start(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      SandboxInfo.from(@transport.request("POST", "/v2/agents/#{URI.encode_www_form_component(id)}:start", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/agents/#{Withruntime.quoted(id)}:start", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

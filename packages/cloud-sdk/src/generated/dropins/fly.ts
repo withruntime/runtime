@@ -86,9 +86,9 @@ export class Sprite {
   check(..._: unknown[]): never {
     throw new Refused("fly", "Sprite.check", "a sandbox's state is the core's sandboxes.get (withruntime)");
   }
-  /** @deprecated Not served on Runtime: a sandbox restarts by pausing and resuming it (sandboxes.pause, sandboxes.resume). */
+  /** @deprecated Not served on Runtime: a sandbox is not restarted: end its process with the core's sandboxes.signalProcess (withruntime; sandboxes.listProcesses names each) and run it again with exec; a pause keeps its memory and processes as they were. */
   restart(..._: unknown[]): never {
-    throw new Refused("fly", "Sprite.restart", "a sandbox restarts by pausing and resuming it (sandboxes.pause, sandboxes.resume)");
+    throw new Refused("fly", "Sprite.restart", "a sandbox is not restarted: end its process with the core's sandboxes.signalProcess (withruntime; sandboxes.listProcesses names each) and run it again with exec; a pause keeps its memory and processes as they were");
   }
   async delete(): Promise<void> {
     await this.#k.sandboxes.delete(this.id);

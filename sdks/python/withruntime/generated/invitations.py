@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -138,7 +137,7 @@ class InvitationCreate:
 
 @told
 @dataclass(init=False, repr=False, eq=False)
-class InvitationsSent:
+class InvitationsSent(Listed["Invitation"]):
     """What one create sent."""
 
     #: Each invitation, with its link and whether it was emailed, in the order the addresses came.
@@ -338,25 +337,25 @@ class Invitations:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Invitation]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[Invitation]:
         """Lists the invitations still pending, newest first. A link is shown only in its create's answer."""
-        return page(self._transport.request("GET", f"/v2/invitations", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Invitation.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/invitations", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Invitation.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    def create(self, *, emails: List[str], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None) -> InvitationsSent:
+    def create(self, *, emails: List[str], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> InvitationsSent:
         """Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again: a new link and 7 more days, the old link dead. An address already a member returns 409 `already_member`; with single sign-on required, an address off the organization's domain returns 400 `sso_domain`. Each invitation is one audit log entry, `invitations:create`."""
-        return InvitationsSent.from_dict(self._transport.request("POST", f"/v2/invitations", body=compact({"emails": emails, "role": role, "roleId": role_id, "projectId": project_id}), idempotency_key=idempotency_key, idempotent=True))
+        return InvitationsSent.from_dict(self._transport.request("POST", f"/v2/invitations", body=compact({"emails": emails, "role": role, "roleId": role_id, "projectId": project_id}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> InvitationCancelled:
         """Cancels a pending invitation: its link opens nothing from now. One audit log entry, `invitations:delete`."""
-        return InvitationCancelled.from_dict(self._transport.request("DELETE", f"/v2/invitations/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return InvitationCancelled.from_dict(self._transport.request("DELETE", f"/v2/invitations/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
-    def show(self, *, token: str, idempotency_key: Optional[str] = None) -> InvitationShown:
-        """Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end returns 404."""
-        return InvitationShown.from_dict(self._transport.request("POST", f"/v2/invitations:show", body=compact({"token": token}), idempotency_key=idempotency_key, idempotent=True))
+    def show(self, *, token: str, idempotency_key: Optional[str] = None, **given: NoReturn) -> InvitationShown:
+        """Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404."""
+        return InvitationShown.from_dict(self._transport.request("POST", f"/v2/invitations:show", body=compact({"token": token}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def accept(self, *, token: str, idempotency_key: Optional[str] = None) -> InvitationAccepted:
-        """Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end returns 404. One audit log entry, `invitations:accept`."""
-        return InvitationAccepted.from_dict(self._transport.request("POST", f"/v2/invitations:accept", body=compact({"token": token}), idempotency_key=idempotency_key))
+    def accept(self, *, token: str, idempotency_key: Optional[str] = None, **given: NoReturn) -> InvitationAccepted:
+        """Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`."""
+        return InvitationAccepted.from_dict(self._transport.request("POST", f"/v2/invitations:accept", body=compact({"token": token}, given), idempotency_key=idempotency_key))
 
 
 @told
@@ -366,25 +365,25 @@ class AsyncInvitations:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Invitation]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[Invitation]:
         """Lists the invitations still pending, newest first. A link is shown only in its create's answer."""
-        return async_page(self._transport.request("GET", f"/v2/invitations", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Invitation.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/invitations", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Invitation.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    async def create(self, *, emails: List[str], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None) -> InvitationsSent:
+    async def create(self, *, emails: List[str], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> InvitationsSent:
         """Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again: a new link and 7 more days, the old link dead. An address already a member returns 409 `already_member`; with single sign-on required, an address off the organization's domain returns 400 `sso_domain`. Each invitation is one audit log entry, `invitations:create`."""
-        return InvitationsSent.from_dict(await self._transport.request("POST", f"/v2/invitations", body=compact({"emails": emails, "role": role, "roleId": role_id, "projectId": project_id}), idempotency_key=idempotency_key, idempotent=True))
+        return InvitationsSent.from_dict(await self._transport.request("POST", f"/v2/invitations", body=compact({"emails": emails, "role": role, "roleId": role_id, "projectId": project_id}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> InvitationCancelled:
         """Cancels a pending invitation: its link opens nothing from now. One audit log entry, `invitations:delete`."""
-        return InvitationCancelled.from_dict(await self._transport.request("DELETE", f"/v2/invitations/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return InvitationCancelled.from_dict(await self._transport.request("DELETE", f"/v2/invitations/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
-    async def show(self, *, token: str, idempotency_key: Optional[str] = None) -> InvitationShown:
-        """Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end returns 404."""
-        return InvitationShown.from_dict(await self._transport.request("POST", f"/v2/invitations:show", body=compact({"token": token}), idempotency_key=idempotency_key, idempotent=True))
+    async def show(self, *, token: str, idempotency_key: Optional[str] = None, **given: NoReturn) -> InvitationShown:
+        """Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404."""
+        return InvitationShown.from_dict(await self._transport.request("POST", f"/v2/invitations:show", body=compact({"token": token}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def accept(self, *, token: str, idempotency_key: Optional[str] = None) -> InvitationAccepted:
-        """Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end returns 404. One audit log entry, `invitations:accept`."""
-        return InvitationAccepted.from_dict(await self._transport.request("POST", f"/v2/invitations:accept", body=compact({"token": token}), idempotency_key=idempotency_key))
+    async def accept(self, *, token: str, idempotency_key: Optional[str] = None, **given: NoReturn) -> InvitationAccepted:
+        """Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`."""
+        return InvitationAccepted.from_dict(await self._transport.request("POST", f"/v2/invitations:accept", body=compact({"token": token}, given), idempotency_key=idempotency_key))
 
 
 __all__ = ["Invitation", "InvitationCreate", "InvitationsSent", "InvitationCancelled", "InvitationToken", "InvitationShown", "InvitationAccepted", "Invitations", "AsyncInvitations"]

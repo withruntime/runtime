@@ -11,6 +11,8 @@ module Withruntime
   # - +unit+: The base unit: `core-microseconds`, `vcpu-microseconds`, `byte-seconds`, `bytes`, `calls` or `seconds`.
   # - +charged+: Charged this month at the card's rate, in US dollars.
   MeterUse = Struct.new(:meter, :quantity, :unit, :charged, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -38,6 +40,8 @@ module Withruntime
   # - +max+: The most it may hold; none for no limit.
   # - +used+: What it holds now.
   Limit = Struct.new(:name, :unit, :max, :used, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -69,6 +73,8 @@ module Withruntime
   # - +running+: What its holder has running now.
   # - +machines+: Everything its holder runs, not deleted.
   KeyUsage = Struct.new(:key_id, :name, :agent_id, :account_id, :day_spent, :period_spent, :running, :machines, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -104,6 +110,8 @@ module Withruntime
   # - +remaining+: What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
   # - +window_seconds+: The rolling window the cap counts over, in seconds.
   KeySpendCap = Struct.new(:cap, :spent, :remaining, :window_seconds, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -131,6 +139,8 @@ module Withruntime
   # - +charged+: What it costs on the price card, before any credit, in US dollars.
   # - +quantity+: With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
   UsageHour = Struct.new(:at, :product, :charged, :quantity, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -161,6 +171,8 @@ module Withruntime
   # - +rate+: The card's price for one of `unit`, as the card writes it (`$0.03 per active vCPU-hour`).
   # - +charged+: What it costs on the price card, before any credit, in US dollars.
   ProductLine = Struct.new(:product, :meter, :name, :quantity, :unit, :rate, :charged, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -197,6 +209,8 @@ module Withruntime
   # - +source+: `key`: one key's. `console`: made signed in, with no key. `others`: keys the caller may not see, together. `unknown`: made by something deleted too long ago to name.
   # - +charged+: Charged this month at the card's rates, in US dollars.
   KeySpend = Struct.new(:key_id, :name, :account_id, :email, :agent_id, :source, :charged, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -241,6 +255,8 @@ module Withruntime
   # - +lines+: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
   # - +keys+: With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.
   Usage = Struct.new(:org_id, :period_start, :credited, :spent, :available, :period_spent, :meters, :plan, :limits, :spend_cap, :key, :key_spend_cap, :hours, :lines, :keys, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -300,6 +316,8 @@ module Withruntime
   # - +final+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
   # - +resource_final+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final.
   UsageLine = Struct.new(:id, :subject_id, :resource_id, :project_id, :meter, :starts_at, :ends_at, :quantity, :unit, :charged_micros, :rate_micros, :settled_at, :final, :resource_final, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -349,6 +367,9 @@ module Withruntime
   # - +next+: Pass as cursor, with the same range, for the next page; none on the last.
   # - +cursor+: The cursor this page was asked from; none on the first page.
   UsageExport = Struct.new(:since, :until, :final_through, :items, :next, :cursor, keyword_init: true) do
+    include Told
+    include Listed
+
     def self.from(h)
       return nil if h.nil?
 
@@ -379,6 +400,8 @@ module Withruntime
   # - +since+: On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted.
   # - +limit+: At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100.
   UsageFollow = Struct.new(:state, :since, :limit, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -407,6 +430,8 @@ module Withruntime
   # - +micros+: What it cost since the last follow, in integer microdollars as text: charge it once.
   # - +charged_micros+: What the line has cost in all so far, in integer microdollars as text.
   UsageIncrease = Struct.new(:id, :resource_id, :project_id, :meter, :starts_at, :micros, :charged_micros, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -439,6 +464,9 @@ module Withruntime
   # - +state+: Save it in the same transaction as what you charge for `items`, and send it on the next follow.
   # - +more+: Whether more is ready to read now: follow again at once; else, follow again when you next want to charge.
   UsageFollowed = Struct.new(:items, :state, :more, keyword_init: true) do
+    include Told
+    include Listed
+
     def self.from(h)
       return nil if h.nil?
 
@@ -460,6 +488,8 @@ module Withruntime
 
   # What the organization has used and has left at the price card's rates, and its plan's limits.
   class UsageClient
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -467,18 +497,19 @@ module Withruntime
     end
 
     # Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend.
-    def get(key: nil, by: nil, meter: nil, since: nil)
-      Usage.from(@transport.request("GET", "/v2/usage", query: { "key" => key, "by" => by, "meter" => meter, "since" => since }, idempotent: true))
+    def get(key: nil, by: nil, meter: nil, since: nil, **given)
+      Usage.from(@transport.request("GET", "/v2/usage", query: Withruntime.fields({ "key" => key, "by" => by, "meter" => meter, "since" => since }, given), idempotent: true))
     end
 
     # Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`.
-    def export(since:, until:, by: nil, resource_id: nil, cursor: nil, limit: nil)
-      UsageExport.from(@transport.request("GET", "/v2/usage/export", query: { "since" => since, "until" => binding.local_variable_get(:until), "by" => by, "resourceId" => resource_id, "cursor" => cursor, "limit" => limit }, idempotent: true))
+    def export(since: nil, until: nil, by: nil, resource_id: nil, cursor: nil, limit: nil, **given)
+      Withruntime.needs(given, since: since, until: binding.local_variable_get(:until))
+      UsageExport.from(@transport.request("GET", "/v2/usage/export", query: Withruntime.fields({ "since" => since, "until" => binding.local_variable_get(:until), "by" => by, "resourceId" => resource_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
     end
 
     # Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too.
-    def follow(state: nil, since: nil, limit: nil, idempotency_key: nil)
-      UsageFollowed.from(@transport.request("POST", "/v2/usage:follow", body: { "state" => state, "since" => since, "limit" => limit }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def follow(state: nil, since: nil, limit: nil, idempotency_key: nil, **given)
+      UsageFollowed.from(@transport.request("POST", "/v2/usage:follow", body: Withruntime.fields({ "state" => state, "since" => since, "limit" => limit }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

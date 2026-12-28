@@ -17,6 +17,8 @@ module Withruntime
   # - +contact_email+: An address to reply to, for a report from someone not signed in. At most 254 characters.
   # - +context+: Anything else useful, at most 16 entries of text. At most 16.
   FeedbackCreate = Struct.new(:kind, :summary, :detail, :competitor, :resource_id, :request_id, :page, :rating, :contact_email, :context, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -57,6 +59,8 @@ module Withruntime
   # - +summary+: Its one line.
   # - +created_at+: When it was received.
   Feedback = Struct.new(:id, :object, :kind, :summary, :created_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -82,6 +86,8 @@ module Withruntime
 
   # A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read.
   class FeedbackClient
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -89,8 +95,9 @@ module Withruntime
     end
 
     # Sends a report to Runtime's team. Quote the requestId of an error you hit; never send credentials, private files or user data.
-    def create(kind:, summary:, detail: nil, competitor: nil, resource_id: nil, request_id: nil, page: nil, rating: nil, contact_email: nil, context: nil, idempotency_key: nil)
-      Feedback.from(@transport.request("POST", "/v2/feedback", body: { "kind" => kind, "summary" => summary, "detail" => detail, "competitor" => competitor, "resourceId" => resource_id, "requestId" => request_id, "page" => page, "rating" => rating, "contactEmail" => contact_email, "context" => context }.compact, idempotency_key: idempotency_key))
+    def create(kind: nil, summary: nil, detail: nil, competitor: nil, resource_id: nil, request_id: nil, page: nil, rating: nil, contact_email: nil, context: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, kind: kind, summary: summary)
+      Feedback.from(@transport.request("POST", "/v2/feedback", body: Withruntime.fields({ "kind" => kind, "summary" => summary, "detail" => detail, "competitor" => competitor, "resourceId" => resource_id, "requestId" => request_id, "page" => page, "rating" => rating, "contactEmail" => contact_email, "context" => context }, given), idempotency_key: idempotency_key))
     end
   end
 end

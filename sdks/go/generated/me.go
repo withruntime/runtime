@@ -45,7 +45,7 @@ type Me struct {
 	Actions []string `json:"actions,omitzero"`
 	// Scope What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
 	Scope string `json:"scope"`
-	// Billing How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; nothing deleted).
+	// Billing How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end).
 	Billing *string `json:"billing,omitzero"`
 	// Start How far its start has come.
 	Start *Start `json:"start,omitzero"`

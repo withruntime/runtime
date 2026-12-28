@@ -132,7 +132,7 @@ export class Snapshot {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
+  /** Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }

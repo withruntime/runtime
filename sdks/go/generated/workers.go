@@ -428,7 +428,7 @@ func (c *Workers) Write(ctx context.Context, id string, data []byte, q WorkerWri
 	return out, nil
 }
 
-// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (c *Workers) ProcessOutput(ctx context.Context, id string, process string, q WorkerProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	if q.Follow != nil && *q.Follow {
 		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
@@ -520,7 +520,7 @@ func (c *Workers) DownloadFolder(ctx context.Context, id string, q WorkerDownloa
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (c *Workers) UploadFolder(ctx context.Context, id string, data []byte, q WorkerUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/workers/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -538,7 +538,7 @@ func (c *Workers) BeginFolderUpload(ctx context.Context, id string, in FolderUpl
 	return out, nil
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
+// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
 func (c *Workers) WriteFolderUpload(ctx context.Context, id string, upload string, data []byte, q WorkerWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	out := new(FolderUploadReceived)
 	if err := c.t.Do(ctx, "PUT", "/v2/workers/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -547,7 +547,7 @@ func (c *Workers) WriteFolderUpload(ctx context.Context, id string, upload strin
 	return out, nil
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (c *Workers) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/workers/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -814,7 +814,7 @@ func (g *WorkerFiles) DownloadFolder(ctx context.Context, path string, q *Worker
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (g *WorkerFiles) UploadFolder(ctx context.Context, path string, data []byte, q *WorkerUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb WorkerUploadFolderQuery
 	if q != nil {
@@ -834,7 +834,7 @@ func (g *WorkerFiles) BeginFolderUpload(ctx context.Context, path string, in *Fo
 	return g.c.BeginFolderUpload(ctx, g.id, b, opts)
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
+// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
 func (g *WorkerFiles) WriteFolderUpload(ctx context.Context, upload string, data []byte, q *WorkerWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	var qb WorkerWriteFolderUploadQuery
 	if q != nil {
@@ -843,7 +843,7 @@ func (g *WorkerFiles) WriteFolderUpload(ctx context.Context, upload string, data
 	return g.c.WriteFolderUpload(ctx, g.id, upload, data, qb, opts)
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (g *WorkerFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
@@ -893,7 +893,7 @@ type WorkerProcesses struct {
 	id string
 }
 
-// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (g *WorkerProcesses) Output(ctx context.Context, process string, q *WorkerProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb WorkerProcessOutputQuery
 	if q != nil {

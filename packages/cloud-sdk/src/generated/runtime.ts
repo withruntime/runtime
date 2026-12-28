@@ -7,7 +7,11 @@ import { type Answer, FRAME, type Kept, type Sent, kept, web } from "./kept.js";
 export const API_VERSION = "2026-10-27";
 
 /** Another cloud's word for a field, a verb or a product of ours: its, ours, and what else to say of it. */
-export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["timeout","timeoutSeconds",", in seconds"],["timeout","deleteAfterSeconds",", in seconds"],["timeoutMs","timeoutSeconds",", in seconds"],["timeoutMs","deleteAfterSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["lifetimeSeconds","deleteAfterSeconds",""],["ttl","deleteAfterSeconds",", in seconds"],["envVars","env",""],["idleTimeout","idlePauseSeconds",", in seconds"],["idleTimeoutMs","idlePauseSeconds",", in seconds"],["autoStopInterval","idlePauseSeconds",", in seconds"],["workdir","cwd",""],["networkPolicy","network",""],["template","from",""],["background","wait",": false"],["command","cmd",""],["command","run"," (it runs to its end) or start (it keeps a server running)"],["port","readyPort",""],["port","start"," with its readyPort (previews.create shares a port at an HTTPS address)"],["cron","schedule",""],["labels","label",", each key:value"],["tags","labels",""],["mount","path",""],["mountPath","path",""],["size","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["deploy","up",""],["logs","processOutput"," (listProcesses names each)"],["restart","update"," with restart: true"],["runNow","trigger",""],["create","set",""],["open","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"],["goto","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"],["navigate","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"],["url","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"],["push","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["put","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["pop","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["send","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["publish","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["query","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client by its connectionString"],["start","resume"," (a create starts it too)"],["connectionString","create",": its answer alone says it"],["commands","exec",""],["readText","read",", which answers its bytes"],["ps","listProcesses",""],["ls","listFiles"," (list names the machines)"],["rm","delete",""],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["build","images"," create, its context a folder with a Dockerfile (--context . in the CLI)"],["services","webServices",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["redis","keyValueStores",""],["cron","cronJobs",""]];
+export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["vcpus","vcpu",""],["cpuCount","vcpu",""],["cores","vcpu",""],["mem","memoryGB",", in GB"],["mem","memoryMiB",", in MiB"],["ram","memoryGB",", in GB"],["ram","memoryMiB",", in MiB"],["diskSize","diskGB",", in GB"],["diskSize","diskMiB",", in MiB"],["storage","diskGB",", in GB"],["storage","diskMiB",", in MiB"],["size","sizeMiB",", in MiB"],["volumeSize","sizeMiB",", in MiB"],["capacity","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["timeout","deleteAfterSeconds",", in seconds"],["timeout","timeoutSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["ttl","deleteAfterSeconds",", in seconds"],["ttl","ttlSeconds",", in seconds"],["expiresIn","deleteAfterSeconds",", in seconds"],["autoDelete","deleteAfterSeconds",", in seconds"],["retentionDays","restoreHistoryDays",", in days"],["idleTimeout","idlePauseSeconds",", in seconds"],["idle","idlePauseSeconds",", in seconds"],["autoStopInterval","idlePauseSeconds",": seconds here, minutes elsewhere"],["command","cmd",""],["command","argv",""],["cmd","command",""],["cmd","argv",""],["command","run"," (it runs to its end) or start (it keeps a server running)"],["cmd","run"," (it runs to its end) or start (it keeps a server running)"],["startCommand","start",""],["background","wait",": false"],["detach","wait",": false"],["workdir","cwd",""],["workingDir","cwd",""],["workingDirectory","cwd",""],["envVars","env",""],["environment","env",""],["environmentVariables","env",""],["envs","env",""],["port","readyPort",""],["port","start"," with its readyPort (previews.create shares a port at an HTTPS address)"],["ports","start"," with its readyPort (previews.create shares a port at an HTTPS address)"],["snapshotId","from",""],["snapshotId","snapshot",""],["imageId","image",""],["template","from",""],["templateId","from",""],["network","networks",""],["networkPolicy","network",""],["cron","schedule",""],["cronExpression","schedule",""],["cronExpression","cron",""],["expression","cron",""],["tz","timezone",""],["tags","labels",""],["metadata","labels",""],["labels","label",", each key:value"],["status","state",""],["wsEndpoint","cdpUrl",""],["deploy","up",""],["logs","processOutput",""],["restart","update"," with restart: true, where it has a start (signalProcess ends any other process; a site that serves files needs none)"],["runNow","trigger",""],["create","set",""],["open","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["goto","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["navigate","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["url","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["push","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["put","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["pop","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["send","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["publish","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["query","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["start","resume"," (a create starts it too)"],["connectionString","connection",", whose answer has it where its clients take one and its door is open, and its password always"],["commands","exec",""],["readText","read",", which answers its bytes"],["ps","listProcesses",""],["ls","listFiles"," (list names the machines)"],["rm","delete",""],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["build","images"," create, its context a folder with a Dockerfile (--context . in the CLI)"],["services","webServices",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["postgresql","postgres",""],["mongodb","documentDatabases",""],["valkey","keyValueStores",""],["redis","keyValueStores",""],["cron","cronJobs",""],["billing","usage",""]];
+
+/** Each call that deletes, and each product's client by what its ids begin with. */
+const ENDS: string[] = ["delete","remove"];
+const BY_ID: Record<string, string> = {"sbx":"sandboxes","fn":"functions","app":"webServices","wrk":"workers","site":"sites","ci":"ciRunners","brw":"browsers","dsk":"desktops","ctr":"containers","bld":"builds","job":"cronJobs","pg":"postgres","my":"mysql","cch":"keyValueStores","ddb":"documentDatabases","srch":"search","que":"queues","stm":"streams","an":"analyticsDatabases","wf":"workflows","auth":"auth"};
 
 /** Whether `name` is a call or a group of calls of `o`'s, never one of its fields. */
 function calls(o: object, name: string): boolean {
@@ -23,17 +27,56 @@ function calls(o: object, name: string): boolean {
 /** Each such word, asked of first: every name none of our classes has comes here, each `await`'s `then` too. */
 const WORDS = new Set(ELSEWHERE.map(([its]) => its));
 
-/** What answers a name none of our classes has: undefined, as ever, but for another cloud's word for a call of ours, which
- * throws ours. Before (25 Dec 2026), `runtime.browsers.goto(…)` was "undefined is not a function", whatever was meant. */
+type Call = (...args: unknown[]) => unknown;
+
+/** `call`, a call of ours by another cloud's word for it: anything else asked of it is told ours (`sandbox.commands.run`). */
+function meant(call: Call, said: string): Call {
+  return new Proxy(call, {
+    get(of, name) {
+      if (typeof name === "string" && name !== "then" && !(name in of)) throw new TypeError(said);
+      return Reflect.get(of, name) as unknown;
+    },
+  });
+}
+
+/** One word for several products of ours (`runtime.databases`): a call that names an `engine`, or the id of one, is that
+ * product's; any other is told each. */
+function several(of: Record<string, Record<string, Call>>, names: string[], said: string): object {
+  return new Proxy({}, {
+    get: (none, verb) => typeof verb !== "string" || verb === "then" ? Reflect.get(none, verb) as unknown : (first: unknown, ...args: unknown[]) => {
+      const { engine, ...input } = typeof first === "object" ? first as Record<string, unknown> : {};
+      const asked = String(engine).toLowerCase();
+      const product = typeof first === "string"
+        ? BY_ID[first.split("_")[0]!]
+        : names.find((n) => n.toLowerCase() === asked || ELSEWHERE.some(([its, ours, also]) => its.toLowerCase() === asked && ours === n && !also));
+      if (!product || !names.includes(product) || ENDS.includes(verb)) throw new TypeError(said);
+      return of[product]![verb]!(typeof first === "string" ? first : input, ...args);
+    },
+  });
+}
+
+/** What answers a name none of our classes has: undefined, as ever, but for another cloud's word for one of ours, which is
+ * the one thing it means, never one that deletes; one that means none, or more than one, throws what to write. */
 const UNKNOWN: object = new Proxy({}, {
   get(none, name, o: object) {
-    const [, ours, also] = (typeof name === "string" && WORDS.has(name) && ELSEWHERE.find(([its, ours]) => its === name && calls(o, ours))) || [];
-    if (ours) throw new TypeError(`${o.constructor.name} has no ${String(name)}; did you mean ${ours}${also}`);
-    return Reflect.get(none, name, o) as unknown;
+    if (typeof name !== "string" || !WORDS.has(name)) return Reflect.get(none, name, o) as unknown;
+    const on = o as Record<string, Call & Record<string, Call>>;
+    // What a machine printed is the output of the process its start runs in, which goes by that name.
+    if (name === "logs" && calls(o, "processOutput")) return (id: unknown, ...args: unknown[]) => on["processOutput"]!(id, "start", ...args);
+    if (name === "logs" && calls(o, "processes")) return (...args: unknown[]) => on["processes"]!["output"]!("start", ...args);
+    const plain = ELSEWHERE.find(([its, ours, also]) => its === name && !also && ours in o && !calls(o, ours));
+    const [, ours, also] = ELSEWHERE.find(([its, ours]) => its === name && calls(o, ours)) ?? [];
+    if (!ours) return plain && on[plain[1]];
+    const said = `${o.constructor.name} has no ${name}; did you mean ${ours}${also}`;
+    const value = on[ours]!;
+    if (!also && !ENDS.includes(ours)) return typeof value === "function" ? meant(value.bind(o) as Call, said) : value;
+    const products = [ours, ...(also!.match(/\w+/g) ?? [])].filter((n) => calls(o, n) && typeof on[n] === "object");
+    if (products.length > 1) return several(on, products, said);
+    throw new TypeError(said);
   },
 });
 
-/** `its`, a client's or a handle's class, tells an unknown name what to write ([`UNKNOWN`]). */
+/** `its`, a client's or a handle's class, answers a name it has not ([`UNKNOWN`]). */
 export function told(its: { prototype: object }): void {
   Object.setPrototypeOf(its.prototype, UNKNOWN);
 }
@@ -369,7 +412,7 @@ export class InvalidRequestError extends RuntimeApiError {}
 /** `unauthorized` (401): Send Authorization: Bearer <key>; create a key at https://withruntime.com/account/keys. */
 export class UnauthorizedError extends RuntimeApiError {}
 
-/** `payment_required` (402): Add a card in the console; the work paused for payment resumes. Nothing was deleted. */
+/** `payment_required` (402): Add a card, or pay what is owed, in the console: the organization then runs again, with what it still holds. */
 export class PaymentRequiredError extends RuntimeApiError {}
 
 /** `card_required` (402): Give the person the message and its link; the call goes through once the card is in. */
@@ -509,10 +552,11 @@ const ASSUMED_MARGIN_MS = 300000;
 const assumedKeys = new Map<string, { key: string; until: number }>();
 
 /** In a GitHub Actions job, the key `RUNTIME_KEY_ID` names, which the job assumes with its OpenID Connect token:
- * no secret is stored anywhere. Undefined outside such a job. */
+ * no secret is stored anywhere. Undefined outside such a job. GitHub gives a job the address to ask at only with
+ * `permissions: id-token: write`: one without it is told so by [`assumeJobKey`]. */
 export function jobKeyId(): string | undefined {
   const id = env("RUNTIME_KEY_ID");
-  return id && env("ACTIONS_ID_TOKEN_REQUEST_URL") ? id : undefined;
+  return id && (env("ACTIONS_ID_TOKEN_REQUEST_URL") || env("GITHUB_ACTIONS") === "true") ? id : undefined;
 }
 
 /** Key `keyId` assumed for this GitHub Actions job (`POST /v2/keys/{id}:assume` with the job's token for
@@ -529,7 +573,7 @@ export async function assumeJobKey(keyId: string, options: Pick<ClientOptions, "
   url.searchParams.set("audience", GITHUB_AUDIENCE);
   const asked = await (options.fetch ?? fetch)(url, { headers: { authorization: `bearer ${asking}` } });
   const { value } = (asked.ok ? await asked.json().catch(() => ({})) : {}) as { value?: string };
-  if (!value) throw new Error(`GitHub did not give this job its token (${asked.status}): check \`permissions: id-token: write\`.`);
+  if (!value) throw new Error(`GitHub did not give this job its token (${asked.status}), though the job may ask for one: run the job again.`);
   const job = new Transport({ ...options, apiKey: value });
   const made = await job.request<{ secret: string; expiresAt?: string }>("POST", `/v2/keys/${encodeURIComponent(keyId)}:assume`);
   assumedKeys.set(at, { key: made.secret, until: made.expiresAt ? Date.parse(made.expiresAt) : Date.now() + 3_600_000 });
@@ -745,8 +789,10 @@ export class Transport {
     this.#client = options.client ?? "ts";
     this.#silentMs = options.silentMs ?? SILENT_MS;
     const given = options.apiKey ?? env("RUNTIME_API_KEY");
-    this.#keyId = given === undefined || given === "" ? jobKeyId() : undefined;
-    this.#apiKey = given || (this.#keyId ? undefined : savedKey(this.baseUrl));
+    const job = given ? undefined : jobKeyId();
+    // A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.
+    this.#apiKey = given || (job && env("ACTIONS_ID_TOKEN_REQUEST_URL") ? undefined : savedKey(this.baseUrl));
+    this.#keyId = this.#apiKey ? undefined : job;
     this.#project = options.project ?? env("RUNTIME_PROJECT");
     this.#maxRetries = options.maxRetries ?? 3;
     // Every call goes on a kept connection to its origin (`kept`, [`originOf`]): the router that takes it carries it to
@@ -1005,18 +1051,20 @@ export function callRoute(t: Transport, r: Route, args: Record<string, unknown>,
     if (typeof v !== "string" && typeof v !== "number") throw new TypeError(v == null ? `${p} is required.` : `${p} must be a string.`);
     path = path.replace(`{${p}}`, encodeURIComponent(v));
   }
-  const query: Query = {};
-  for (const q of r.query) {
-    if (rest[q] !== undefined) query[q] = rest[q] as string | number | boolean | readonly string[];
-    delete rest[q];
-  }
   let data: Data | undefined;
   if (r.body === "bytes") {
     const d = rest["data"];
     data = typeof d === "string" ? Uint8Array.from(atob(d), (c) => c.charCodeAt(0)) : (d as Data | undefined);
+    delete rest["data"];
+  }
+  // A name no field has goes where the verb reads its fields: with no JSON body, its query, where the API says what to write.
+  const query: Query = {};
+  for (const q of r.body === "json" ? r.query : Object.keys(rest)) {
+    if (rest[q] !== undefined) query[q] = rest[q] as string | number | boolean | readonly string[];
+    delete rest[q];
   }
   // A verb that runs waits as long as its field says, or to its end when it is left out.
-  const runsSeconds = r.runs && rest[r.runs] != null ? Number(rest[r.runs]) : undefined;
+  const runsSeconds = r.runs && args[r.runs] != null ? Number(args[r.runs]) : undefined;
   return t.request(r.method, path, {
     query,
     body: r.body === "json" ? rest : undefined,

@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -215,7 +214,7 @@ class SecretSettings:
     format: Optional[str] = None
     #: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
     env_name: Optional[str] = None
-    #: What may use it; everything the organization runs when omitted.
+    #: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
     scope: Optional["SecretScope"] = None
     #: How it may be used. Hidden secrets only.
     policies: Optional["SecretPolicies"] = None
@@ -279,7 +278,7 @@ class SecretInfo(Answer):
     format: Optional[str] = None
     #: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
     env_name: Optional[str] = None
-    #: What may use it; everything the organization runs when omitted.
+    #: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
     scope: Optional["SecretScope"] = None
     #: How it may be used. Hidden secrets only.
     policies: Optional["SecretPolicies"] = None
@@ -367,7 +366,7 @@ class SecretSet:
     format: Optional[str] = None
     #: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
     env_name: Optional[str] = None
-    #: What may use it; everything the organization runs when omitted.
+    #: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
     scope: Optional["SecretScope"] = None
     #: How it may be used. Hidden secrets only.
     policies: Optional["SecretPolicies"] = None
@@ -418,6 +417,7 @@ class SecretSet:
         })
 
 
+
 @told
 class Secret:
     """One of secrets: A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>."""
@@ -430,93 +430,93 @@ class Secret:
     @property
     def name(self) -> str:
         """Its name."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def visible(self) -> Optional[bool]:
         """What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted."""
-        return self.info.visible
+        return read(self, "visible")
 
     @property
     def hosts(self) -> Optional[List[str]]:
         """The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Required unless visible; refused when visible."""
-        return self.info.hosts
+        return read(self, "hosts")
 
     @property
     def header(self) -> Optional[str]:
         """The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only."""
-        return self.info.header
+        return read(self, "header")
 
     @property
     def format(self) -> Optional[str]:
         """The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only."""
-        return self.info.format
+        return read(self, "format")
 
     @property
     def env_name(self) -> Optional[str]:
         """The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name."""
-        return self.info.env_name
+        return read(self, "env_name")
 
     @property
     def scope(self) -> Optional["SecretScope"]:
-        """What may use it; everything the organization runs when omitted."""
-        return self.info.scope
+        """What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026)."""
+        return read(self, "scope")
 
     @property
     def policies(self) -> Optional["SecretPolicies"]:
         """How it may be used. Hidden secrets only."""
-        return self.info.policies
+        return read(self, "policies")
 
     @property
     def object(self) -> Literal["secret", "unknown"]:
         """Always `secret`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def state(self) -> Literal["active", "deleted", "unknown"]:
         """`active` while requests carry it; `deleted` once deleted: a delete's answer."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def placeholder(self) -> Optional[str]:
         """What it reaches holds in the value's place; none when visible."""
-        return self.info.placeholder
+        return read(self, "placeholder")
 
     @property
     def version(self) -> int:
         """Raised by each change."""
-        return self.info.version
+        return read(self, "version")
 
     @property
     def value_bytes(self) -> Optional[int]:
         """Its value's length in bytes."""
-        return self.info.value_bytes
+        return read(self, "value_bytes")
 
     @property
     def updated_at(self) -> Optional[str]:
         """When it was last changed."""
-        return self.info.updated_at
+        return read(self, "updated_at")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     def __repr__(self) -> str:
-        return f"Secret({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
-    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Secret":
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Secret":
         """Returns a secret, without its value."""
-        keep(self, (self._c.get(self.name, wait=wait, if_state=if_state)).info)
+        keep(self, (self._c.get(self.name, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    def set(self, *, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None, idempotency_key: Optional[str] = None) -> "Secret":
-        """Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404)."""
-        keep(self, self._c.set(self.name, visible=visible, hosts=hosts, header=header, format=format, env_name=env_name, scope=scope, policies=policies, value=value, expected_version=expected_version, idempotency_key=idempotency_key))
+    def set(self, *, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Secret":
+        """Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404)."""
+        keep(self, self._c.set(self.name, visible=visible, hosts=hosts, header=header, format=format, env_name=env_name, scope=scope, policies=policies, value=value, expected_version=expected_version, idempotency_key=idempotency_key, **given))
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> SecretItem:
-        """Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret."""
+        """Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404."""
         return self._c.delete(self.name, idempotency_key=idempotency_key)
 
     def __enter__(self) -> "Secret":
@@ -534,21 +534,22 @@ class Secrets:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SecretItem]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[SecretItem]:
         """Lists the organization's secrets by name, without their values."""
-        return page(self._transport.request("GET", f"/v2/secrets", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SecretInfo.from_dict(d), (Secret, self)), lambda c: self.list(cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/secrets", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SecretInfo.from_dict(d), (Secret, self)), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Secret:
+    def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Secret:
         """Returns a secret, without its value."""
-        return Secret(self, SecretInfo.from_dict(self._transport.request("GET", f"/v2/secrets/{quote(name, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return Secret(self, SecretInfo.from_dict(self._transport.request("GET", f"/v2/secrets/{quoted(name)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def set(self, name: str, *, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None, idempotency_key: Optional[str] = None) -> SecretItem:
-        """Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404)."""
-        return made(SecretInfo.from_dict(self._transport.request("PUT", f"/v2/secrets/{quote(name, safe='')}", body=compact({"visible": visible, "hosts": hosts, "header": header, "format": format, "envName": env_name, "scope": scope, "policies": policies, "value": value, "expectedVersion": expected_version}), idempotency_key=idempotency_key, idempotent=True)), (Secret, self))
+    def set(self, name: str, *, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SecretItem:
+        """Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404)."""
+        return made(SecretInfo.from_dict(self._transport.request("PUT", f"/v2/secrets/{quoted(name)}", body=compact({"visible": visible, "hosts": hosts, "header": header, "format": format, "envName": env_name, "scope": scope, "policies": policies, "value": value, "expectedVersion": expected_version}, given), idempotency_key=idempotency_key, idempotent=True)), (Secret, self))
 
     def delete(self, name: str, *, idempotency_key: Optional[str] = None) -> SecretItem:
-        """Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret."""
-        return made(SecretInfo.from_dict(self._transport.request("DELETE", f"/v2/secrets/{quote(name, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Secret, self))
+        """Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404."""
+        return made(SecretInfo.from_dict(self._transport.request("DELETE", f"/v2/secrets/{quoted(name)}", idempotency_key=idempotency_key, idempotent=True)), (Secret, self))
+
 
 
 @told
@@ -563,93 +564,93 @@ class AsyncSecret:
     @property
     def name(self) -> str:
         """Its name."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def visible(self) -> Optional[bool]:
         """What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted."""
-        return self.info.visible
+        return read(self, "visible")
 
     @property
     def hosts(self) -> Optional[List[str]]:
         """The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Required unless visible; refused when visible."""
-        return self.info.hosts
+        return read(self, "hosts")
 
     @property
     def header(self) -> Optional[str]:
         """The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only."""
-        return self.info.header
+        return read(self, "header")
 
     @property
     def format(self) -> Optional[str]:
         """The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only."""
-        return self.info.format
+        return read(self, "format")
 
     @property
     def env_name(self) -> Optional[str]:
         """The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name."""
-        return self.info.env_name
+        return read(self, "env_name")
 
     @property
     def scope(self) -> Optional["SecretScope"]:
-        """What may use it; everything the organization runs when omitted."""
-        return self.info.scope
+        """What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026)."""
+        return read(self, "scope")
 
     @property
     def policies(self) -> Optional["SecretPolicies"]:
         """How it may be used. Hidden secrets only."""
-        return self.info.policies
+        return read(self, "policies")
 
     @property
     def object(self) -> Literal["secret", "unknown"]:
         """Always `secret`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def state(self) -> Literal["active", "deleted", "unknown"]:
         """`active` while requests carry it; `deleted` once deleted: a delete's answer."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def placeholder(self) -> Optional[str]:
         """What it reaches holds in the value's place; none when visible."""
-        return self.info.placeholder
+        return read(self, "placeholder")
 
     @property
     def version(self) -> int:
         """Raised by each change."""
-        return self.info.version
+        return read(self, "version")
 
     @property
     def value_bytes(self) -> Optional[int]:
         """Its value's length in bytes."""
-        return self.info.value_bytes
+        return read(self, "value_bytes")
 
     @property
     def updated_at(self) -> Optional[str]:
         """When it was last changed."""
-        return self.info.updated_at
+        return read(self, "updated_at")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     def __repr__(self) -> str:
-        return f"AsyncSecret({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
-    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncSecret":
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncSecret":
         """Returns a secret, without its value."""
-        keep(self, (await self._c.get(self.name, wait=wait, if_state=if_state)).info)
+        keep(self, (await self._c.get(self.name, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    async def set(self, *, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None, idempotency_key: Optional[str] = None) -> "AsyncSecret":
-        """Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404)."""
-        keep(self, await self._c.set(self.name, visible=visible, hosts=hosts, header=header, format=format, env_name=env_name, scope=scope, policies=policies, value=value, expected_version=expected_version, idempotency_key=idempotency_key))
+    async def set(self, *, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSecret":
+        """Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404)."""
+        keep(self, await self._c.set(self.name, visible=visible, hosts=hosts, header=header, format=format, env_name=env_name, scope=scope, policies=policies, value=value, expected_version=expected_version, idempotency_key=idempotency_key, **given))
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncSecretItem:
-        """Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret."""
+        """Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404."""
         return await self._c.delete(self.name, idempotency_key=idempotency_key)
 
     async def __aenter__(self) -> "AsyncSecret":
@@ -667,21 +668,21 @@ class AsyncSecrets:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncSecretItem]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncSecretItem]:
         """Lists the organization's secrets by name, without their values."""
-        return async_page(self._transport.request("GET", f"/v2/secrets", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SecretInfo.from_dict(d), (AsyncSecret, self)), lambda c: self.list(cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/secrets", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SecretInfo.from_dict(d), (AsyncSecret, self)), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    async def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncSecret:
+    async def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncSecret:
         """Returns a secret, without its value."""
-        return AsyncSecret(self, SecretInfo.from_dict(await self._transport.request("GET", f"/v2/secrets/{quote(name, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return AsyncSecret(self, SecretInfo.from_dict(await self._transport.request("GET", f"/v2/secrets/{quoted(name)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    async def set(self, name: str, *, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncSecretItem:
-        """Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404)."""
-        return made(SecretInfo.from_dict(await self._transport.request("PUT", f"/v2/secrets/{quote(name, safe='')}", body=compact({"visible": visible, "hosts": hosts, "header": header, "format": format, "envName": env_name, "scope": scope, "policies": policies, "value": value, "expectedVersion": expected_version}), idempotency_key=idempotency_key, idempotent=True)), (AsyncSecret, self))
+    async def set(self, name: str, *, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSecretItem:
+        """Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404)."""
+        return made(SecretInfo.from_dict(await self._transport.request("PUT", f"/v2/secrets/{quoted(name)}", body=compact({"visible": visible, "hosts": hosts, "header": header, "format": format, "envName": env_name, "scope": scope, "policies": policies, "value": value, "expectedVersion": expected_version}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSecret, self))
 
     async def delete(self, name: str, *, idempotency_key: Optional[str] = None) -> AsyncSecretItem:
-        """Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret."""
-        return made(SecretInfo.from_dict(await self._transport.request("DELETE", f"/v2/secrets/{quote(name, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSecret, self))
+        """Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404."""
+        return made(SecretInfo.from_dict(await self._transport.request("DELETE", f"/v2/secrets/{quoted(name)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSecret, self))
 
 
 if TYPE_CHECKING:

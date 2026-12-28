@@ -165,7 +165,7 @@ func (c *Invitations) Delete(ctx context.Context, id string, opts *RequestOption
 	return out, nil
 }
 
-// Show Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end returns 404.
+// Show Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404.
 func (c *Invitations) Show(ctx context.Context, in InvitationToken, opts *RequestOptions) (*InvitationShown, error) {
 	out := new(InvitationShown)
 	if err := c.t.Do(ctx, "POST", "/v2/invitations:show", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -174,7 +174,7 @@ func (c *Invitations) Show(ctx context.Context, in InvitationToken, opts *Reques
 	return out, nil
 }
 
-// Accept Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end returns 404. One audit log entry, `invitations:accept`.
+// Accept Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`.
 func (c *Invitations) Accept(ctx context.Context, in InvitationToken, opts *RequestOptions) (*InvitationAccepted, error) {
 	out := new(InvitationAccepted)
 	if err := c.t.Do(ctx, "POST", "/v2/invitations:accept", nil, in, Call{}, opts, out); err != nil {

@@ -131,12 +131,12 @@ export class Invitations {
     return this.transport.request<InvitationCancelled>("DELETE", `/v2/invitations/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end returns 404. */
+  /** Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. */
   show(input: InvitationToken, options?: RequestOptions): Promise<InvitationShown> {
     return this.transport.request<InvitationShown>("POST", `/v2/invitations:show`, { body: input, options, idempotent: true });
   }
 
-  /** Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end returns 404. One audit log entry, `invitations:accept`. */
+  /** Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`. */
   accept(input: InvitationToken, options?: RequestOptions): Promise<InvitationAccepted> {
     return this.transport.request<InvitationAccepted>("POST", `/v2/invitations:accept`, { body: input, options });
   }

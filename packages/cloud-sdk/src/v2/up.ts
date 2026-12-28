@@ -1,18 +1,19 @@
-/* `runtime up [folder]`: a folder run by the product of its kind (`oneup`, project.ts): a Compose file or a Dockerfile by
+/* `runtime up [folder or Git address]`: a folder run by the product of its kind (`oneup`, project.ts): a Compose file or a Dockerfile by
    Docker's own Compose on a container of its own, an app by a web service, static files or a build's by a site. Public
    calls alone: the machine found by its name or made, the folder sent, its build run there, its address printed. Run
    again it is the deploy: Compose replaces what changed alone, a web service begins the new version beside the old. */
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, isAbsolute, join, posix, relative } from "node:path";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, isAbsolute, join, posix, relative, sep } from "node:path";
 import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
-import { envOf, exampleOf, insistsOf, needsOf, ownOf } from "./needs.js";
-import { BUILT, DJANGO, waysOf, type Project, type Way } from "./project.js";
+import { KEPT } from "./kept.js";
+import { envOf, exampleOf, insistsOf, needsOf, plainOf, ownOf } from "./needs.js";
+import { BUILT, DJANGO, profileOf, projectOf, sharesOf, waysOf, type Project, type Way } from "./project.js";
 import { commandsOf, document } from "./table.js";
 
 type Thing = Record<string, unknown>;
@@ -58,6 +59,47 @@ export function folderOf(dir: string): string {
   return origin ? `${origin}#${git(dir, "rev-parse", "--show-prefix")?.trim() ?? ""}` : realpathSync(dir);
 }
 
+/** A project by its Git address: what is fetched, the branch, tag or commit (none: its default branch) and the folder in it. */
+export type Address = { url: string; ref: string; folder: string };
+
+/** `said` as a project's address: `github.com/owner/project`, or https:// and any host's; a page of a branch or a folder of it
+ * (`/tree/main/web`), or `#ref:folder` as an image's `context` has it. None for what can only be a folder's name. */
+export function addressOf(said: string): Address | undefined {
+  if (!/^(https?:\/\/|(github\.com|gitlab\.com|bitbucket\.org)\/)/i.test(said)) return undefined;
+  const [at = "", hash = ""] = (/^http/i.test(said) ? said : `https://${said}`).split("#");
+  const url = new URL(at);
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("a project's address begins with https:// and holds no login; for one only you may read, sign git in to it, or clone it and run up in its folder.");
+  const [, path = "", tree = ""] = /^(.*?)(?:\/(?:-\/)?tree\/(.*))?$/.exec(url.pathname.replace(/\/+$/, "")) ?? [];
+  if (path.split("/").filter(Boolean).length < 2) throw new Error(`${said} names no project; its address is like github.com/owner/project.`);
+  const [ref = "", ...rest] = (tree ? tree.replace("/", ":") : hash).split(":"), folder = posix.normalize(rest.join(":") || ".");
+  // Every message says it again as a command to type, so it is of plain characters alone.
+  if (![url.host, path, ref, folder].every((p) => /^[\w./-]*$/.test(p)) || ref.startsWith("-") || ref.includes("..") || /^(\.\.|\/)/.test(folder)) throw new Error(`${said} is no address up reads: a host, a project, a branch and a folder of letters, digits and . _ - alone.`);
+  return { url: `https://${url.host}${path.replace(/\.git$/, "")}`, ref, folder: folder === "." ? "" : folder.replace(/\/$/, "") };
+}
+
+/** The project at `address`, its newest commit alone, fetched by this computer's own git into a new folder of `under` that has the
+ * project's name: nothing of it is run and nothing is asked; a private one is read only where git is signed in to it already (by ssh,
+ * where this computer's own git settings read https:// so). */
+function fetched({ url, ref, folder }: Address, under: string): string {
+  const top = join(under, basename(url));
+  mkdirSync(top);
+  // One set for another repository (a hook's) would have git write there.
+  for (const own of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete process.env[own];
+  const run = (...args: string[]) => execFileSync("git", [...GIT, "-C", top, ...["allow=never", "https.allow=always", "ssh.allow=always"].flatMap((p) => ["-c", `protocol.${p}`]), ...args], { encoding: "utf8", stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+  try {
+    run("init", "-q");
+    run("remote", "add", "origin", url);
+    run("fetch", "-q", "--depth", "1", "origin", ref || "HEAD");
+    run("checkout", "-q", "FETCH_HEAD");
+  } catch (e) {
+    const { code, stderr } = e as { code?: string; stderr?: string };
+    throw new Error(code === "ENOENT" ? "git is not on this computer, and up reads a project's address by it; install git, or run up in the project's own folder." : `${url}${ref && ` at ${ref}`} could not be read: ${stderr?.trim().split("\n").at(-1) ?? String(e)}`);
+  }
+  const at = join(top, folder);
+  if (!existsSync(at) || !(realpathSync(at) + sep).startsWith(realpathSync(top) + sep) || !lstatSync(realpathSync(at)).isDirectory()) throw new Error(`${url} has no folder ${folder}.`);
+  return at;
+}
+
 /** The files of `dir` an `up` sends, and what it leaves: in a repository, what git does not ignore and a `.env`; else all. */
 export function filesOf(dir: string): { sent: string[]; left: string[] } {
   const listed = (...how: string[]) => git(dir, "ls-files", "-z", "-o", "--exclude-standard", ...how)?.split("\0").filter(Boolean);
@@ -89,6 +131,12 @@ export function namedOf(dir: string, sent: string[]): string[] {
   return [...new Set(named)].filter((f) => !sent.includes(f) && within(f)).sort();
 }
 
+/** A database's own port, which no browser opens. */
+const STORE = (port: number) => [5432, 3306, 6379, 27017].includes(port);
+
+/** The port a Compose file, `text`, publishes its pages at, as it is written: the lowest that is no database's; none where it names none. */
+const pageOf = (text: string) => [...text.replace(/^\s*#.*$/gm, "").replace(/\$\{\w+:?-([^}]*)\}/g, "$1").matchAll(/(?:^\s*-\s*|[[,]\s*)["']?(?:0\.0\.0\.0:)?(\d+):(\d+)(?:\/tcp)?["']?\s*(?=$|#|,|\])/gm)].filter(([, , to]) => !STORE(Number(to))).map(([, at]) => Number(at)).sort((a, b) => a - b)[0];
+
 /** The ports a stack shares: each its files publish (`docker compose config`, on one line), and each Docker chose for one
  * they leave open (`docker compose ps`), on every address; those on this one alone only where it has no
  * other, since a link reaches both, and else named (`kept`). The files' word needs no container up:
@@ -113,8 +161,9 @@ export function portsOf(said: string): Record<"shared" | "kept", { service: stri
  * this machine, where Docker takes a connection only to what listens (its `userland-proxy` is off here: a default one takes
  * any). A service is up at the first of its ports that takes one; one of another state says why, in Docker's and Linux's
  * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more) or `starts`. Given none, as where Docker's
- * start failed: each service that ended with a failure or is unhealthy. */
-const LOOK = String.raw`import json, socket, subprocess, sys, time
+ * start failed: each service that ended with a failure or is unhealthy. Each port that answers is asked its page as a preview's
+ * visitor asks it; `local`, those that refuse that name at any path and not `localhost`, the one they were written under. */
+const LOOK = String.raw`import http.client, json, os, socket, subprocess, sys, threading, time
 want, end = {}, time.monotonic() + 5
 for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
 def run(*c, err=subprocess.DEVNULL): return subprocess.run(c, stdout=subprocess.PIPE, stderr=err, text=True, errors="replace").stdout
@@ -122,6 +171,19 @@ def takes(port):
     try: socket.create_connection(("127.0.0.1", port), 2).close()
     except OSError: return False
     return True
+def refusal(port, host, wait, path="/", **more):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=wait)
+    try:
+        c.request("GET", path, headers={"Host": host, "Accept": "text/html,*/*", "X-Forwarded-For": "192.0.2.1", **more})
+        is_ = c.getresponse().status
+        return is_ if 400 <= is_ < 500 else None
+    except (OSError, http.client.HTTPException): return None
+    finally: c.close()
+name = "%d-" + "0" * 32 + os.environ.get("__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS", ".runtimehost.com")
+def ask(port):
+    # One that refuses the name refuses it at any path; a page its author locked to this machine refuses alone, and stays so.
+    first, any_ = (refusal(port, name % port, 2, p, **{"X-Forwarded-Proto": "https"}) for p in ("/", "/no-such-page"))
+    if first and first == any_ and not refusal(port, f"localhost:{port}", 10): local.append(port)
 def held(s):
     its = run("docker", "compose", "ps", "-aq", s).split()
     return json.loads(run("docker", "inspect", *its)) if its else []
@@ -144,11 +206,16 @@ while True:
     time.sleep(0.2)
 bad = lambda c: c["State"].get("Health", {}).get("Status") == "unhealthy" or not runs(c) and c["State"]["ExitCode"]
 if not want: left = {s: cs for s in run("docker", "compose", "config", "--services").split() if any(map(bad, cs := held(s)))}
-print(json.dumps({"left": {s: why(s, cs) for s, cs in left.items()}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else ""}))`;
+local, asks = [], [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
+for t in asks: t.start()
+for t in asks: t.join()
+print(json.dumps({"local": sorted(local), "left": {s: why(s, cs) for s, cs in left.items()}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else ""}))`;
 
 /** A stack's start at each boot of its machine, which begins at once when it is first given: that one begin, in the boot whose
  * stack `up` just began, is its mark's (/run is empty after a boot), or a service that runs to its end (a seed) ran twice. */
 const BEGINS = "rm /run/up 2> /dev/null || exec docker compose up -d";
+/** The same of a service `up` writes, in the folder `srv`: begun by what keeps its app's own files ({@link KEPT}). */
+const KEEPS = (srv: string) => `rm /run/up 2> /dev/null || exec python3 -I ${srv}.up`;
 
 /** Before a stack's first start: each folder of its own that its services mount and it does not have, made one that any user of
  * theirs writes in. Docker would make it root's alone, and a service that runs as another could not write (25 Dec: a SQLite
@@ -172,6 +239,12 @@ for n in {1..20}; do f=$(docker compose config -q 2>&1 | sed -n "s|^env file $d/
 
 /** How long a stack's service has to take its first connection: a web service's own, unless it says another. */
 const ANSWERS_WITHIN_S = 60;
+
+/** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
+ * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides. Before
+ * (28 Dec), such a page came and its scripts did not: 2 of 34 strangers' projects. */
+const ELSEWHERE = `x=; while IFS= read -r u; do u=\${u#*/}; [ ! -f "$d/$u" ] || break; r=$u; while [ -z "$x" ] && [ "$r" != "\${r#*/}" ]; do r=\${r#*/}; [ ! -f "$d/$r" ] || x=\${u%"/$r"}; done; [ -z "$x" ] || break; done < <(grep -oE "(src|href)=[\\"']?/[^/\\"'<> ?#][^\\"'<> ?#]*\\.(m?js|css)\\b" "$d/index.html")
+if [ -n "$x" ]; then t=$(mktemp -d); mkdir -p "$t/$x"; cp -a "$d/." "$t/$x/"; cp -al "$t/$x/." "$t/"; rm "$t/index.html"; echo "<!doctype html><script>location.replace('/$x/' + location.search + location.hash)</script><meta http-equiv=\\"refresh\\" content=\\"1; url=/$x/\\">" > "$t/index.html"; d=$t; fi`;
 
 /** What stands aside put in a folder with two writers: `up`, and the app or services run from it. `up` records what it
  * put (size, time, path), before its copy too. A file not as recorded, or a database in use (a -wal or -journal beside
@@ -218,9 +291,36 @@ subprocess.run(["bash", "-o", "pipefail", "-c", 'tar --format=posix -cf - . | ta
 keep(new.items())
 if os.path.exists(sent): os.remove(sent)`;
 
+/** `text` as a shell takes it whole. */
+const quoted = (text: string) => (/^[\w./:#-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`);
+
+/** How a run was named: `as`, what `up` is given to run a folder of it, for every message; and for a project at an address,
+ * `label`, what each folder of it is ([`FOLDER`]). Its code is another's: it is given no secret of the organization, and
+ * no network but one of its own, unless the flags give it more. */
+type By = { as: (at: string) => string; label?: (at: string) => string };
+
+/** `up` of the folder or the Git address `argv` begins with, or of this folder. A project fetched for it is deleted again. */
 export async function up(baseUrl: string, argv: string[]): Promise<number> {
+  const first = argv[0] !== undefined && !argv[0].startsWith("--") ? argv[0] : undefined;
+  const address = first === undefined || existsSync(first) ? undefined : addressOf(first);
+  if (!address) return upOf(baseUrl, first ?? ".", first === undefined ? argv : argv.slice(1), { as: (at) => quoted(join(first ?? ".", at)) });
+  const under = mkdtempSync(join(tmpdir(), "runtime-up-"));
+  try {
+    const within = (at: string) => posix.join(address.folder, at).replace(/^\.$/, "");
+    const by: By = {
+      as: (at) => quoted([address.url, [address.ref, within(at)].join(":").replace(/:$/, "")].filter(Boolean).join("#")),
+      label: (at) => `${address.url}#${within(at).replace(/(.)$/, "$1/")}`,
+    };
+    process.stderr.write(`${by.as("")}: read as it is there now. It runs with none of your secrets, on no network of yours; --secrets and --networks give it some.\n`);
+    return await upOf(baseUrl, fetched(address, under), argv.slice(1), by);
+  } finally {
+    rmSync(under, { recursive: true, force: true });
+  }
+}
+
+/** `up` of `dir` with the flags `argv`. */
+async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promise<number> {
   const say = (line: string) => process.stderr.write(`${line}\n`);
-  const dir = argv[0] !== undefined && !argv[0].startsWith("--") ? argv[0] : ".";
   const home = relative(realpathSync(dir), existsSync(homedir()) ? realpathSync(homedir()) : homedir());
   if (!home.startsWith("..") && !isAbsolute(home)) throw new Error(`${realpathSync(dir)} holds your home folder, keys and all; run up in a project's own folder.`);
   const { sent: all } = filesOf(dir);
@@ -229,9 +329,9 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
   // say it, and no file is added to the project. Before (27 Dec), up ended here whatever it was told.
   const flag = argv.indexOf("--start"), word = flag < 0 ? undefined : argv[flag + 1], start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
   const found = waysOf(own, read), ways: Way[] = found.length && (!found[0]!.at || !start) ? found : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
-  if (!ways.length) throw new Error(`nothing in ${dir} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>), a package.json, a Python app or an index.html, at its top or in a folder of it. Or say its start, a command that listens on $PORT: npx withruntime up ${dir} --start '<command>'`);
-  const args = dir === argv[0] ? argv.slice(1) : argv, top = basename(realpathSync(dir));
-  const named = args.find((a) => a.startsWith("--name="))?.slice(7) ?? (args.includes("--name") ? args[args.indexOf("--name") + 1] : undefined), name = named ?? nameOf(top);
+  if (!ways.length) throw new Error(`nothing in ${by.as("")} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>), a package.json, a Python app or an index.html, at its top or in a folder of it. Or say its start, a command that listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
+  const top = basename(realpathSync(dir));
+  const named = argv.find((a) => a.startsWith("--name="))?.slice(7) ?? (argv.includes("--name") ? argv[argv.indexOf("--name") + 1] : undefined), name = named ?? nameOf(top);
   // What runs under this name already is one of these ways, by the folder it was made of: a deploy goes that way alone.
   const [t, routes] = [new Transport({ baseUrl }), routesOf(document())];
   const product = (w: Way) => ({ compose: "containers", app: "webServices", site: "sites" })[w.project.kind];
@@ -239,26 +339,33 @@ export async function up(baseUrl: string, argv: string[]): Promise<number> {
     if (e.status !== 404) throw e;
     return undefined;
   })) as Thing | undefined);
-  const its = made && ways.find((w) => (made!["labels"] as Thing | undefined)?.[FOLDER] === folderOf(join(dir, w.at)));
+  const its = made && ways.find((w) => (made!["labels"] as Thing | undefined)?.[FOLDER] === (by.label?.(w.at) ?? folderOf(join(dir, w.at))));
+  // A Node project that runs in a container of its own already goes on in it, at the port it shares: its links and its domains are there.
+  if (its && its.project.kind !== "compose" && own.includes(posix.join(its.at, "package.json")) && ((made!["labels"] as Thing)[PRODUCT] ?? "containers") === "containers") {
+    const wrote = (await callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `/srv/${name}/compose.yaml`] })) as Thing;
+    const shares = sharesOf(String(wrote["stdout"])), top = its.at && `${its.at}/`;
+    its.project = (shares && projectOf(own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), shares)) || its.project;
+  }
   const tried = made ? [its ?? ways[0]!] : ways;
   // Each way in turn until one answers. One that did not is deleted again, with what was made for it: it held nothing but
   // what this command put there. The last stays as it failed, to be mended. Before (28 Dec), a top that said nothing ended
   // here with a command for each folder to type; of 64 strangers' projects 30 ended so.
   for (const [n, way] of tried.entries()) {
-    const others = ways.filter((w) => w !== way).map((w) => `  npx withruntime up ${join(dir, w.at)} --name ${nameOf(`${top}-${w.at}`)}`);
-    if (way.at) say(`Nothing at the top of ${dir} says how it runs: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
-    const code = await one(t, routes, join(dir, way.at), way.project, args, name, { bidden: !found.length || (!!start && !!found[0]!.at), made, undo: n < tried.length - 1 }, say);
-    if (code === 0 && way.at && others.length) say(`Other folders of it run too, each by its own command:\n${others.join("\n")}`);
+    const others = ways.filter((w) => w !== way && w.at).map((w) => `  npx withruntime up ${by.as(w.at)} --name ${nameOf(`${top}-${w.at}`)}`);
+    if (way.of) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${way.of}, which is built from there.`);
+    if (way.at) say(`Nothing at the top of ${by.as("")} says how it runs: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
+    const code = await one(t, routes, join(dir, way.at), { as: by.as(way.at), label: by.label?.(way.at) }, way.project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), made, undo: n < tried.length - 1 }, say);
+    if (code === 0 && (way.at || way.of) && others.length) say(`Other folders of it run too, each by its own command:\n${others.join("\n")}`);
     if (code === 0 || n === tried.length - 1) return code;
-    say(`${way.at} did not run; its machine is deleted again.`);
+    say(`${way.of ?? way.at} did not run; its machine is deleted again.`);
     made = undefined;
   }
   return 1;
 }
 
-/** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, `made` what holds that name already. `undo`: what
+/** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, named as [`By`] says, `made` what holds that name already. `undo`: what
  * it makes is deleted again where it does not answer. */
-async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, project: Project, argv: string[], name: string, { bidden, made, undo }: { bidden: boolean; made: Thing | undefined; undo: boolean }, say: (line: string) => void): Promise<number> {
+async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label }: { as: string; label: string | undefined }, project: Project, argv: string[], name: string, { bidden, made, undo }: { bidden: boolean; made: Thing | undefined; undo: boolean }, say: (line: string) => void): Promise<number> {
   const doc = document();
   const { sent: all, left } = filesOf(dir);
   const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => readFileSync(join(dir, f), "utf8")];
@@ -266,7 +373,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const product = { compose: "containers", app: "webServices", site: "sites" }[kind];
   const asked = parse(commandsOf(doc).find((c) => c.name === `${product}.create`)!, argv);
   if (!name) throw new Error(`no name can be made of the folder ${basename(realpathSync(dir))}; give one with --name.`);
-  const folder = folderOf(dir), mine: [string, unknown][] = [];
+  const folder = label ?? folderOf(dir), alone = label === undefined ? {} : { networks: [], secrets: [] }, mine: [string, unknown][] = [];
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
   const failed = async (code: number) => {
     if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id });
@@ -285,10 +392,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const { name: named, ...settings } = asked;
   const labels = { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder, [PRODUCT]: product };
   if (!made) {
-    const its: Thing = { ...(kind !== "compose" ? BUILDS : project.text ? { ...STACK, ...BUILDS, idlePauseSeconds: 300 } : STACK), ...settings };
+    const its: Thing = { ...alone, ...(kind !== "compose" ? BUILDS : project.text ? { ...STACK, ...BUILDS, idlePauseSeconds: 300 } : STACK), ...settings };
     const rests = its["idlePauseSeconds"] === undefined ? "sleeps while nobody uses it" : its["idlePauseSeconds"] ? `sleeps after ${its["idlePauseSeconds"]} quiet seconds` : "never sleeps (--idle-pause-seconds 300 lets it)";
     say(`${name}: a new ${NOUN[product]} of ${its["vcpu"]} vCPU and ${its["memoryGB"]} GB that ${rests}. What it costs: https://withruntime.com/pricing`);
-    if (kind === "compose" && project.text) say("What it writes inside its container goes at the next up: keep data in a database, or in a volume of a Compose file.");
     made = await call("create", { ...its, name, labels });
     mine.push([product, made["id"]]);
   } else {
@@ -300,7 +406,15 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (Object.keys(settings).length) await call("update", { id: made["id"], ...settings, ...(settings["labels"] ? { labels } : {}) });
   }
   const id = made["id"], database = `${name}-db`;
-  const stack = kind === "compose" && !project.text ? own.filter((f) => COMPOSE.test(f)).map(read).join("\n") : undefined;
+  /** The address of a container's `port`, made where it has none; none where this key may make no link. */
+  const linkAt = async (port: number) => ((await callRoute(t, routes["previews.create"]!, { id, port }).catch((e: unknown) => { if (!/previews:create/.test(String(e))) throw e; })) as Thing | undefined)?.["url"];
+  const stack = kind === "compose" && !project.text ? own.filter((f) => (project.in ? f.startsWith(`${project.in}/`) && COMPOSE.test(f.slice(project.in.length + 1)) : COMPOSE.test(f))).map(read).join("\n") : undefined;
+  // Kept in its machine's environment, which each start of its stack reads; one its owner gives, or its own settings say, is theirs.
+  const profile = stack === undefined || "COMPOSE_PROFILES" in ((asked["env"] as Thing | undefined) ?? {}) || own.some((f) => /(^|\/)\.env$/.test(f) && ownOf(read(f)).includes("COMPOSE_PROFILES")) ? undefined : profileOf(stack);
+  if (profile) {
+    await call("update", { id, env: { COMPOSE_PROFILES: profile } });
+    say(`Its Compose file starts only what its program needs, and keeps the program in its profile ${profile}: that one runs too. For another: --env COMPOSE_PROFILES=...`);
+  }
   const { asks, env, given, inside: held } = kind === "app" || (kind === "compose" && project.text) ? await wants() : NONE;
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
    * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */
@@ -317,15 +431,24 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       });
       if (there && (there["labels"] as Thing | undefined)?.[FOLDER] !== folder) throw new Error(`${database} is a database up did not make for this folder; set ${names[0]} yourself (npx withruntime ${product} update ${name} --env ${names[0]}=...), or give this folder another name with --name.`);
       if (!there) {
-        say(`${database}: a new Postgres database for ${names.join(", ")}, on your private network alone, that sleeps while nobody uses it. What it costs: https://withruntime.com/pricing`);
-        mine.push(["postgres", (await db("create", { name: database, labels: { [FOLDER]: folder }, doors: [] }))["id"]]);
+        say(`${database}: a new Postgres database for ${names.join(", ")}${label === undefined ? ", on your private network alone," : ", on a private network of the two alone,"} that sleeps while nobody uses it. What it costs: https://withruntime.com/pricing`);
+        // Another's project meets its database on a network of the two alone, named by its machine's id: a network is its databases' key.
+        // A name of its own each time, so one left by an up cut short stands in no later one's way.
+        const own = label === undefined ? undefined : ((await callRoute(t, routes["networks.create"]!, { name: `${id}-${randomBytes(3).toString("hex")}`, members: [id] })) as Thing)["id"];
+        if (own !== undefined) mine.push(["networks", own]);
+        mine.push(["postgres", (await db("create", { ...alone, name: database, labels: { [FOLDER]: folder }, doors: [], ...(own === undefined ? {} : { networks: [own] }) }))["id"]]);
       }
       for (const [k, value] of Object.entries(needs.database)) env[k] = value(database);
     }
     for (const k of needs.secrets) env[k] = k === "APP_KEY" ? `base64:${randomBytes(32).toString("base64")}` : randomBytes(32).toString("base64url");
-    if (made!["url"]) for (const [k, path] of Object.entries(needs.addresses)) env[k] = `${new URL(String(made!["url"])).origin}${path}`;
+    // A container's address is its port's own link's, made first where its program asks for it.
+    const port = project.kind === "compose" && Object.keys(needs.addresses).length ? /^      PORT: "(\d+)"$/m.exec(project.text ?? "")?.[1] : undefined;
+    const url = made!["url"] ?? (port && (await linkAt(Number(port))));
+    if (url) for (const [k, path] of Object.entries(needs.addresses)) env[k] = `${new URL(String(url)).origin}${path}`;
+    // One it will not start without, where this key may make no link to tell: its machine's own.
+    else if (port) for (const [k, path] of Object.entries(needs.addresses)) env[k] = `http://localhost:${port}${path}`;
     if (Object.keys(env).length) say(`${name}: set ${Object.keys(env).join(", ")}, as nothing here did.${needs.secrets.length ? ` To read one: npx withruntime ${product} exec ${name} -- printenv ${needs.secrets[0]}` : ""}`);
-    const asks = needs.others.length ? `It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${kind === "compose" ? `up ${dir} --name ${name}` : `${product} update ${name}`} --env ${needs.others[0]}=...` : undefined;
+    const asks = needs.others.length ? `It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${kind === "compose" ? `up ${as} --name ${name}` : `${product} update ${name}`} --env ${needs.others[0]}=...` : undefined;
     // All its machine was given, now or before, its one container gets too, by name; but what its own .env sets. Before
     // (25 Dec), what this up gave alone: from the second on, its container was made again with no database's address.
     const its = new Set([...said.filter((l) => l.startsWith("-")).map((l) => l.slice(1)), ...(own.includes(".env") ? ownOf(read(".env")) : [])]);
@@ -335,19 +458,38 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const user = kind === "compose" ? { user: "root" } : {};
   // Sent and built aside: a build in the folder being served takes away what still answers from it.
   const [at, srv] = ["/var/tmp/up", `/srv/${name}`];
+  // A Compose file in a folder of deployment (`in`) runs from there, as its author types it, over the whole of its project.
+  const pre = project.kind === "compose" && project.in ? `${project.in}/` : "", its = `${srv}/${pre}`.replace(/\/$/, "");
   // What is written there beside the folder's own files: the Compose file it does not have, a Django project's settings
   // with the address it has here; and an app's Procfile, whose write begins its new version, so one that needs none is
   // given an empty one.
-  const aside: Record<string, string> = kind === "compose" && project.text ? { "compose.yaml": project.text.replace(/^    environment:\n/m, `$&${held.filter((k) => !project.text!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
+  const aside: Record<string, string> = kind === "compose" && project.beside ? { "compose.override.yaml": project.beside.text } : kind === "compose" && project.text ? { "compose.yaml": project.text.replace(/^    environment:\n/m, `$&${held.filter((k) => !project.text!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
   // Settings its Compose file reads and its folder leaves out of git, with an example beside them: made there of the example,
   // as its README says to. Before (28 Dec), up named the copy for its owner to do, and ended: 3 of 64 strangers' projects.
-  for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && (exampleOf(f) === ".env" || stack.includes(exampleOf(f)!)))) {
-    const [to, top] = [exampleOf(example)!, exampleOf(example) === ".env"];
+  const lacked = stack === undefined ? [] : insistsOf(stack).filter((k) => !(k in ((asked["env"] as Thing | undefined) ?? {})));
+  const fits = plainOf(stack ?? "", lacked, [basename(realpathSync(dir)), ...(own.includes("package.json") ? [String((JSON.parse(read("package.json")) as Thing)["name"] ?? "").replace(/^@[^/]+\//, "")] : []), ...[...(stack ?? "").matchAll(/^(?:name|\s+container_name):\s*["']?([\w.-]+)/gm)].map(([, x]) => x!)]);
+  /** The plain values of those that `was`, the settings made before, does not hold. */
+  const plain = async (was: string): Promise<Record<string, string>> => {
+    const left = Object.entries(fits).filter(([k]) => !new RegExp(`^${k}=`, "m").test(was)), page = left.some(([, is]) => is !== "admin") ? pageOf(stack!) : undefined;
+    const url = page && new URL(String((await linkAt(page)) ?? `http://localhost:${page}`));
+    return Object.fromEntries(left.flatMap(([k, is]) => (is === "admin" ? [[k, "admin"]] : url ? [[k, is === "host" ? url.hostname : url.origin]] : [])));
+  };
+  const madeUp = (given: string[], told: string[] | undefined, values: Record<string, string>) => [given.length && `a random value for ${given.join(", ")}`, told && told.map((k) => `${k}=${values[k]}`).join(", ")].filter(Boolean).join(", and ");
+  for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`].includes(exampleOf(f)!) || stack.includes(exampleOf(f)!)))) {
+    const [to, top] = [exampleOf(example)!, exampleOf(example) === `${pre}.env`];
     const was = mine.length ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]);
-    const { text, given } = envOf(read(example), top ? insistsOf(stack!) : [], was, () => randomBytes(32).toString("hex"));
+    const values = top ? await plain(was) : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, () => randomBytes(32).toString("hex"), stack, values), up = madeUp(given, told, values);
     aside[to] = text;
-    say(`${to} is not in your folder: made there of ${example}${given.length ? `, with a random value for ${given.join(", ")}` : ""}. To set your own, write ${to} and run this again.`);
+    say(`${to} is not in your folder: made there of ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
+  // With no example either, what its Compose file will not start without, but what names a place or a person (28 Dec: `${SECRET_KEY:?}` alone).
+  if (stack !== undefined && !all.includes(`${pre}.env`) && !aside[`${pre}.env`] && lacked.length) {
+    const was = mine.length ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${its}/.env`] }))["stdout"]);
+    const values = await plain(was), { text, given, told } = envOf("", lacked, was, () => randomBytes(32).toString("hex"), "", values), names = lacked.filter((k) => given.includes(k) || told?.includes(k));
+    if (text.trim()) aside[`${pre}.env`] = `${text.trim()}\n`;
+    if (names.length) say(`Its Compose file does not start without ${names.join(", ")}: given ${told ? madeUp(given, told, values) : "a random value each"}, kept in ${its}/.env there. To set your own, write ${pre}.env and run this again.`);
+  }
+  if (project.kind === "compose" && project.beside) say("Its Compose file runs only what the program beside it needs: that program runs with them, on the same machine's own network.");
   const beside = { Procfile: kind === "app" && project.web ? `web: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
   const tar = tarOf(dir, sent);
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
@@ -362,37 +504,54 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const putIn = (...args: string[]) => `python3 -I -c "$0" ${args[0]} ${args[1]} "${args[2] ?? ""}" "npx withruntime ${product} exec ${name}${kind === "compose" ? " --user root" : ""}" ${args.slice(3).join(" ")}`;
   // What the last one sent and this one did not goes, so no build sees it.
   const gone = `if [ -f ${at}.sent ]; then LC_ALL=C comm -23 <(LC_ALL=C sort ${at}.sent) <(LC_ALL=C sort ${at}.sent.new) | tr '\\n' '\\0' | (cd ${at} && xargs -0r rm -f --); fi; mv ${at}.sent.new ${at}.sent`;
+  const begins = kind === "compose" && project.text ? KEEPS(srv) : BEGINS;
+  let began = (made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2];
+  if (kind === "compose" && project.text) {
+    // There before its folder changes, so whatever ends this up, its machine's next boot keeps the app's files too.
+    await call("write", { id: name, path: `${srv}.up`, ...user, data: Buffer.from(KEPT) });
+    if (began && began !== begins) {
+      await call("exec", { id, ...user, cwd: "/", cmd: ["touch", "/run/up"] });
+      await call("update", { id, start: { cmd: ["bash", "-c", (began = begins)], cwd: srv, user: "root" } });
+    }
+  }
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
-  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${srv} && rm -rf ${at} && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose up -d --build --remove-orphans${(made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] === BEGINS ? "" : " && touch /run/up"}`;
+  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
-  const from = kind === "compose" || !project.build ? "." : BUILT.filter((d) => d !== "public" || !sent.includes("public/index.html")).join(" ");
+  const of = kind === "site" && project.from ? `${project.from}/` : "";
+  const from = kind === "compose" || !project.build ? "." : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
+  // Else the page nearest the top that the build itself wrote, wherever its settings say.
+  const wrote = kind === "site" && project.build ? `find . \\( -name node_modules -o -name '.*' ! -name . \\) -prune -o -name index.html -newer ${at}.sent -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-` : "true";
   const publish = kind === "app"
     ? putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")
-    : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
+    : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; ${ELSEWHERE}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
   // An install that sets up Git's hooks ends where there is no repository; its build alone is given an empty one.
   const build = kind !== "compose" && project.build && `(trap 'rm -rf .git' EXIT; git init -q; ${project.build})`;
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
   // Settings the folder leaves out of git: what its start says it lacks.
-  const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !ownOf(aside[".env"] ?? (own.includes(".env") ? read(".env") : "")).includes(k));
-  const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", UNREAD, "up", ...insists] }))["stdout"]);
+  const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !ownOf(aside[`${pre}.env`] ?? (own.includes(`${pre}.env`) ? read(`${pre}.env`) : "")).includes(k));
+  const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", UNREAD, "up", ...insists] }))["stdout"]);
   const [unset, unread] = [/^unset (.+)$/gm, /^lacks (.+)$/gm].map((r) => [...told.matchAll(r)].map(([, x]) => x!).sort()) as [string[], string[]];
   // One that is a link may be another project's too: never copied over.
   const first = all.includes(".env") || aside[".env"] ? undefined : own.find((f) => exampleOf(f) === ".env");
   if (unset.length) say(`Its Compose file does not start without a value for ${unset.join(", ")}: ${first ? `cp ${first} .env and set each there` : "set each in .env"}, or run up with ${unset.map((k) => `--env ${k}=...`).join(" ")}`);
   if (unread.length) say(`Its Compose file reads ${unread.join(", ")}, not in your folder: ${unread.map((f) => [own.find((x) => exampleOf(x) === f), f]).map(([x, f]) => (x ? `cp ${x} ${f}` : `write ${f}`)).join(" && ")}, set your own values, and run this again`);
-  type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string };
-  const looked = async (...of: string[]) => JSON.parse(String((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...of] }))["stdout"])) as Look;
+  type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string; local?: number[] };
+  const looked = async (...of: string[]) => JSON.parse(String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...of] }))["stdout"])) as Look;
   if (code !== 0) {
     if (kind === "compose") for (const [service, [, why, logs]] of Object.entries((await looked().catch(() => undefined))?.left ?? {})) say(`${service}: ${why}. Its last lines:\n${logs}`);
     return failed(Number(code ?? 1));
   }
 
   if (kind === "compose") {
-    await call("update", { id, env, start: { cmd: ["bash", "-c", BEGINS], cwd: srv, user: "root" } });
-    const ps = await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
-    const { shared: ports, kept } = portsOf(String(ps["stdout"]));
+    await call("update", { id, env, start: { cmd: ["bash", "-c", begins], cwd: its, user: "root" } });
+    const ps = await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
+    const published = portsOf(String(ps["stdout"]));
+    // Beside its databases, the program alone is shared: theirs are its own machine's.
+    const { shared: ports, kept } = project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
+    // A database's port is looked at with the others, and has a link only where the stack has no other.
+    const pages = ports.some((p) => !STORE(p.port)) ? ports.filter((p) => !STORE(p.port)) : ports, stores = ports.filter((p) => !pages.includes(p));
     // Live is that it answers, as a web service's is. Before (25 Dec), Docker's word that it began was enough: of 27 public
     // projects that began, 11 answered nothing and `up` ended as a success.
     let [look, untold]: [Look, boolean] = [{ left: {}, quiet: [], ps: "" }, false];
@@ -401,8 +560,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const share = async (its: typeof ports, print = true) => {
       for (const { service, port } of its.filter((p) => !linked.has(p.port))) {
         linked.add(port);
-        const p = (await callRoute(t, routes["previews.create"]!, { id, port }).catch((e: unknown) => { if (!(untold = /previews:create/.test(String(e)))) throw e; })) as Thing | undefined;
+        // Told the name its program answers to, each time: one that needs it no more is told its own again.
+        const local = look.local?.includes(port), link = async (more: Thing) => (await callRoute(t, routes["previews.create"]!, { id, port, ...more }).catch((e: unknown) => { if (!(untold = /previews:create/.test(String(e)))) throw e; })) as Thing | undefined;
+        let p = await link(local ? { host: "localhost" } : {});
+        if (p?.["host"] === "localhost" && !local) p = await link({ host: "public" });
         if (!p) continue;
+        if (local) say(`${service} answers only as localhost:${port}, so its link tells it that name: every visitor is a local one to it.`);
         const url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
         if (print) process.stdout.write(`${service} ${url}\n`);
         else slow[service] = `${slow[service] ?? ""} ${url}`;
@@ -410,18 +573,19 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     };
     for (let left = ANSWERS_WITHIN_S; ports.length && left > 0; left -= 5) {
       look = await looked(...ports.map((p) => `${p.service}:${p.port}`));
-      await share(ports.filter((p) => !look.left[p.service]));
+      await share(pages.filter((p) => !look.left[p.service]));
       const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops").map(([service]) => service);
       if (!waits.length) break;
       if (left === ANSWERS_WITHIN_S) say(`${name}: ${waits.join(", ")} began and does not answer yet; waiting up to ${ANSWERS_WITHIN_S} s`);
     }
-    await share(ports.filter((p) => look.left[p.service]?.[0] === "starts"), false);
+    await share(pages.filter((p) => look.left[p.service]?.[0] === "starts"), false);
     if (!ports.length) say(`${name} runs, and its Compose file publishes no port, so it has no address: publish one (ports: ["8080:8080"]) and run this again.`);
+    if (stores.length) say(`Not shared, as each is a database's own port: ${stores.map((p) => `${p.service} ${p.port}`).join(", ")}`);
     if (kept.length) say(`Not shared, as its Compose file keeps them on its own machine: ${kept.map((p) => `${p.service} ${p.port}`).join(", ")}`);
     if (look.quiet.length) say(`Nothing answers at port ${look.quiet.join(", ")} yet, which its services publish too.`);
     const dead = Object.entries(look.left).filter(([, [state]]) => state !== "off");
     for (const [service, [, why, logs]] of dead) say(`${service} does not answer${slow[service] ? ` after ${ANSWERS_WITHIN_S} s; if it is only slow, it will at${slow[service]}` : ""}: ${why}. Its last lines:\n${logs}`);
-    if (dead.length) say(`${look.ps}Mend it and run this again. All it says: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${srv} logs`);
+    if (dead.length) say(`${look.ps}Mend it and run this again. All it says: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${its} logs`);
     if (untold && !dead.length) say(UNTOLD(name));
     return dead.length ? failed(1) : 0;
   }
@@ -433,11 +597,17 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const start = now["start"] as Thing | undefined;
     const ended = Number(start?.["ends"] ?? 0) > 0;
     const why = ended ? `${name}'s program ended${start?.["exitCode"] === undefined ? "" : ` (exit ${String(start["exitCode"])})`} before it answered on port 8080` : `${name} does not answer on port 8080 (${String(ready)}): it must listen on $PORT, at 0.0.0.0`;
-    say(`${why}. ${start?.["lastLines"] ? `Its last lines:\n${String(start["lastLines"])}` : "It printed nothing."}`);
+    say(`${why}. ${start?.["lastLines"] ? `Its last lines:\n${String(start["lastLines"])}` : ended ? "It printed nothing." : `What it printed: npx withruntime ${product} list-processes ${name} names each process, newest first, and npx withruntime ${product} process-output ${name} <its id> reads one`}`);
     return failed(1);
   }
-  if (now["url"] === undefined) return say(UNTOLD(name)), 0;
-  process.stdout.write(`${String(now["url"])}\n`);
-  say(`The link is private and opens for a day. A new one: npx withruntime ${product} get ${name}. For everyone: npx withruntime previews create ${String(id)} --port 8080 --visibility public`);
+  // Its link asked for as it is, which changes nothing: whether its owner opened it to everyone, or why it has none.
+  let refused: Error | undefined;
+  const link = ((await callRoute(t, routes["previews.create"]!, { id, port: 8080 }).catch((e: Error) => void (refused = e))) ?? {}) as Thing;
+  const url = link["visibility"] === "public" ? link["url"] : (now["url"] ?? (link["url"] && `${String(link["url"])}?runtime_preview_token=${String(link["token"])}`));
+  if (url === undefined) return say(/previews:create/.test(String(refused)) ? UNTOLD(name) : `${name} serves, but its address could not be made: ${refused?.message}`), 0;
+  process.stdout.write(`${String(url)}\n`);
+  const share = (to: string) => `npx withruntime previews create ${String(id)} --port 8080 --visibility ${to}`;
+  if (link["visibility"] === "public") say(`Its address is open to everyone. To close it: ${share("private")}`);
+  else say(`${refused ? "" : "The link is private and opens for a day. "}A new link: npx withruntime ${product} get ${name}. For everyone: ${share("public")}`);
   return 0;
 }

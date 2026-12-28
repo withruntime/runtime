@@ -10,6 +10,8 @@ module Withruntime
   # - +delete_after_seconds+: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
   # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
   StoredUpdate = Struct.new(:delete_after_seconds, :delete_protection, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -27,8 +29,11 @@ module Withruntime
     end
   end
 
+
   # One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
   class Snapshot
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -117,7 +122,7 @@ module Withruntime
       @info.delete_at
     end
 
-    # Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
+    # Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
     def delete_waits_for
       @info.delete_waits_for
     end
@@ -133,12 +138,12 @@ module Withruntime
     end
 
     def inspect
-      "#<Snapshot #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Returns a snapshot.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
@@ -148,14 +153,16 @@ module Withruntime
     end
 
     # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.
-    def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key)
+    def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key, **given)
       self
     end
   end
 
   # The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
   class Snapshots
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -163,23 +170,23 @@ module Withruntime
     end
 
     # Lists the project's snapshots, newest first.
-    def list(name: nil, state: nil, label: nil, sandbox: nil, volume: nil, cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/snapshots", query: { "name" => name, "state" => state, "label" => label, "sandbox" => sandbox, "volume" => volume, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Stored.from(i) }
+    def list(name: nil, state: nil, label: nil, sandbox: nil, volume: nil, cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/snapshots", query: Withruntime.fields({ "name" => name, "state" => state, "label" => label, "sandbox" => sandbox, "volume" => volume, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(name: name, state: state, label: label, sandbox: sandbox, volume: volume, cursor: c, limit: limit, **given) }) { |i| Stored.from(i) }
     end
 
     # Returns a snapshot.
-    def get(id, wait: nil, if_state: nil)
-      Snapshot.new(self, Stored.from(@transport.request("GET", "/v2/snapshots/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+    def get(id, wait: nil, if_state: nil, **given)
+      Snapshot.new(self, Stored.from(@transport.request("GET", "/v2/snapshots/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Deletes a snapshot, its memory and its disk.
     def delete(id, idempotency_key: nil)
-      Stored.from(@transport.request("DELETE", "/v2/snapshots/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      Stored.from(@transport.request("DELETE", "/v2/snapshots/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.
-    def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Stored.from(@transport.request("POST", "/v2/snapshots/#{URI.encode_www_form_component(id)}:update", body: { "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      Stored.from(@transport.request("POST", "/v2/snapshots/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

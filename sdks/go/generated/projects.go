@@ -107,7 +107,7 @@ type Projects struct {
 	t *Transport
 }
 
-// List Lists the organization's projects, the default first, then by name.
+// List Lists the organization's projects, oldest first.
 func (c *Projects) List(ctx context.Context, q ProjectListQuery, opts *RequestOptions) (*Page[ProjectInfo], error) {
 	out := new(Page[ProjectInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/projects", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

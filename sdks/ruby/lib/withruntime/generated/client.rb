@@ -84,6 +84,12 @@ module Withruntime
   autoload :Stored, File.expand_path("sandboxes", __dir__)
   autoload :MachineUpdate, File.expand_path("sandboxes", __dir__)
   autoload :CodeEvent, File.expand_path("sandboxes", __dir__)
+  autoload :MachineRun, File.expand_path("sandboxes", __dir__)
+  autoload :MachineFiles, File.expand_path("sandboxes", __dir__)
+  autoload :MachineProcesses, File.expand_path("sandboxes", __dir__)
+  autoload :MachineNetwork, File.expand_path("sandboxes", __dir__)
+  autoload :Machine, File.expand_path("sandboxes", __dir__)
+  autoload :Machines, File.expand_path("sandboxes", __dir__)
   autoload :SandboxRunCalls, File.expand_path("sandboxes", __dir__)
   autoload :SandboxFiles, File.expand_path("sandboxes", __dir__)
   autoload :SandboxProcesses, File.expand_path("sandboxes", __dir__)
@@ -200,6 +206,7 @@ module Withruntime
   autoload :Messages, File.expand_path("messages", __dir__)
   autoload :JobRunPage, File.expand_path("cron_jobs", __dir__)
   autoload :CronJobs, File.expand_path("cron_jobs", __dir__)
+  autoload :Connection, File.expand_path("postgres", __dir__)
   autoload :PostgresMachineRun, File.expand_path("postgres", __dir__)
   autoload :PostgresMachineFiles, File.expand_path("postgres", __dir__)
   autoload :PostgresMachineProcesses, File.expand_path("postgres", __dir__)
@@ -379,6 +386,8 @@ module Withruntime
   # Runtime: every product's client over one transport. +Runtime.new+ reads
   # RUNTIME_API_KEY; +runtime.sandboxes.create+ is a sandbox to work in.
   class Runtime
+    include Told
+
     attr_reader :transport
 
     def initialize(**options)

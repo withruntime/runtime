@@ -9,6 +9,8 @@ module Withruntime
   # - +family+: 4 or 6.
   # - +rate+: Its monthly price when it was reserved, in US dollars (`"5.00"`); it does not change.
   EgressIpSettings = Struct.new(:family, :rate, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -36,6 +38,8 @@ module Withruntime
   # - +disabled+: Turned off: what you run sends from the shared addresses.
   # - +created_at+: When it was reserved.
   EgressIp = Struct.new(:family, :rate, :id, :object, :address, :state, :disabled, :created_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -67,6 +71,8 @@ module Withruntime
 
   # Deprecated: static egress IPs are no longer offered, and the list is always empty.
   class EgressIps
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -76,9 +82,9 @@ module Withruntime
     # Deprecated: always answers an empty page, as static egress IPs are no longer offered.
     #
     # @deprecated Always answers an empty page, as static egress IPs are no longer offered.
-    def list(cursor: nil, limit: nil)
+    def list(cursor: nil, limit: nil, **given)
       Withruntime.deprecated("Always answers an empty page, as static egress IPs are no longer offered.")
-      Withruntime.page(@transport.request("GET", "/v2/egress-ips", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| EgressIp.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/egress-ips", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| EgressIp.from(i) }
     end
   end
 end

@@ -23,6 +23,8 @@ module Withruntime
   # - +output_bytes+: How many bytes its command wrote, stdout and stderr together.
   # - +last_lines+: The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
   JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :manual, :created_at, :started_at, :late_ms, :ended_at, :exit_code, :succeeded, :output_bytes, :last_lines, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -72,6 +74,8 @@ module Withruntime
   # - +truncated+: Output before what is kept was dropped, past the cursor.
   # - +complete+: The run ended and nothing is left past the next cursor.
   JobRunOutput = Struct.new(:chunks, :next_cursor, :truncated, :complete, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -93,8 +97,11 @@ module Withruntime
     end
   end
 
+
   # One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
   class JobRun
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -179,27 +186,29 @@ module Withruntime
     end
 
     def inspect
-      "#<JobRun #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Returns a run.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
     # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def output(cursor: nil, max_bytes: nil)
-      @c.output(@info.id, cursor: cursor, max_bytes: max_bytes)
+    def output(cursor: nil, max_bytes: nil, **given)
+      @c.output(@info.id, cursor: cursor, max_bytes: max_bytes, **given)
     end
   end
 
   # Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
   class JobRuns
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -209,25 +218,26 @@ module Withruntime
     # Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def list(job:, order: nil, cursor: nil, limit: nil)
+    def list(job: nil, order: nil, cursor: nil, limit: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      Withruntime.page(@transport.request("GET", "/v2/job-runs", query: { "job" => job, "order" => order, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| JobRunInfo.from(i) }
+      Withruntime.needs(given, job: job)
+      Withruntime.page(@transport.request("GET", "/v2/job-runs", query: Withruntime.fields({ "job" => job, "order" => order, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(job: job, order: order, cursor: c, limit: limit, **given) }) { |i| JobRunInfo.from(i) }
     end
 
     # Returns a run.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def get(id, wait: nil, if_state: nil)
+    def get(id, wait: nil, if_state: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobRun.new(self, JobRunInfo.from(@transport.request("GET", "/v2/job-runs/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+      JobRun.new(self, JobRunInfo.from(@transport.request("GET", "/v2/job-runs/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def output(id, cursor: nil, max_bytes: nil)
+    def output(id, cursor: nil, max_bytes: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobRunOutput.from(@transport.request("GET", "/v2/job-runs/#{URI.encode_www_form_component(id)}/output", query: { "cursor" => cursor, "maxBytes" => max_bytes }, idempotent: true))
+      JobRunOutput.from(@transport.request("GET", "/v2/job-runs/#{Withruntime.quoted(id)}/output", query: Withruntime.fields({ "cursor" => cursor, "maxBytes" => max_bytes }, given), idempotent: true))
     end
   end
 end

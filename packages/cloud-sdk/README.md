@@ -84,6 +84,15 @@ Every class above with `files` has `refresh`, `delete`, `pause`, `resume`, `exec
 
 - `Sandbox` also has `previews.create`.
 - `Job` also has `run`.
+- `PostgresMachine` also has `connection`.
+- `MySQL` also has `connection`.
+- `KeyValueStore` also has `connection`.
+- `DocumentDatabase` also has `connection`.
+- `SearchMachine` also has `connection`.
+- `Queue` also has `connection`.
+- `StreamMachine` also has `connection`.
+- `AnalyticsDatabase` also has `connection`.
+- `WorkflowsMachine` also has `connection`.
 - `Image` also has `logs`.
 - `Project` also has `limits`.
 - `Domain` also has `verify`.

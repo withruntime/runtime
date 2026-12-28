@@ -334,7 +334,7 @@ public final class Domains {
     return Domain.of(t.request("POST", "/v2/domains", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists the org's custom domains, by hostname. */
+  /** Lists the org's custom domains, oldest first. */
   public Page<Domain> list(DomainListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/domains", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Domain::of);
   }

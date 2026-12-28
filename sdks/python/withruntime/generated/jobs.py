@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
@@ -58,7 +57,7 @@ class JobSchedule:
     at: Optional[str] = None
     #: A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
     cron: Optional[str] = None
-    #: The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted.
+    #: The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; when omitted, UTC at a create, and the one it has at an update.
     timezone: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -164,10 +163,8 @@ class JobSettings:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class JobCreate:
-    """A job to create: its schedule and run are required."""
+    """A job to create: its run is required."""
 
-    #: When it runs.
-    schedule: "JobSchedule"
     #: The command each run runs; the run ends when it ends.
     run: "SandboxRun"
     #: How a failed run is run again; never when omitted.
@@ -188,6 +185,8 @@ class JobCreate:
     volumes: Optional[List["VolumeMount"]] = None
     #: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
     max_cost: Optional[str] = None
+    #: When it runs; once, now, when omitted.
+    schedule: Optional["JobSchedule"] = None
     #: Its name, unique in its project.
     name: Optional[str] = None
     #: Labels to find it by; each run carries them.
@@ -196,8 +195,7 @@ class JobCreate:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None) -> None:
-        self.schedule = schedule
+    def __init__(self, run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, schedule: Optional["JobSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None) -> None:
         self.run = run
         self.retry = retry
         self.secrets = secrets
@@ -208,13 +206,13 @@ class JobCreate:
         self.user = user
         self.volumes = volumes
         self.max_cost = max_cost
+        self.schedule = schedule
         self.name = name
         self.labels = labels
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobCreate":
         return cls(
-            schedule=JobSchedule.from_dict(d["schedule"]) if "schedule" in d else unsaid(),
             run=SandboxRun.from_dict(d["run"]) if "run" in d else unsaid(),
             retry=JobRetry.from_dict(d["retry"]) if d.get("retry") is not None else None,
             secrets=JobSecrets.from_dict(d["secrets"]) if d.get("secrets") is not None else None,
@@ -225,13 +223,13 @@ class JobCreate:
             user=d.get("user"),
             volumes=[VolumeMount.from_dict(i) for i in d["volumes"]] if d.get("volumes") is not None else None,
             max_cost=d.get("maxCost"),
+            schedule=JobSchedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
             name=d.get("name"),
             labels=d.get("labels"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return compact({
-            "schedule": self.schedule,
             "run": self.run,
             "retry": self.retry,
             "secrets": self.secrets,
@@ -242,6 +240,7 @@ class JobCreate:
             "user": self.user,
             "volumes": self.volumes,
             "maxCost": self.max_cost,
+            "schedule": self.schedule,
             "name": self.name,
             "labels": self.labels,
         })
@@ -373,6 +372,7 @@ class JobInfo(Answer):
         })
 
 
+
 @told
 class Job:
     """One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept."""
@@ -385,121 +385,121 @@ class Job:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def schedule(self) -> Optional["JobSchedule"]:
         """When it runs."""
-        return self.info.schedule
+        return read(self, "schedule")
 
     @property
     def retry(self) -> Optional["JobRetry"]:
         """How a failed run is run again; never when omitted."""
-        return self.info.retry
+        return read(self, "retry")
 
     @property
     def secrets(self) -> Optional["JobSecrets"]:
         """Which of its org's secrets each run gets; every one whose scope admits it when omitted."""
-        return self.info.secrets
+        return read(self, "secrets")
 
     @property
     def vcpu(self) -> Optional[int]:
         """Each run's vCPUs, 1 to 32; a job's default (2) when omitted."""
-        return self.info.vcpu
+        return read(self, "vcpu")
 
     @property
     def memory_gb(self) -> Optional[float]:
         """Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4)."""
-        return self.info.memory_gb
+        return read(self, "memory_gb")
 
     @property
     def disk_gb(self) -> Optional[float]:
         """Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
-        return self.info.disk_gb
+        return read(self, "disk_gb")
 
     @property
     def image(self) -> Optional[str]:
         """The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted."""
-        return self.info.image
+        return read(self, "image")
 
     @property
     def user(self) -> Optional[str]:
         """Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`."""
-        return self.info.user
+        return read(self, "user")
 
     @property
     def volumes(self) -> Optional[List["VolumeMount"]]:
         """Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it."""
-        return self.info.volumes
+        return read(self, "volumes")
 
     @property
     def max_cost(self) -> Optional[str]:
         """The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does."""
-        return self.info.max_cost
+        return read(self, "max_cost")
 
     @property
     def object(self) -> Literal["job", "unknown"]:
         """Always `job`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def name(self) -> Optional[str]:
         """Its name, unique in its project."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def state(self) -> Literal["scheduled", "paused", "finished", "deleted", "unknown"]:
         """Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran)."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def labels(self) -> Dict[str, str]:
         """Its labels."""
-        return self.info.labels
+        return read(self, "labels")
 
     @property
     def next_run_at(self) -> Optional[str]:
         """When its next run is made, or its next retry; none when paused or finished."""
-        return self.info.next_run_at
+        return read(self, "next_run_at")
 
     @property
     def last_error(self) -> Optional["JobError"]:
         """Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made."""
-        return self.info.last_error
+        return read(self, "last_error")
 
     @property
     def created_at(self) -> Optional[str]:
         """When it was created."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def revision(self) -> Optional[int]:
         """Its revision, changed by every change to it."""
-        return self.info.revision
+        return read(self, "revision")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     def __repr__(self) -> str:
-        return f"Job({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "Job":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, schedule: Optional["JobSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Job":
         """Makes one and returns it, as ``Runtime().jobs.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        return Jobs(Transport(api_key=api_key, base_url=base_url, project=project)).create(schedule=schedule, run=run, retry=retry, secrets=secrets, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, user=user, volumes=volumes, max_cost=max_cost, name=name, labels=labels, idempotency_key=idempotency_key)
+        return Jobs(Transport(api_key=api_key, base_url=base_url, project=project)).create(run=run, retry=retry, secrets=secrets, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, user=user, volumes=volumes, max_cost=max_cost, schedule=schedule, name=name, labels=labels, idempotency_key=idempotency_key, **given)
 
-    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Job":
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Job":
         """Returns a job.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> JobItem:
@@ -509,36 +509,36 @@ class Job:
         """
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    def pause(self, *, idempotency_key: Optional[str] = None) -> "Job":
+    def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Job":
         """Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, self._c.pause(self.id, idempotency_key=idempotency_key))
+        keep(self, self._c.pause(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    def resume(self, *, idempotency_key: Optional[str] = None) -> "Job":
+    def resume(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Job":
         """Resumes a paused job: its next run is made at its schedule's next time from now.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, self._c.resume(self.id, idempotency_key=idempotency_key))
+        keep(self, self._c.resume(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    def update(self, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, idempotency_key: Optional[str] = None) -> "Job":
+    def update(self, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Job":
         """Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, self._c.update(self.id, schedule=schedule, run=run, retry=retry, secrets=secrets, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, user=user, volumes=volumes, max_cost=max_cost, idempotency_key=idempotency_key))
+        keep(self, self._c.update(self.id, schedule=schedule, run=run, retry=retry, secrets=secrets, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, user=user, volumes=volumes, max_cost=max_cost, idempotency_key=idempotency_key, **given))
         return self
 
-    def run(self, *, idempotency_key: Optional[str] = None) -> "Job":
+    def run(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Job":
         """Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, self._c.run(self.id, idempotency_key=idempotency_key))
+        keep(self, self._c.run(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     def __enter__(self) -> "Job":
@@ -556,29 +556,29 @@ class Jobs:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Job:
+    def create(self, *, run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, schedule: Optional["JobSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Job:
         """Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return Job(self, JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs", body=compact({"schedule": schedule, "run": run, "retry": retry, "secrets": secrets, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "user": user, "volumes": volumes, "maxCost": max_cost, "name": name, "labels": labels}), idempotency_key=idempotency_key, idempotent=True)))
+        return Job(self, JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs", body=compact({"run": run, "retry": retry, "secrets": secrets, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "user": user, "volumes": volumes, "maxCost": max_cost, "schedule": schedule, "name": name, "labels": labels}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Job:
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Job:
         """Returns a job.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return Job(self, JobInfo.from_dict(self._transport.request("GET", f"/v2/jobs/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return Job(self, JobInfo.from_dict(self._transport.request("GET", f"/v2/jobs/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[JobItem]:
+    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[JobItem]:
         """Lists the project's jobs, newest first.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return page(self._transport.request("GET", f"/v2/jobs", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobInfo.from_dict(d), (Job, self)), lambda c: self.list(label=label, cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/jobs", query=compact({"label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(JobInfo.from_dict(d), (Job, self)), lambda c: self.list(label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> JobItem:
         """Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
@@ -586,39 +586,40 @@ class Jobs:
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(self._transport.request("DELETE", f"/v2/jobs/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Job, self))
+        return made(JobInfo.from_dict(self._transport.request("DELETE", f"/v2/jobs/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Job, self))
 
-    def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> JobItem:
+    def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> JobItem:
         """Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True)), (Job, self))
+        return made(JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quoted(id)}:pause", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Job, self))
 
-    def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> JobItem:
+    def resume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> JobItem:
         """Resumes a paused job: its next run is made at its schedule's next time from now.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True)), (Job, self))
+        return made(JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quoted(id)}:resume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Job, self))
 
-    def update(self, id: str, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, idempotency_key: Optional[str] = None) -> JobItem:
+    def update(self, id: str, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> JobItem:
         """Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:update", body=compact({"schedule": schedule, "run": run, "retry": retry, "secrets": secrets, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "user": user, "volumes": volumes, "maxCost": max_cost}), idempotency_key=idempotency_key, idempotent=True)), (Job, self))
+        return made(JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quoted(id)}:update", body=compact({"schedule": schedule, "run": run, "retry": retry, "secrets": secrets, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "user": user, "volumes": volumes, "maxCost": max_cost}, given), idempotency_key=idempotency_key, idempotent=True)), (Job, self))
 
-    def run(self, id: str, *, idempotency_key: Optional[str] = None) -> JobItem:
+    def run(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> JobItem:
         """Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:run", idempotency_key=idempotency_key, idempotent=True)), (Job, self))
+        return made(JobInfo.from_dict(self._transport.request("POST", f"/v2/jobs/{quoted(id)}:run", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Job, self))
+
 
 
 @told
@@ -633,121 +634,121 @@ class AsyncJob:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def schedule(self) -> Optional["JobSchedule"]:
         """When it runs."""
-        return self.info.schedule
+        return read(self, "schedule")
 
     @property
     def retry(self) -> Optional["JobRetry"]:
         """How a failed run is run again; never when omitted."""
-        return self.info.retry
+        return read(self, "retry")
 
     @property
     def secrets(self) -> Optional["JobSecrets"]:
         """Which of its org's secrets each run gets; every one whose scope admits it when omitted."""
-        return self.info.secrets
+        return read(self, "secrets")
 
     @property
     def vcpu(self) -> Optional[int]:
         """Each run's vCPUs, 1 to 32; a job's default (2) when omitted."""
-        return self.info.vcpu
+        return read(self, "vcpu")
 
     @property
     def memory_gb(self) -> Optional[float]:
         """Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4)."""
-        return self.info.memory_gb
+        return read(self, "memory_gb")
 
     @property
     def disk_gb(self) -> Optional[float]:
         """Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
-        return self.info.disk_gb
+        return read(self, "disk_gb")
 
     @property
     def image(self) -> Optional[str]:
         """The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted."""
-        return self.info.image
+        return read(self, "image")
 
     @property
     def user(self) -> Optional[str]:
         """Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`."""
-        return self.info.user
+        return read(self, "user")
 
     @property
     def volumes(self) -> Optional[List["VolumeMount"]]:
         """Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it."""
-        return self.info.volumes
+        return read(self, "volumes")
 
     @property
     def max_cost(self) -> Optional[str]:
         """The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does."""
-        return self.info.max_cost
+        return read(self, "max_cost")
 
     @property
     def object(self) -> Literal["job", "unknown"]:
         """Always `job`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def name(self) -> Optional[str]:
         """Its name, unique in its project."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def state(self) -> Literal["scheduled", "paused", "finished", "deleted", "unknown"]:
         """Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran)."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def labels(self) -> Dict[str, str]:
         """Its labels."""
-        return self.info.labels
+        return read(self, "labels")
 
     @property
     def next_run_at(self) -> Optional[str]:
         """When its next run is made, or its next retry; none when paused or finished."""
-        return self.info.next_run_at
+        return read(self, "next_run_at")
 
     @property
     def last_error(self) -> Optional["JobError"]:
         """Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made."""
-        return self.info.last_error
+        return read(self, "last_error")
 
     @property
     def created_at(self) -> Optional[str]:
         """When it was created."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def revision(self) -> Optional[int]:
         """Its revision, changed by every change to it."""
-        return self.info.revision
+        return read(self, "revision")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     def __repr__(self) -> str:
-        return f"AsyncJob({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "AsyncJob":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, schedule: Optional["JobSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncJob":
         """Makes one and returns it, as ``Runtime().jobs.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        return await AsyncJobs(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(schedule=schedule, run=run, retry=retry, secrets=secrets, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, user=user, volumes=volumes, max_cost=max_cost, name=name, labels=labels, idempotency_key=idempotency_key)
+        return await AsyncJobs(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(run=run, retry=retry, secrets=secrets, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, user=user, volumes=volumes, max_cost=max_cost, schedule=schedule, name=name, labels=labels, idempotency_key=idempotency_key, **given)
 
-    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncJob":
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncJob":
         """Returns a job.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncJobItem:
@@ -757,36 +758,36 @@ class AsyncJob:
         """
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    async def pause(self, *, idempotency_key: Optional[str] = None) -> "AsyncJob":
+    async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncJob":
         """Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, await self._c.pause(self.id, idempotency_key=idempotency_key))
+        keep(self, await self._c.pause(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    async def resume(self, *, idempotency_key: Optional[str] = None) -> "AsyncJob":
+    async def resume(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncJob":
         """Resumes a paused job: its next run is made at its schedule's next time from now.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, await self._c.resume(self.id, idempotency_key=idempotency_key))
+        keep(self, await self._c.resume(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    async def update(self, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, idempotency_key: Optional[str] = None) -> "AsyncJob":
+    async def update(self, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncJob":
         """Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, await self._c.update(self.id, schedule=schedule, run=run, retry=retry, secrets=secrets, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, user=user, volumes=volumes, max_cost=max_cost, idempotency_key=idempotency_key))
+        keep(self, await self._c.update(self.id, schedule=schedule, run=run, retry=retry, secrets=secrets, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, image=image, user=user, volumes=volumes, max_cost=max_cost, idempotency_key=idempotency_key, **given))
         return self
 
-    async def run(self, *, idempotency_key: Optional[str] = None) -> "AsyncJob":
+    async def run(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncJob":
         """Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, await self._c.run(self.id, idempotency_key=idempotency_key))
+        keep(self, await self._c.run(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     async def __aenter__(self) -> "AsyncJob":
@@ -804,29 +805,29 @@ class AsyncJobs:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> AsyncJob:
+    async def create(self, *, run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, schedule: Optional["JobSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncJob:
         """Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return AsyncJob(self, JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs", body=compact({"schedule": schedule, "run": run, "retry": retry, "secrets": secrets, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "user": user, "volumes": volumes, "maxCost": max_cost, "name": name, "labels": labels}), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncJob(self, JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs", body=compact({"run": run, "retry": retry, "secrets": secrets, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "user": user, "volumes": volumes, "maxCost": max_cost, "schedule": schedule, "name": name, "labels": labels}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncJob:
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncJob:
         """Returns a job.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return AsyncJob(self, JobInfo.from_dict(await self._transport.request("GET", f"/v2/jobs/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return AsyncJob(self, JobInfo.from_dict(await self._transport.request("GET", f"/v2/jobs/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncJobItem]:
+    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncJobItem]:
         """Lists the project's jobs, newest first.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return async_page(self._transport.request("GET", f"/v2/jobs", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobInfo.from_dict(d), (AsyncJob, self)), lambda c: self.list(label=label, cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/jobs", query=compact({"label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(JobInfo.from_dict(d), (AsyncJob, self)), lambda c: self.list(label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncJobItem:
         """Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
@@ -834,39 +835,39 @@ class AsyncJobs:
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(await self._transport.request("DELETE", f"/v2/jobs/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
+        return made(JobInfo.from_dict(await self._transport.request("DELETE", f"/v2/jobs/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
 
-    async def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncJobItem:
+    async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncJobItem:
         """Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
+        return made(JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quoted(id)}:pause", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
 
-    async def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncJobItem:
+    async def resume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncJobItem:
         """Resumes a paused job: its next run is made at its schedule's next time from now.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
+        return made(JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quoted(id)}:resume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
 
-    async def update(self, id: str, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, idempotency_key: Optional[str] = None) -> AsyncJobItem:
+    async def update(self, id: str, *, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncJobItem:
         """Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:update", body=compact({"schedule": schedule, "run": run, "retry": retry, "secrets": secrets, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "user": user, "volumes": volumes, "maxCost": max_cost}), idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
+        return made(JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quoted(id)}:update", body=compact({"schedule": schedule, "run": run, "retry": retry, "secrets": secrets, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "image": image, "user": user, "volumes": volumes, "maxCost": max_cost}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
 
-    async def run(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncJobItem:
+    async def run(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncJobItem:
         """Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return made(JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quote(id, safe='')}:run", idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
+        return made(JobInfo.from_dict(await self._transport.request("POST", f"/v2/jobs/{quoted(id)}:run", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncJob, self))
 
 
 if TYPE_CHECKING:

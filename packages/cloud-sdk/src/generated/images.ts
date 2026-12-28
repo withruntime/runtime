@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, told } from "./runtime.js";
+import { Paginated, told, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
@@ -84,7 +84,7 @@ export interface ImageCreate {
   start?: MachineStart | string;
   /** What its build runs on. */
   build?: ImageBuild;
-  /** Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone; one an App boots is deleted once none does. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
@@ -240,7 +240,7 @@ export class Image {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does. */
+  /** Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }
@@ -266,7 +266,7 @@ export class Image {
     return this;
   }
 
-  /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */
+  /** Deletes an image version, for good. Everything already started from it keeps running. */
   delete(options?: RequestOptions): Promise<Stored> {
     return this.#c.delete(this.id, options);
   }
@@ -308,7 +308,7 @@ export class Images {
     return new Paginated<Stored>((cursor) => this.transport.request<Page<Stored>>("GET", `/v2/images`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */
+  /** Deletes an image version, for good. Everything already started from it keeps running. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("DELETE", `/v2/images/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

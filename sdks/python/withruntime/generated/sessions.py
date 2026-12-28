@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -204,13 +203,13 @@ class Sessions:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, machine_id: str, expires_in_seconds: Optional[int] = None, name: Optional[str] = None, idempotency_key: Optional[str] = None) -> SessionCreated:
+    def create(self, *, machine_id: str, expires_in_seconds: Optional[int] = None, name: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SessionCreated:
         """Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`."""
-        return SessionCreated.from_dict(self._transport.request("POST", f"/v2/sessions", body=compact({"machineId": machine_id, "expiresInSeconds": expires_in_seconds, "name": name}), idempotency_key=idempotency_key, idempotent=True))
+        return SessionCreated.from_dict(self._transport.request("POST", f"/v2/sessions", body=compact({"machineId": machine_id, "expiresInSeconds": expires_in_seconds, "name": name}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Session:
         """Ends a session now: its next call is refused. Its maker ends its own; an owner or an admin, any of the organization's. Ended already, it returns 404."""
-        return Session.from_dict(self._transport.request("DELETE", f"/v2/sessions/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return Session.from_dict(self._transport.request("DELETE", f"/v2/sessions/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
 
 @told
@@ -220,13 +219,13 @@ class AsyncSessions:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, machine_id: str, expires_in_seconds: Optional[int] = None, name: Optional[str] = None, idempotency_key: Optional[str] = None) -> SessionCreated:
+    async def create(self, *, machine_id: str, expires_in_seconds: Optional[int] = None, name: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SessionCreated:
         """Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`."""
-        return SessionCreated.from_dict(await self._transport.request("POST", f"/v2/sessions", body=compact({"machineId": machine_id, "expiresInSeconds": expires_in_seconds, "name": name}), idempotency_key=idempotency_key, idempotent=True))
+        return SessionCreated.from_dict(await self._transport.request("POST", f"/v2/sessions", body=compact({"machineId": machine_id, "expiresInSeconds": expires_in_seconds, "name": name}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Session:
         """Ends a session now: its next call is refused. Its maker ends its own; an owner or an admin, any of the organization's. Ended already, it returns 404."""
-        return Session.from_dict(await self._transport.request("DELETE", f"/v2/sessions/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return Session.from_dict(await self._transport.request("DELETE", f"/v2/sessions/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
 
 __all__ = ["SessionCreate", "Session", "SessionCreated", "Sessions", "AsyncSessions"]

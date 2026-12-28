@@ -10,6 +10,8 @@ module Withruntime
   # - +port+: The port to carry to, 1 to 65535.
   # - +protocol+: `tcp`, the only one a public port carries: any other is refused, never made as TCP.
   PortCreate = Struct.new(:sandbox_id, :port, :protocol, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -32,6 +34,8 @@ module Withruntime
   # A public TCP port's settings, as it keeps them.
   # - +port+: The port it carries to. At least 1. At most 65535.
   PortSettings = Struct.new(:port, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -60,6 +64,8 @@ module Withruntime
   # - +created_at+: When it was opened.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   Port = Struct.new(:port, :id, :object, :connect, :address, :public_port, :sandbox_id, :state, :disabled, :created_at, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -97,6 +103,8 @@ module Withruntime
 
   # A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP.
   class Ports
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -104,18 +112,19 @@ module Withruntime
     end
 
     # Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port.
-    def create(sandbox_id:, port:, protocol: nil, idempotency_key: nil)
-      Port.from(@transport.request("POST", "/v2/ports", body: { "sandboxId" => sandbox_id, "port" => port, "protocol" => protocol }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def create(sandbox_id: nil, port: nil, protocol: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, sandbox_id: sandbox_id, port: port)
+      Port.from(@transport.request("POST", "/v2/ports", body: Withruntime.fields({ "sandboxId" => sandbox_id, "port" => port, "protocol" => protocol }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists the org's public TCP ports, or those of one thing you run, by `connect`.
-    def list(sandbox_id: nil, cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/ports", query: { "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Port.from(i) }
+    # Lists the org's public TCP ports, or those of one thing you run, oldest first.
+    def list(sandbox_id: nil, cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/ports", query: Withruntime.fields({ "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(sandbox_id: sandbox_id, cursor: c, limit: limit, **given) }) { |i| Port.from(i) }
     end
 
     # Closes a public TCP port and the connections through it.
     def delete(id, idempotency_key: nil)
-      Port.from(@transport.request("DELETE", "/v2/ports/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      Port.from(@transport.request("DELETE", "/v2/ports/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

@@ -6,15 +6,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
-from .snapshots import StoredUpdate
 
 
 @told
@@ -171,6 +169,7 @@ class VolumeUpdate:
         })
 
 
+
 @told
 class Volume:
     """One of volumes: A disk that outlives what it is attached to."""
@@ -183,123 +182,123 @@ class Volume:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def object(self) -> Literal["snapshot", "image", "volume", "unknown"]:
         """Its kind: `snapshot`, `image` or `volume`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def name(self) -> Optional[str]:
         """Its name in its project."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def state(self) -> Literal["making", "ready", "failed", "deleted", "unknown"]:
         """Where it is."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def labels(self) -> Dict[str, str]:
         """Its labels."""
-        return self.info.labels
+        return read(self, "labels")
 
     @property
     def size_bytes(self) -> int:
         """What it was made to hold, in bytes."""
-        return self.info.size_bytes
+        return read(self, "size_bytes")
 
     @property
     def stored_bytes(self) -> int:
         """What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`."""
-        return self.info.stored_bytes
+        return read(self, "stored_bytes")
 
     @property
     def parent_id(self) -> Optional[str]:
         """What it was made from (what a snapshot was taken of, an image's base), if anything."""
-        return self.info.parent_id
+        return read(self, "parent_id")
 
     @property
     def attached_to(self) -> Optional[str]:
         """What it is attached to now, if any."""
-        return self.info.attached_to
+        return read(self, "attached_to")
 
     @property
     def created_at(self) -> Optional[str]:
         """When it was made."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def version(self) -> Optional[int]:
         """An image's version of its name: each build or keep of a name is its next."""
-        return self.info.version
+        return read(self, "version")
 
     @property
     def upload_to(self) -> Optional[str]:
         """Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it."""
-        return self.info.upload_to
+        return read(self, "upload_to")
 
     @property
     def tags(self) -> Optional[List[str]]:
         """An image's tags, each `name:tag`."""
-        return self.info.tags
+        return read(self, "tags")
 
     @property
     def error(self) -> Optional[str]:
         """Why an image's build failed."""
-        return self.info.error
+        return read(self, "error")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     @property
     def delete_at(self) -> Optional[str]:
         """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
-        return self.info.delete_at
+        return read(self, "delete_at")
 
     @property
     def delete_waits_for(self) -> Optional[str]:
-        """Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does."""
-        return self.info.delete_waits_for
+        """Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is."""
+        return read(self, "delete_waits_for")
 
     @property
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
-        return self.info.delete_protection
+        return read(self, "delete_protection")
 
     @property
     def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
         """A volume's snapshot schedule; none: off."""
-        return self.info.snapshot_schedule
+        return read(self, "snapshot_schedule")
 
     def __repr__(self) -> str:
-        return f"Volume({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "Volume":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Volume":
         """Makes one and returns it, as ``Runtime().volumes.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return Volumes(Transport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, scratch=scratch, idempotency_key=idempotency_key)
+        return Volumes(Transport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, scratch=scratch, idempotency_key=idempotency_key, **given)
 
-    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Volume":
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Volume":
         """Returns a volume."""
-        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> VolumeItem:
         """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> SnapshotItem:
+    def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key)
+        return self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key, **given)
 
-    def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> "Volume":
+    def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Volume":
         """Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is."""
-        keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, snapshot_schedule=snapshot_schedule, idempotency_key=idempotency_key))
+        keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, snapshot_schedule=snapshot_schedule, idempotency_key=idempotency_key, **given))
         return self
 
     def __enter__(self) -> "Volume":
@@ -317,29 +316,30 @@ class Volumes:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None) -> Volume:
+    def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Volume:
         """Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one."""
-        return Volume(self, Stored.from_dict(self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "scratch": scratch}), idempotency_key=idempotency_key, idempotent=True)))
+        return Volume(self, Stored.from_dict(self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "scratch": scratch}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[VolumeItem]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[VolumeItem]:
         """Lists the project's volumes, newest first."""
-        return page(self._transport.request("GET", f"/v2/volumes", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (Volume, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/volumes", query=compact({"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(Stored.from_dict(d), (Volume, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit, **given), limit)
 
-    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Volume:
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Volume:
         """Returns a volume."""
-        return Volume(self, Stored.from_dict(self._transport.request("GET", f"/v2/volumes/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return Volume(self, Stored.from_dict(self._transport.request("GET", f"/v2/volumes/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> VolumeItem:
         """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
-        return made(Stored.from_dict(self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Volume, self))
+        return made(Stored.from_dict(self._transport.request("DELETE", f"/v2/volumes/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Volume, self))
 
-    def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> SnapshotItem:
+    def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels}), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
 
-    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> VolumeItem:
+    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> VolumeItem:
         """Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is."""
-        return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "snapshotSchedule": snapshot_schedule}), idempotency_key=idempotency_key, idempotent=True)), (Volume, self))
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "snapshotSchedule": snapshot_schedule}, given), idempotency_key=idempotency_key, idempotent=True)), (Volume, self))
+
 
 
 @told
@@ -354,123 +354,123 @@ class AsyncVolume:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def object(self) -> Literal["snapshot", "image", "volume", "unknown"]:
         """Its kind: `snapshot`, `image` or `volume`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def name(self) -> Optional[str]:
         """Its name in its project."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def state(self) -> Literal["making", "ready", "failed", "deleted", "unknown"]:
         """Where it is."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def labels(self) -> Dict[str, str]:
         """Its labels."""
-        return self.info.labels
+        return read(self, "labels")
 
     @property
     def size_bytes(self) -> int:
         """What it was made to hold, in bytes."""
-        return self.info.size_bytes
+        return read(self, "size_bytes")
 
     @property
     def stored_bytes(self) -> int:
         """What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`."""
-        return self.info.stored_bytes
+        return read(self, "stored_bytes")
 
     @property
     def parent_id(self) -> Optional[str]:
         """What it was made from (what a snapshot was taken of, an image's base), if anything."""
-        return self.info.parent_id
+        return read(self, "parent_id")
 
     @property
     def attached_to(self) -> Optional[str]:
         """What it is attached to now, if any."""
-        return self.info.attached_to
+        return read(self, "attached_to")
 
     @property
     def created_at(self) -> Optional[str]:
         """When it was made."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def version(self) -> Optional[int]:
         """An image's version of its name: each build or keep of a name is its next."""
-        return self.info.version
+        return read(self, "version")
 
     @property
     def upload_to(self) -> Optional[str]:
         """Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it."""
-        return self.info.upload_to
+        return read(self, "upload_to")
 
     @property
     def tags(self) -> Optional[List[str]]:
         """An image's tags, each `name:tag`."""
-        return self.info.tags
+        return read(self, "tags")
 
     @property
     def error(self) -> Optional[str]:
         """Why an image's build failed."""
-        return self.info.error
+        return read(self, "error")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     @property
     def delete_at(self) -> Optional[str]:
         """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
-        return self.info.delete_at
+        return read(self, "delete_at")
 
     @property
     def delete_waits_for(self) -> Optional[str]:
-        """Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does."""
-        return self.info.delete_waits_for
+        """Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is."""
+        return read(self, "delete_waits_for")
 
     @property
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
-        return self.info.delete_protection
+        return read(self, "delete_protection")
 
     @property
     def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
         """A volume's snapshot schedule; none: off."""
-        return self.info.snapshot_schedule
+        return read(self, "snapshot_schedule")
 
     def __repr__(self) -> str:
-        return f"AsyncVolume({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None) -> "AsyncVolume":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
         """Makes one and returns it, as ``Runtime().volumes.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return await AsyncVolumes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, scratch=scratch, idempotency_key=idempotency_key)
+        return await AsyncVolumes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, scratch=scratch, idempotency_key=idempotency_key, **given)
 
-    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncVolume":
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
         """Returns a volume."""
-        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncVolumeItem:
         """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    async def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
+    async def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return await self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key)
+        return await self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key, **given)
 
-    async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> "AsyncVolume":
+    async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
         """Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is."""
-        keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, snapshot_schedule=snapshot_schedule, idempotency_key=idempotency_key))
+        keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, snapshot_schedule=snapshot_schedule, idempotency_key=idempotency_key, **given))
         return self
 
     async def __aenter__(self) -> "AsyncVolume":
@@ -488,29 +488,29 @@ class AsyncVolumes:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None) -> AsyncVolume:
+    async def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncVolume:
         """Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one."""
-        return AsyncVolume(self, Stored.from_dict(await self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "scratch": scratch}), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncVolume(self, Stored.from_dict(await self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "scratch": scratch}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncVolumeItem]:
+    def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncVolumeItem]:
         """Lists the project's volumes, newest first."""
-        return async_page(self._transport.request("GET", f"/v2/volumes", query={"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncVolume, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/volumes", query=compact({"name": name, "state": state, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(Stored.from_dict(d), (AsyncVolume, self)), lambda c: self.list(name=name, state=state, label=label, cursor=c, limit=limit, **given), limit)
 
-    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncVolume:
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncVolume:
         """Returns a volume."""
-        return AsyncVolume(self, Stored.from_dict(await self._transport.request("GET", f"/v2/volumes/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return AsyncVolume(self, Stored.from_dict(await self._transport.request("GET", f"/v2/volumes/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncVolumeItem:
         """Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted."""
-        return made(Stored.from_dict(await self._transport.request("DELETE", f"/v2/volumes/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncVolume, self))
+        return made(Stored.from_dict(await self._transport.request("DELETE", f"/v2/volumes/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncVolume, self))
 
-    async def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
+    async def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
         """Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:snapshot", body=compact({"name": name, "labels": labels}), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
 
-    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None) -> AsyncVolumeItem:
+    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncVolumeItem:
         """Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is."""
-        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quote(id, safe='')}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "snapshotSchedule": snapshot_schedule}), idempotency_key=idempotency_key, idempotent=True)), (AsyncVolume, self))
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "snapshotSchedule": snapshot_schedule}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncVolume, self))
 
 
 if TYPE_CHECKING:

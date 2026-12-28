@@ -251,9 +251,9 @@ export class SandboxFilesystem {
   copyToLocal(..._: unknown[]): never {
     throw new Refused("modal", "Sandbox.filesystem.copyToLocal", "a local file is read and written by the program itself, then sent with writeBytes or read with readBytes");
   }
-  /** @deprecated Not served on Runtime: a directory is not watched; read it again with listFiles. */
+  /** @deprecated Not served on Runtime: a directory is watched with the core's sandboxes.watchFiles (withruntime). */
   watch(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.filesystem.watch", "a directory is not watched; read it again with listFiles");
+    throw new Refused("modal", "Sandbox.filesystem.watch", "a directory is watched with the core's sandboxes.watchFiles (withruntime)");
   }
 }
 

@@ -428,7 +428,7 @@ func (c *Streams) Write(ctx context.Context, id string, data []byte, q StreamWri
 	return out, nil
 }
 
-// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (c *Streams) ProcessOutput(ctx context.Context, id string, process string, q StreamProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	if q.Follow != nil && *q.Follow {
 		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
@@ -520,7 +520,7 @@ func (c *Streams) DownloadFolder(ctx context.Context, id string, q StreamDownloa
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (c *Streams) UploadFolder(ctx context.Context, id string, data []byte, q StreamUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/streams/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -538,7 +538,7 @@ func (c *Streams) BeginFolderUpload(ctx context.Context, id string, in FolderUpl
 	return out, nil
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
+// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
 func (c *Streams) WriteFolderUpload(ctx context.Context, id string, upload string, data []byte, q StreamWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	out := new(FolderUploadReceived)
 	if err := c.t.Do(ctx, "PUT", "/v2/streams/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -547,7 +547,7 @@ func (c *Streams) WriteFolderUpload(ctx context.Context, id string, upload strin
 	return out, nil
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (c *Streams) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/streams/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -699,6 +699,15 @@ func (c *Streams) RunCodeStream(id string, in RunCode, opts *RequestOptions) *Ev
 	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
 }
 
+// Connection Returns how to connect to a stream from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+func (c *Streams) Connection(ctx context.Context, id string, opts *RequestOptions) (*Connection, error) {
+	out := new(Connection)
+	if err := c.t.Do(ctx, "GET", "/v2/streams/"+url.PathEscape(id)+"/connection", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
 func (c *Streams) ExecStream(id string, in ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	in.Wait = Ptr(false)
@@ -814,7 +823,7 @@ func (g *StreamMachineFiles) DownloadFolder(ctx context.Context, path string, q 
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (g *StreamMachineFiles) UploadFolder(ctx context.Context, path string, data []byte, q *StreamUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb StreamUploadFolderQuery
 	if q != nil {
@@ -834,7 +843,7 @@ func (g *StreamMachineFiles) BeginFolderUpload(ctx context.Context, path string,
 	return g.c.BeginFolderUpload(ctx, g.id, b, opts)
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
+// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
 func (g *StreamMachineFiles) WriteFolderUpload(ctx context.Context, upload string, data []byte, q *StreamWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	var qb StreamWriteFolderUploadQuery
 	if q != nil {
@@ -843,7 +852,7 @@ func (g *StreamMachineFiles) WriteFolderUpload(ctx context.Context, upload strin
 	return g.c.WriteFolderUpload(ctx, g.id, upload, data, qb, opts)
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (g *StreamMachineFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
@@ -893,7 +902,7 @@ type StreamMachineProcesses struct {
 	id string
 }
 
-// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (g *StreamMachineProcesses) Output(ctx context.Context, process string, q *StreamProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb StreamProcessOutputQuery
 	if q != nil {
@@ -1131,6 +1140,11 @@ func (s *StreamMachine) RunCode(ctx context.Context, code string, in *RunCode, o
 	}
 	b.Code = code
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
+}
+
+// Connection Returns how to connect to a stream from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+func (s *StreamMachine) Connection(ctx context.Context, opts *RequestOptions) (*Connection, error) {
+	return s.c.Connection(ctx, s.Info.ID, opts)
 }
 
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.

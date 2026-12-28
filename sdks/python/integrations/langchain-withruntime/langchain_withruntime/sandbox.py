@@ -13,7 +13,7 @@ from typing import Any
 
 from deepagents.backends.protocol import ExecuteResponse, FileDownloadResponse, FileUploadResponse
 from deepagents.backends.sandbox import BaseSandbox
-from withruntime import ForbiddenError, NotFoundError, RuntimeApiError
+from withruntime import ForbiddenError, RuntimeApiError
 
 DEFAULT_TIMEOUT_SECONDS = 1800
 
@@ -76,14 +76,14 @@ class RuntimeSandbox(BaseSandbox):
 
 
 def _error(error: RuntimeApiError) -> str:
-    """Deep Agents' word for a Files API refusal."""
-    said = str(error).lower()
-    if isinstance(error, NotFoundError) or "no such file" in said:
+    """Deep Agents' word for a Files API refusal, by the reason the API gives; with none for it, the API's own words."""
+    reason = (error.details or {}).get("reason")
+    if reason == "file_not_found":
         return "file_not_found"
-    if isinstance(error, ForbiddenError) or "permission denied" in said:
-        return "permission_denied"
-    if "directory" in said:
+    if reason == "is_a_directory":
         return "is_directory"
+    if reason == "permission_denied" or isinstance(error, ForbiddenError):
+        return "permission_denied"
     return str(error)
 
 

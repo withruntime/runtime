@@ -9,6 +9,8 @@ module Withruntime
   # - +count+: How many.
   # - +ids+: Their IDs, newest first, at most 100.
   KeysStillWorking = Struct.new(:count, :ids, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -30,6 +32,8 @@ module Withruntime
   # - +count+: How many.
   # - +ids+: Their member IDs, newest first, at most 100.
   KeysMembersJoined = Struct.new(:count, :ids, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -51,6 +55,8 @@ module Withruntime
   # - +count+: How many.
   # - +ids+: Their IDs (a secret's name), newest first, at most 100.
   KeysMade = Struct.new(:count, :ids, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -82,6 +88,8 @@ module Withruntime
   # - +volumes+: The volumes made with them.
   # - +images+: The images made with them.
   KeysStillStanding = Struct.new(:webhooks, :exports, :domains, :ports, :secrets, :roles, :networks, :machines, :changed, :snapshots, :volumes, :images, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -126,6 +134,8 @@ module Withruntime
   # - +workflow+: The workflow a job must run, as its path in the repository; any when omitted.
   # - +ref+: The ref a job must run on; any when omitted.
   KeyGitHubTrust = Struct.new(:repository, :repository_id, :owner_id, :workflow, :ref, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -174,6 +184,8 @@ module Withruntime
   # - +still_standing+: What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -239,6 +251,8 @@ module Withruntime
   # - +code_challenge+: Its S256 `code_challenge`.
   # - +state+: Its `state`, sent back unchanged.
   KeyAuthorization = Struct.new(:client_id, :redirect_uri, :code_challenge, :state, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -265,6 +279,8 @@ module Withruntime
   # - +workflow+: The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted.
   # - +ref+: The ref a job must run on (`refs/heads/main`); any when omitted.
   KeyGitHub = Struct.new(:repository, :workflow, :ref, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -297,6 +313,8 @@ module Withruntime
   # - +authorization+: An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
   # - +github+: The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
   KeyCreate = Struct.new(:name, :project_id, :agent_id, :actions, :expires_in_seconds, :max_cost, :spend_cap, :spend_cap_window_seconds, :user_code, :authorization, :github, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -359,6 +377,8 @@ module Withruntime
   # - +secret+: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
   # - +redirect_to+: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
   KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, :secret, :redirect_to, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -429,6 +449,8 @@ module Withruntime
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
   # - +remove+: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with.
   KeyUpdate = Struct.new(:name, :max_cost, :spend_cap, :spend_cap_window_seconds, :remove, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -454,6 +476,8 @@ module Withruntime
 
   # An API key: what a program, an agent or a CI pipeline calls the API with, acting as the person or agent who made it and never reaching more. Its secret is shown once, when it is made.
   class Keys
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -461,33 +485,34 @@ module Withruntime
     end
 
     # Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/keys", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Key.from(i) }
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/keys", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Key.from(i) }
     end
 
     # Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret.
-    def create(name:, project_id: nil, agent_id: nil, actions: nil, expires_in_seconds: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, user_code: nil, authorization: nil, github: nil, idempotency_key: nil)
-      KeyCreated.from(@transport.request("POST", "/v2/keys", body: { "name" => name, "projectId" => project_id, "agentId" => agent_id, "actions" => actions, "expiresInSeconds" => expires_in_seconds, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "userCode" => user_code, "authorization" => authorization, "github" => github }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def create(name: nil, project_id: nil, agent_id: nil, actions: nil, expires_in_seconds: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, user_code: nil, authorization: nil, github: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, name: name)
+      KeyCreated.from(@transport.request("POST", "/v2/keys", body: Withruntime.fields({ "name" => name, "projectId" => project_id, "agentId" => agent_id, "actions" => actions, "expiresInSeconds" => expires_in_seconds, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "userCode" => user_code, "authorization" => authorization, "github" => github }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.
-    def assume(id, idempotency_key: nil)
-      KeyCreated.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:assume", idempotency_key: idempotency_key, idempotent: true))
+    def assume(id, idempotency_key: nil, **given)
+      KeyCreated.from(@transport.request("POST", "/v2/keys/#{Withruntime.quoted(id)}:assume", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own.
-    def update(id, name: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, remove: nil, idempotency_key: nil)
-      Key.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "remove" => remove }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, remove: nil, idempotency_key: nil, **given)
+      Key.from(@transport.request("POST", "/v2/keys/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "remove" => remove }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
     def delete(id, idempotency_key: nil)
-      Key.from(@transport.request("DELETE", "/v2/keys/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      Key.from(@transport.request("DELETE", "/v2/keys/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
-    def delete_with_made(id, idempotency_key: nil)
-      Key.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:deleteWithMade", idempotency_key: idempotency_key, idempotent: true))
+    def delete_with_made(id, idempotency_key: nil, **given)
+      Key.from(@transport.request("POST", "/v2/keys/#{Withruntime.quoted(id)}:deleteWithMade", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

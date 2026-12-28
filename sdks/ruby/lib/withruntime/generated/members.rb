@@ -18,6 +18,8 @@ module Withruntime
   # - +last_sign_in_at+: When they last signed in to the console, while a session of theirs lasts.
   # - +state+: `active`; `deleted`: a removal's answer.
   Member = Struct.new(:id, :object, :email, :role, :role_id, :project_id, :via, :two_step, :joined_at, :last_sign_in_at, :state, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -58,6 +60,8 @@ module Withruntime
   # - +role_id+: One of the organization's own roles, by its ID: an organization whose plan has custom roles.
   # - +project_id+: The one project it is held to; none: the whole organization. One project: an organization whose plan has custom roles.
   MemberUpdate = Struct.new(:role, :role_id, :project_id, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -85,6 +89,8 @@ module Withruntime
   # - +email+: The address they signed in with.
   # - +keys_revoked+: How many API keys of theirs here the removal revoked.
   MemberRemoved = Struct.new(:id, :object, :state, :deleted_at, :email, :keys_revoked, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -112,6 +118,8 @@ module Withruntime
 
   # A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation.
   class Members
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -119,18 +127,18 @@ module Withruntime
     end
 
     # Lists the people who hold a role in the organization, owners first, then by address.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/members", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Member.from(i) }
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/members", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Member.from(i) }
     end
 
     # Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after.
-    def update(id, role: nil, role_id: nil, project_id: nil, idempotency_key: nil)
-      Member.from(@transport.request("POST", "/v2/members/#{URI.encode_www_form_component(id)}:update", body: { "role" => role, "roleId" => role_id, "projectId" => project_id }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def update(id, role: nil, role_id: nil, project_id: nil, idempotency_key: nil, **given)
+      Member.from(@transport.request("POST", "/v2/members/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "role" => role, "roleId" => role_id, "projectId" => project_id }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Removes a person from the organization, or the caller themselves when the ID is theirs (they leave), in one step: every role they hold here, their place in its teams, every API key of theirs here revoked at once, and the invitations they sent. What they made stays: it is the organization's. The last owner returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Answers `keysRevoked`. One audit log entry, `members:delete`.
     def delete(id, idempotency_key: nil)
-      MemberRemoved.from(@transport.request("DELETE", "/v2/members/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      MemberRemoved.from(@transport.request("DELETE", "/v2/members/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

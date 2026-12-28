@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -540,7 +539,7 @@ class UsageLine:
 
 @told
 @dataclass(init=False, repr=False, eq=False)
-class UsageExport:
+class UsageExport(Listed["UsageLine"]):
     """The organization's measured usage in a time range, oldest hour first."""
 
     #: The range's first moment, inclusive (UTC).
@@ -683,7 +682,7 @@ class UsageIncrease:
 
 @told
 @dataclass(init=False, repr=False, eq=False)
-class UsageFollowed:
+class UsageFollowed(Listed["UsageIncrease"]):
     """The organization's usage since the last follow: each line's increase, once, and the state to follow from next."""
 
     #: Each line that cost more since the last follow, and by how much.
@@ -724,17 +723,17 @@ class UsageClient:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None, meter: Optional[str] = None, since: Optional[str] = None) -> Usage:
+    def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None, meter: Optional[str] = None, since: Optional[str] = None, **given: NoReturn) -> Usage:
         """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend."""
-        return Usage.from_dict(self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
+        return Usage.from_dict(self._transport.request("GET", f"/v2/usage", query=compact({"key": key, "by": by, "meter": meter, "since": since}, given), idempotent=True))
 
-    def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
+    def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> UsageExport:
         """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`."""
-        return UsageExport.from_dict(self._transport.request("GET", f"/v2/usage/export", query={"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, idempotent=True))
+        return UsageExport.from_dict(self._transport.request("GET", f"/v2/usage/export", query=compact({"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, given), idempotent=True))
 
-    def follow(self, *, state: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None, idempotency_key: Optional[str] = None) -> UsageFollowed:
+    def follow(self, *, state: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> UsageFollowed:
         """Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too."""
-        return UsageFollowed.from_dict(self._transport.request("POST", f"/v2/usage:follow", body=compact({"state": state, "since": since, "limit": limit}), idempotency_key=idempotency_key, idempotent=True))
+        return UsageFollowed.from_dict(self._transport.request("POST", f"/v2/usage:follow", body=compact({"state": state, "since": since, "limit": limit}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
 @told
@@ -744,17 +743,17 @@ class AsyncUsageClient:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None, meter: Optional[str] = None, since: Optional[str] = None) -> Usage:
+    async def get(self, *, key: Optional[str] = None, by: Optional[List[str]] = None, meter: Optional[str] = None, since: Optional[str] = None, **given: NoReturn) -> Usage:
         """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend."""
-        return Usage.from_dict(await self._transport.request("GET", f"/v2/usage", query={"key": key, "by": by, "meter": meter, "since": since}, idempotent=True))
+        return Usage.from_dict(await self._transport.request("GET", f"/v2/usage", query=compact({"key": key, "by": by, "meter": meter, "since": since}, given), idempotent=True))
 
-    async def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> UsageExport:
+    async def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> UsageExport:
         """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`."""
-        return UsageExport.from_dict(await self._transport.request("GET", f"/v2/usage/export", query={"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, idempotent=True))
+        return UsageExport.from_dict(await self._transport.request("GET", f"/v2/usage/export", query=compact({"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, given), idempotent=True))
 
-    async def follow(self, *, state: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None, idempotency_key: Optional[str] = None) -> UsageFollowed:
+    async def follow(self, *, state: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> UsageFollowed:
         """Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too."""
-        return UsageFollowed.from_dict(await self._transport.request("POST", f"/v2/usage:follow", body=compact({"state": state, "since": since, "limit": limit}), idempotency_key=idempotency_key, idempotent=True))
+        return UsageFollowed.from_dict(await self._transport.request("POST", f"/v2/usage:follow", body=compact({"state": state, "since": since, "limit": limit}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
 __all__ = ["MeterUse", "Limit", "KeyUsage", "KeySpendCap", "UsageHour", "ProductLine", "KeySpend", "Usage", "UsageLine", "UsageExport", "UsageFollow", "UsageIncrease", "UsageFollowed", "UsageClient", "AsyncUsageClient"]

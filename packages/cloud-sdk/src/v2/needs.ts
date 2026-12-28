@@ -32,27 +32,56 @@ export const ownOf = (text: string) => pairs(text).filter(([, v]) => v && !LOCAL
 
 /** A value its author left for whoever runs it to fill: none, or a word that says so. */
 const BLANK = /^$|change|your|replace|example|secret|password|xxx|todo|<.*>|\*\*\*/i;
-/** A name whose value only has to be the same wherever the project reads it: a password between its own services, a key it seals with. */
-const SEALS = /PASSWORD|PASSWD|_KEK|SALT|ENCRYPTION_KEY|JWT|SESSION|COOKIE/;
+/** A name whose value only has to be the same wherever the project reads it: a password between its own services, a key it seals with.
+ * Never another server's password, nor half of a pair of keys (28 Dec: a random one in place of none hid that it was never set). */
+const SEALS = /^(?!.*(MAIL|SMTP|LDAP|KEYCHAIN|PROXY|PEM$|PUBLIC_KEY|PRIVATE_KEY|_PATH$|_FILE$|_URL$|EXPIR|_TTL|ALGORITHM|ISSUER|AUDIENCE|_NAME$)).*(PASSWORD|PASSWD|_KEK|SALT|ENCRYPTION_KEY|JWT|SESSION|COOKIE)/;
+
+/** What says only that an address is a project's own, before or after what it is called by. */
+const OWN = /^(PUBLIC|APP|SITE|BASE|WEB|WEBSITE|ROOT|SERVER|EXTERNAL)$/;
+
+/** Which of `insists` (what a Compose file, `stack`, will not start without) a plain value fits: `host` and `origin`, the machine's own
+ * address as a domain and as a URL, where the name is generic (`DOMAIN`, `APP_URL`), or one of the project's own `names`, or the file itself
+ * makes its public address of it; `admin`, the name of its first user (28 Dec: two of eight strangers' projects that ended here).
+ * None for a name of anything else: a person, a place, a mail server, an account or a key at another company is its owner's to say. */
+export function plainOf(stack: string, insists: string[], names: string[]): Record<string, "host" | "origin" | "admin"> {
+  const word = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, ""), own = new Set(names.map(word));
+  return Object.fromEntries(insists.flatMap((k): [string, "host" | "origin" | "admin"][] => {
+    if (/MAIL|SMTP|LDAP|GITHUB|GITLAB|GOOGLE|AWS|AZURE|SLACK|DISCORD|TELEGRAM|ATLASSIAN|JIRA|OAUTH|OIDC|SAML|SSO/.test(k)) return [];
+    if (/(^|_)(ADMIN|SUPERUSER|ROOT)_(USER(NAME)?|LOGIN)$/.test(k)) return [[k, "admin"]];
+    const [, of, kind] = /^(?:(.*)_)?(DOMAIN|DOMAIN_NAME|FQDN|UR[LI]|ORIGIN)$/.exec(k) ?? [];
+    if (!kind) return [];
+    const left = (of ?? "").split("_").filter((w) => w && !OWN.test(w)).join("_");
+    const made = new RegExp(`(PUBLIC|SITE|EXTERNAL)_UR[LI]["']?\\s*[:=]\\s*["']?(https?://)?\\$\\{${k}\\b`).test(stack);
+    return !left || own.has(left) || made ? [[k, /^(UR|OR)/.test(kind) ? "origin" : "host"]] : [];
+  }));
+}
 
 /** The file of settings a Compose folder lacks, made of its own `example` as its README says to (`cp .env.example .env`): each
  * line as its author wrote it, but a password or a signing secret left to fill, which gets a value of `random`, and so does one
  * of `insists` (what its Compose file will not start without) that no line sets. `held`, the one made at an `up` before, keeps
- * each value it has: a database in a volume keeps the password it was first made with. `given`: the names made here. */
-export function envOf(example: string, insists: string[], held: string, random: () => string): { text: string; given: string[] } {
+ * each value it has: a database in a volume keeps the password it was first made with. A password its Compose file, `stack`, has
+ * written in it, or has as its own default, stays as both say it. `plain`: values for some of `insists` that are not random ([`plainOf`]).
+ * `given`: the names made here, `told`, those of them that are plain. */
+export function envOf(example: string, insists: string[], held: string, random: () => string, stack = "", plain: Record<string, string> = {}): { text: string; given: string[]; told?: string[] } {
   const [was, given, seen] = [new Map(pairs(held)), [] as string[], new Set<string>()];
   // What it will not start without: any value but one that names a place or a person.
   const must = new Set(insists.filter((k) => !/URL|URI|HOST|DOMAIN|MAIL|PATH|DIR|PORT|NAME|USER|REGION|ENDPOINT|ADDR|VERSION|TAG|IMAGE/.test(k)));
-  const make = (k: string) => (given.push(k), random());
+  // One placeholder is one value: what two names have, and an address between them, stays one.
+  const same = new Map<string, string>(), make = (k: string, old = "") => {
+    const its = (old && same.get(old)) || random();
+    given.push(k), old && same.set(old, its);
+    return its;
+  };
+  const told: string[] = [], put = (k: string) => (told.push(k), `${k}=${plain[k]}`), fits = (k: string) => Object.hasOwn(plain, k);
   const lines = example.replace(/\n+$/, "").split("\n").map((line) => {
     const [, k, v = ""] = /^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/.exec(line) ?? [];
     if (!k) return line;
     seen.add(k);
     const value = v.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
-    return was.has(k) ? `${k}=${was.get(k)}` : (SIGNS.test(k) || SEALS.test(k) || must.has(k)) && BLANK.test(value) ? `${k}=${make(k)}` : line;
-  });
-  const more = insists.filter((k) => !seen.has(k) && (was.has(k) || must.has(k))).map((k) => `${k}=${was.get(k) ?? make(k)}`);
-  return { text: `${[...lines, ...more].join("\n").replace(/\n+$/, "")}\n`, given };
+    return was.has(k) ? `${k}=${was.get(k)}` : fits(k) && BLANK.test(value) ? put(k) : (SIGNS.test(k) || SEALS.test(k) || must.has(k)) && BLANK.test(value) && !(value && new RegExp(`[:=-]\\s*["']?${value.replace(/[^\w]/g, "\\$&")}["'}]*\\s*$`, "m").test(stack)) ? `${k}=${make(k, value)}` : line;
+  }).map((line) => [...same].reduce((l, [old, its]) => l.replace(`:${old}@`, `:${its}@`).replace(new RegExp(`(?<==)${old.length < 16 ? "(?!)" : old.replace(/[^\w]/g, "\\$&")}$`), its), line));
+  const more = insists.filter((k) => !seen.has(k) && (was.has(k) || must.has(k) || fits(k))).map((k) => (!was.has(k) && fits(k) ? put(k) : `${k}=${was.get(k) ?? make(k)}`));
+  return { text: `${[...lines, ...more].join("\n").replace(/\n+$/, "")}\n`, given, ...(told.length && { told }) };
 }
 
 /** The names a Compose file, `text`, will not start without a value of (`${X:?why}`). */
@@ -66,11 +95,17 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma)$/.test(f)).map(read).join("\n");
   const example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
-  const packages = its(/^(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml)$/);
+  const packages = its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml)$/);
   // One that falls back on SQLite runs without.
   const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !(URL_OF.test(name!) && /sqlite/i.test(after!))).map(([, name]) => name!));
-  const laravel = files.includes("artisan"), rails = /^\s*gem ["']rails["']/m.test(packages);
-  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
+  // What the script that starts its image will not go on without (`: "${SITE_URL:?}"`).
+  const insisted = new Set(insistsOf(files.filter((f) => !ASIDE.test(f) && /(^|\/)(start|entry-?point|docker-entrypoint|run|init)[\w-]*\.sh$/.test(f)).map(read).join("\n")));
+  for (const k of insisted) reads.add(k);
+  // And each value it has Render make for it.
+  const makes = [...its(/^render\.yaml$/).matchAll(/-\s*key:\s*["']?(\w+)["']?\s*\n\s*generateValue:\s*true/g)].map(([, k]) => k!);
+  for (const k of makes) reads.add(k);
+  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, rails = /^\s*gem ["']rails["']/m.test(packages);
+  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
   // Its own .env counts, but for an address on its author's computer.
   const held = new Set([...set, ...ownOf(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f)).map(read).join("\n"))]);
   // A settings class says no name in its code, and its example does.
@@ -78,7 +113,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   // cable) reads one of its own, and is a database beside the first, on the same Postgres. None where that one is its owner's.
   const besides = reads.has("DATABASE_URL") && rails && (!held.has("DATABASE_URL") || set.includes("=DATABASE_URL")) ? railsOf(its(/^config\/database\.yml$/)) : [];
   const wants = [...new Set([...reads, ...besides.map((d) => `${d.toUpperCase()}_DATABASE_URL`), ...example.keys()])].filter((k) => !held.has(k));
-  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || (laravel && k === "APP_KEY")), addresses: {}, others: [] };
+  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || (laravel && k === "APP_KEY")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   // A Postgres on a private network speaks no TLS: code that insists on it is told what it lacks.
   const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
@@ -93,8 +128,9 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   }
   for (const k of wants) {
     const local = LOCAL.exec(example.get(k) ?? "");
-    if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
+    if (ADDRESS.test(k) && insisted.has(k) && !example.get(k)) needs.addresses[k] = "";
+    else if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
   }
-  needs.others = wants.filter((k) => reads.has(k) && (example.has(k) || (tls && URL_OF.test(k))) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k));
+  needs.others = wants.filter((k) => reads.has(k) && !(k in needs.addresses) && (example.has(k) || insisted.has(k) || (tls && URL_OF.test(k))) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k));
   return needs;
 }

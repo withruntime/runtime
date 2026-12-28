@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -87,9 +86,9 @@ class Events:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, type: Optional[str] = None, resource_id: Optional[str] = None) -> Page[Event]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, type: Optional[str] = None, resource_id: Optional[str] = None, **given: NoReturn) -> Page[Event]:
         """Lists the organization's lifecycle events of the last 14 days, newest first, paginated: each one a webhook is sent, with the same `id` and `type`."""
-        return page(self._transport.request("GET", f"/v2/events", query={"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, idempotent=True), lambda d: Event.from_dict(d), lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id), limit)
+        return page(self._transport.request("GET", f"/v2/events", query=compact({"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, given), idempotent=True), lambda d: Event.from_dict(d), lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id, **given), limit)
 
 
 @told
@@ -99,9 +98,9 @@ class AsyncEvents:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, type: Optional[str] = None, resource_id: Optional[str] = None) -> AsyncPages[Event]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, type: Optional[str] = None, resource_id: Optional[str] = None, **given: NoReturn) -> AsyncPages[Event]:
         """Lists the organization's lifecycle events of the last 14 days, newest first, paginated: each one a webhook is sent, with the same `id` and `type`."""
-        return async_page(self._transport.request("GET", f"/v2/events", query={"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, idempotent=True), lambda d: Event.from_dict(d), lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id), limit)
+        return async_page(self._transport.request("GET", f"/v2/events", query=compact({"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id}, given), idempotent=True), lambda d: Event.from_dict(d), lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id, **given), limit)
 
 
 __all__ = ["Event", "Events", "AsyncEvents"]

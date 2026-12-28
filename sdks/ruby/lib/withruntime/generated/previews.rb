@@ -9,8 +9,11 @@ module Withruntime
   # - +port+: The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535.
   # - +visibility+: `private` (default): a token is needed. `public`: anyone with the address.
   # - +embed_origins+: The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
+  # - +host+: The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, as on your own computer, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is.
   # - +ttl_seconds+: How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
-  PreviewCreate = Struct.new(:port, :visibility, :embed_origins, :ttl_seconds, keyword_init: true) do
+  PreviewCreate = Struct.new(:port, :visibility, :embed_origins, :host, :ttl_seconds, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -18,6 +21,7 @@ module Withruntime
         port: h["port"],
         visibility: h["visibility"],
         embed_origins: h["embedOrigins"],
+        host: h["host"],
         ttl_seconds: h["ttlSeconds"],
       )
     end
@@ -27,6 +31,7 @@ module Withruntime
         "port" => self.port,
         "visibility" => self.visibility,
         "embedOrigins" => self.embed_origins,
+        "host" => self.host,
         "ttlSeconds" => self.ttl_seconds,
       }.compact
     end
@@ -44,9 +49,12 @@ module Withruntime
   # - +token+: A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser.
   # - +token_expires_at+: When this answer's token stops working.
   # - +embed_origins+: The sites that may show it in an iframe; none for any site.
+  # - +host+: `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
-  PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :created_at, :deleted_at, keyword_init: true) do
+  PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :host, :created_at, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -62,6 +70,7 @@ module Withruntime
         token: h["token"],
         token_expires_at: h["tokenExpiresAt"],
         embed_origins: h["embedOrigins"],
+        host: h["host"],
         created_at: h["createdAt"],
         deleted_at: h["deletedAt"],
       )
@@ -80,14 +89,18 @@ module Withruntime
         "token" => self.token,
         "tokenExpiresAt" => self.token_expires_at,
         "embedOrigins" => self.embed_origins,
+        "host" => self.host,
         "createdAt" => self.created_at,
         "deletedAt" => self.deleted_at,
       }.compact
     end
   end
 
+
   # One of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public.
   class Preview
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -151,6 +164,11 @@ module Withruntime
       @info.embed_origins
     end
 
+    # `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
+    def host
+      @info.host
+    end
+
     # When it was created.
     def created_at
       @info.created_at
@@ -162,24 +180,24 @@ module Withruntime
     end
 
     def inspect
-      "#<Preview #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Returns a preview; `sign` returns one with a token.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.name, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.name, wait: wait, if_state: if_state, **given).info
       self
     end
 
     # Returns a private preview with a new token; tokens signed before keep their own expiry.
-    def sign(ttl_seconds: nil, idempotency_key: nil)
-      @info = @c.sign(@info.name, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key)
+    def sign(ttl_seconds: nil, idempotency_key: nil, **given)
+      @info = @c.sign(@info.name, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key, **given)
       self
     end
 
     # Refuses every token signed for a preview so far, and returns a new one.
-    def rotate(idempotency_key: nil)
-      @info = @c.rotate(@info.name, idempotency_key: idempotency_key)
+    def rotate(idempotency_key: nil, **given)
+      @info = @c.rotate(@info.name, idempotency_key: idempotency_key, **given)
       self
     end
 
@@ -191,6 +209,8 @@ module Withruntime
 
   # A port of anything you run at a public HTTPS address: private with a signed token, or public.
   class Previews
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -198,33 +218,35 @@ module Withruntime
     end
 
     # Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
-    def create(id, port:, visibility: nil, embed_origins: nil, ttl_seconds: nil, idempotency_key: nil)
-      Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/previews", body: { "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "ttlSeconds" => ttl_seconds }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(id, port: nil, visibility: nil, embed_origins: nil, host: nil, ttl_seconds: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, port: port)
+      Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{Withruntime.quoted(id)}/previews", body: Withruntime.fields({ "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "host" => host, "ttlSeconds" => ttl_seconds }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists the previews of one thing you run, lowest port first.
-    def list(sandbox_id:, cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/previews", query: { "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| PreviewInfo.from(i) }
+    def list(sandbox_id: nil, cursor: nil, limit: nil, **given)
+      Withruntime.needs(given, sandbox_id: sandbox_id)
+      Withruntime.page(@transport.request("GET", "/v2/previews", query: Withruntime.fields({ "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(sandbox_id: sandbox_id, cursor: c, limit: limit, **given) }) { |i| PreviewInfo.from(i) }
     end
 
     # Returns a preview; `sign` returns one with a token.
-    def get(name, wait: nil, if_state: nil)
-      Preview.new(self, PreviewInfo.from(@transport.request("GET", "/v2/previews/#{URI.encode_www_form_component(name)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+    def get(name, wait: nil, if_state: nil, **given)
+      Preview.new(self, PreviewInfo.from(@transport.request("GET", "/v2/previews/#{Withruntime.quoted(name)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Returns a private preview with a new token; tokens signed before keep their own expiry.
-    def sign(name, ttl_seconds: nil, idempotency_key: nil)
-      PreviewInfo.from(@transport.request("POST", "/v2/previews/#{URI.encode_www_form_component(name)}:sign", query: { "ttlSeconds" => ttl_seconds }, idempotency_key: idempotency_key, idempotent: true))
+    def sign(name, ttl_seconds: nil, idempotency_key: nil, **given)
+      PreviewInfo.from(@transport.request("POST", "/v2/previews/#{Withruntime.quoted(name)}:sign", query: Withruntime.fields({ "ttlSeconds" => ttl_seconds }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Refuses every token signed for a preview so far, and returns a new one.
-    def rotate(name, idempotency_key: nil)
-      PreviewInfo.from(@transport.request("POST", "/v2/previews/#{URI.encode_www_form_component(name)}:rotate", idempotency_key: idempotency_key, idempotent: true))
+    def rotate(name, idempotency_key: nil, **given)
+      PreviewInfo.from(@transport.request("POST", "/v2/previews/#{Withruntime.quoted(name)}:rotate", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Stops sharing a port.
     def delete(name, idempotency_key: nil)
-      PreviewInfo.from(@transport.request("DELETE", "/v2/previews/#{URI.encode_www_form_component(name)}", idempotency_key: idempotency_key, idempotent: true))
+      PreviewInfo.from(@transport.request("DELETE", "/v2/previews/#{Withruntime.quoted(name)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

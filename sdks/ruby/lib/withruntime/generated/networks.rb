@@ -7,8 +7,10 @@ require_relative "runtime"
 module Withruntime
   # A private network to make.
   # - +name+: Its name, unique among the org's networks. At most 256 characters.
-  # - +members+: What is in it, by ID; none when omitted. Each is in at most 8 networks.
+  # - +members+: What is in it, by ID; none when omitted.
   NetworkCreate = Struct.new(:name, :members, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -29,6 +31,8 @@ module Withruntime
   # A private network's settings, as it keeps them.
   # - +members+: What is in it, by ID.
   NetworkSettings = Struct.new(:members, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -53,6 +57,8 @@ module Withruntime
   # - +created_at+: When it was made.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   Network = Struct.new(:members, :id, :object, :name, :state, :created_at, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -84,6 +90,8 @@ module Withruntime
   # - +name+: Its name, unique among the org's networks. At most 256 characters.
   # - +members+: What is in it, by ID, in place of what was.
   NetworkUpdate = Struct.new(:name, :members, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -103,6 +111,8 @@ module Withruntime
 
   # A private network: its members reach each other by name, over TCP.
   class Networks
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -110,23 +120,24 @@ module Withruntime
     end
 
     # Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network.
-    def create(name:, members: nil, idempotency_key: nil)
-      Network.from(@transport.request("POST", "/v2/networks", body: { "name" => name, "members" => members }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def create(name: nil, members: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, name: name)
+      Network.from(@transport.request("POST", "/v2/networks", body: Withruntime.fields({ "name" => name, "members" => members }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Lists the org's private networks the key reaches every member of, by name.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/networks", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Network.from(i) }
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/networks", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Network.from(i) }
     end
 
     # Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
-    def update(id, name: nil, members: nil, idempotency_key: nil)
-      Network.from(@transport.request("POST", "/v2/networks/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "members" => members }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, members: nil, idempotency_key: nil, **given)
+      Network.from(@transport.request("POST", "/v2/networks/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "members" => members }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deletes a private network: its members reach each other through it no more. Each keeps its address.
     def delete(id, idempotency_key: nil)
-      Network.from(@transport.request("DELETE", "/v2/networks/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      Network.from(@transport.request("DELETE", "/v2/networks/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

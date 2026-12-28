@@ -1,5 +1,5 @@
-/* The CLI's commands, read from the API's description shipped in the package (the spec it was built from, as every
-   SDK ships its own): no command reads the network for it. Before (16 Dec 2026), each command first fetched GET
+/* The CLI's commands, read from the API's description shipped in the package (`commands.json`: the spec it was built from,
+   each call once): no command reads the network for it. Before (16 Dec 2026), each command first fetched GET
    /v2/openapi.json, which the API serves whole (4,638,381 bytes, no ETag): a second connection and 0.84-1.0 s from
    Denver before its own call, `runtime sandboxes list` 1.37-1.93 s end to end. */
 
@@ -202,15 +202,41 @@ function shortcutOf(s: Json): Shortcut | undefined {
   return { name, description: str(s["description"]) ?? "", steps, answer };
 }
 
+/** `doc` with each call it says once for every product you run (`/v2/{product}/...`) as each of theirs. */
+export function whole(doc: Json): Json {
+  const paths: Json = {};
+  for (const [path, methods] of Object.entries(obj(doc["paths"]))) {
+    if (!path.startsWith("/v2/{product}")) {
+      paths[path] = { ...obj(paths[path]), ...obj(methods) };
+      continue;
+    }
+    for (const p of arr(doc["x-products"]).map(obj)) {
+      const its = path.replace("{product}", str(p["path"]) ?? "");
+      paths[its] = { ...obj(paths[its]), ...Object.fromEntries(
+        Object.entries(obj(methods)).map(([method, v]) => {
+          const op = obj(v);
+          return [method, {
+            ...op,
+            operationId: str(op["operationId"])?.replace(/^product\./, `${str(p["name"])}.`),
+            summary: str(op["summary"])?.replaceAll("a `product`", str(p["a"]) ?? ""),
+            parameters: arr(op["parameters"]).filter((x) => obj(x)["name"] !== "product"),
+          }];
+        }),
+      ) };
+    }
+  }
+  return { ...doc, paths };
+}
+
 /** The API's description shipped in the package: beside this file once built, at the package's root from source. */
 export function document(): Json {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const p of [
-    join(here, "openapi.json"),
-    join(here, "../../openapi.json"),
+    join(here, "commands.json"),
+    join(here, "../../commands.json"),
   ]) {
     try {
-      return obj(JSON.parse(readFileSync(p, "utf8")));
+      return whole(obj(JSON.parse(readFileSync(p, "utf8"))));
     } catch {
       // the next place
     }

@@ -82,12 +82,255 @@ module Withruntime
     warn(message, uplevel: up + 1, category: :deprecated)
   end
 
-  # What every list returns: a page of its items, and where the next page
-  # starts (the next call's cursor) when there is one.
-  Page = Struct.new(:items, :next, keyword_init: true)
+  # Another cloud's word, in lower case, for a parameter or a method of ours, ours, and what else to say.
+  ELSEWHERE = [
+    ["cpus", "vcpu", ""],
+    ["cpu", "vcpu", ""],
+    ["vcpus", "vcpu", ""],
+    ["cpucount", "vcpu", ""],
+    ["cores", "vcpu", ""],
+    ["mem", "memory_gb", ", in GB"],
+    ["mem", "memory_mib", ", in MiB"],
+    ["ram", "memory_gb", ", in GB"],
+    ["ram", "memory_mib", ", in MiB"],
+    ["disksize", "disk_gb", ", in GB"],
+    ["disksize", "disk_mib", ", in MiB"],
+    ["storage", "disk_gb", ", in GB"],
+    ["storage", "disk_mib", ", in MiB"],
+    ["size", "size_mib", ", in MiB"],
+    ["volumesize", "size_mib", ", in MiB"],
+    ["capacity", "size_mib", ", in MiB"],
+    ["size", "vcpu", " with memory_gb and disk_gb"],
+    ["timeout", "delete_after_seconds", ", in seconds"],
+    ["timeout", "timeout_seconds", ", in seconds"],
+    ["lifetime", "delete_after_seconds", ", in seconds"],
+    ["ttl", "delete_after_seconds", ", in seconds"],
+    ["ttl", "ttl_seconds", ", in seconds"],
+    ["expiresin", "delete_after_seconds", ", in seconds"],
+    ["autodelete", "delete_after_seconds", ", in seconds"],
+    ["retentiondays", "restore_history_days", ", in days"],
+    ["idletimeout", "idle_pause_seconds", ", in seconds"],
+    ["idle", "idle_pause_seconds", ", in seconds"],
+    ["autostopinterval", "idle_pause_seconds", ": seconds here, minutes elsewhere"],
+    ["command", "cmd", ""],
+    ["command", "argv", ""],
+    ["cmd", "command", ""],
+    ["cmd", "argv", ""],
+    ["command", "run", " (it runs to its end) or start (it keeps a server running)"],
+    ["cmd", "run", " (it runs to its end) or start (it keeps a server running)"],
+    ["startcommand", "start", ""],
+    ["background", "wait", ": false"],
+    ["detach", "wait", ": false"],
+    ["workdir", "cwd", ""],
+    ["workingdir", "cwd", ""],
+    ["workingdirectory", "cwd", ""],
+    ["envvars", "env", ""],
+    ["environment", "env", ""],
+    ["environmentvariables", "env", ""],
+    ["envs", "env", ""],
+    ["port", "ready_port", ""],
+    ["port", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"],
+    ["ports", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"],
+    ["snapshotid", "from", ""],
+    ["snapshotid", "snapshot", ""],
+    ["imageid", "image", ""],
+    ["template", "from", ""],
+    ["templateid", "from", ""],
+    ["network", "networks", ""],
+    ["networkpolicy", "network", ""],
+    ["cron", "schedule", ""],
+    ["cronexpression", "schedule", ""],
+    ["cronexpression", "cron", ""],
+    ["expression", "cron", ""],
+    ["tz", "timezone", ""],
+    ["tags", "labels", ""],
+    ["metadata", "labels", ""],
+    ["labels", "label", ", each key:value"],
+    ["status", "state", ""],
+    ["wsendpoint", "cdp_url", ""],
+    ["deploy", "up", ""],
+    ["logs", "process_output", ""],
+    ["restart", "update", " with restart: true, where it has a start (signal_process ends any other process; a site that serves files needs none)"],
+    ["runnow", "trigger", ""],
+    ["create", "set", ""],
+    ["open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
+    ["goto", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
+    ["navigate", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
+    ["url", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
+    ["push", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
+    ["put", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
+    ["pop", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
+    ["send", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
+    ["publish", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
+    ["query", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
+    ["start", "resume", " (a create starts it too)"],
+    ["connectionstring", "connection", ", whose answer has it where its clients take one and its door is open, and its password always"],
+    ["commands", "exec", ""],
+    ["readtext", "read", ", which answers its bytes"],
+    ["ps", "list_processes", ""],
+    ["ls", "list_files", " (list names the machines)"],
+    ["rm", "delete", ""],
+    ["cp", "write", " and read, one file each (upload_folder and download_folder take a folder)"],
+    ["build", "images", " create, its context a folder with a Dockerfile (--context . in the CLI)"],
+    ["services", "web_services", ""],
+    ["databases", "postgres", " (or mysql, document_databases, key_value_stores)"],
+    ["database", "postgres", " (or mysql, document_databases, key_value_stores)"],
+    ["db", "postgres", " (or mysql, document_databases, key_value_stores)"],
+    ["postgresql", "postgres", ""],
+    ["mongodb", "document_databases", ""],
+    ["valkey", "key_value_stores", ""],
+    ["redis", "key_value_stores", ""],
+    ["cron", "cron_jobs", ""],
+    ["billing", "usage", ""],
+  ].freeze
 
-  def self.page(h)
-    Page.new(items: (h["items"] || []).map { |i| yield i }, next: h["next"])
+  # Each call that deletes, and each product's client by what its ids begin with.
+  ENDS = ["delete", "remove"].freeze
+  BY_ID = { "sbx" => "sandboxes", "fn" => "functions", "app" => "web_services", "wrk" => "workers", "site" => "sites", "ci" => "ci_runners", "brw" => "browsers", "dsk" => "desktops", "ctr" => "containers", "bld" => "builds", "job" => "cron_jobs", "pg" => "postgres", "my" => "mysql", "cch" => "key_value_stores", "ddb" => "document_databases", "srch" => "search", "que" => "queues", "stm" => "streams", "an" => "analytics_databases", "wf" => "workflows", "auth" => "auth" }.freeze
+
+  # What a client, a handle or a record does with a name that is none of its own: the one thing of ours another cloud's
+  # word means, never one that deletes; else what to write.
+  module Told
+    def method_missing(name, *args, **given, &block)
+      word = name.to_s.delete("_").downcase
+      # What a machine printed is the output of the process its start runs in, which goes by that name.
+      on = @info ? @c : self
+      return on.process_output(*(@info ? [id] : []), *args, "start", **given) if word == "logs" && on.respond_to?(:process_output)
+
+      _, ours, also = ELSEWHERE.find { |its, field, _| its == word && respond_to?(field) }
+      return super unless ours
+
+      said = "undefined method '#{name}' for an instance of #{self.class}; did you mean #{ours}#{also}"
+      products = is_a?(Runtime) ? [ours, *also.scan(/\w+/)].select { |n| BY_ID.value?(n) } : []
+      return Several.new(self, products, said) if products.length > 1
+
+      # A field or a group of calls is read; a call is made with what it is given, never bare (+sandbox.commands.run+).
+      made = args.any? || given.any? || method(ours).arity.zero?
+      raise NoMethodError.new(said, name, args) if !also.empty? || ENDS.include?(ours) || !made
+
+      public_send(ours, *args, **given, &block)
+    end
+
+    def respond_to_missing?(name, all = false) = super
+  end
+
+  # One word for several products of ours (+runtime.databases+): a call that names an +engine+, or the id of one, is that
+  # product's; any other is told each.
+  class Several
+    def initialize(of, names, said)
+      @of = of
+      @names = names
+      @said = said
+    end
+
+    def method_missing(verb, *args, engine: nil, **given, &block)
+      asked = engine.to_s.downcase
+      meant = @names.find { |n| n.delete("_") == asked.delete("_") || ELSEWHERE.include?([asked, n, ""]) }
+      meant ||= BY_ID[args.first[/\A[a-z]+(?=_)/]] if args.first.is_a?(String)
+      raise NoMethodError.new(@said, verb, args) if !@names.include?(meant) || ENDS.include?(verb.to_s)
+
+      @of.public_send(meant).public_send(verb, *args, **given, &block)
+    end
+
+    def respond_to_missing?(name, all = false) = super
+  end
+
+  # An answer that is a list (+files.list+): each of its items, their count, and one or some by an index.
+  module Listed
+    include Enumerable
+
+    def each(&block)
+      return enum_for(:each) unless block
+
+      more = members.any? { |k| %i[next more truncated].include?(k) && self[k] }
+      warn("these are the first #{items.length}, and there are more", uplevel: 1) if more
+      items.each(&block)
+      self
+    end
+
+    def to_a = items.dup
+    def size = to_a.length
+    alias length size
+    def empty? = items.empty?
+
+    # Its fields by their names, as any record's.
+    def to_h(&block) = Struct.instance_method(:to_h).bind_call(self, &block)
+
+    # An item by its place, or a field by its name.
+    def [](at, *most) = at.is_a?(Integer) || at.is_a?(Range) ? to_a[at, *most] : super
+  end
+
+  # What a list answers: +each+ of every item there is, each page read as the last is used up. One asked for with a
+  # +limit+ is that many. +items+ are the first page's, and +next+ is where the page after it starts.
+  Page = Struct.new(:items, :next, keyword_init: true) do
+    include Listed
+
+    # How the page after a cursor is read; none for one of a +limit+, which is that many.
+    def follow(again)
+      @again = again
+      self
+    end
+
+    def each(&block)
+      return enum_for(:each) unless block
+
+      (@all || pages).each(&block)
+      # All was given: a program that asks for the next page by hand is at the end.
+      @after ||= self.next
+      self.next = nil if @again
+      self
+    end
+
+    # What +each+ gives, read once and kept.
+    def to_a = (@all ||= pages.to_a).dup
+
+    def empty? = items.empty? && self.next.nil?
+
+    private
+
+    def pages
+      Enumerator.new do |out|
+        page, after = self, self.next || @after
+        loop do
+          page.items.each { |i| out << i }
+          break if after.nil? || @again.nil?
+
+          page = @again.call(after)
+          after = page.next
+        end
+      end
+    end
+  end
+
+  def self.page(h, again)
+    Page.new(items: (h["items"] || []).map { |i| yield i }, next: h["next"]).follow(again)
+  end
+
+  # The fields a call sends: +pairs+ that are set, and +given+, those a caller gave by names that are none of ours, each
+  # named as the API's are (+size_gb+ as +sizeGb+), for the API to read or refuse.
+  def self.fields(pairs, given = {})
+    out = pairs.compact
+    given.compact.each do |name, v|
+      k = name.to_s.gsub(/(?<=.)_+([a-zA-Z0-9])/) { ::Regexp.last_match(1).upcase }
+      raise ArgumentError, "#{k} is given twice" if out.key?(k)
+
+      out[k] = v
+    end
+    out
+  end
+
+  # Raises for a field a call needs and was not given; with one +given+ by a name that is none of ours, that is the
+  # API's to ask for, as that one may be it (+size_gb+ for +size_mib+).
+  def self.needs(given, **fields)
+    lacks = fields.select { |_, v| v.nil? }.keys
+    raise ArgumentError, "missing keyword#{"s" if lacks.length > 1}: #{lacks.map(&:inspect).join(", ")}" if lacks.any? && given.empty?
+  end
+
+  # An id or a name as its path has it.
+  def self.quoted(part)
+    raise ArgumentError, "the id or the name of what a call is about is text, not #{part.inspect}" if part.to_s.empty?
+
+    URI.encode_www_form_component(part)
   end
 
   # +v+ as the API reads it: each of this gem's shapes in it, however deep, by the API's own field names.
@@ -285,16 +528,21 @@ module Withruntime
       @base_url = (base_url || ENV["RUNTIME_API_URL"] || "https://api.withruntime.com").chomp("/")
       given = api_key || ENV["RUNTIME_API_KEY"].then { |k| k unless k.to_s.empty? }
       # In a GitHub Actions job with RUNTIME_KEY_ID set, its key is assumed at the first call and again near its end.
-      @key_id = given ? nil : Transport.job_key_id
-      @api_key = given || (@key_id ? nil : Transport.saved_key(@base_url))
+      job = given ? nil : Transport.job_key_id
+      # A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.
+      asks = job && !ENV["ACTIONS_ID_TOKEN_REQUEST_URL"].to_s.empty?
+      @api_key = given || (asks ? nil : Transport.saved_key(@base_url))
+      @key_id = @api_key ? nil : job
       @max_retries = max_retries
     end
 
     # In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
-    # secret is stored anywhere. Nil outside such a job.
+    # secret is stored anywhere. Nil outside such a job. GitHub gives a job the address to ask at only with
+    # +permissions: id-token: write+: one without it is told so by +job_key+.
     def self.job_key_id
       id = ENV["RUNTIME_KEY_ID"].to_s
-      id.empty? || ENV["ACTIONS_ID_TOKEN_REQUEST_URL"].to_s.empty? ? nil : id
+      asks = !ENV["ACTIONS_ID_TOKEN_REQUEST_URL"].to_s.empty? || ENV["GITHUB_ACTIONS"] == "true"
+      id.empty? || !asks ? nil : id
     end
 
     # Key +@key_id+ assumed for this GitHub Actions job (POST /v2/keys/{id}:assume with the job's token for
@@ -303,11 +551,11 @@ module Withruntime
       at = "#{@base_url}\n#{@key_id}"
       held = ASSUMING.synchronize { ASSUMED[at] }
       return held[0] if held && held[1] - ASSUMED_MARGIN_MS / 1000.0 > Time.now.to_f
-      asking = ENV["ACTIONS_ID_TOKEN_REQUEST_TOKEN"].to_s
-      if asking.empty?
+      asking, ask_at = ENV["ACTIONS_ID_TOKEN_REQUEST_TOKEN"].to_s, ENV["ACTIONS_ID_TOKEN_REQUEST_URL"].to_s
+      if asking.empty? || ask_at.empty?
         raise ArgumentError, "RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`."
       end
-      u = URI(ENV["ACTIONS_ID_TOKEN_REQUEST_URL"])
+      u = URI(ask_at)
       u.query = [u.query, URI.encode_www_form(audience: GITHUB_AUDIENCE)].compact.join("&")
       timeout = CALL_TIMEOUT_MS / 1000.0
       res = Net::HTTP.start(u.host, u.port, use_ssl: u.scheme == "https", open_timeout: timeout, read_timeout: timeout) do |http|
@@ -318,7 +566,7 @@ module Withruntime
       rescue JSON::ParserError
         nil
       end
-      raise ArgumentError, "GitHub did not give this job its token (#{res.code}): check `permissions: id-token: write`." if token.to_s.empty?
+      raise ArgumentError, "GitHub did not give this job its token (#{res.code}), though the job may ask for one: run the job again." if token.to_s.empty?
       made = Transport.new(api_key: token, base_url: @base_url, max_retries: @max_retries)
                       .request("POST", "/v2/keys/#{URI.encode_www_form_component(@key_id)}:assume")
       ends = made["expiresAt"] ? Time.iso8601(made["expiresAt"]).to_f : Time.now.to_f + 3600
@@ -613,7 +861,7 @@ module Withruntime
 
   # A verb's call from its arguments by name: its path's parts, its
   # query's fields, and the rest its body ("data", bytes or base64, for a
-  # verb whose body is bytes).
+  # verb whose body is bytes) or, with no JSON body, its query's.
   def self.call_route(transport, route, args, idempotency_key: nil)
     rest = args.transform_keys(&:to_s).compact
     path = route["path"].dup
@@ -621,7 +869,6 @@ module Withruntime
       raise ArgumentError, "#{p} is required." unless rest.key?(p)
       path = path.sub("{#{p}}", URI.encode_www_form_component(rest.delete(p).to_s))
     end
-    query = route["query"].each_with_object({}) { |q, h| h[q] = rest.delete(q) if rest.key?(q) }
     data = nil
     if route["body"] == "bytes"
       d = rest.delete("data")
@@ -630,6 +877,8 @@ module Withruntime
     runs = route["runs"]
     # A verb that runs waits as long as its field says, or to its end when it is left out.
     runs_seconds = runs && !rest[runs].nil? ? Float(rest[runs]) : nil
+    # A name no field has goes where the verb reads its fields: with no JSON body, its query, where the API says what to write.
+    query = (route["body"] == "json" ? route["query"] : rest.keys).each_with_object({}) { |q, h| h[q] = rest.delete(q) if rest.key?(q) }
     transport.request(route["method"], path, query: query.empty? ? nil : query, body: route["body"] == "json" ? rest : nil,
                       data: data, raw: route["raw"], idempotency_key: idempotency_key, idempotent: route["idempotent"], runs: !runs.nil?, runs_seconds: runs_seconds)
   end

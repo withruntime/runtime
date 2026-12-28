@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -113,17 +112,17 @@ class Webhooks:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, url: str, events: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Webhook:
+    def create(self, *, url: str, events: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Webhook:
         """Makes a webhook, returning its signing secret this once."""
-        return Webhook.from_dict(self._transport.request("POST", f"/v2/webhooks", body=compact({"url": url, "events": events}), idempotency_key=idempotency_key, idempotent=True))
+        return Webhook.from_dict(self._transport.request("POST", f"/v2/webhooks", body=compact({"url": url, "events": events}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Webhook]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[Webhook]:
         """Lists the org's, oldest first."""
-        return page(self._transport.request("GET", f"/v2/webhooks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Webhook.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/webhooks", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Webhook.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Webhook:
         """Deletes it: nothing more is sent to it."""
-        return Webhook.from_dict(self._transport.request("DELETE", f"/v2/webhooks/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return Webhook.from_dict(self._transport.request("DELETE", f"/v2/webhooks/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
 
 @told
@@ -133,17 +132,17 @@ class AsyncWebhooks:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, url: str, events: Optional[List[str]] = None, idempotency_key: Optional[str] = None) -> Webhook:
+    async def create(self, *, url: str, events: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Webhook:
         """Makes a webhook, returning its signing secret this once."""
-        return Webhook.from_dict(await self._transport.request("POST", f"/v2/webhooks", body=compact({"url": url, "events": events}), idempotency_key=idempotency_key, idempotent=True))
+        return Webhook.from_dict(await self._transport.request("POST", f"/v2/webhooks", body=compact({"url": url, "events": events}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Webhook]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[Webhook]:
         """Lists the org's, oldest first."""
-        return async_page(self._transport.request("GET", f"/v2/webhooks", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Webhook.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/webhooks", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Webhook.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Webhook:
         """Deletes it: nothing more is sent to it."""
-        return Webhook.from_dict(await self._transport.request("DELETE", f"/v2/webhooks/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return Webhook.from_dict(await self._transport.request("DELETE", f"/v2/webhooks/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
 
 __all__ = ["WebhookCreate", "Webhook", "Webhooks", "AsyncWebhooks"]

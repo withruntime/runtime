@@ -8,6 +8,8 @@ require_relative "sandboxes"
 module Withruntime
   # A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken.
   class AgentSessions
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -17,47 +19,47 @@ module Withruntime
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def create(idempotency_key: nil)
+    def create(idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def run(idempotency_key: nil)
+    def run(idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Run.from(@transport.request("POST", "/v2/agent-sessions:run", idempotency_key: idempotency_key, idempotent: true))
+      Run.from(@transport.request("POST", "/v2/agent-sessions:run", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
-    def run_stream(idempotency_key: nil)
-      sent = ->(key, events) { @transport.request("POST", "/v2/agent-sessions:run", idempotency_key: key, idempotent: true, events: events) }
+    def run_stream(idempotency_key: nil, **given)
+      sent = ->(key, events) { @transport.request("POST", "/v2/agent-sessions:run", query: Withruntime.fields({  }, given), idempotency_key: key, idempotent: true, events: events) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def get_run(id, wait: nil)
+    def get_run(id, wait: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-      Run.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))
+      Run.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/run", query: Withruntime.fields({ "wait" => wait }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
     #
     # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
-    def get(id, wait: nil, if_state: nil)
+    def get(id, wait: nil, if_state: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-      SandboxInfo.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true))
+      SandboxInfo.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an empty page.
     #
     # @deprecated Agents are not offered. Returns an empty page.
-    def list(state: nil, name: nil, label: nil, cursor: nil, limit: nil)
+    def list(state: nil, name: nil, label: nil, cursor: nil, limit: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an empty page.")
-      Withruntime.page(@transport.request("GET", "/v2/agent-sessions", query: { "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SandboxInfo.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/agent-sessions", query: Withruntime.fields({ "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(state: state, name: name, label: label, cursor: c, limit: limit, **given) }) { |i| SandboxInfo.from(i) }
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -65,88 +67,90 @@ module Withruntime
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def delete(id, idempotency_key: nil)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      SandboxInfo.from(@transport.request("DELETE", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("DELETE", "/v2/agent-sessions/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def pause(id, idempotency_key: nil)
+    def pause(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:pause", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def resume(id, idempotency_key: nil)
+    def resume(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:resume", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def exec(id, idempotency_key: nil)
+    def exec(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Process.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:exec", idempotency_key: idempotency_key, idempotent: true))
+      Process.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:exec", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
     #
     # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
-    def read(id, path:)
+    def read(id, path: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-      @transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files", query: { "path" => path }, idempotent: true)
+      Withruntime.needs(given, path: path)
+      @transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files", query: Withruntime.fields({ "path" => path }, given), idempotent: true)
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def write(id, path:, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
+    def write(id, path: nil, mode: nil, offset: nil, sha256: nil, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FileWritten.from(@transport.request("PUT", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, idempotency_key: idempotency_key, idempotent: true))
+      Withruntime.needs(given, path: path)
+      FileWritten.from(@transport.request("PUT", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files", query: Withruntime.fields({ "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
+    def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
       raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
-      ProcessOutput.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def write_process(id, process, idempotency_key: nil)
+    def write_process(id, process, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      ProcessWritten.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", idempotency_key: idempotency_key, idempotent: true))
+      ProcessWritten.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}:write", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def signal_process(id, process, idempotency_key: nil)
+    def signal_process(id, process, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Process.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", idempotency_key: idempotency_key, idempotent: true))
+      Process.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}:signal", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def resize_process(id, process, idempotency_key: nil)
+    def resize_process(id, process, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Process.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:resize", idempotency_key: idempotency_key, idempotent: true))
+      Process.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}:resize", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def list_processes(id)
+    def list_processes(id, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-      ProcessList.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/processes", idempotent: true))
+      ProcessList.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/processes", query: Withruntime.fields({  }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -154,194 +158,198 @@ module Withruntime
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     def remove(id, idempotency_key: nil)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FileRemoved.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:remove", idempotency_key: idempotency_key, idempotent: true))
+      FileRemoved.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files:remove", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def stat(id, path:, sha256: nil)
+    def stat(id, path: nil, sha256: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-      FileInfo.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/stat", query: { "path" => path, "sha256" => sha256 }, idempotent: true))
+      Withruntime.needs(given, path: path)
+      FileInfo.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files/stat", query: Withruntime.fields({ "path" => path, "sha256" => sha256 }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def list_files(id, path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
+    def list_files(id, path: nil, depth: nil, limit: nil, hidden: nil, glob: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-      FileList.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/list", query: { "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, idempotent: true))
+      FileList.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files/list", query: Withruntime.fields({ "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, given), idempotent: true))
     end
 
     # Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
-    def watch_files(id, path:, recursive: nil)
-      sent = ->(key, events) { @transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/watch", query: { "path" => path, "recursive" => recursive }, idempotency_key: key, idempotent: true, events: events) }
+    def watch_files(id, path: nil, recursive: nil, **given)
+      Withruntime.needs(given, path: path)
+      sent = ->(key, events) { @transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/watch", query: Withruntime.fields({ "path" => path, "recursive" => recursive }, given), idempotency_key: key, idempotent: true, events: events) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}'), FileEvent.method(:from), ->(_) {})
     end
 
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
     #
     # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
-    def download_folder(id, path:, gzip: nil, user: nil, exclude: nil)
+    def download_folder(id, path: nil, gzip: nil, user: nil, exclude: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-      @transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, idempotent: true)
+      Withruntime.needs(given, path: path)
+      @transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files/archive", query: Withruntime.fields({ "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, given), idempotent: true)
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def upload_folder(id, path:, user: nil, idempotency_key: nil)
+    def upload_folder(id, path: nil, user: nil, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FolderUnpacked.from(@transport.request("PUT", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "user" => user }, idempotency_key: idempotency_key, idempotent: true))
+      Withruntime.needs(given, path: path)
+      FolderUnpacked.from(@transport.request("PUT", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files/archive", query: Withruntime.fields({ "path" => path, "user" => user }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def begin_folder_upload(id, idempotency_key: nil)
+    def begin_folder_upload(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FolderUpload.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/archive/uploads", idempotency_key: idempotency_key, idempotent: true))
+      FolderUpload.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files/archive/uploads", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def write_folder_upload(id, upload, offset: nil, idempotency_key: nil)
+    def write_folder_upload(id, upload, offset: nil, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FolderUploadReceived.from(@transport.request("PUT", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}", query: { "offset" => offset }, idempotency_key: idempotency_key, idempotent: true))
+      FolderUploadReceived.from(@transport.request("PUT", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files/archive/uploads/#{Withruntime.quoted(upload)}", query: Withruntime.fields({ "offset" => offset }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def commit_folder_upload(id, upload, idempotency_key: nil)
+    def commit_folder_upload(id, upload, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FolderUnpacked.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:commit", idempotency_key: idempotency_key, idempotent: true))
+      FolderUnpacked.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files/archive/uploads/#{Withruntime.quoted(upload)}:commit", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def abort_folder_upload(id, upload, idempotency_key: nil)
+    def abort_folder_upload(id, upload, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FolderUploadAborted.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:abort", idempotency_key: idempotency_key, idempotent: true))
+      FolderUploadAborted.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files/archive/uploads/#{Withruntime.quoted(upload)}:abort", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def mkdir(id, idempotency_key: nil)
+    def mkdir(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FileMade.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:mkdir", idempotency_key: idempotency_key, idempotent: true))
+      FileMade.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files:mkdir", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def rename(id, idempotency_key: nil)
+    def rename(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FileRenamed.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:rename", idempotency_key: idempotency_key, idempotent: true))
+      FileRenamed.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files:rename", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def link(id, idempotency_key: nil)
+    def link(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FileLink.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:link", idempotency_key: idempotency_key, idempotent: true))
+      FileLink.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files:link", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def revoke_links(id, idempotency_key: nil)
+    def revoke_links(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      FileLinksRevoked.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/files:revokeLinks", idempotency_key: idempotency_key, idempotent: true))
+      FileLinksRevoked.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/files:revokeLinks", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def get_network(id)
+    def get_network(id, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-      SandboxNetwork.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/network", idempotent: true))
+      SandboxNetwork.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/network", query: Withruntime.fields({  }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def metrics(id, range: nil)
+    def metrics(id, range: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-      SandboxMetrics.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/metrics", query: { "range" => range }, idempotent: true))
+      SandboxMetrics.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/metrics", query: Withruntime.fields({ "range" => range }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def set_network(id, idempotency_key: nil)
+    def set_network(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      SandboxNetwork.from(@transport.request("PUT", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/network", idempotency_key: idempotency_key, idempotent: true))
+      SandboxNetwork.from(@transport.request("PUT", "/v2/agent-sessions/#{Withruntime.quoted(id)}/network", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def fork(id, idempotency_key: nil)
+    def fork(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Forked.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:fork", idempotency_key: idempotency_key, idempotent: true))
+      Forked.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:fork", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def restore(id, idempotency_key: nil)
+    def restore(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:restore", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:restore", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def snapshot(id, idempotency_key: nil)
+    def snapshot(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Stored.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:snapshot", idempotency_key: idempotency_key, idempotent: true))
+      Stored.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:snapshot", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def update(id, idempotency_key: nil)
+    def update(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:update", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:update", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
     #
     # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
-    def screenshot(id, format: nil, quality: nil)
+    def screenshot(id, format: nil, quality: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-      @transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/screenshot", query: { "format" => format, "quality" => quality }, idempotent: true)
+      @transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality }, given), idempotent: true)
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def act(id, idempotency_key: nil)
+    def act(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Acted.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:act", idempotency_key: idempotency_key, idempotent: true))
+      Acted.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:act", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def run_code(id, idempotency_key: nil)
+    def run_code(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      CodeRun.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:runCode", idempotency_key: idempotency_key, idempotent: true))
+      CodeRun.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:runCode", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
-    def run_code_stream(id, idempotency_key: nil)
-      sent = ->(key, events) { @transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}:runCode", idempotency_key: key, idempotent: true, events: events) }
+    def run_code_stream(id, idempotency_key: nil, **given)
+      sent = ->(key, events) { @transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}:runCode", query: Withruntime.fields({  }, given), idempotency_key: key, idempotent: true, events: events) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}'), CodeEvent.method(:from), CodeRun.method(:from), idempotency_key: idempotency_key)
     end
   end

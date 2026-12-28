@@ -8,7 +8,7 @@ import { Paginated, told } from "./runtime.js";
 export interface NetworkCreate {
   /** Its name, unique among the org's networks. At most 256 characters. */
   name: string;
-  /** What is in it, by ID; none when omitted. Each is in at most 8 networks. */
+  /** What is in it, by ID; none when omitted. */
   members?: string[];
 }
 

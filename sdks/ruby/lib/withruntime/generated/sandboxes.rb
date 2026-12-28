@@ -15,6 +15,8 @@ module Withruntime
   # - +ready_command+: A shell command that exits 0 once it is ready, run by `/bin/sh -c` in `cwd` until it does: its first call waits until it has.
   # - +ready_timeout_seconds+: How long its check waits for `readyPort` or `readyCommand`, 1 to 300 seconds: 60 when omitted. At least 1. At most 300.
   MachineStart = Struct.new(:cmd, :cwd, :env, :user, :ready_port, :ready_command, :ready_timeout_seconds, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -45,10 +47,12 @@ module Withruntime
   # A door: a port in it reached from the internet.
   # - +port+: The port in it. At least 1. At most 65535.
   # - +protocol+: What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni` and the host of its `address`); `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, over HTTPS, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch`, `clickhouse` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door is at its `address`, on its engine's port (5432, 6379, 9092, 27017, 9200, 8443), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
-  # - +name+: A `postgres`, `tls`, `kafka` or `mongodb` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
+  # - +name+: A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
   # - +allow+: The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches it or resumes it. Anyone when omitted or []. At most 64 items.
   # - +address+: Where the internet reaches it, `host:port`: in its create's own answer, open once it runs.
   Door = Struct.new(:port, :protocol, :name, :allow, :address, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -76,6 +80,8 @@ module Withruntime
   # - +max_attempts+: Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1.
   # - +backoff_seconds+: Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30.
   JobRetry = Struct.new(:max_attempts, :backoff_seconds, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -97,6 +103,8 @@ module Withruntime
   # - +volume+: The volume, by name or ID, in its project.
   # - +path+: Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`.
   VolumeMount = Struct.new(:volume, :path, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -121,6 +129,8 @@ module Withruntime
   # - +message+: What went wrong.
   # - +request_id+: The create's request ID, for support.
   JobError = Struct.new(:at, :status, :code, :message, :request_id, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -147,13 +157,15 @@ module Withruntime
   # When it runs on its own: at each time of its `cron`, or once at `at`; one of the two.
   # - +cron+: Five-field cron (`0 * * * *`: each hour), in `timezone`, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`; numbers only, `1-5` rather than `mon-fri`.
   # - +at+: The one time it runs, instead of a cron; a time past runs at once.
-  # - +timezone+: An IANA zone (`America/Denver`), daylight saving included, for its cron; UTC when omitted.
+  # - +timezone+: An IANA zone (`America/Denver`), daylight saving included, for its cron; when omitted, UTC at a create, and the one it has at an update.
   # - +retry+: How a failed run is run again; never when omitted.
   # - +paused+: No run is made at its times while true; a cron job's pause and resume set it. A run asked for is made all the same. False when omitted.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in its project; a run waits while another holds it. A cron job's create's `volumes` are these. At most 1 item.
   # - +next_run_at+: Answered: when its next run is made, or its next retry; none while paused, or once its one time ran.
   # - +last_error+: Answered: why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
   Schedule = Struct.new(:cron, :at, :timezone, :retry, :paused, :volumes, :next_run_at, :last_error, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -189,6 +201,8 @@ module Withruntime
   # - +path+: The folder it is built from, relative to the repository's root; the root when omitted.
   # - +deploy_on+: When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted.
   RepoSource = Struct.new(:repository, :branch, :path, :deploy_on, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -216,6 +230,8 @@ module Withruntime
   # - +env+: Environment variables to add.
   # - +timeout_seconds+: Seconds it may run before it is stopped (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0.
   SandboxRun = Struct.new(:cmd, :cwd, :env, :timeout_seconds, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -241,6 +257,8 @@ module Withruntime
   # - +host+: A name, or `*.` and a name.
   # - +headers+: Each header's name to its value, which reads as empty text.
   HostHeaders = Struct.new(:host, :headers, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -259,10 +277,12 @@ module Withruntime
   end
 
   # Where it may connect out, past the walls each one has.
-  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. At most 1000 items.
-  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 1000 items.
+  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. At most 1000 items.
+  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 256 items.
   # - +headers+: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
   NetworkRules = Struct.new(:allow_outbound, :deny_outbound, :headers, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -288,15 +308,17 @@ module Withruntime
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
+  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives those five an identity token. A fork keeps it. At most 64 items.
   # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
   SandboxSettings = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -342,14 +364,14 @@ module Withruntime
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
+  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives those five an identity token. A fork keeps it. At most 64 items.
   # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
   # - +networks+: The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +run+: A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again.
@@ -368,6 +390,8 @@ module Withruntime
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
   SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :networks, :volumes, :run, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -453,6 +477,8 @@ module Withruntime
   # - +exit_code+: The exit code of its last end; none when a signal ended it.
   # - +last_lines+: The last lines of output of its last end, stdout and stderr together, at most 20.
   MachineStartState = Struct.new(:cmd, :cwd, :user, :ready_port, :from, :state, :process_id, :ends, :exit_code, :last_lines, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -490,6 +516,8 @@ module Withruntime
   # - +state+: `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running`: It did not stay running. After an update, the version before it keeps serving where there is one.
   # - +waited_ms+: How long it waited, in milliseconds.
   MachineReady = Struct.new(:state, :waited_ms, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -511,6 +539,8 @@ module Withruntime
   # - +ends_at+: When it ends this run; none while it is not running.
   # - +on_end+: What its end does: `pause` or `delete`.
   V1Limit = Struct.new(:ends_at, :on_end, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -534,12 +564,12 @@ module Withruntime
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
+  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives those five an identity token. A fork keeps it. At most 64 items.
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
   # - +id+: Its ID.
   # - +schedule+: When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
   # - +run+: The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
@@ -563,8 +593,8 @@ module Withruntime
   # - +start+: The command it starts, where it came from, and how it went in this life, when it has one.
   # - +ready+: An update's answer alone, for one with `files` and a start with a ready check: how its wait went.
   # - +refused+: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
-  # - +password+: A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
-  # - +connection_string+: Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
+  # - +password+: For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
+  # - +connection_string+: Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it.
   # - +url+: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
   # - +cdp_url+: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
@@ -572,6 +602,8 @@ module Withruntime
   # - +network+: Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
   # - +v1_limit+: The time limit a v1 call set, read-only; none on one no v1 call gave one.
   SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :copies, :source, :make_password, :id, :schedule, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_protection, :network, :v1_limit, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -673,6 +705,8 @@ module Withruntime
   # - +cols+: Its columns. At least 1. At most 65535.
   # - +rows+: Its rows. At least 1. At most 65535.
   Terminal = Struct.new(:cols, :rows, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -703,6 +737,8 @@ module Withruntime
   # - +pty+: Run it on a terminal of this size; not with a wait for its end.
   # - +user+: Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
   ExecRequest = Struct.new(:cmd, :cwd, :env, :stdin, :timeout_seconds, :stream, :wait, :stdin_open, :output_encoding, :pty, :user, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -744,6 +780,8 @@ module Withruntime
   # - +context+: The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters.
   # - +timeout_seconds+: Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600.
   RunCode = Struct.new(:code, :language, :context, :timeout_seconds, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -768,6 +806,8 @@ module Withruntime
   # A file a step reads.
   # - +path+: Its path in it.
   RunRead = Struct.new(:path, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -789,6 +829,8 @@ module Withruntime
   # - +data+: Its bytes, in base64; not with `text`.
   # - +mode+: Its mode, in octal (`644`).
   RunWrite = Struct.new(:path, :text, :data, :mode, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -814,6 +856,8 @@ module Withruntime
   # - +format+: `png`, or `jpeg`.
   # - +quality+: A jpeg's quality, 1 to 100.
   RunScreenshot = Struct.new(:format, :quality, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -846,6 +890,8 @@ module Withruntime
   # - +ms+: A wait's milliseconds. At least 0. At most 10000.
   # - +url+: The page a `goto` opens: `https://example.com`. At most 8192 characters.
   Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :text, :keys, :ms, :url, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -888,6 +934,8 @@ module Withruntime
   # Steps of the mouse and keyboard, run in order as one command.
   # - +actions+: The steps, in order, to the first that fails. At least 1 item. At most 100 items.
   ActRequest = Struct.new(:actions, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -911,6 +959,8 @@ module Withruntime
   # - +screenshot+: The screen, as screenshot takes it.
   # - +act+: Mouse and keyboard steps, as act takes them.
   RunStep = Struct.new(:exec, :run_code, :read, :write, :screenshot, :act, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -942,14 +992,14 @@ module Withruntime
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +secrets+: The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
+  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives those five an identity token. A fork keeps it. At most 64 items.
   # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16.
   # - +source+: The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
-  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
+  # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
   # - +networks+: The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +name+: Its name, unique in its project.
@@ -969,6 +1019,8 @@ module Withruntime
   # - +keep+: Keep it once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
   # - +preview+: Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false.
   RunRequest = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :source, :make_password, :networks, :volumes, :name, :labels, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, :steps, :keep, :preview, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1050,6 +1102,8 @@ module Withruntime
   # - +state+: `running`, or `deleted` once the run deleted it.
   # - +url+: The link that opens its port, when it serves one, while it is kept.
   RunMachine = Struct.new(:id, :object, :state, :url, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1095,6 +1149,8 @@ module Withruntime
   # - +duration_seconds+: How long it ran, in seconds, to the millisecond, once it ended.
   # - +env+: The environment variables its call added, while it runs. Given by listProcesses alone.
   Process = Struct.new(:id, :object, :state, :exit_code, :reason, :command, :cwd, :pty, :stdin_open, :stdin_offset, :output_encoding, :started_at, :ended_at, :timeout_seconds, :output_bytes, :first_offset, :stdout, :stderr, :stdout_truncated, :stderr_truncated, :duration_seconds, :env, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1162,6 +1218,8 @@ module Withruntime
   # - +svg+: As an SVG image (`image/svg+xml`).
   # - +latex+: As LaTeX (`text/latex`).
   CodeForms = Struct.new(:text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1202,6 +1260,8 @@ module Withruntime
   # - +latex+: As LaTeX (`text/latex`).
   # - +main+: The cell's own value (its last expression), rather than a display.
   CodeResult = Struct.new(:text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, :main, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1238,6 +1298,8 @@ module Withruntime
   # - +value+: Its message; of an `ExitCode` (a bash cell that failed, or one that ended its shell or its Node), the exit code.
   # - +traceback+: Its traceback, as text.
   CodeError = Struct.new(:name, :value, :traceback, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1269,6 +1331,8 @@ module Withruntime
   # - +started+: Whether its context's kernel was started for it: its first cell, or one after the kernel ended.
   # - +duration_seconds+: How long it ran, in seconds.
   CodeRun = Struct.new(:context, :language, :status, :execution_count, :stdout, :stderr, :results, :error, :started, :duration_seconds, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1307,6 +1371,8 @@ module Withruntime
   # - +data+: In base64, when they are not text.
   # - +content_type+: Their media type (`image/png`).
   RunBytes = Struct.new(:text, :data, :content_type, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1332,6 +1398,8 @@ module Withruntime
   # - +sha256+: Its SHA-256 in hex: given for a file written whole.
   # - +offset+: Where the bytes were written: given for a write at an offset.
   FileWritten = Struct.new(:path, :size, :sha256, :offset, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1357,6 +1425,8 @@ module Withruntime
   # - +x+: 
   # - +y+: 
   Point = Struct.new(:x, :y, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1378,6 +1448,8 @@ module Withruntime
   # - +width+: 
   # - +height+: 
   ScreenSize = Struct.new(:width, :height, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1401,6 +1473,8 @@ module Withruntime
   # - +url+: The address a browser's page is at.
   # - +title+: Its title.
   Acted = Struct.new(:cursor, :screen, :url, :title, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1430,6 +1504,8 @@ module Withruntime
   # - +screenshot+: screenshot's answer: the image's bytes.
   # - +act+: act's answer.
   RunAnswer = Struct.new(:exec, :run_code, :read, :write, :screenshot, :act, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1461,6 +1537,8 @@ module Withruntime
   # - +message+: Why.
   # - +request_id+: The call's request id.
   RunError = Struct.new(:step, :code, :message, :request_id, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1490,6 +1568,8 @@ module Withruntime
   # - +preview+: True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent.
   # - +ended_at+: When its last step answered; none while it runs (read it again with `wait` for its end).
   Run = Struct.new(:object, :machine, :steps, :error, :preview, :ended_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1529,6 +1609,8 @@ module Withruntime
   # - +error+: `error`: the call's error.
   # - +ended_at+: `end`: when its last step answered, as the run's own `endedAt`.
   RunEvent = Struct.new(:exec, :run_code, :read, :write, :screenshot, :act, :type, :step, :data, :machine, :error, :ended_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1573,6 +1655,8 @@ module Withruntime
   # - +process_id+: The process.
   # - +cursor+: The cursor to follow its output on from (processOutput).
   ExecEventError = Struct.new(:code, :message, :status, :process_id, :cursor, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1613,6 +1697,8 @@ module Withruntime
   # - +cursor+: `continue`: the cursor to follow its output on from (processOutput).
   # - +error+: `error`: what failed.
   ExecEvent = Struct.new(:type, :process_id, :replayed, :data, :base64, :offset, :dropped_bytes, :resume_at, :exit_code, :state, :timed_out, :duration_seconds, :reason, :cursor, :error, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1662,6 +1748,8 @@ module Withruntime
   # - +text+: It, as text.
   # - +base64+: It, as bytes, when the process answers base64.
   OutputChunk = Struct.new(:offset, :stream, :text, :base64, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1690,6 +1778,8 @@ module Withruntime
   # - +dropped_bytes+: How many bytes were dropped.
   # - +process+: The process.
   ProcessOutput = Struct.new(:chunks, :next_cursor, :truncated, :dropped_bytes, :process, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1718,6 +1808,8 @@ module Withruntime
   # - +offset+: Bytes of input sent before these (its stdinOffset): a resend is then never taken twice. They go after every other write when omitted.
   # - +eof+: Close its input after these (^D on a terminal).
   ProcessInput = Struct.new(:data, :offset, :eof, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1741,6 +1833,8 @@ module Withruntime
   # - +offset+: Bytes of input it has taken in all.
   # - +process+: The process.
   ProcessWritten = Struct.new(:offset, :process, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1761,6 +1855,8 @@ module Withruntime
   # A signal to send a process: SIGKILL to all it started, but what began a session of its own; any other to its process group.
   # - +signal+: The signal; SIGTERM when omitted.
   ProcessSignal = Struct.new(:signal, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1779,6 +1875,9 @@ module Withruntime
   # Its processes, newest first.
   # - +items+: Each process.
   ProcessList = Struct.new(:items, keyword_init: true) do
+    include Told
+    include Listed
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1798,6 +1897,8 @@ module Withruntime
   # - +path+: Its path.
   # - +recursive+: A directory with its contents; refused for a directory with contents when omitted.
   FileRemove = Struct.new(:path, :recursive, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1819,6 +1920,8 @@ module Withruntime
   # - +path+: Its path.
   # - +removed+: It was there and is removed; false when it was missing.
   FileRemoved = Struct.new(:path, :removed, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1849,6 +1952,8 @@ module Withruntime
   # - +symlink_target+: Where a link points.
   # - +sha256+: A file's SHA-256 in hex, read from its bytes: given when asked (`sha256=true`).
   FileInfo = Struct.new(:path, :exists, :name, :type, :size, :mode, :modified_at, :uid, :gid, :symlink_target, :sha256, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1888,6 +1993,9 @@ module Withruntime
   # - +items+: Each entry.
   # - +truncated+: There were more entries than limit.
   FileList = Struct.new(:items, :truncated, keyword_init: true) do
+    include Told
+    include Listed
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1910,6 +2018,8 @@ module Withruntime
   # - +path+: The path changed; `start`: the folder watched.
   # - +error+: `error`: why the watch ended.
   FileEvent = Struct.new(:type, :path, :error, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1933,6 +2043,8 @@ module Withruntime
   # - +path+: The folder.
   # - +received+: The archive's bytes tar took.
   FolderUnpacked = Struct.new(:path, :received, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1955,6 +2067,8 @@ module Withruntime
   # - +gzip+: The archive is gzip-compressed (`.tar.gz`). Default: false.
   # - +user+: Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
   FolderUploadBegin = Struct.new(:path, :gzip, :user, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -1980,6 +2094,8 @@ module Withruntime
   # - +gzip+: The archive is gzip-compressed.
   # - +chunk_bytes+: The most bytes a part should carry.
   FolderUpload = Struct.new(:upload_id, :path, :gzip, :chunk_bytes, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2004,6 +2120,8 @@ module Withruntime
   # A folder upload's part taken.
   # - +received+: The archive's bytes tar has taken so far: the next part's offset.
   FolderUploadReceived = Struct.new(:received, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2022,6 +2140,8 @@ module Withruntime
   # A folder upload ended unfinished.
   # - +aborted+: Always true: tar was stopped; what it unpacked stays.
   FolderUploadAborted = Struct.new(:aborted, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2041,6 +2161,8 @@ module Withruntime
   # - +path+: Its path.
   # - +parents+: Its parents are made too; true when omitted.
   FileMkdir = Struct.new(:path, :parents, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2062,6 +2184,8 @@ module Withruntime
   # - +path+: Its path.
   # - +created+: It was made; false when it was there already.
   FileMade = Struct.new(:path, :created, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2086,6 +2210,8 @@ module Withruntime
   # - +sha256+: The file's SHA-256 in hex: only a file whose bytes hash to it moves. With it, a rename sent again after it moved returns the same answer.
   # - +size+: The file's size in bytes: only a file of this size moves. A part never written reads as zeros, so sha256 is what proves every byte came. At least 0.
   FileRename = Struct.new(:from, :to, :overwrite, :sha256, :size, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2115,6 +2241,8 @@ module Withruntime
   # - +size+: Its size in bytes: given for a move checked by sha256.
   # - +sha256+: Its SHA-256 in hex: given for a move checked by sha256.
   FileRenamed = Struct.new(:from, :to, :size, :sha256, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2145,6 +2273,8 @@ module Withruntime
   # - +wake+: false: a paused one is not woken for the link, which answers 409 `sandbox_paused`. Unset or true: it is woken.
   # - +archive+: GET only: `path` is a folder, downloaded as a `.tar.gz`. Default: false.
   FileLinkCreate = Struct.new(:path, :method, :expires_in_seconds, :filename, :max_bytes, :wake, :archive, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2182,6 +2312,8 @@ module Withruntime
   # - +max_bytes+: The largest body an upload link takes.
   # - +archive+: It downloads a folder as a `.tar.gz`.
   FileLink = Struct.new(:url, :method, :path, :sandbox_id, :expires_at, :filename, :max_bytes, :archive, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2215,6 +2347,8 @@ module Withruntime
   # - +sandbox_id+: The ID of what it belongs to.
   # - +revoked_at+: When they ended: every link made before it.
   FileLinksRevoked = Struct.new(:sandbox_id, :revoked_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2233,11 +2367,13 @@ module Withruntime
   end
 
   # Where it may connect out.
-  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. At most 1000 items.
-  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 1000 items.
+  # - +allow_outbound+: The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. At most 1000 items.
+  # - +deny_outbound+: Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 256 items.
   # - +headers+: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
   # - +id+: Its ID.
   SandboxNetwork = Struct.new(:allow_outbound, :deny_outbound, :headers, :id, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2274,6 +2410,8 @@ module Withruntime
   # - +disk_read_ops_per_second+: Reads its disks completed a second.
   # - +disk_write_ops_per_second+: Writes its disks completed a second.
   MetricPoint = Struct.new(:at, :cpu_percent, :cpu_cores, :cpu_peak_percent, :cpu_wait_percent, :memory_stall_percent, :memory_bytes, :memory_peak_bytes, :samples, :disk_read_bytes_per_second, :disk_write_bytes_per_second, :disk_read_ops_per_second, :disk_write_ops_per_second, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2325,6 +2463,8 @@ module Withruntime
   # - +latest+: The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute).
   # - +points+: The window's steps, oldest first, each averaged over the time it ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading.
   MetricsBase = Struct.new(:state, :range, :step_seconds, :since, :until, :vcpu, :memory_limit_bytes, :disk_limit_bytes, :latest, :points, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2371,6 +2511,8 @@ module Withruntime
   # - +points+: The window's steps, oldest first, each averaged over the time it ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading.
   # - +id+: Its ID.
   SandboxMetrics = Struct.new(:state, :range, :step_seconds, :since, :until, :vcpu, :memory_limit_bytes, :disk_limit_bytes, :latest, :points, :id, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2418,6 +2560,8 @@ module Withruntime
   # - +delete_protection+: Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's.
   # - +at+: A past second: each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now.
   ForkRequest = Struct.new(:count, :name, :labels, :secrets, :max_cost, :idle_pause_seconds, :vcpu, :delete_after_seconds, :delete_protection, :at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2454,6 +2598,8 @@ module Withruntime
   # The copies a fork made, each running.
   # - +sandboxes+: The copies, in the order made.
   Forked = Struct.new(:sandboxes, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2472,6 +2618,8 @@ module Withruntime
   # The second to restore it to.
   # - +at+: A past second, any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise.
   RestoreRequest = Struct.new(:at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2495,6 +2643,8 @@ module Withruntime
   # - +delete_after_seconds+: Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
   SnapshotRequest = Struct.new(:name, :labels, :image, :start, :delete_after_seconds, :delete_protection, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2524,6 +2674,8 @@ module Withruntime
   # - +every_seconds+: Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000.
   # - +keep+: How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365.
   SnapshotSchedule = Struct.new(:every_seconds, :keep, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2558,10 +2710,12 @@ module Withruntime
   # - +error+: Why an image's build failed.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
-  # - +delete_waits_for+: Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
+  # - +delete_waits_for+: Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +snapshot_schedule+: A volume's snapshot schedule; none: off.
   Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :created_at, :version, :upload_to, :tags, :error, :deleted_at, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2634,11 +2788,13 @@ module Withruntime
   # - +doors+: Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items.
   # - +source+: The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds.
   # - +restore_history_days+: Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
-  # - +schedule+: Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
+  # - +schedule+: Its schedule: the times it names (`cron`, in the `timezone` it has unless another is named, or `at`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
   # - +run+: A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
   # - +image+: The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused on anything but a cron job.
   # - +volumes+: Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
   MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :files, :restart, :delete_protection, :start, :secrets, :doors, :source, :restore_history_days, :schedule, :run, :image, :volumes, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2722,6 +2878,8 @@ module Withruntime
   # - +code+: `error`: the code of the API's error that kept it from its end.
   # - +message+: `error`: what went wrong.
   CodeEvent = Struct.new(:text, :html, :markdown, :json, :png, :jpeg, :svg, :latex, :type, :context, :language, :started, :data, :main, :status, :execution_count, :duration_seconds, :error, :code, :message, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2775,34 +2933,39 @@ module Withruntime
     end
   end
 
-  # A sandbox's run.
-  class SandboxRunCalls
+
+  # A machine's run.
+  class MachineRun
+    include Told
+
     def initialize(client, id)
       @c = client
       @id = id
     end
 
-    # Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
-    def get(wait: nil)
-      @c.get_run(@id, wait: wait)
+    # Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+    def get(wait: nil, **given)
+      @c.get_run(@id, wait: wait, **given)
     end
   end
 
-  # A sandbox's files.
-  class SandboxFiles
+  # A machine's files.
+  class MachineFiles
+    include Told
+
     def initialize(client, id)
       @c = client
       @id = id
     end
 
     # Returns a file's bytes.
-    def read(path)
-      @c.read(@id, path: path)
+    def read(path, **given)
+      @c.read(@id, path: path, **given)
     end
 
     # Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
-    def write(path, data, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
-      @c.write(@id, data, path: path, mode: mode, offset: offset, sha256: sha256, idempotency_key: idempotency_key)
+    def write(path, data, mode: nil, offset: nil, sha256: nil, idempotency_key: nil, **given)
+      @c.write(@id, data, path: path, mode: mode, offset: offset, sha256: sha256, idempotency_key: idempotency_key, **given)
     end
 
     # Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
@@ -2811,96 +2974,98 @@ module Withruntime
     end
 
     # Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
-    def stat(path, sha256: nil)
-      @c.stat(@id, path: path, sha256: sha256)
+    def stat(path = nil, sha256: nil, **given)
+      @c.stat(@id, path: path, sha256: sha256, **given)
     end
 
     # Lists a directory's entries in path order, to a depth.
-    def list(path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
-      @c.list_files(@id, path: path, depth: depth, limit: limit, hidden: hidden, glob: glob)
+    def list(path: nil, depth: nil, limit: nil, hidden: nil, glob: nil, **given)
+      @c.list_files(@id, path: path, depth: depth, limit: limit, hidden: hidden, glob: glob, **given)
     end
 
-    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a sandbox. A paused one is woken first.
-    def download_folder(path, gzip: nil, user: nil, exclude: nil)
-      @c.download_folder(@id, path: path, gzip: gzip, user: user, exclude: exclude)
+    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a machine. A paused one is woken first.
+    def download_folder(path, gzip: nil, user: nil, exclude: nil, **given)
+      @c.download_folder(@id, path: path, gzip: gzip, user: user, exclude: exclude, **given)
     end
 
-    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
-    def upload_folder(path, data, user: nil, idempotency_key: nil)
-      @c.upload_folder(@id, data, path: path, user: user, idempotency_key: idempotency_key)
+    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+    def upload_folder(path, data, user: nil, idempotency_key: nil, **given)
+      @c.upload_folder(@id, data, path: path, user: user, idempotency_key: idempotency_key, **given)
     end
 
     # Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
-    def begin_folder_upload(path, gzip: nil, user: nil, idempotency_key: nil)
-      @c.begin_folder_upload(@id, path: path, gzip: gzip, user: user, idempotency_key: idempotency_key)
+    def begin_folder_upload(path = nil, gzip: nil, user: nil, idempotency_key: nil, **given)
+      @c.begin_folder_upload(@id, path: path, gzip: gzip, user: user, idempotency_key: idempotency_key, **given)
     end
 
-    # Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
-    def write_folder_upload(upload, data, offset: nil, idempotency_key: nil)
-      @c.write_folder_upload(@id, upload, data, offset: offset, idempotency_key: idempotency_key)
+    # Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
+    def write_folder_upload(upload, data, offset: nil, idempotency_key: nil, **given)
+      @c.write_folder_upload(@id, upload, data, offset: offset, idempotency_key: idempotency_key, **given)
     end
 
-    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
-    def commit_folder_upload(upload, idempotency_key: nil)
-      @c.commit_folder_upload(@id, upload, idempotency_key: idempotency_key)
+    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+    def commit_folder_upload(upload, idempotency_key: nil, **given)
+      @c.commit_folder_upload(@id, upload, idempotency_key: idempotency_key, **given)
     end
 
     # Stops a folder upload's tar; what it unpacked so far stays.
-    def abort_folder_upload(upload, idempotency_key: nil)
-      @c.abort_folder_upload(@id, upload, idempotency_key: idempotency_key)
+    def abort_folder_upload(upload, idempotency_key: nil, **given)
+      @c.abort_folder_upload(@id, upload, idempotency_key: idempotency_key, **given)
     end
 
     # Makes a directory, and its parents unless parents is false. One there already is success, created false.
-    def mkdir(path, parents: nil, idempotency_key: nil)
-      @c.mkdir(@id, path: path, parents: parents, idempotency_key: idempotency_key)
+    def mkdir(path = nil, parents: nil, idempotency_key: nil, **given)
+      @c.mkdir(@id, path: path, parents: parents, idempotency_key: idempotency_key, **given)
     end
 
     # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
-    def rename(from:, to:, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil)
-      @c.rename(@id, from: from, to: to, overwrite: overwrite, sha256: sha256, size: size, idempotency_key: idempotency_key)
+    def rename(from: nil, to: nil, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil, **given)
+      @c.rename(@id, from: from, to: to, overwrite: overwrite, sha256: sha256, size: size, idempotency_key: idempotency_key, **given)
     end
 
     # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
-    def link(path, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil)
-      @c.link(@id, path: path, method: method, expires_in_seconds: expires_in_seconds, filename: filename, max_bytes: max_bytes, wake: wake, archive: archive, idempotency_key: idempotency_key)
+    def link(path = nil, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil, **given)
+      @c.link(@id, path: path, method: method, expires_in_seconds: expires_in_seconds, filename: filename, max_bytes: max_bytes, wake: wake, archive: archive, idempotency_key: idempotency_key, **given)
     end
 
-    # Ends every file link made for a sandbox so far; links made after work.
-    def revoke_links(idempotency_key: nil)
-      @c.revoke_links(@id, idempotency_key: idempotency_key)
+    # Ends every file link made for a machine so far; links made after work.
+    def revoke_links(idempotency_key: nil, **given)
+      @c.revoke_links(@id, idempotency_key: idempotency_key, **given)
     end
   end
 
-  # A sandbox's processes.
-  class SandboxProcesses
+  # A machine's processes.
+  class MachineProcesses
+    include Told
+
     def initialize(client, id)
       @c = client
       @id = id
     end
 
-    # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
-    def output(process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
-      @c.process_output(@id, process, cursor: cursor, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow)
+    # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+    def output(process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+      @c.process_output(@id, process, cursor: cursor, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
-    def write(process, data: nil, offset: nil, eof: nil, idempotency_key: nil)
-      @c.write_process(@id, process, data: data, offset: offset, eof: eof, idempotency_key: idempotency_key)
+    def write(process, data: nil, offset: nil, eof: nil, idempotency_key: nil, **given)
+      @c.write_process(@id, process, data: data, offset: offset, eof: eof, idempotency_key: idempotency_key, **given)
     end
 
     # Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
-    def signal(process, signal: nil, idempotency_key: nil)
-      @c.signal_process(@id, process, signal: signal, idempotency_key: idempotency_key)
+    def signal(process, signal: nil, idempotency_key: nil, **given)
+      @c.signal_process(@id, process, signal: signal, idempotency_key: idempotency_key, **given)
     end
 
     # Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
-    def resize(process, cols:, rows:, idempotency_key: nil)
-      @c.resize_process(@id, process, cols: cols, rows: rows, idempotency_key: idempotency_key)
+    def resize(process, cols: nil, rows: nil, idempotency_key: nil, **given)
+      @c.resize_process(@id, process, cols: cols, rows: rows, idempotency_key: idempotency_key, **given)
     end
 
-    # Lists a sandbox's processes, newest first: those running and those that ended lately.
-    def list()
-      @c.list_processes(@id)
+    # Lists a machine's processes, newest first: those running and those that ended lately.
+    def list(**given)
+      @c.list_processes(@id, **given)
     end
 
     # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
@@ -2909,50 +3074,40 @@ module Withruntime
     end
   end
 
-  # A sandbox's network.
-  class SandboxNetworkCalls
+  # A machine's network.
+  class MachineNetwork
+    include Told
+
     def initialize(client, id)
       @c = client
       @id = id
     end
 
-    # Returns where a sandbox may connect out.
-    def get()
-      @c.get_network(@id)
+    # Returns where a machine may connect out.
+    def get(**given)
+      @c.get_network(@id, **given)
     end
 
-    # Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-    def set(allow_outbound: nil, deny_outbound: nil, headers: nil, idempotency_key: nil)
-      @c.set_network(@id, allow_outbound: allow_outbound, deny_outbound: deny_outbound, headers: headers, idempotency_key: idempotency_key)
-    end
-  end
-
-  # A sandbox's previews.
-  class SandboxPreviews
-    def initialize(client, id)
-      @c = client
-      @id = id
-    end
-
-    # Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
-    def create(port, visibility: nil, embed_origins: nil, ttl_seconds: nil, idempotency_key: nil)
-      @c.create(@id, port: port, visibility: visibility, embed_origins: embed_origins, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key)
+    # Replaces where a machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
+    def set(allow_outbound: nil, deny_outbound: nil, headers: nil, idempotency_key: nil, **given)
+      @c.set_network(@id, allow_outbound: allow_outbound, deny_outbound: deny_outbound, headers: headers, idempotency_key: idempotency_key, **given)
     end
   end
 
-  # One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
-  class Sandbox
+  # One of machines: What every product you run does.
+  class Machine
+    include Told
+
     # What it was when last read, and what is under it.
-    attr_reader :info, :run, :files, :processes, :network, :previews
+    attr_reader :info, :run, :files, :processes, :network
 
     def initialize(client, info)
       @c = client
       @info = info
-      @run = SandboxRunCalls.new(client, info.id)
-      @files = SandboxFiles.new(client, info.id)
-      @processes = SandboxProcesses.new(client, info.id)
-      @network = SandboxNetworkCalls.new(client, info.id)
-      @previews = SandboxPreviews.new(Previews.new(client.transport), info.id)
+      @run = MachineRun.new(client, info.id)
+      @files = MachineFiles.new(client, info.id)
+      @processes = MachineProcesses.new(client, info.id)
+      @network = MachineNetwork.new(client, info.id)
     end
 
     # Its id.
@@ -2985,7 +3140,7 @@ module Withruntime
       @info.image
     end
 
-    # The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it.
+    # The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives those five an identity token. A fork keeps it.
     def secrets
       @info.secrets
     end
@@ -3010,7 +3165,7 @@ module Withruntime
       @info.source
     end
 
-    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
+    # Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
     def make_password
       @info.make_password
     end
@@ -3120,14 +3275,14 @@ module Withruntime
       @info.refused
     end
 
-    # A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
+    # For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
     def password
-      @info.password
+      @info.password || (@c.connection(@info.id).password if @c.respond_to?(:connection))
     end
 
-    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
+    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it.
     def connection_string
-      @info.connection_string
+      @info.connection_string || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end
 
     # For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
@@ -3156,321 +3311,341 @@ module Withruntime
     end
 
     def inspect
-      "#<Sandbox #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
-    # Returns a sandbox.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+    # Returns a machine.
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`.
+    # Deletes a machine, its memory and its disk, and answers it as it was, with `deletedAt`.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Pauses a sandbox: stopped with its memory and disk kept, until a call to it resumes it.
-    def pause(idempotency_key: nil)
-      @info = @c.pause(@info.id, idempotency_key: idempotency_key)
+    # Pauses a machine: stopped with its memory and disk kept, until a call to it resumes it.
+    def pause(idempotency_key: nil, **given)
+      @info = @c.pause(@info.id, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Resumes a sandbox that is paused where it was, its memory and processes as they were.
-    def resume(idempotency_key: nil)
-      @info = @c.resume(@info.id, idempotency_key: idempotency_key)
+    # Resumes a machine that is paused where it was, its memory and processes as they were.
+    def resume(idempotency_key: nil, **given)
+      @info = @c.resume(@info.id, idempotency_key: idempotency_key, **given)
       self
     end
 
     # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`.
-    def exec(cmd, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil)
-      @c.exec(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, wait: wait, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, idempotency_key: idempotency_key)
+    def exec(cmd = nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil, **given)
+      @c.exec(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, wait: wait, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, idempotency_key: idempotency_key, **given)
     end
 
     # Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
-    def watch_files(path, recursive: nil)
-      @c.watch_files(@info.id, path: path, recursive: recursive)
+    def watch_files(path = nil, recursive: nil, **given)
+      @c.watch_files(@info.id, path: path, recursive: recursive, **given)
     end
 
-    # Returns a sandbox's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
-    def metrics(range: nil)
-      @c.metrics(@info.id, range: range)
+    # Returns a machine's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+    def metrics(range: nil, **given)
+      @c.metrics(@info.id, range: range, **given)
     end
 
-    # Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
-    def fork(count: nil, name: nil, labels: nil, secrets: nil, max_cost: nil, idle_pause_seconds: nil, vcpu: nil, delete_after_seconds: nil, delete_protection: nil, at: nil, idempotency_key: nil)
-      @c.fork(@info.id, count: count, name: name, labels: labels, secrets: secrets, max_cost: max_cost, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, at: at, idempotency_key: idempotency_key)
+    # Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+    def fork(count: nil, name: nil, labels: nil, secrets: nil, max_cost: nil, idle_pause_seconds: nil, vcpu: nil, delete_after_seconds: nil, delete_protection: nil, at: nil, idempotency_key: nil, **given)
+      @c.fork(@info.id, count: count, name: name, labels: labels, secrets: secrets, max_cost: max_cost, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, at: at, idempotency_key: idempotency_key, **given)
     end
 
-    # Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
-    def restore(at, idempotency_key: nil)
-      @info = @c.restore(@info.id, at: at, idempotency_key: idempotency_key)
+    # Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
+    def restore(at = nil, idempotency_key: nil, **given)
+      @info = @c.restore(@info.id, at: at, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
-    def snapshot(name: nil, labels: nil, image: nil, start: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      @c.snapshot(@info.id, name: name, labels: labels, image: image, start: start, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key)
+    # Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+    def snapshot(name: nil, labels: nil, image: nil, start: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      @c.snapshot(@info.id, name: name, labels: labels, image: image, start: start, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key, **given)
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, restart: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, volumes: nil, idempotency_key: nil)
-      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, files: files, restart: restart, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, source: source, restore_history_days: restore_history_days, schedule: schedule, run: run, image: image, volumes: volumes, idempotency_key: idempotency_key)
+    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, restart: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, volumes: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, files: files, restart: restart, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, source: source, restore_history_days: restore_history_days, schedule: schedule, run: run, image: image, volumes: volumes, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Returns what a sandbox's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
-    def screenshot(format: nil, quality: nil)
-      @c.screenshot(@info.id, format: format, quality: quality)
+    # Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
+    def screenshot(format: nil, quality: nil, **given)
+      @c.screenshot(@info.id, format: format, quality: quality, **given)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
-    def act(actions, idempotency_key: nil)
-      @c.act(@info.id, actions: actions, idempotency_key: idempotency_key)
+    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
+    def act(actions = nil, idempotency_key: nil, **given)
+      @c.act(@info.id, actions: actions, idempotency_key: idempotency_key, **given)
     end
 
     # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
-    def run_code_stream(code, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
-      @c.run_code_stream(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key)
+    def run_code_stream(code = nil, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      @c.run_code_stream(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
     end
 
-    # Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
-    def run_code(code, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
-      @c.run_code(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key)
+    # Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
+    def run_code(code = nil, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      @c.run_code(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
     end
 
     # Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
-    def exec_stream(cmd, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil)
-      @c.exec_stream(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user)
+    def exec_stream(cmd = nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, **given)
+      @c.exec_stream(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, **given)
     end
   end
 
-  # A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
-  class Sandboxes
+  # What every product you run does.
+  class Machines
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
       @transport = transport
     end
 
-    # Creates a sandbox, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil)
-      Sandbox.new(self, SandboxInfo.from(@transport.request("POST", "/v2/sandboxes", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    # Creates a machine, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one.
+    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, run: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil, **given)
+      self.class::ONE.new(self, SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
-    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
-      Run.from(@transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true))
+    # Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, steps: steps)
+      Run.from(@transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: idempotency_key, idempotent: true, runs: true))
     end
 
     # Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
-    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps:, keep: nil, preview: nil, idempotency_key: nil)
-      sent = ->(key, events) { @transport.request("POST", "/v2/sandboxes:run", body: { "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }.compact, idempotency_key: key, idempotent: true, events: events) }
+    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, source: nil, make_password: nil, networks: nil, volumes: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, steps: steps)
+      sent = ->(key, events) { @transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "source" => source, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: key, idempotent: true, events: events) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
     end
 
-    # Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
-    def get_run(id, wait: nil)
-      Run.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/run", query: { "wait" => wait }, idempotent: true))
+    # Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+    def get_run(id, wait: nil, **given)
+      Run.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/run", query: Withruntime.fields({ "wait" => wait }, given), idempotent: true))
     end
 
-    # Returns a sandbox.
-    def get(id, wait: nil, if_state: nil)
-      Sandbox.new(self, SandboxInfo.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+    # Returns a machine.
+    def get(id, wait: nil, if_state: nil, **given)
+      self.class::ONE.new(self, SandboxInfo.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Lists the project's sandboxes, newest first.
-    def list(state: nil, name: nil, label: nil, cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/sandboxes", query: { "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| SandboxInfo.from(i) }
+    # Lists the project's machines, newest first.
+    def list(state: nil, name: nil, label: nil, cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/#{self.class::AT}", query: Withruntime.fields({ "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(state: state, name: name, label: label, cursor: c, limit: limit, **given) }) { |i| SandboxInfo.from(i) }
     end
 
-    # Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`.
+    # Deletes a machine, its memory and its disk, and answers it as it was, with `deletedAt`.
     def delete(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("DELETE", "/v2/sandboxes/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      SandboxInfo.from(@transport.request("DELETE", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Pauses a sandbox: stopped with its memory and disk kept, until a call to it resumes it.
-    def pause(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key, idempotent: true))
+    # Pauses a machine: stopped with its memory and disk kept, until a call to it resumes it.
+    def pause(id, idempotency_key: nil, **given)
+      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:pause", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Resumes a sandbox that is paused where it was, its memory and processes as they were.
-    def resume(id, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key, idempotent: true))
+    # Resumes a machine that is paused where it was, its memory and processes as they were.
+    def resume(id, idempotency_key: nil, **given)
+      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:resume", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`.
-    def exec(id, cmd:, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil)
+    def exec(id, cmd: nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, cmd: cmd)
       raise ArgumentError, "exec answers once it ends: for its output as it comes, use exec_stream" if stream
-      Process.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:exec", body: { "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "timeoutSeconds" => timeout_seconds, "stream" => stream, "wait" => wait, "stdinOpen" => stdin_open, "outputEncoding" => output_encoding, "pty" => pty, "user" => user }.compact, idempotency_key: idempotency_key, idempotent: true, runs: true, runs_seconds: timeout_seconds))
+      Process.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:exec", body: Withruntime.fields({ "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "timeoutSeconds" => timeout_seconds, "stream" => stream, "wait" => wait, "stdinOpen" => stdin_open, "outputEncoding" => output_encoding, "pty" => pty, "user" => user }, given), idempotency_key: idempotency_key, idempotent: true, runs: true, runs_seconds: timeout_seconds))
     end
 
     # Returns a file's bytes.
-    def read(id, path:)
-      @transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files", query: { "path" => path }, raw: true, idempotent: true)
+    def read(id, path: nil, **given)
+      Withruntime.needs(given, path: path)
+      @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files", query: Withruntime.fields({ "path" => path }, given), raw: true, idempotent: true)
     end
 
     # Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
-    def write(id, data, path:, mode: nil, offset: nil, sha256: nil, idempotency_key: nil)
-      FileWritten.from(@transport.request("PUT", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files", query: { "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, data: data, idempotency_key: idempotency_key, idempotent: true))
+    def write(id, data, path: nil, mode: nil, offset: nil, sha256: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, path: path)
+      FileWritten.from(@transport.request("PUT", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files", query: Withruntime.fields({ "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, given), data: data, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
-    def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil)
+    # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+    def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
       raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
-      ProcessOutput.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}/output", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
-    def write_process(id, process, data: nil, offset: nil, eof: nil, idempotency_key: nil)
-      ProcessWritten.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:write", body: { "data" => data, "offset" => offset, "eof" => eof }.compact, idempotency_key: idempotency_key))
+    def write_process(id, process, data: nil, offset: nil, eof: nil, idempotency_key: nil, **given)
+      ProcessWritten.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}:write", body: Withruntime.fields({ "data" => data, "offset" => offset, "eof" => eof }, given), idempotency_key: idempotency_key))
     end
 
     # Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
-    def signal_process(id, process, signal: nil, idempotency_key: nil)
-      Process.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:signal", body: { "signal" => signal }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def signal_process(id, process, signal: nil, idempotency_key: nil, **given)
+      Process.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}:signal", body: Withruntime.fields({ "signal" => signal }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
-    def resize_process(id, process, cols:, rows:, idempotency_key: nil)
-      Process.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/processes/#{URI.encode_www_form_component(process)}:resize", body: { "cols" => cols, "rows" => rows }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def resize_process(id, process, cols: nil, rows: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, cols: cols, rows: rows)
+      Process.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}:resize", body: Withruntime.fields({ "cols" => cols, "rows" => rows }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists a sandbox's processes, newest first: those running and those that ended lately.
-    def list_processes(id)
-      ProcessList.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/processes", idempotent: true))
+    # Lists a machine's processes, newest first: those running and those that ended lately.
+    def list_processes(id, **given)
+      ProcessList.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes", query: Withruntime.fields({  }, given), idempotent: true))
     end
 
     # Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
     def remove(id, path:, recursive: nil, idempotency_key: nil)
-      FileRemoved.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files:remove", body: { "path" => path, "recursive" => recursive }.compact, idempotency_key: idempotency_key))
+      FileRemoved.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files:remove", body: Withruntime.fields({ "path" => path, "recursive" => recursive }), idempotency_key: idempotency_key))
     end
 
     # Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
-    def stat(id, path:, sha256: nil)
-      FileInfo.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files/stat", query: { "path" => path, "sha256" => sha256 }, idempotent: true))
+    def stat(id, path: nil, sha256: nil, **given)
+      Withruntime.needs(given, path: path)
+      FileInfo.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/stat", query: Withruntime.fields({ "path" => path, "sha256" => sha256 }, given), idempotent: true))
     end
 
     # Lists a directory's entries in path order, to a depth.
-    def list_files(id, path: nil, depth: nil, limit: nil, hidden: nil, glob: nil)
-      FileList.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files/list", query: { "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, idempotent: true))
+    def list_files(id, path: nil, depth: nil, limit: nil, hidden: nil, glob: nil, **given)
+      FileList.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/list", query: Withruntime.fields({ "path" => path, "depth" => depth, "limit" => limit, "hidden" => hidden, "glob" => glob }, given), idempotent: true))
     end
 
     # Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
-    def watch_files(id, path:, recursive: nil)
-      sent = ->(key, events) { @transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/watch", query: { "path" => path, "recursive" => recursive }, idempotency_key: key, idempotent: true, events: events) }
+    def watch_files(id, path: nil, recursive: nil, **given)
+      Withruntime.needs(given, path: path)
+      sent = ->(key, events) { @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/watch", query: Withruntime.fields({ "path" => path, "recursive" => recursive }, given), idempotency_key: key, idempotent: true, events: events) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}'), FileEvent.method(:from), ->(_) {})
     end
 
-    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a sandbox. A paused one is woken first.
-    def download_folder(id, path:, gzip: nil, user: nil, exclude: nil)
-      @transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, raw: true, idempotent: true)
+    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a machine. A paused one is woken first.
+    def download_folder(id, path: nil, gzip: nil, user: nil, exclude: nil, **given)
+      Withruntime.needs(given, path: path)
+      @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive", query: Withruntime.fields({ "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, given), raw: true, idempotent: true)
     end
 
-    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
-    def upload_folder(id, data, path:, user: nil, idempotency_key: nil)
-      FolderUnpacked.from(@transport.request("PUT", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files/archive", query: { "path" => path, "user" => user }, data: data, idempotency_key: idempotency_key, idempotent: true))
+    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+    def upload_folder(id, data, path: nil, user: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, path: path)
+      FolderUnpacked.from(@transport.request("PUT", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive", query: Withruntime.fields({ "path" => path, "user" => user }, given), data: data, idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
-    def begin_folder_upload(id, path:, gzip: nil, user: nil, idempotency_key: nil)
-      FolderUpload.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files/archive/uploads", body: { "path" => path, "gzip" => gzip, "user" => user }.compact, idempotency_key: idempotency_key))
+    def begin_folder_upload(id, path: nil, gzip: nil, user: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, path: path)
+      FolderUpload.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive/uploads", body: Withruntime.fields({ "path" => path, "gzip" => gzip, "user" => user }, given), idempotency_key: idempotency_key))
     end
 
-    # Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
-    def write_folder_upload(id, upload, data, offset: nil, idempotency_key: nil)
-      FolderUploadReceived.from(@transport.request("PUT", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}", query: { "offset" => offset }, data: data, idempotency_key: idempotency_key, idempotent: true))
+    # Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
+    def write_folder_upload(id, upload, data, offset: nil, idempotency_key: nil, **given)
+      FolderUploadReceived.from(@transport.request("PUT", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive/uploads/#{Withruntime.quoted(upload)}", query: Withruntime.fields({ "offset" => offset }, given), data: data, idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
-    def commit_folder_upload(id, upload, idempotency_key: nil)
-      FolderUnpacked.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:commit", idempotency_key: idempotency_key, idempotent: true))
+    # Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+    def commit_folder_upload(id, upload, idempotency_key: nil, **given)
+      FolderUnpacked.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive/uploads/#{Withruntime.quoted(upload)}:commit", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Stops a folder upload's tar; what it unpacked so far stays.
-    def abort_folder_upload(id, upload, idempotency_key: nil)
-      FolderUploadAborted.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files/archive/uploads/#{URI.encode_www_form_component(upload)}:abort", idempotency_key: idempotency_key, idempotent: true))
+    def abort_folder_upload(id, upload, idempotency_key: nil, **given)
+      FolderUploadAborted.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive/uploads/#{Withruntime.quoted(upload)}:abort", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Makes a directory, and its parents unless parents is false. One there already is success, created false.
-    def mkdir(id, path:, parents: nil, idempotency_key: nil)
-      FileMade.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files:mkdir", body: { "path" => path, "parents" => parents }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def mkdir(id, path: nil, parents: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, path: path)
+      FileMade.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files:mkdir", body: Withruntime.fields({ "path" => path, "parents" => parents }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
-    def rename(id, from:, to:, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil)
-      FileRenamed.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files:rename", body: { "from" => from, "to" => to, "overwrite" => overwrite, "sha256" => sha256, "size" => size }.compact, idempotency_key: idempotency_key))
+    def rename(id, from: nil, to: nil, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, from: from, to: to)
+      FileRenamed.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files:rename", body: Withruntime.fields({ "from" => from, "to" => to, "overwrite" => overwrite, "sha256" => sha256, "size" => size }, given), idempotency_key: idempotency_key))
     end
 
     # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
-    def link(id, path:, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil)
-      FileLink.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files:link", body: { "path" => path, "method" => method, "expiresInSeconds" => expires_in_seconds, "filename" => filename, "maxBytes" => max_bytes, "wake" => wake, "archive" => archive }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def link(id, path: nil, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, path: path)
+      FileLink.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files:link", body: Withruntime.fields({ "path" => path, "method" => method, "expiresInSeconds" => expires_in_seconds, "filename" => filename, "maxBytes" => max_bytes, "wake" => wake, "archive" => archive }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Ends every file link made for a sandbox so far; links made after work.
-    def revoke_links(id, idempotency_key: nil)
-      FileLinksRevoked.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/files:revokeLinks", idempotency_key: idempotency_key, idempotent: true))
+    # Ends every file link made for a machine so far; links made after work.
+    def revoke_links(id, idempotency_key: nil, **given)
+      FileLinksRevoked.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files:revokeLinks", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns where a sandbox may connect out.
-    def get_network(id)
-      SandboxNetwork.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/network", idempotent: true))
+    # Returns where a machine may connect out.
+    def get_network(id, **given)
+      SandboxNetwork.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/network", query: Withruntime.fields({  }, given), idempotent: true))
     end
 
-    # Returns a sandbox's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
-    def metrics(id, range: nil)
-      SandboxMetrics.from(@transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/metrics", query: { "range" => range }, idempotent: true))
+    # Returns a machine's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+    def metrics(id, range: nil, **given)
+      SandboxMetrics.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/metrics", query: Withruntime.fields({ "range" => range }, given), idempotent: true))
     end
 
-    # Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
-    def set_network(id, allow_outbound: nil, deny_outbound: nil, headers: nil, idempotency_key: nil)
-      SandboxNetwork.from(@transport.request("PUT", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/network", body: { "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound, "headers" => headers }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Replaces where a machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
+    def set_network(id, allow_outbound: nil, deny_outbound: nil, headers: nil, idempotency_key: nil, **given)
+      SandboxNetwork.from(@transport.request("PUT", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/network", body: Withruntime.fields({ "allowOutbound" => allow_outbound, "denyOutbound" => deny_outbound, "headers" => headers }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
-    def fork(id, count: nil, name: nil, labels: nil, secrets: nil, max_cost: nil, idle_pause_seconds: nil, vcpu: nil, delete_after_seconds: nil, delete_protection: nil, at: nil, idempotency_key: nil)
-      Forked.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:fork", body: { "count" => count, "name" => name, "labels" => labels, "secrets" => secrets, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "at" => at }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+    def fork(id, count: nil, name: nil, labels: nil, secrets: nil, max_cost: nil, idle_pause_seconds: nil, vcpu: nil, delete_after_seconds: nil, delete_protection: nil, at: nil, idempotency_key: nil, **given)
+      Forked.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:fork", body: Withruntime.fields({ "count" => count, "name" => name, "labels" => labels, "secrets" => secrets, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "at" => at }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
-    def restore(id, at:, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:restore", body: { "at" => at }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
+    def restore(id, at: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, at: at)
+      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:restore", body: Withruntime.fields({ "at" => at }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
-    def snapshot(id, name: nil, labels: nil, image: nil, start: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil)
-      Stored.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:snapshot", body: { "name" => name, "labels" => labels, "image" => image, "start" => start, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+    def snapshot(id, name: nil, labels: nil, image: nil, start: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      Stored.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:snapshot", body: Withruntime.fields({ "name" => name, "labels" => labels, "image" => image, "start" => start, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, restart: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, volumes: nil, idempotency_key: nil)
-      SandboxInfo.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:update", body: { "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "restart" => restart, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "source" => source, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "volumes" => volumes }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, restart: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, source: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, volumes: nil, idempotency_key: nil, **given)
+      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "restart" => restart, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "source" => source, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "volumes" => volumes }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns what a sandbox's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
-    def screenshot(id, format: nil, quality: nil)
-      @transport.request("GET", "/v2/sandboxes/#{URI.encode_www_form_component(id)}/screenshot", query: { "format" => format, "quality" => quality }, raw: true, idempotent: true)
+    # Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
+    def screenshot(id, format: nil, quality: nil, **given)
+      @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality }, given), raw: true, idempotent: true)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
-    def act(id, actions:, idempotency_key: nil)
-      Acted.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:act", body: { "actions" => actions }.compact, idempotency_key: idempotency_key))
+    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
+    def act(id, actions: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, actions: actions)
+      Acted.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:act", body: Withruntime.fields({ "actions" => actions }, given), idempotency_key: idempotency_key))
     end
 
-    # Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
-    def run_code(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
-      CodeRun.from(@transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: idempotency_key))
+    # Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first.
+    def run_code(id, code: nil, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, code: code)
+      CodeRun.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:runCode", body: Withruntime.fields({ "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }, given), idempotency_key: idempotency_key))
     end
 
     # Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
-    def run_code_stream(id, code:, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil)
-      sent = ->(key, events) { @transport.request("POST", "/v2/sandboxes/#{URI.encode_www_form_component(id)}:runCode", body: { "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }.compact, idempotency_key: key, idempotent: false, events: events, runs_seconds: timeout_seconds) }
+    def run_code_stream(id, code: nil, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, code: code)
+      sent = ->(key, events) { @transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:runCode", body: Withruntime.fields({ "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }, given), idempotency_key: key, idempotent: false, events: events, runs_seconds: timeout_seconds) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}'), CodeEvent.method(:from), CodeRun.method(:from), idempotency_key: idempotency_key)
     end
 
     # Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
-    def exec_stream(id, cmd:, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil)
-      followed(id, -> { exec(id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, wait: false) }, 0)
+    def exec_stream(id, cmd: nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, **given)
+      followed(id, -> { exec(id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, wait: false, **given) }, 0)
     end
 
     # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
@@ -3489,5 +3664,42 @@ module Withruntime
       Stream.new(start, read, ->(t, cursor) { t.state != "running" && cursor >= t.output_bytes }, from)
     end
     private :followed
+  end
+
+  SandboxRunCalls = MachineRun
+  SandboxFiles = MachineFiles
+  SandboxProcesses = MachineProcesses
+  SandboxNetworkCalls = MachineNetwork
+
+  # A sandbox's previews.
+  class SandboxPreviews
+    include Told
+
+    def initialize(client, id)
+      @c = client
+      @id = id
+    end
+
+    # Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
+    def create(port = nil, visibility: nil, embed_origins: nil, host: nil, ttl_seconds: nil, idempotency_key: nil, **given)
+      @c.create(@id, port: port, visibility: visibility, embed_origins: embed_origins, host: host, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key, **given)
+    end
+  end
+
+  # One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
+  class Sandbox < Machine
+    # What it was when last read, and what is under it.
+    attr_reader :previews
+
+    def initialize(client, info)
+      super
+      @previews = SandboxPreviews.new(Previews.new(client.transport), info.id)
+    end
+  end
+
+  # A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
+  class Sandboxes < Machines
+    AT = "sandboxes"
+    ONE = Sandbox
   end
 end

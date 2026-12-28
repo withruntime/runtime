@@ -12,6 +12,7 @@ import functools
 import importlib
 import inspect
 import json
+import opcode
 import os
 import re
 import reprlib
@@ -19,12 +20,13 @@ import socket
 import sys
 import threading
 import time
+import types
 import urllib.parse
 import uuid
 import warnings
 from dataclasses import dataclass, field
 from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Coroutine, Deque, Dict, Generator, Generic, Iterator, List,
-                    Optional, Sequence, Set, Tuple, TypeVar, Union)
+                    Optional, Sequence, Set, Tuple, TypeVar, Union, overload)
 
 import httpcore
 import httpx
@@ -161,49 +163,85 @@ def deprecated(message: str) -> None:
 _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("cpus", "vcpu", ""),
     ("cpu", "vcpu", ""),
-    ("timeout", "timeout_seconds", ", in seconds"),
+    ("vcpus", "vcpu", ""),
+    ("cpucount", "vcpu", ""),
+    ("cores", "vcpu", ""),
+    ("mem", "memory_gb", ", in GB"),
+    ("mem", "memory_mib", ", in MiB"),
+    ("ram", "memory_gb", ", in GB"),
+    ("ram", "memory_mib", ", in MiB"),
+    ("disksize", "disk_gb", ", in GB"),
+    ("disksize", "disk_mib", ", in MiB"),
+    ("storage", "disk_gb", ", in GB"),
+    ("storage", "disk_mib", ", in MiB"),
+    ("size", "size_mib", ", in MiB"),
+    ("volumesize", "size_mib", ", in MiB"),
+    ("capacity", "size_mib", ", in MiB"),
+    ("size", "vcpu", " with memory_gb and disk_gb"),
     ("timeout", "delete_after_seconds", ", in seconds"),
-    ("timeoutms", "timeout_seconds", ", in seconds"),
-    ("timeoutms", "delete_after_seconds", ", in seconds"),
+    ("timeout", "timeout_seconds", ", in seconds"),
     ("lifetime", "delete_after_seconds", ", in seconds"),
-    ("lifetimeseconds", "delete_after_seconds", ""),
     ("ttl", "delete_after_seconds", ", in seconds"),
-    ("envvars", "env", ""),
+    ("ttl", "ttl_seconds", ", in seconds"),
+    ("expiresin", "delete_after_seconds", ", in seconds"),
+    ("autodelete", "delete_after_seconds", ", in seconds"),
+    ("retentiondays", "restore_history_days", ", in days"),
     ("idletimeout", "idle_pause_seconds", ", in seconds"),
-    ("idletimeoutms", "idle_pause_seconds", ", in seconds"),
-    ("autostopinterval", "idle_pause_seconds", ", in seconds"),
-    ("workdir", "cwd", ""),
-    ("networkpolicy", "network", ""),
-    ("template", "from_", ""),
-    ("background", "wait", "=False"),
+    ("idle", "idle_pause_seconds", ", in seconds"),
+    ("autostopinterval", "idle_pause_seconds", ": seconds here, minutes elsewhere"),
     ("command", "cmd", ""),
+    ("command", "argv", ""),
+    ("cmd", "command", ""),
+    ("cmd", "argv", ""),
     ("command", "run", " (it runs to its end) or start (it keeps a server running)"),
+    ("cmd", "run", " (it runs to its end) or start (it keeps a server running)"),
+    ("startcommand", "start", ""),
+    ("background", "wait", "=False"),
+    ("detach", "wait", "=False"),
+    ("workdir", "cwd", ""),
+    ("workingdir", "cwd", ""),
+    ("workingdirectory", "cwd", ""),
+    ("envvars", "env", ""),
+    ("environment", "env", ""),
+    ("environmentvariables", "env", ""),
+    ("envs", "env", ""),
     ("port", "ready_port", ""),
     ("port", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"),
+    ("ports", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"),
+    ("snapshotid", "from_", ""),
+    ("snapshotid", "snapshot", ""),
+    ("imageid", "image", ""),
+    ("template", "from_", ""),
+    ("templateid", "from_", ""),
+    ("network", "networks", ""),
+    ("networkpolicy", "network", ""),
     ("cron", "schedule", ""),
-    ("labels", "label", ", each key:value"),
+    ("cronexpression", "schedule", ""),
+    ("cronexpression", "cron", ""),
+    ("expression", "cron", ""),
+    ("tz", "timezone", ""),
     ("tags", "labels", ""),
-    ("mount", "path", ""),
-    ("mountpath", "path", ""),
-    ("size", "size_mib", ", in MiB"),
-    ("size", "vcpu", " with memory_gb and disk_gb"),
+    ("metadata", "labels", ""),
+    ("labels", "label", ", each key:value"),
+    ("status", "state", ""),
+    ("wsendpoint", "cdp_url", ""),
     ("deploy", "up", ""),
-    ("logs", "process_output", " (list_processes names each)"),
-    ("restart", "update", " with restart=True"),
+    ("logs", "process_output", ""),
+    ("restart", "update", " with restart=True, where it has a start (signal_process ends any other process; a site that serves files needs none)"),
     ("runnow", "trigger", ""),
     ("create", "set", ""),
-    ("open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"),
-    ("goto", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"),
-    ("navigate", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"),
-    ("url", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page"),
-    ("push", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
-    ("put", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
-    ("pop", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
-    ("send", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
-    ("publish", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
-    ("query", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client by its connection_string"),
+    ("open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
+    ("goto", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
+    ("navigate", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
+    ("url", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
+    ("push", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
+    ("put", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
+    ("pop", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
+    ("send", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
+    ("publish", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
+    ("query", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
     ("start", "resume", " (a create starts it too)"),
-    ("connectionstring", "create", ": its answer alone says it"),
+    ("connectionstring", "connection", ", whose answer has it where its clients take one and its door is open, and its password always"),
     ("commands", "exec", ""),
     ("readtext", "read", ", which answers its bytes"),
     ("ps", "list_processes", ""),
@@ -215,9 +253,17 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("databases", "postgres", " (or mysql, document_databases, key_value_stores)"),
     ("database", "postgres", " (or mysql, document_databases, key_value_stores)"),
     ("db", "postgres", " (or mysql, document_databases, key_value_stores)"),
+    ("postgresql", "postgres", ""),
+    ("mongodb", "document_databases", ""),
+    ("valkey", "key_value_stores", ""),
     ("redis", "key_value_stores", ""),
     ("cron", "cron_jobs", ""),
+    ("billing", "usage", ""),
 )
+
+# Each call that deletes, and each product's client by what its ids begin with.
+_ENDS = ("delete", "remove",)
+_BY_ID = {"sbx": "sandboxes", "fn": "functions", "app": "web_services", "wrk": "workers", "site": "sites", "ci": "ci_runners", "brw": "browsers", "dsk": "desktops", "ctr": "containers", "bld": "builds", "job": "cron_jobs", "pg": "postgres", "my": "mysql", "cch": "key_value_stores", "ddb": "document_databases", "srch": "search", "que": "queues", "stm": "streams", "an": "analytics_databases", "wf": "workflows", "auth": "auth"}
 
 C_ = TypeVar("C_", bound=type)
 T_ = TypeVar("T_")
@@ -237,12 +283,91 @@ def _meant(name: str, known: Sequence[str]) -> str:
     return f"did you mean {near}" if near else "it has " + ", ".join(known)
 
 
-def _unknown(f: Any, given: Dict[str, Any]) -> None:
-    code = f.__code__
-    known = code.co_varnames[1:code.co_argcount + code.co_kwonlyargcount]
-    for k in given:
-        if k not in known:
-            raise TypeError(f"{f.__qualname__}() got an unexpected keyword argument '{k}'; {_meant(k, known)}") from None
+class _Ours:
+    """A call of ours by another cloud's word for it: called, it is that call; anything else asked of it is told ours
+    (``sandbox.commands.run``)."""
+
+    __slots__ = ("_call", "_said")
+
+    def __init__(self, call: Any, said: str) -> None:
+        self._call, self._said = call, said
+
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        return self._call(*args, **given)
+
+    def __getattr__(self, name: str) -> Any:
+        raise AttributeError(self._said)
+
+
+class _Several:
+    """One word for several products of ours (``runtime.databases``): a call that names an ``engine``, or the id of one,
+    is that product's; any other is told each."""
+
+    __slots__ = ("_of", "_names", "_said")
+
+    def __init__(self, of: Any, names: List[str], said: str) -> None:
+        self._of, self._names, self._said = of, names, said
+
+    def __getattr__(self, verb: str) -> Any:
+        if verb.startswith("_"):
+            raise AttributeError(self._said)
+
+        def call(*args: Any, **given: Any) -> Any:
+            engine = _plain(str(given.pop("engine", "")))
+            meant = [n for n in self._names if _plain(n) == engine or (engine, n, "") in _ELSEWHERE]
+            named = args[0].partition("_")[0] if args and isinstance(args[0], str) else ""
+            product = next((n for n in meant or [_BY_ID.get(named, "")] if n in self._names), None)
+            if product is None or verb in _ENDS:
+                raise AttributeError(self._said)
+            return getattr(getattr(self._of, product), verb)(*args, **given)
+        return call
+
+
+def _known(self: Any, name: str, said: str) -> Any:
+    """What ``name``, which ``self`` has not, is of what it has: the one thing of ours another cloud's word means, never
+    one that deletes. None when it means none, or more than one."""
+    word = _plain(name)
+    # What a machine printed is the output of the process its start runs in, which goes by that name; a process's, its own.
+    client = self if "info" not in vars(self) else vars(self).get("_c")
+    if word == "logs" and hasattr(type(client), "process_output"):
+        if isinstance(self, OfProcess):
+            return self.output
+        if client is self:
+            return lambda id, **given: client.process_output(id, "start", **given)
+        return lambda **given: client.process_output(self.id, "start", **given)
+    for its, ours, also in _ELSEWHERE:
+        if its == word and (ours in vars(self) or hasattr(type(self), ours)):
+            if not also and ours not in _ENDS:
+                value = getattr(self, ours)
+                return _Ours(value, f"{said}; did you mean {ours}") if inspect.ismethod(value) else value
+            products = [n for n in [ours, *re.findall(r"\w+", also)] if isinstance(vars(type(self)).get(n), functools.cached_property)]
+            return _Several(self, products, f"{said}; did you mean {ours}{also}") if len(products) > 1 else None
+    return None
+
+
+def _own(f: Any) -> Tuple[str, ...]:
+    return f.__code__.co_varnames[:f.__code__.co_argcount + f.__code__.co_kwonlyargcount]
+
+
+def _refused(f: Any, args: Sequence[Any], name: str) -> TypeError:
+    # By the class its caller holds: every product you run has one `Machines`.
+    of = args[0] if isinstance(args[0], type) else type(args[0])
+    return TypeError(f"{of.__name__}.{f.__name__}() got an unexpected keyword argument '{name}'; {_meant(name, _own(f)[1:])}")
+
+
+def _lacks(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Tuple[str, Dict[str, None]]:
+    """The first name given to a call that was not made that is none of its own, and what the call lacks: the API's to
+    ask for, as that name may be it (``size_gb`` for ``size_mib``). A call that takes no other name (what deletes, above
+    all), or lacks the bytes it sends, is told ours; one that failed for anything else fails as it did."""
+    known, most = _own(f), f.__code__.co_argcount
+    other = next((k for k in given if k not in known), "")
+    has = {*known[:len(args)], *known[most - len(f.__defaults__ or ()):most], *(f.__kwdefaults__ or ()), *given}
+    lacks = {k: None for k in known if k not in has}
+    if other and (not f.__code__.co_flags & inspect.CO_VARKEYWORDS or "data" in lacks):
+        raise _refused(f, args, other) from None
+    if not other or not lacks:
+        raise
+    return other, lacks
 
 
 def _worded(f: Any) -> Any:
@@ -252,19 +377,56 @@ def _worded(f: Any) -> Any:
             try:
                 return await f(*args, **given)
             except TypeError:
-                _unknown(f, given)
-                raise
+                other, lacks = _lacks(f, args, given)
+            try:
+                return await f(*args, **given, **lacks)
+            except TypeError as e:  # It lacks its id, or a name in its path.
+                raise _refused(f, args, other) from e
     else:
         def call(*args: Any, **given: Any) -> Any:
             try:
                 return f(*args, **given)
             except TypeError:
-                _unknown(f, given)
-                raise
+                other, lacks = _lacks(f, args, given)
+            try:
+                return f(*args, **given, **lacks)
+            except TypeError as e:  # It lacks its id, or a name in its path.
+                raise _refused(f, args, other) from e
     call.__name__, call.__qualname__, call.__doc__, call.__module__ = f.__name__, f.__qualname__, f.__doc__, f.__module__
     call.__annotations__ = f.__annotations__  # what `typing.get_type_hints` reads: an agent's tool made of it
-    call.__wrapped__ = f  # type: ignore[attr-defined]
+    call.__annotations__.pop("given", None)
+    # Its signature, read of what it wraps, is its own fields: `**given` is for a name that is none of them.
+    code = f.__code__
+    shown = types.FunctionType(code.replace(co_flags=code.co_flags & ~inspect.CO_VARKEYWORDS), f.__globals__, f.__name__, f.__defaults__)
+    shown.__kwdefaults__, shown.__annotations__ = f.__kwdefaults__, call.__annotations__
+    call.__wrapped__ = shown  # type: ignore[attr-defined]
     return call
+
+
+def quoted(part: Any) -> str:
+    """An id or a name as its path has it."""
+    if not isinstance(part, str):
+        raise TypeError(f"the id or the name of what a call is about is text, not {part!r}")
+    return urllib.parse.quote(part, safe="")
+
+
+def read(handle: Any, name: str) -> Any:
+    """A handle's field as it was last read. One that is called is told it is a value: Python's own words for
+    ``db.connection_string()``, 'NoneType' object is not callable, name neither."""
+    at = sys._getframe(1).f_back
+    op, arg = at.f_code.co_code[at.f_lasti:at.f_lasti + 2] if at else (-1, 0)
+    # The caller's own read of it says whether it is to be called: a word of its own before 3.12, since then its low bit.
+    if op == _METHOD or op == _ATTRIBUTE and arg & 1:
+        raise TypeError(f"{type(handle).__name__}.{name} is a value, not a call: write .{name}, without the ()")
+    value = getattr(handle.info, name)
+    # A database's credential is in no get's answer: None there would be the wrong one, so its `connection` is asked. Not
+    # kept: a handle printed shows no password its create did not. asyncio's is `await db.connection()`.
+    ask = getattr(type(handle._c), "connection", None) if value is None and name in ("connection_string", "password") else None
+    return value if ask is None or inspect.iscoroutinefunction(ask) else getattr(ask(handle._c, handle.info.id), name)
+
+
+_METHOD = opcode.opmap.get("LOAD_METHOD", -1) if sys.version_info < (3, 12) else -1
+_ATTRIBUTE = opcode.opmap.get("LOAD_ATTR", -1) if sys.version_info >= (3, 12) else -1
 
 
 class Answer:
@@ -318,6 +480,9 @@ def _missing(self: Any, name: str) -> Any:
     said = f"'{type(self).__name__}' object has no attribute '{name}'"
     if name.startswith("_"):
         raise AttributeError(said)
+    known = _known(self, name, said)
+    if known is not None:
+        return known
     if isinstance(self, Answer):
         if not hasattr(self, "_make"):
             raise AttributeError(said + "; this copy of an answer holds no client: what a get of its id answers has its calls")
@@ -335,15 +500,18 @@ def _missing(self: Any, name: str) -> Any:
 
 
 def told(cls: C_) -> C_:
-    """A client's or a handle's class, its unknown keyword or attribute answered with what to write instead: Python's own
-    words name only the wrong one. Set as it runs, so a type checker still refuses each."""
+    """A client's or a handle's class. A field by a name that is none of ours goes to the API as it is given, which reads
+    another cloud's word for one or says what to write; a method or an attribute by another cloud's word is ours, or is
+    told ours. Set as it runs, so a type checker still refuses each."""
     for name, f in list(vars(cls).items()):
         if name.startswith("_"):
             continue
-        if inspect.isfunction(f) and f.__code__.co_kwonlyargcount:
+        if isinstance(f, classmethod):
+            setattr(cls, name, classmethod(_worded(f.__func__)))
+        elif inspect.isfunction(f) and (f.__code__.co_kwonlyargcount or f.__code__.co_flags & inspect.CO_VARKEYWORDS):
             setattr(cls, name, _worded(f))
     setattr(cls, "__getattr__", _missing)
-    if cls.__name__.endswith("RunCalls"):
+    if cls.__name__.endswith(("RunCalls", "MachineRun")):
         setattr(cls, "__call__", _no_call)
     return cls
 
@@ -423,7 +591,7 @@ class UnauthorizedError(RuntimeApiError):
 
 
 class PaymentRequiredError(RuntimeApiError):
-    """``payment_required`` (402): Add a card in the console; the work paused for payment resumes. Nothing was deleted."""
+    """``payment_required`` (402): Add a card, or pay what is owed, in the console: the organization then runs again, with what it still holds."""
 
 
 class CardRequiredError(RuntimeApiError):
@@ -524,6 +692,35 @@ def _error(status: int, text: bytes, headers: httpx.Headers, said: Optional[Dict
 T = TypeVar("T")
 
 
+class Listed(Generic[T]):
+    """An answer that is a list (``files.list``): ``for`` it, ``len()`` it, or take one or a slice by its index."""
+
+    items: List[T]
+
+    def _held(self) -> List[T]:
+        if any(vars(self).get(k) for k in ("next", "more", "truncated")):
+            warnings.warn(f"these are the first {len(self.items)}, and there are more", RuntimeWarning, 3)
+        return self.items
+
+    def __iter__(self) -> Iterator[T]:
+        return iter(self._held())
+
+    def __bool__(self) -> bool:
+        return bool(self.items)
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+    @overload
+    def __getitem__(self, at: int) -> T: ...
+
+    @overload
+    def __getitem__(self, at: slice) -> List[T]: ...
+
+    def __getitem__(self, at: Union[int, slice]) -> Union[T, List[T]]:
+        return self.items[at]
+
+
 @dataclass
 class Page(Generic[T]):
     """What a list answers: ``for`` it for every item there is, each page read as the last is used up. One asked for with a
@@ -535,14 +732,38 @@ class Page(Generic[T]):
     _fetch: Optional[Callable[[Optional[str]], "Page[T]"]] = field(default=None, repr=False, compare=False)
     _limited: bool = field(default=False, repr=False, compare=False)
     _after: Optional[str] = field(default=None, repr=False, compare=False)
+    _all: Optional[List[T]] = field(default=None, repr=False, compare=False)
 
     def __iter__(self) -> Iterator[T]:
         if self._limited:
             yield from self.items
             return
-        yield from self.auto_paging_iter()
+        yield from self.auto_paging_iter() if self._all is None else self._all
         # All was given: a program that asks for the next page by hand is at the end.
         self.next, self._after = None, self.next or self._after
+
+    def _whole(self) -> List[T]:
+        """What a ``for`` gives, read once and kept."""
+        if self._all is None:
+            self._all = self.items if self._limited else list(self.auto_paging_iter())
+        return self._all
+
+    def __bool__(self) -> bool:
+        return bool(self.items or self.next)
+
+    def __len__(self) -> int:
+        """How many a ``for`` gives: every page is read to count them."""
+        return len(self._whole())
+
+    @overload
+    def __getitem__(self, at: int) -> T: ...
+
+    @overload
+    def __getitem__(self, at: slice) -> List[T]: ...
+
+    def __getitem__(self, at: Union[int, slice]) -> Union[T, List[T]]:
+        # One of the first page's is read of it alone.
+        return self.items[at] if isinstance(at, int) and 0 <= at < len(self.items) else self._whole()[at]
 
     def auto_paging_iter(self) -> Iterator[T]:
         """Every item of this page and the pages after it, each read as the last is used up."""
@@ -570,6 +791,22 @@ class AsyncPage(Generic[T]):
         if self.next and not self._limited:
             warnings.warn(f"for gives the first {len(self.items)}, and there are more: async for gives them all", RuntimeWarning, 2)
         return iter(self.items)
+
+    def __bool__(self) -> bool:
+        return bool(self.items or self.next)
+
+    def __len__(self) -> int:
+        """How many it holds: with a ``next``, there are more."""
+        return len(self.items)
+
+    @overload
+    def __getitem__(self, at: int) -> T: ...
+
+    @overload
+    def __getitem__(self, at: slice) -> List[T]: ...
+
+    def __getitem__(self, at: Union[int, slice]) -> Union[T, List[T]]:
+        return self.items[at]
 
     async def __aiter__(self) -> AsyncIterator[T]:
         if self._limited:
@@ -641,9 +878,17 @@ def wire(v: Any) -> Any:
     return v
 
 
-def compact(pairs: Dict[str, Any]) -> Dict[str, Any]:
-    """The pairs that are set, ``None`` left out, each as JSON."""
-    return {k: wire(v) for k, v in pairs.items() if v is not None}
+def compact(pairs: Dict[str, Any], given: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The pairs that are set, ``None`` left out, each as JSON; and ``given``, the fields a caller gave by names that are
+    none of ours, each named as the API's are (``size_gb`` as ``sizeGb``), for the API to read or refuse."""
+    out = {k: wire(v) for k, v in pairs.items() if v is not None}
+    for name, v in (given or {}).items():
+        k = re.sub(r"_+([a-zA-Z0-9])", lambda m: m[1].upper(), name.strip("_"))
+        if k in out and v is not None:
+            raise TypeError(f"{k} is given twice")
+        if v is not None:
+            out[k] = wire(v)
+    return out
 
 
 class _Request:
@@ -773,18 +1018,19 @@ _ASSUMED: Dict[Tuple[str, str], Tuple[str, float]] = {}
 
 def _job_key_id() -> Optional[str]:
     """In a GitHub Actions job, the key ``RUNTIME_KEY_ID`` names, which the job assumes with its OpenID Connect token
-    (``POST /v2/keys/{id}:assume``): no secret is stored anywhere. None outside such a job."""
+    (``POST /v2/keys/{id}:assume``): no secret is stored anywhere. None outside such a job. GitHub gives a job the
+    address to ask at only with ``permissions: id-token: write``: one without it is told so by ``_token_ask``."""
     key_id = os.environ.get("RUNTIME_KEY_ID")
-    return key_id if key_id and os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL") else None
+    asks = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL") or os.environ.get("GITHUB_ACTIONS") == "true"
+    return key_id if key_id and asks else None
 
 
 def _token_ask() -> Tuple[str, Dict[str, str]]:
     """Where and how a job asks GitHub for its token for GITHUB_AUDIENCE."""
-    asking = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
-    if not asking:
+    asking, url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+    if not asking or not url:
         raise ValueError("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or "
                          "job `permissions: id-token: write`.")
-    url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
     url += ("&" if "?" in url else "?") + urllib.parse.urlencode({"audience": GITHUB_AUDIENCE})
     return url, {"authorization": "bearer " + asking}
 
@@ -796,7 +1042,8 @@ def _token_of(status: int, content: bytes) -> str:
     except ValueError:
         token = None
     if not token:
-        raise ValueError(f"GitHub did not give this job its token ({status}): check `permissions: id-token: write`.")
+        raise ValueError(f"GitHub did not give this job its token ({status}), though the job may ask for one: "
+                         "run the job again.")
     return token
 
 
@@ -808,8 +1055,11 @@ class _Base:
         self.base_url = (base_url or os.environ.get("RUNTIME_API_URL") or "https://api.withruntime.com").rstrip("/")
         given = api_key or os.environ.get("RUNTIME_API_KEY")
         # In a GitHub Actions job with RUNTIME_KEY_ID set, its key is assumed at the first call and again near its end.
-        self.key_id = None if given else _job_key_id()
-        self.api_key = given or (None if self.key_id else _saved_key(self.base_url))
+        job = None if given else _job_key_id()
+        # A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.
+        asks = job and os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+        self.api_key = given or (None if asks else _saved_key(self.base_url))
+        self.key_id = None if self.api_key else job
         self.max_retries = max_retries
 
     def _held(self) -> bool:
@@ -1692,20 +1942,21 @@ def routes_of(doc: Any) -> Dict[str, Dict[str, Any]]:
 def route_call(r: Dict[str, Any], args: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
     """A verb's call from its arguments by name: its path's parts, its
     query's fields, and the rest its body (`data`, bytes or base64, for a
-    verb whose body is bytes)."""
+    verb whose body is bytes) or, with no JSON body, its query's."""
     rest = {k: wire(v) for k, v in args.items() if v is not None}
     path = r["path"]
     for p in r["params"]:
         if p not in rest:
             raise TypeError(f"{p} is required.")
         path = path.replace("{" + p + "}", urllib.parse.quote(str(rest.pop(p)), safe=""))
-    query = {q: rest.pop(q) for q in r["query"] if q in rest}
     data = None
     if r["body"] == "bytes":
         d = rest.pop("data", None)
         data = base64.b64decode(d) if isinstance(d, str) else d
+    # A name no field has goes where the verb reads its fields: with no JSON body, its query, where the API says what to write.
+    query = {q: rest.pop(q) for q in (r["query"] if r["body"] == "json" else list(rest)) if q in rest}
     # A verb that runs waits as long as its field says, or to its end when it is left out.
     runs = r.get("runs")
-    runs_seconds = float(rest[runs]) if runs and rest.get(runs) is not None else None
+    runs_seconds = float(args[runs]) if runs and args.get(runs) is not None else None
     return path, {"query": query or None, "body": rest if r["body"] == "json" else None, "data": data,
                   "raw": r["raw"], "idempotent": r["idempotent"], "runs": runs is not None, "runs_seconds": runs_seconds}

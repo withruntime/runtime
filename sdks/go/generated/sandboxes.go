@@ -35,7 +35,7 @@ type Door struct {
 	Port int64 `json:"port"`
 	// Protocol What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni` and the host of its `address`); `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, over HTTPS, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch`, `clickhouse` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door is at its `address`, on its engine's port (5432, 6379, 9092, 27017, 9200, 8443), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
 	Protocol *string `json:"protocol,omitzero"`
-	// Name A `postgres`, `tls`, `kafka` or `mongodb` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
+	// Name A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
 	Name *string `json:"name,omitzero"`
 	// Allow The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches it or resumes it. Anyone when omitted or []. At most 64 items.
 	Allow []string `json:"allow,omitzero"`
@@ -79,7 +79,7 @@ type Schedule struct {
 	Cron *string `json:"cron,omitzero"`
 	// At The one time it runs, instead of a cron; a time past runs at once.
 	At *string `json:"at,omitzero"`
-	// Timezone An IANA zone (`America/Denver`), daylight saving included, for its cron; UTC when omitted.
+	// Timezone An IANA zone (`America/Denver`), daylight saving included, for its cron; when omitted, UTC at a create, and the one it has at an update.
 	Timezone *string `json:"timezone,omitzero"`
 	// Retry How a failed run is run again; never when omitted.
 	Retry *JobRetry `json:"retry,omitzero"`
@@ -127,9 +127,9 @@ type HostHeaders struct {
 
 // NetworkRules Where it may connect out, past the walls each one has.
 type NetworkRules struct {
-	// AllowOutbound The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address). `*` or omitted: every public host; empty: none. At most 1000 items.
+	// AllowOutbound The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. At most 1000 items.
 	AllowOutbound []string `json:"allowOutbound,omitzero"`
-	// DenyOutbound Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 1000 items.
+	// DenyOutbound Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 256 items.
 	DenyOutbound []string `json:"denyOutbound,omitzero"`
 	// Headers Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
 	Headers []HostHeaders `json:"headers,omitzero"`
@@ -147,7 +147,7 @@ type SandboxSettings struct {
 	Cpu *string `json:"cpu,omitzero"`
 	// Image The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
 	Image *string `json:"image,omitzero"`
-	// Secrets The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items.
+	// Secrets The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives those five an identity token. A fork keeps it. At most 64 items.
 	Secrets []string `json:"secrets,omitzero"`
 	// Start The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
 	Start *MachineStart `json:"start,omitzero"`
@@ -161,7 +161,7 @@ type SandboxSettings struct {
 	Copies *int64 `json:"copies,omitzero"`
 	// Source The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted.
 	Source *RepoSource `json:"source,omitzero"`
-	// MakePassword Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
+	// MakePassword Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
 	MakePassword *bool `json:"makePassword,omitzero"`
 }
 
@@ -286,9 +286,9 @@ type SandboxInfo struct {
 	Ready *MachineReady `json:"ready,omitzero"`
 	// Refused What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
 	Refused map[string]string `json:"refused,omitzero"`
-	// Password A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`.
+	// Password For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
 	Password *string `json:"password,omitzero"`
-	// ConnectionString Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is.
+	// ConnectionString Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it.
 	ConnectionString *string `json:"connectionString,omitzero"`
 	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create.
 	Url *string `json:"url,omitzero"`
@@ -1129,7 +1129,7 @@ type Stored struct {
 	DeletedAt *string `json:"deletedAt,omitzero"`
 	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
 	DeleteAt *string `json:"deleteAt,omitzero"`
-	// DeleteWaitsFor Once `deleteAt` has passed, what its delete waits for: the App that boots this image, or what this volume is attached to, by its ID. It is deleted as soon as that one no longer does.
+	// DeleteWaitsFor Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
 	DeleteWaitsFor *string `json:"deleteWaitsFor,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
@@ -1179,7 +1179,7 @@ type MachineUpdate struct {
 	Source *RepoSource `json:"source,omitzero"`
 	// RestoreHistoryDays Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitzero"`
-	// Schedule Its schedule: the times it names (`cron` or `at`, with `timezone`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
+	// Schedule Its schedule: the times it names (`cron`, in the `timezone` it has unless another is named, or `at`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
 	Schedule *Schedule `json:"schedule,omitzero"`
 	// Run A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
 	Run *SandboxRun `json:"run,omitzero"`
@@ -1635,7 +1635,7 @@ func (c *Sandboxes) Write(ctx context.Context, id string, data []byte, q Sandbox
 	return out, nil
 }
 
-// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (c *Sandboxes) ProcessOutput(ctx context.Context, id string, process string, q SandboxProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	if q.Follow != nil && *q.Follow {
 		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
@@ -1727,7 +1727,7 @@ func (c *Sandboxes) DownloadFolder(ctx context.Context, id string, q SandboxDown
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (c *Sandboxes) UploadFolder(ctx context.Context, id string, data []byte, q SandboxUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/sandboxes/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -1745,7 +1745,7 @@ func (c *Sandboxes) BeginFolderUpload(ctx context.Context, id string, in FolderU
 	return out, nil
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
+// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
 func (c *Sandboxes) WriteFolderUpload(ctx context.Context, id string, upload string, data []byte, q SandboxWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	out := new(FolderUploadReceived)
 	if err := c.t.Do(ctx, "PUT", "/v2/sandboxes/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -1754,7 +1754,7 @@ func (c *Sandboxes) WriteFolderUpload(ctx context.Context, id string, upload str
 	return out, nil
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (c *Sandboxes) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -2021,7 +2021,7 @@ func (g *SandboxFiles) DownloadFolder(ctx context.Context, path string, q *Sandb
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended, or 400 `invalid_archive` with what tar said. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (g *SandboxFiles) UploadFolder(ctx context.Context, path string, data []byte, q *SandboxUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb SandboxUploadFolderQuery
 	if q != nil {
@@ -2041,7 +2041,7 @@ func (g *SandboxFiles) BeginFolderUpload(ctx context.Context, path string, in *F
 	return g.c.BeginFolderUpload(ctx, g.id, b, opts)
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order.
+// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
 func (g *SandboxFiles) WriteFolderUpload(ctx context.Context, upload string, data []byte, q *SandboxWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	var qb SandboxWriteFolderUploadQuery
 	if q != nil {
@@ -2050,7 +2050,7 @@ func (g *SandboxFiles) WriteFolderUpload(ctx context.Context, upload string, dat
 	return g.c.WriteFolderUpload(ctx, g.id, upload, data, qb, opts)
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or 400 `invalid_archive` with what tar said. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
 func (g *SandboxFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
@@ -2100,7 +2100,7 @@ type SandboxProcesses struct {
 	id string
 }
 
-// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
 func (g *SandboxProcesses) Output(ctx context.Context, process string, q *SandboxProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb SandboxProcessOutputQuery
 	if q != nil {

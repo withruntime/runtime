@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from withruntime import NotFoundError
+
 from langchain_withruntime import RuntimeSandbox
 from tests.local_sandbox import LocalSandbox, scratch_root
 
@@ -77,3 +79,19 @@ def test_long_output_is_returned_whole(local: LocalSandbox) -> None:
         assert len(response.output) == len(text)
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def test_a_refused_file_is_told_by_its_own_cause(local: LocalSandbox) -> None:
+    """A word that names another cause sends the agent the wrong way: the API's own words are told where none fits."""
+    backend = RuntimeSandbox(local)
+    assert backend.upload_files([("/workspace/notes.txt", b"hello")])[0].error is None
+    paths = ["/workspace/gone.txt", "/workspace", "/workspace/notes.txt/x"]
+    told = [r.error for r in backend.download_files(paths)]
+    assert told[:2] == ["file_not_found", "is_directory"]
+    assert "a part of /workspace/notes.txt/x is not a directory" in str(told[2])
+
+    def deleted(path: str) -> bytes:
+        raise NotFoundError(404, "not_found", "No such sandbox.", "req_local", None)
+
+    local.files.read = deleted  # type: ignore[method-assign]
+    assert "No such sandbox." in str(backend.download_files(["/workspace/notes.txt"])[0].error)

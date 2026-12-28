@@ -20,7 +20,7 @@ public final class Networks {
     /** Its name, unique among the org's networks. At most 256 characters. */
     public String name;
 
-    /** What is in it, by ID; none when omitted. Each is in at most 8 networks. */
+    /** What is in it, by ID; none when omitted. */
     public List<String> members;
 
     public NetworkCreate name(String v) {

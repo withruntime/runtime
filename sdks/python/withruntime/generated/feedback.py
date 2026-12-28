@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -138,9 +137,9 @@ class FeedbackClient:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, kind: Literal["bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other", "unknown"], summary: str, detail: Optional[str] = None, competitor: Optional[str] = None, resource_id: Optional[str] = None, request_id: Optional[str] = None, page: Optional[str] = None, rating: Optional[int] = None, contact_email: Optional[str] = None, context: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Feedback:
+    def create(self, *, kind: Literal["bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other", "unknown"], summary: str, detail: Optional[str] = None, competitor: Optional[str] = None, resource_id: Optional[str] = None, request_id: Optional[str] = None, page: Optional[str] = None, rating: Optional[int] = None, contact_email: Optional[str] = None, context: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Feedback:
         """Sends a report to Runtime's team. Quote the requestId of an error you hit; never send credentials, private files or user data."""
-        return Feedback.from_dict(self._transport.request("POST", f"/v2/feedback", body=compact({"kind": kind, "summary": summary, "detail": detail, "competitor": competitor, "resourceId": resource_id, "requestId": request_id, "page": page, "rating": rating, "contactEmail": contact_email, "context": context}), idempotency_key=idempotency_key))
+        return Feedback.from_dict(self._transport.request("POST", f"/v2/feedback", body=compact({"kind": kind, "summary": summary, "detail": detail, "competitor": competitor, "resourceId": resource_id, "requestId": request_id, "page": page, "rating": rating, "contactEmail": contact_email, "context": context}, given), idempotency_key=idempotency_key))
 
 
 @told
@@ -150,9 +149,9 @@ class AsyncFeedbackClient:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, kind: Literal["bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other", "unknown"], summary: str, detail: Optional[str] = None, competitor: Optional[str] = None, resource_id: Optional[str] = None, request_id: Optional[str] = None, page: Optional[str] = None, rating: Optional[int] = None, contact_email: Optional[str] = None, context: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None) -> Feedback:
+    async def create(self, *, kind: Literal["bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other", "unknown"], summary: str, detail: Optional[str] = None, competitor: Optional[str] = None, resource_id: Optional[str] = None, request_id: Optional[str] = None, page: Optional[str] = None, rating: Optional[int] = None, contact_email: Optional[str] = None, context: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Feedback:
         """Sends a report to Runtime's team. Quote the requestId of an error you hit; never send credentials, private files or user data."""
-        return Feedback.from_dict(await self._transport.request("POST", f"/v2/feedback", body=compact({"kind": kind, "summary": summary, "detail": detail, "competitor": competitor, "resourceId": resource_id, "requestId": request_id, "page": page, "rating": rating, "contactEmail": contact_email, "context": context}), idempotency_key=idempotency_key))
+        return Feedback.from_dict(await self._transport.request("POST", f"/v2/feedback", body=compact({"kind": kind, "summary": summary, "detail": detail, "competitor": competitor, "resourceId": resource_id, "requestId": request_id, "page": page, "rating": rating, "contactEmail": contact_email, "context": context}, given), idempotency_key=idempotency_key))
 
 
 __all__ = ["FeedbackCreate", "Feedback", "FeedbackClient", "AsyncFeedbackClient"]

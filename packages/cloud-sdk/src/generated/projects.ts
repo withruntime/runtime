@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, told } from "./runtime.js";
+import { Paginated, told, Transport } from "./runtime.js";
 
 /** A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's. */
 export interface ProjectLimits {
@@ -165,7 +165,7 @@ export class Projects {
     this.transport = transport;
   }
 
-  /** Lists the organization's projects, the default first, then by name. */
+  /** Lists the organization's projects, oldest first. */
   list(query: ProjectListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<ProjectInfo> {
     return new Paginated<ProjectInfo>((cursor) => this.transport.request<Page<ProjectInfo>>("GET", `/v2/projects`, { query: { ...query, cursor }, options, idempotent: true }));
   }

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated, told } from "./runtime.js";
+import { Paginated, told, chunks } from "./runtime.js";
 import type { OutputChunk } from "./sandboxes.js";
 
 /** One run of a job: a fresh copy of it made at one of its times, deleted when its command ended. */

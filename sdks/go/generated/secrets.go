@@ -70,7 +70,7 @@ type SecretSettings struct {
 	Format *string `json:"format,omitzero"`
 	// EnvName The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
 	EnvName *string `json:"envName,omitzero"`
-	// Scope What may use it; everything the organization runs when omitted.
+	// Scope What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
 	Scope *SecretScope `json:"scope,omitzero"`
 	// Policies How it may be used. Hidden secrets only.
 	Policies *SecretPolicies `json:"policies,omitzero"`
@@ -175,7 +175,7 @@ func (c *Secrets) Get(ctx context.Context, name string, q SecretGetQuery, opts *
 	return newSecret(c, out), nil
 }
 
-// Set Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404).
+// Set Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404).
 func (c *Secrets) Set(ctx context.Context, name string, in SecretSet, opts *RequestOptions) (*SecretInfo, error) {
 	out := new(SecretInfo)
 	if err := c.t.Do(ctx, "PUT", "/v2/secrets/"+url.PathEscape(name), nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -184,7 +184,7 @@ func (c *Secrets) Set(ctx context.Context, name string, in SecretSet, opts *Requ
 	return out, nil
 }
 
-// Delete Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret.
+// Delete Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404.
 func (c *Secrets) Delete(ctx context.Context, name string, opts *RequestOptions) (*SecretInfo, error) {
 	out := new(SecretInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/secrets/"+url.PathEscape(name), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -221,7 +221,7 @@ func (s *Secret) Refresh(ctx context.Context, q *SecretGetQuery, opts *RequestOp
 	return nil
 }
 
-// Set Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404).
+// Set Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404).
 func (s *Secret) Set(ctx context.Context, in *SecretSet, opts *RequestOptions) error {
 	var b SecretSet
 	if in != nil {
@@ -235,7 +235,7 @@ func (s *Secret) Set(ctx context.Context, in *SecretSet, opts *RequestOptions) e
 	return nil
 }
 
-// Delete Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret.
+// Delete Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404.
 func (s *Secret) Delete(ctx context.Context, opts *RequestOptions) (*SecretInfo, error) {
 	return s.c.Delete(ctx, s.Info.Name, opts)
 }

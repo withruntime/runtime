@@ -14,7 +14,7 @@ import (
 type NetworkCreate struct {
 	// Name Its name, unique among the org's networks. At most 256 characters.
 	Name string `json:"name"`
-	// Members What is in it, by ID; none when omitted. Each is in at most 8 networks.
+	// Members What is in it, by ID; none when omitted.
 	Members []string `json:"members,omitzero"`
 }
 

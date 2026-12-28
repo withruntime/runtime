@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, told } from "./runtime.js";
+import { Paginated, told, Transport } from "./runtime.js";
 
 /** A custom domain to add, or to point at something else you run or another port. */
 export interface DomainCreate {
@@ -191,7 +191,7 @@ export class Domains {
     return new Domain(this, await this.transport.request<DomainInfo>("POST", `/v2/domains`, { body: input, options, idempotent: true }));
   }
 
-  /** Lists the org's custom domains, by hostname. */
+  /** Lists the org's custom domains, oldest first. */
   list(query: DomainListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<DomainInfo> {
     return new Paginated<DomainInfo>((cursor) => this.transport.request<Page<DomainInfo>>("GET", `/v2/domains`, { query: { ...query, cursor }, options, idempotent: true }));
   }

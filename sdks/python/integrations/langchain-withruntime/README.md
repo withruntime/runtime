@@ -20,7 +20,9 @@ pip install langchain-withruntime
 This installs the Runtime SDK, [`withruntime`](https://pypi.org/project/withruntime/),
 and Deep Agents. Set `RUNTIME_API_KEY` to a key from
 https://withruntime.com/account/keys. You can also run `npx -y withruntime login`
-once on this machine. Your card starts the trial, $0 today.
+once on this machine. Running a sandbox needs a card: where the trial is given
+it is $0 that day, and elsewhere it starts a plan, charged that day
+([pricing](https://withruntime.com/docs/pricing)).
 
 ## Use it
 
@@ -59,8 +61,8 @@ with Sandbox.create() as sbx:
 - `timeout_seconds` (default 1800) is the limit for a command that sets no
   timeout of its own. A command that runs past the limit is stopped, and its
   output says so.
-- `max_output_chars` (default 100,000) keeps the end of a longer output. It
-  marks the output as truncated.
+- `max_output_chars` keeps only the end of a longer output and marks it as
+  truncated. Unset (the default), the output is returned whole.
 - `Sandbox.create()` takes the sandbox settings: `image`, `vcpu`,
   `memory_gb`, `delete_after_seconds` (its life), `network` and more. See the
   [Python SDK guide](https://withruntime.com/docs/python).

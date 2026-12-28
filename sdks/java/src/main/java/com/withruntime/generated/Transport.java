@@ -115,11 +115,13 @@ public final class Transport {
   }
 
   /** In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
-   * secret is stored anywhere. Null outside such a job. */
+   * secret is stored anywhere. Null outside such a job. GitHub gives a job the address to ask at only with
+   * {@code permissions: id-token: write}: one without it is told so by {@code jobKey}. */
   static String jobKeyId() {
     String id = System.getenv("RUNTIME_KEY_ID");
     String asks = System.getenv("ACTIONS_ID_TOKEN_REQUEST_URL");
-    return id == null || id.isEmpty() || asks == null || asks.isEmpty() ? null : id;
+    boolean job = asks != null && !asks.isEmpty() || "true".equals(System.getenv("GITHUB_ACTIONS"));
+    return id == null || id.isEmpty() || !job ? null : id;
   }
 
   /** Key {@code keyId} assumed for this GitHub Actions job ({@code POST /v2/keys/{id}:assume} with the job's token
@@ -130,10 +132,10 @@ public final class Transport {
     Map.Entry<String, Instant> held = ASSUMED.get(at);
     if (held != null && held.getValue().minusMillis(ASSUMED_MARGIN_MS).isAfter(Instant.now())) return held.getKey();
     String asking = System.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN");
-    if (asking == null || asking.isEmpty()) {
+    String asks = System.getenv("ACTIONS_ID_TOKEN_REQUEST_URL");
+    if (asking == null || asking.isEmpty() || asks == null || asks.isEmpty()) {
       throw new IllegalStateException("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`.");
     }
-    String asks = System.getenv("ACTIONS_ID_TOKEN_REQUEST_URL");
     URI u = URI.create(asks + (asks.contains("?") ? "&" : "?") + "audience=" + URLEncoder.encode(GITHUB_AUDIENCE, StandardCharsets.UTF_8));
     HttpResponse<byte[]> res;
     try {
@@ -152,7 +154,7 @@ public final class Transport {
       token = null;
     }
     if (token == null || token.isEmpty()) {
-      throw new IllegalStateException("GitHub did not give this job its token (" + res.statusCode() + "): check `permissions: id-token: write`.");
+      throw new IllegalStateException("GitHub did not give this job its token (" + res.statusCode() + "), though the job may ask for one: run the job again.");
     }
     Map<String, Object> made = KitJson.object(new Transport(token, baseUrl, maxRetries, null).request("POST", "/v2/keys/" + path(keyId) + ":assume", null, null, new Call(false, null), null));
     String secret = KitJson.asString(made.get("secret"));

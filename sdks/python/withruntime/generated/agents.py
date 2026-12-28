@@ -6,26 +6,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
-from .sandboxes import HostHeaders
 from .sandboxes import NetworkRules
-from .sandboxes import Door
-from .sandboxes import RepoSource
-from .sandboxes import JobRetry
-from .sandboxes import VolumeMount
-from .sandboxes import JobError
-from .sandboxes import Schedule
-from .sandboxes import SandboxRun
-from .sandboxes import MachineStart
-from .sandboxes import MachineStartState
-from .sandboxes import MachineReady
-from .sandboxes import V1Limit
-from .sandboxes import SandboxSettings
 from .sandboxes import SandboxInfo
 
 
@@ -328,6 +314,7 @@ class AgentInfo(Answer):
         })
 
 
+
 @told
 class Agent:
     """One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on."""
@@ -340,149 +327,149 @@ class Agent:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def harness(self) -> Optional[Literal["claude-code", "codex", "custom", "unknown"]]:
         """The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted."""
-        return self.info.harness
+        return read(self, "harness")
 
     @property
     def image(self) -> Optional[str]:
         """The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`."""
-        return self.info.image
+        return read(self, "image")
 
     @property
     def model(self) -> Optional[str]:
         """The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted."""
-        return self.info.model
+        return read(self, "model")
 
     @property
     def accounts(self) -> Optional[List[str]]:
         """The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit."""
-        return self.info.accounts
+        return read(self, "accounts")
 
     @property
     def instructions(self) -> Optional[str]:
         """The instructions each session starts with: its system prompt."""
-        return self.info.instructions
+        return read(self, "instructions")
 
     @property
     def tools(self) -> Optional[List["AgentTool"]]:
         """Each tool's policy, by name; a tool none names is allowed."""
-        return self.info.tools
+        return read(self, "tools")
 
     @property
     def mcp_servers(self) -> Optional[List["McpServer"]]:
         """The MCP servers each session connects to."""
-        return self.info.mcp_servers
+        return read(self, "mcp_servers")
 
     @property
     def secrets(self) -> Optional[List[str]]:
         """The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none."""
-        return self.info.secrets
+        return read(self, "secrets")
 
     @property
     def vcpu(self) -> Optional[int]:
         """Each session's vCPUs."""
-        return self.info.vcpu
+        return read(self, "vcpu")
 
     @property
     def memory_gb(self) -> Optional[float]:
         """Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells."""
-        return self.info.memory_gb
+        return read(self, "memory_gb")
 
     @property
     def disk_gb(self) -> Optional[float]:
         """Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory."""
-        return self.info.disk_gb
+        return read(self, "disk_gb")
 
     @property
     def network(self) -> Optional["NetworkRules"]:
         """Where each session may connect out; the open internet behind its walls when omitted."""
-        return self.info.network
+        return read(self, "network")
 
     @property
     def idle_pause_seconds(self) -> Optional[int]:
         """Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it."""
-        return self.info.idle_pause_seconds
+        return read(self, "idle_pause_seconds")
 
     @property
     def max_cost(self) -> Optional[str]:
         """The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider."""
-        return self.info.max_cost
+        return read(self, "max_cost")
 
     @property
     def max_concurrent(self) -> Optional[int]:
         """The most sessions open at once; a start past it is refused 429."""
-        return self.info.max_concurrent
+        return read(self, "max_concurrent")
 
     @property
     def object(self) -> Literal["agent", "unknown"]:
         """Always `agent`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def name(self) -> str:
         """Its name, unique in its project."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def version(self) -> int:
         """Its version, from 1: each update makes the next. A session keeps the version it was started on."""
-        return self.info.version
+        return read(self, "version")
 
     @property
     def state(self) -> Literal["active", "deleted", "unknown"]:
         """`active`, or `deleted` in a delete's answer."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def labels(self) -> Dict[str, str]:
         """Its labels."""
-        return self.info.labels
+        return read(self, "labels")
 
     @property
     def created_at(self) -> Optional[str]:
         """When it was created."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def updated_at(self) -> Optional[str]:
         """When its current version was made."""
-        return self.info.updated_at
+        return read(self, "updated_at")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     def __repr__(self) -> str:
-        return f"Agent({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None) -> "Agent":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Agent":
         """Makes one and returns it, as ``Runtime().agents.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
-        return Agents(Transport(api_key=api_key, base_url=base_url, project=project)).create(idempotency_key=idempotency_key)
+        return Agents(Transport(api_key=api_key, base_url=base_url, project=project)).create(idempotency_key=idempotency_key, **given)
 
-    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Agent":
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Agent":
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
-        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    def update(self, *, idempotency_key: Optional[str] = None) -> "Agent":
+    def update(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Agent":
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
-        keep(self, self._c.update(self.id, idempotency_key=idempotency_key))
+        keep(self, self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> AgentItem:
@@ -492,12 +479,12 @@ class Agent:
         """
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    def start(self, *, idempotency_key: Optional[str] = None) -> SandboxItem:
+    def start(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
-        return self._c.start(self.id, idempotency_key=idempotency_key)
+        return self._c.start(self.id, idempotency_key=idempotency_key, **given)
 
     def __enter__(self) -> "Agent":
         return self
@@ -514,37 +501,37 @@ class Agents:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, idempotency_key: Optional[str] = None) -> Agent:
+    def create(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Agent:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Agent(self, AgentInfo.from_dict(self._transport.request("POST", f"/v2/agents", idempotency_key=idempotency_key, idempotent=True)))
+        return Agent(self, AgentInfo.from_dict(self._transport.request("POST", f"/v2/agents", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Agent:
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Agent:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return Agent(self, AgentInfo.from_dict(self._transport.request("GET", f"/v2/agents/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return Agent(self, AgentInfo.from_dict(self._transport.request("GET", f"/v2/agents/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[AgentItem]:
+    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[AgentItem]:
         """Deprecated: agents are not offered. Returns an empty page.
 
         Deprecated: Agents are not offered. Returns an empty page.
         """
         deprecated("Agents are not offered. Returns an empty page.")
-        return page(self._transport.request("GET", f"/v2/agents", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(AgentInfo.from_dict(d), (Agent, self)), lambda c: self.list(label=label, cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/agents", query=compact({"label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(AgentInfo.from_dict(d), (Agent, self)), lambda c: self.list(label=label, cursor=c, limit=limit, **given), limit)
 
-    def update(self, id: str, *, idempotency_key: Optional[str] = None) -> AgentItem:
+    def update(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AgentItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(AgentInfo.from_dict(self._transport.request("POST", f"/v2/agents/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True)), (Agent, self))
+        return made(AgentInfo.from_dict(self._transport.request("POST", f"/v2/agents/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Agent, self))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AgentItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -552,15 +539,16 @@ class Agents:
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(AgentInfo.from_dict(self._transport.request("DELETE", f"/v2/agents/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Agent, self))
+        return made(AgentInfo.from_dict(self._transport.request("DELETE", f"/v2/agents/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Agent, self))
 
-    def start(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
+    def start(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agents/{quote(id, safe='')}:start", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agents/{quoted(id)}:start", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+
 
 
 @told
@@ -575,149 +563,149 @@ class AsyncAgent:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def harness(self) -> Optional[Literal["claude-code", "codex", "custom", "unknown"]]:
         """The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted."""
-        return self.info.harness
+        return read(self, "harness")
 
     @property
     def image(self) -> Optional[str]:
         """The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`."""
-        return self.info.image
+        return read(self, "image")
 
     @property
     def model(self) -> Optional[str]:
         """The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted."""
-        return self.info.model
+        return read(self, "model")
 
     @property
     def accounts(self) -> Optional[List[str]]:
         """The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit."""
-        return self.info.accounts
+        return read(self, "accounts")
 
     @property
     def instructions(self) -> Optional[str]:
         """The instructions each session starts with: its system prompt."""
-        return self.info.instructions
+        return read(self, "instructions")
 
     @property
     def tools(self) -> Optional[List["AgentTool"]]:
         """Each tool's policy, by name; a tool none names is allowed."""
-        return self.info.tools
+        return read(self, "tools")
 
     @property
     def mcp_servers(self) -> Optional[List["McpServer"]]:
         """The MCP servers each session connects to."""
-        return self.info.mcp_servers
+        return read(self, "mcp_servers")
 
     @property
     def secrets(self) -> Optional[List[str]]:
         """The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none."""
-        return self.info.secrets
+        return read(self, "secrets")
 
     @property
     def vcpu(self) -> Optional[int]:
         """Each session's vCPUs."""
-        return self.info.vcpu
+        return read(self, "vcpu")
 
     @property
     def memory_gb(self) -> Optional[float]:
         """Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells."""
-        return self.info.memory_gb
+        return read(self, "memory_gb")
 
     @property
     def disk_gb(self) -> Optional[float]:
         """Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory."""
-        return self.info.disk_gb
+        return read(self, "disk_gb")
 
     @property
     def network(self) -> Optional["NetworkRules"]:
         """Where each session may connect out; the open internet behind its walls when omitted."""
-        return self.info.network
+        return read(self, "network")
 
     @property
     def idle_pause_seconds(self) -> Optional[int]:
         """Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it."""
-        return self.info.idle_pause_seconds
+        return read(self, "idle_pause_seconds")
 
     @property
     def max_cost(self) -> Optional[str]:
         """The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider."""
-        return self.info.max_cost
+        return read(self, "max_cost")
 
     @property
     def max_concurrent(self) -> Optional[int]:
         """The most sessions open at once; a start past it is refused 429."""
-        return self.info.max_concurrent
+        return read(self, "max_concurrent")
 
     @property
     def object(self) -> Literal["agent", "unknown"]:
         """Always `agent`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def name(self) -> str:
         """Its name, unique in its project."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def version(self) -> int:
         """Its version, from 1: each update makes the next. A session keeps the version it was started on."""
-        return self.info.version
+        return read(self, "version")
 
     @property
     def state(self) -> Literal["active", "deleted", "unknown"]:
         """`active`, or `deleted` in a delete's answer."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def labels(self) -> Dict[str, str]:
         """Its labels."""
-        return self.info.labels
+        return read(self, "labels")
 
     @property
     def created_at(self) -> Optional[str]:
         """When it was created."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def updated_at(self) -> Optional[str]:
         """When its current version was made."""
-        return self.info.updated_at
+        return read(self, "updated_at")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     def __repr__(self) -> str:
-        return f"AsyncAgent({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None) -> "AsyncAgent":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncAgent":
         """Makes one and returns it, as ``Runtime().agents.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
-        return await AsyncAgents(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(idempotency_key=idempotency_key)
+        return await AsyncAgents(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(idempotency_key=idempotency_key, **given)
 
-    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncAgent":
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncAgent":
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
-        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    async def update(self, *, idempotency_key: Optional[str] = None) -> "AsyncAgent":
+    async def update(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncAgent":
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
-        keep(self, await self._c.update(self.id, idempotency_key=idempotency_key))
+        keep(self, await self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncAgentItem:
@@ -727,12 +715,12 @@ class AsyncAgent:
         """
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    async def start(self, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
+    async def start(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
-        return await self._c.start(self.id, idempotency_key=idempotency_key)
+        return await self._c.start(self.id, idempotency_key=idempotency_key, **given)
 
     async def __aenter__(self) -> "AsyncAgent":
         return self
@@ -749,37 +737,37 @@ class AsyncAgents:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, idempotency_key: Optional[str] = None) -> AsyncAgent:
+    async def create(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncAgent:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return AsyncAgent(self, AgentInfo.from_dict(await self._transport.request("POST", f"/v2/agents", idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncAgent(self, AgentInfo.from_dict(await self._transport.request("POST", f"/v2/agents", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncAgent:
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncAgent:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return AsyncAgent(self, AgentInfo.from_dict(await self._transport.request("GET", f"/v2/agents/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return AsyncAgent(self, AgentInfo.from_dict(await self._transport.request("GET", f"/v2/agents/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncAgentItem]:
+    def list(self, *, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncAgentItem]:
         """Deprecated: agents are not offered. Returns an empty page.
 
         Deprecated: Agents are not offered. Returns an empty page.
         """
         deprecated("Agents are not offered. Returns an empty page.")
-        return async_page(self._transport.request("GET", f"/v2/agents", query={"label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(AgentInfo.from_dict(d), (AsyncAgent, self)), lambda c: self.list(label=label, cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/agents", query=compact({"label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(AgentInfo.from_dict(d), (AsyncAgent, self)), lambda c: self.list(label=label, cursor=c, limit=limit, **given), limit)
 
-    async def update(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncAgentItem:
+    async def update(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncAgentItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(AgentInfo.from_dict(await self._transport.request("POST", f"/v2/agents/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True)), (AsyncAgent, self))
+        return made(AgentInfo.from_dict(await self._transport.request("POST", f"/v2/agents/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncAgent, self))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncAgentItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -787,15 +775,15 @@ class AsyncAgents:
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(AgentInfo.from_dict(await self._transport.request("DELETE", f"/v2/agents/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncAgent, self))
+        return made(AgentInfo.from_dict(await self._transport.request("DELETE", f"/v2/agents/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncAgent, self))
 
-    async def start(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
+    async def start(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agents/{quote(id, safe='')}:start", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agents/{quoted(id)}:start", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
 
 if TYPE_CHECKING:

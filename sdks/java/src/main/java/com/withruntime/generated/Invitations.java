@@ -494,12 +494,12 @@ public final class Invitations {
     return InvitationCancelled.of(t.request("DELETE", "/v2/invitations/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end returns 404. */
+  /** Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. */
   public InvitationShown show(InvitationToken input, Transport.RequestOptions opts) {
     return InvitationShown.of(t.request("POST", "/v2/invitations:show", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end returns 404. One audit log entry, `invitations:accept`. */
+  /** Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`. */
   public InvitationAccepted accept(InvitationToken input, Transport.RequestOptions opts) {
     return InvitationAccepted.of(t.request("POST", "/v2/invitations:accept", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

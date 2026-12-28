@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -25,16 +24,19 @@ class PreviewCreate:
     visibility: Optional[Literal["private", "public", "unknown"]] = None
     #: The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
     embed_origins: Optional[List[str]] = None
+    #: The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, as on your own computer, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is.
+    host: Optional[Literal["public", "localhost", "unknown"]] = None
     #: How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
     ttl_seconds: Optional[int] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, ttl_seconds: Optional[int] = None) -> None:
+    def __init__(self, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, ttl_seconds: Optional[int] = None) -> None:
         self.port = port
         self.visibility = visibility
         self.embed_origins = embed_origins
+        self.host = host
         self.ttl_seconds = ttl_seconds
 
     @classmethod
@@ -43,6 +45,7 @@ class PreviewCreate:
             port=d["port"] if "port" in d else unsaid(),
             visibility=open_enum(d["visibility"], ("private", "public",)) if d.get("visibility") is not None else None,
             embed_origins=d["embedOrigins"] if d.get("embedOrigins") is not None else None,
+            host=open_enum(d["host"], ("public", "localhost",)) if d.get("host") is not None else None,
             ttl_seconds=d.get("ttlSeconds"),
         )
 
@@ -51,6 +54,7 @@ class PreviewCreate:
             "port": self.port,
             "visibility": self.visibility,
             "embedOrigins": self.embed_origins,
+            "host": self.host,
             "ttlSeconds": self.ttl_seconds,
         })
 
@@ -84,13 +88,15 @@ class PreviewInfo(Answer):
     token_expires_at: Optional[str] = None
     #: The sites that may show it in an iframe; none for any site.
     embed_origins: Optional[List[str]] = None
+    #: `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
+    host: Optional[Literal["public", "localhost", "unknown"]] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, id: str, name: str, object: Literal["preview", "unknown"], sandbox_id: str, port: int, visibility: Literal["private", "public", "unknown"], url: str, state: Literal["making", "ready", "deleted", "unknown"], created_at: str, token: Optional[str] = None, token_expires_at: Optional[str] = None, embed_origins: Optional[List[str]] = None, deleted_at: Optional[str] = None) -> None:
+    def __init__(self, id: str, name: str, object: Literal["preview", "unknown"], sandbox_id: str, port: int, visibility: Literal["private", "public", "unknown"], url: str, state: Literal["making", "ready", "deleted", "unknown"], created_at: str, token: Optional[str] = None, token_expires_at: Optional[str] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, deleted_at: Optional[str] = None) -> None:
         self.id = id
         self.name = name
         self.object = object
@@ -103,6 +109,7 @@ class PreviewInfo(Answer):
         self.token = token
         self.token_expires_at = token_expires_at
         self.embed_origins = embed_origins
+        self.host = host
         self.deleted_at = deleted_at
 
     @classmethod
@@ -120,6 +127,7 @@ class PreviewInfo(Answer):
             token=d.get("token"),
             token_expires_at=d.get("tokenExpiresAt"),
             embed_origins=d["embedOrigins"] if d.get("embedOrigins") is not None else None,
+            host=open_enum(d["host"], ("public", "localhost",)) if d.get("host") is not None else None,
             deleted_at=d.get("deletedAt"),
         )
 
@@ -137,8 +145,10 @@ class PreviewInfo(Answer):
             "token": self.token,
             "tokenExpiresAt": self.token_expires_at,
             "embedOrigins": self.embed_origins,
+            "host": self.host,
             "deletedAt": self.deleted_at,
         })
+
 
 
 @told
@@ -153,84 +163,89 @@ class Preview:
     @property
     def name(self) -> str:
         """Its name."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def object(self) -> Literal["preview", "unknown"]:
         """Always `preview`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def sandbox_id(self) -> str:
         """What it shares a port of."""
-        return self.info.sandbox_id
+        return read(self, "sandbox_id")
 
     @property
     def port(self) -> int:
         """The port it shares; 0 for every port."""
-        return self.info.port
+        return read(self, "port")
 
     @property
     def visibility(self) -> Literal["private", "public", "unknown"]:
         """`private` or `public`."""
-        return self.info.visibility
+        return read(self, "visibility")
 
     @property
     def url(self) -> str:
         """Its address, `{port}` standing for the port in one of every port. A private one also needs the token."""
-        return self.info.url
+        return read(self, "url")
 
     @property
     def state(self) -> Literal["making", "ready", "deleted", "unknown"]:
         """Where it is: `ready` once every serving host routes it."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def token(self) -> Optional[str]:
         """A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser."""
-        return self.info.token
+        return read(self, "token")
 
     @property
     def token_expires_at(self) -> Optional[str]:
         """When this answer's token stops working."""
-        return self.info.token_expires_at
+        return read(self, "token_expires_at")
 
     @property
     def embed_origins(self) -> Optional[List[str]]:
         """The sites that may show it in an iframe; none for any site."""
-        return self.info.embed_origins
+        return read(self, "embed_origins")
+
+    @property
+    def host(self) -> Optional[Literal["public", "localhost", "unknown"]]:
+        """`localhost` when its program is told it is visited at `localhost`; absent, by its public name."""
+        return read(self, "host")
 
     @property
     def created_at(self) -> str:
         """When it was created."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     def __repr__(self) -> str:
-        return f"Preview({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
-    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "Preview":
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Preview":
         """Returns a preview; `sign` returns one with a token."""
-        keep(self, (self._c.get(self.name, wait=wait, if_state=if_state)).info)
+        keep(self, (self._c.get(self.name, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    def sign(self, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> "Preview":
+    def sign(self, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Preview":
         """Returns a private preview with a new token; tokens signed before keep their own expiry."""
-        keep(self, self._c.sign(self.name, ttl_seconds=ttl_seconds, idempotency_key=idempotency_key))
+        keep(self, self._c.sign(self.name, ttl_seconds=ttl_seconds, idempotency_key=idempotency_key, **given))
         return self
 
-    def rotate(self, *, idempotency_key: Optional[str] = None) -> "Preview":
+    def rotate(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Preview":
         """Refuses every token signed for a preview so far, and returns a new one."""
-        keep(self, self._c.rotate(self.name, idempotency_key=idempotency_key))
+        keep(self, self._c.rotate(self.name, idempotency_key=idempotency_key, **given))
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> PreviewItem:
@@ -252,29 +267,30 @@ class Previews:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> Preview:
+    def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Preview:
         """Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
-        return Preview(self, PreviewInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key, idempotent=True)))
+        return Preview(self, PreviewInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "host": host, "ttlSeconds": ttl_seconds}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[PreviewItem]:
+    def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[PreviewItem]:
         """Lists the previews of one thing you run, lowest port first."""
-        return page(self._transport.request("GET", f"/v2/previews", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(PreviewInfo.from_dict(d), (Preview, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/previews", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(PreviewInfo.from_dict(d), (Preview, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
-    def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> Preview:
+    def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Preview:
         """Returns a preview; `sign` returns one with a token."""
-        return Preview(self, PreviewInfo.from_dict(self._transport.request("GET", f"/v2/previews/{quote(name, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return Preview(self, PreviewInfo.from_dict(self._transport.request("GET", f"/v2/previews/{quoted(name)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def sign(self, name: str, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> PreviewItem:
+    def sign(self, name: str, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> PreviewItem:
         """Returns a private preview with a new token; tokens signed before keep their own expiry."""
-        return made(PreviewInfo.from_dict(self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:sign", query={"ttlSeconds": ttl_seconds}, idempotency_key=idempotency_key, idempotent=True)), (Preview, self))
+        return made(PreviewInfo.from_dict(self._transport.request("POST", f"/v2/previews/{quoted(name)}:sign", query=compact({"ttlSeconds": ttl_seconds}, given), idempotency_key=idempotency_key, idempotent=True)), (Preview, self))
 
-    def rotate(self, name: str, *, idempotency_key: Optional[str] = None) -> PreviewItem:
+    def rotate(self, name: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> PreviewItem:
         """Refuses every token signed for a preview so far, and returns a new one."""
-        return made(PreviewInfo.from_dict(self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:rotate", idempotency_key=idempotency_key, idempotent=True)), (Preview, self))
+        return made(PreviewInfo.from_dict(self._transport.request("POST", f"/v2/previews/{quoted(name)}:rotate", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Preview, self))
 
     def delete(self, name: str, *, idempotency_key: Optional[str] = None) -> PreviewItem:
         """Stops sharing a port."""
-        return made(PreviewInfo.from_dict(self._transport.request("DELETE", f"/v2/previews/{quote(name, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (Preview, self))
+        return made(PreviewInfo.from_dict(self._transport.request("DELETE", f"/v2/previews/{quoted(name)}", idempotency_key=idempotency_key, idempotent=True)), (Preview, self))
+
 
 
 @told
@@ -289,84 +305,89 @@ class AsyncPreview:
     @property
     def name(self) -> str:
         """Its name."""
-        return self.info.name
+        return read(self, "name")
 
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def object(self) -> Literal["preview", "unknown"]:
         """Always `preview`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def sandbox_id(self) -> str:
         """What it shares a port of."""
-        return self.info.sandbox_id
+        return read(self, "sandbox_id")
 
     @property
     def port(self) -> int:
         """The port it shares; 0 for every port."""
-        return self.info.port
+        return read(self, "port")
 
     @property
     def visibility(self) -> Literal["private", "public", "unknown"]:
         """`private` or `public`."""
-        return self.info.visibility
+        return read(self, "visibility")
 
     @property
     def url(self) -> str:
         """Its address, `{port}` standing for the port in one of every port. A private one also needs the token."""
-        return self.info.url
+        return read(self, "url")
 
     @property
     def state(self) -> Literal["making", "ready", "deleted", "unknown"]:
         """Where it is: `ready` once every serving host routes it."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def token(self) -> Optional[str]:
         """A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser."""
-        return self.info.token
+        return read(self, "token")
 
     @property
     def token_expires_at(self) -> Optional[str]:
         """When this answer's token stops working."""
-        return self.info.token_expires_at
+        return read(self, "token_expires_at")
 
     @property
     def embed_origins(self) -> Optional[List[str]]:
         """The sites that may show it in an iframe; none for any site."""
-        return self.info.embed_origins
+        return read(self, "embed_origins")
+
+    @property
+    def host(self) -> Optional[Literal["public", "localhost", "unknown"]]:
+        """`localhost` when its program is told it is visited at `localhost`; absent, by its public name."""
+        return read(self, "host")
 
     @property
     def created_at(self) -> str:
         """When it was created."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
-        return self.info.deleted_at
+        return read(self, "deleted_at")
 
     def __repr__(self) -> str:
-        return f"AsyncPreview({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
-    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncPreview":
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncPreview":
         """Returns a preview; `sign` returns one with a token."""
-        keep(self, (await self._c.get(self.name, wait=wait, if_state=if_state)).info)
+        keep(self, (await self._c.get(self.name, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    async def sign(self, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> "AsyncPreview":
+    async def sign(self, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncPreview":
         """Returns a private preview with a new token; tokens signed before keep their own expiry."""
-        keep(self, await self._c.sign(self.name, ttl_seconds=ttl_seconds, idempotency_key=idempotency_key))
+        keep(self, await self._c.sign(self.name, ttl_seconds=ttl_seconds, idempotency_key=idempotency_key, **given))
         return self
 
-    async def rotate(self, *, idempotency_key: Optional[str] = None) -> "AsyncPreview":
+    async def rotate(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncPreview":
         """Refuses every token signed for a preview so far, and returns a new one."""
-        keep(self, await self._c.rotate(self.name, idempotency_key=idempotency_key))
+        keep(self, await self._c.rotate(self.name, idempotency_key=idempotency_key, **given))
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncPreviewItem:
@@ -388,29 +409,29 @@ class AsyncPreviews:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncPreview:
+    async def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPreview:
         """Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
-        return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quote(id, safe='')}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "ttlSeconds": ttl_seconds}), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "host": host, "ttlSeconds": ttl_seconds}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncPreviewItem]:
+    def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncPreviewItem]:
         """Lists the previews of one thing you run, lowest port first."""
-        return async_page(self._transport.request("GET", f"/v2/previews", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(PreviewInfo.from_dict(d), (AsyncPreview, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/previews", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(PreviewInfo.from_dict(d), (AsyncPreview, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
-    async def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncPreview:
+    async def get(self, name: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncPreview:
         """Returns a preview; `sign` returns one with a token."""
-        return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("GET", f"/v2/previews/{quote(name, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("GET", f"/v2/previews/{quoted(name)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    async def sign(self, name: str, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None) -> AsyncPreviewItem:
+    async def sign(self, name: str, *, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPreviewItem:
         """Returns a private preview with a new token; tokens signed before keep their own expiry."""
-        return made(PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:sign", query={"ttlSeconds": ttl_seconds}, idempotency_key=idempotency_key, idempotent=True)), (AsyncPreview, self))
+        return made(PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/previews/{quoted(name)}:sign", query=compact({"ttlSeconds": ttl_seconds}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncPreview, self))
 
-    async def rotate(self, name: str, *, idempotency_key: Optional[str] = None) -> AsyncPreviewItem:
+    async def rotate(self, name: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPreviewItem:
         """Refuses every token signed for a preview so far, and returns a new one."""
-        return made(PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/previews/{quote(name, safe='')}:rotate", idempotency_key=idempotency_key, idempotent=True)), (AsyncPreview, self))
+        return made(PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/previews/{quoted(name)}:rotate", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncPreview, self))
 
     async def delete(self, name: str, *, idempotency_key: Optional[str] = None) -> AsyncPreviewItem:
         """Stops sharing a port."""
-        return made(PreviewInfo.from_dict(await self._transport.request("DELETE", f"/v2/previews/{quote(name, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (AsyncPreview, self))
+        return made(PreviewInfo.from_dict(await self._transport.request("DELETE", f"/v2/previews/{quoted(name)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncPreview, self))
 
 
 if TYPE_CHECKING:

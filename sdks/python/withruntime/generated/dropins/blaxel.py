@@ -427,9 +427,9 @@ class _SyncSandboxInstanceFs:
     find = aio(_find, _find_async)
 
     def _watch(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.watch", "a folder's changes are not yet watched on Runtime")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.watch", "a folder is watched with the core's sandboxes.watchFiles (withruntime; Python: sandboxes.watch_files)")
 
     async def _watch_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.watch", "a folder's changes are not yet watched on Runtime")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.watch", "a folder is watched with the core's sandboxes.watchFiles (withruntime; Python: sandboxes.watch_files)")
 
     watch = aio(_watch, _watch_async)

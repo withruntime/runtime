@@ -15,6 +15,8 @@ module Withruntime
   # - +choices+: An ask's choices.
   # - +state+: A `state` message's new state.
   Message = Struct.new(:seq, :type, :at, :from, :text, :ref, :choices, :state, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -51,6 +53,8 @@ module Withruntime
   # - +waiting_on+: What it waits on, while `waiting`: an ask's ID, or a tool's name.
   # - +account+: The model account its turns use now, by secret name.
   SessionMessages = Struct.new(:messages, :next_cursor, :state, :waiting_on, :account, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -76,6 +80,8 @@ module Withruntime
 
   # A session's conversation with its harness. Not offered: a read is an ended conversation with none, and a send is refused.
   class Messages
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -85,17 +91,17 @@ module Withruntime
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def read(id, cursor: nil, wait_seconds: nil, limit: nil)
+    def read(id, cursor: nil, wait_seconds: nil, limit: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-      SessionMessages.from(@transport.request("GET", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/messages", query: { "cursor" => cursor, "waitSeconds" => wait_seconds, "limit" => limit }, idempotent: true))
+      SessionMessages.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/messages", query: Withruntime.fields({ "cursor" => cursor, "waitSeconds" => wait_seconds, "limit" => limit }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
     #
     # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-    def send(id, idempotency_key: nil)
+    def send(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-      Message.from(@transport.request("POST", "/v2/agent-sessions/#{URI.encode_www_form_component(id)}/messages", idempotency_key: idempotency_key, idempotent: true))
+      Message.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/messages", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

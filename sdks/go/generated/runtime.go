@@ -140,7 +140,7 @@ var (
 	ErrInvalidRequest = &Error{Code: "invalid_request", Status: 400}
 	// ErrUnauthorized is `unauthorized` (401): Send Authorization: Bearer <key>; create a key at https://withruntime.com/account/keys.
 	ErrUnauthorized = &Error{Code: "unauthorized", Status: 401}
-	// ErrPaymentRequired is `payment_required` (402): Add a card in the console; the work paused for payment resumes. Nothing was deleted.
+	// ErrPaymentRequired is `payment_required` (402): Add a card, or pay what is owed, in the console: the organization then runs again, with what it still holds.
 	ErrPaymentRequired = &Error{Code: "payment_required", Status: 402}
 	// ErrCardRequired is `card_required` (402): Give the person the message and its link; the call goes through once the card is in.
 	ErrCardRequired = &Error{Code: "card_required", Status: 402}
@@ -609,9 +609,10 @@ type assumedKey struct {
 }
 
 // jobKeyID is, in a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect
-// token: no secret is stored anywhere. Empty outside such a job.
+// token: no secret is stored anywhere. Empty outside such a job. GitHub gives a job the address to ask at only with
+// `permissions: id-token: write`: one without it is told so by jobKey.
 func jobKeyID() string {
-	if os.Getenv("ACTIONS_ID_TOKEN_REQUEST_URL") == "" {
+	if os.Getenv("ACTIONS_ID_TOKEN_REQUEST_URL") == "" && os.Getenv("GITHUB_ACTIONS") != "true" {
 		return ""
 	}
 	return os.Getenv("RUNTIME_KEY_ID")
@@ -628,7 +629,7 @@ func (t *Transport) jobKey(ctx context.Context) (string, error) {
 		return held.secret, nil
 	}
 	asking, tokenURL := os.Getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN"), os.Getenv("ACTIONS_ID_TOKEN_REQUEST_URL")
-	if asking == "" {
+	if asking == "" || tokenURL == "" {
 		return "", errors.New("withruntime: RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`")
 	}
 	u, err := url.Parse(tokenURL)
@@ -654,7 +655,7 @@ func (t *Transport) jobKey(ctx context.Context) (string, error) {
 		Value string `json:"value"`
 	}
 	if res.StatusCode >= 300 || json.NewDecoder(res.Body).Decode(&token) != nil || token.Value == "" {
-		return "", fmt.Errorf("withruntime: GitHub did not give this job its token (%d): check `permissions: id-token: write`", res.StatusCode)
+		return "", fmt.Errorf("withruntime: GitHub did not give this job its token (%d), though the job may ask for one: run the job again", res.StatusCode)
 	}
 	job := &Transport{apiKey: token.Value, baseURL: t.baseURL, maxRetries: t.maxRetries, http: t.http}
 	var made struct {
@@ -692,8 +693,11 @@ func NewTransport(o Options) *Transport {
 	if t.apiKey == "" {
 		t.keyID = jobKeyID()
 	}
-	if t.apiKey == "" && t.keyID == "" {
-		t.apiKey = savedKey(t.baseURL)
+	// A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.
+	if t.apiKey == "" && (t.keyID == "" || os.Getenv("ACTIONS_ID_TOKEN_REQUEST_URL") == "") {
+		if t.apiKey = savedKey(t.baseURL); t.apiKey != "" {
+			t.keyID = ""
+		}
 	}
 	if t.maxRetries == 0 {
 		t.maxRetries = 3

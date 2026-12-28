@@ -10,6 +10,8 @@ module Withruntime
   # - +sandbox_id+: What to serve.
   # - +port+: The port to serve, 1 to 65535.
   DomainCreate = Struct.new(:hostname, :sandbox_id, :port, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -36,6 +38,8 @@ module Withruntime
   # - +checked_at+: When the TXT record was last looked up.
   # - +check_error+: What the last lookup found wrong; none when it proved the name.
   DomainSettings = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -75,6 +79,8 @@ module Withruntime
   # - +records+: The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   DomainInfo = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, :id, :object, :hostname, :sandbox_id, :state, :disabled, :created_at, :records, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -116,8 +122,11 @@ module Withruntime
     end
   end
 
+
   # One of domains: Your own hostname serving a port of anything you run, with HTTPS.
   class Domain
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -197,18 +206,18 @@ module Withruntime
     end
 
     def inspect
-      "#<Domain #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Returns a custom domain and the DNS records it needs.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.hostname, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.hostname, wait: wait, if_state: if_state, **given).info
       self
     end
 
     # Checks the TXT record now; the name is served once it matches.
-    def verify(idempotency_key: nil)
-      @info = @c.verify(@info.hostname, idempotency_key: idempotency_key)
+    def verify(idempotency_key: nil, **given)
+      @info = @c.verify(@info.hostname, idempotency_key: idempotency_key, **given)
       self
     end
 
@@ -220,6 +229,8 @@ module Withruntime
 
   # Your own hostname serving a port of anything you run, with HTTPS.
   class Domains
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -227,28 +238,29 @@ module Withruntime
     end
 
     # Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there.
-    def create(hostname:, sandbox_id:, port:, idempotency_key: nil)
-      Domain.new(self, DomainInfo.from(@transport.request("POST", "/v2/domains", body: { "hostname" => hostname, "sandboxId" => sandbox_id, "port" => port }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(hostname: nil, sandbox_id: nil, port: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, hostname: hostname, sandbox_id: sandbox_id, port: port)
+      Domain.new(self, DomainInfo.from(@transport.request("POST", "/v2/domains", body: Withruntime.fields({ "hostname" => hostname, "sandboxId" => sandbox_id, "port" => port }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Lists the org's custom domains, by hostname.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/domains", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| DomainInfo.from(i) }
+    # Lists the org's custom domains, oldest first.
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/domains", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| DomainInfo.from(i) }
     end
 
     # Returns a custom domain and the DNS records it needs.
-    def get(hostname, wait: nil, if_state: nil)
-      Domain.new(self, DomainInfo.from(@transport.request("GET", "/v2/domains/#{URI.encode_www_form_component(hostname)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+    def get(hostname, wait: nil, if_state: nil, **given)
+      Domain.new(self, DomainInfo.from(@transport.request("GET", "/v2/domains/#{Withruntime.quoted(hostname)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Checks the TXT record now; the name is served once it matches.
-    def verify(hostname, idempotency_key: nil)
-      DomainInfo.from(@transport.request("POST", "/v2/domains/#{URI.encode_www_form_component(hostname)}:verify", idempotency_key: idempotency_key, idempotent: true))
+    def verify(hostname, idempotency_key: nil, **given)
+      DomainInfo.from(@transport.request("POST", "/v2/domains/#{Withruntime.quoted(hostname)}:verify", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Stops serving the hostname. Remove its DNS records too.
     def delete(hostname, idempotency_key: nil)
-      DomainInfo.from(@transport.request("DELETE", "/v2/domains/#{URI.encode_www_form_component(hostname)}", idempotency_key: idempotency_key, idempotent: true))
+      DomainInfo.from(@transport.request("DELETE", "/v2/domains/#{Withruntime.quoted(hostname)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

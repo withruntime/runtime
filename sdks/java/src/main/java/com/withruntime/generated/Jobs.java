@@ -61,7 +61,7 @@ public final class Jobs {
     /** A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `&#64;hourly`, `&#64;daily`, `&#64;weekly`, `&#64;monthly` or `&#64;yearly`. */
     public String cron;
 
-    /** The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted. */
+    /** The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; when omitted, UTC at a create, and the one it has at an update. */
     public String timezone;
 
     public JobSchedule at(String v) {
@@ -221,7 +221,7 @@ public final class Jobs {
     }
   }
 
-  /** A job to create: its schedule and run are required. */
+  /** A job to create: its run is required. */
   public static final class JobCreate {
     /** How a failed run is run again; never when omitted. */
     public JobRetry retry;
@@ -250,7 +250,7 @@ public final class Jobs {
     /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
     public String maxCost;
 
-    /** When it runs. */
+    /** When it runs; once, now, when omitted. */
     public JobSchedule schedule;
 
     /** The command each run runs; the run ends when it ends. */

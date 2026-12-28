@@ -268,7 +268,7 @@ public final class Images {
     /** What its build runs on. */
     public ImageBuild build;
 
-    /** Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone; one an App boots is deleted once none does. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+    /** Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
     /** Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
@@ -647,7 +647,7 @@ public final class Images {
     return Page.of(t.request("GET", "/v2/images", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Stored::of);
   }
 
-  /** Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App. */
+  /** Deletes an image version, for good. Everything already started from it keeps running. */
   public Stored delete(String id, Transport.RequestOptions opts) {
     return Stored.of(t.request("DELETE", "/v2/images/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

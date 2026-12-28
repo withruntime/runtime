@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -184,17 +183,17 @@ class Members:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Member]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[Member]:
         """Lists the people who hold a role in the organization, owners first, then by address."""
-        return page(self._transport.request("GET", f"/v2/members", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Member.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/members", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Member.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    def update(self, id: str, *, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None) -> Member:
+    def update(self, id: str, *, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Member:
         """Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after."""
-        return Member.from_dict(self._transport.request("POST", f"/v2/members/{quote(id, safe='')}:update", body=compact({"role": role, "roleId": role_id, "projectId": project_id}), idempotency_key=idempotency_key, idempotent=True))
+        return Member.from_dict(self._transport.request("POST", f"/v2/members/{quoted(id)}:update", body=compact({"role": role, "roleId": role_id, "projectId": project_id}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> MemberRemoved:
         """Removes a person from the organization, or the caller themselves when the ID is theirs (they leave), in one step: every role they hold here, their place in its teams, every API key of theirs here revoked at once, and the invitations they sent. What they made stays: it is the organization's. The last owner returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Answers `keysRevoked`. One audit log entry, `members:delete`."""
-        return MemberRemoved.from_dict(self._transport.request("DELETE", f"/v2/members/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return MemberRemoved.from_dict(self._transport.request("DELETE", f"/v2/members/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
 
 @told
@@ -204,17 +203,17 @@ class AsyncMembers:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Member]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[Member]:
         """Lists the people who hold a role in the organization, owners first, then by address."""
-        return async_page(self._transport.request("GET", f"/v2/members", query={"cursor": cursor, "limit": limit}, idempotent=True), lambda d: Member.from_dict(d), lambda c: self.list(cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/members", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Member.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    async def update(self, id: str, *, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None) -> Member:
+    async def update(self, id: str, *, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Member:
         """Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after."""
-        return Member.from_dict(await self._transport.request("POST", f"/v2/members/{quote(id, safe='')}:update", body=compact({"role": role, "roleId": role_id, "projectId": project_id}), idempotency_key=idempotency_key, idempotent=True))
+        return Member.from_dict(await self._transport.request("POST", f"/v2/members/{quoted(id)}:update", body=compact({"role": role, "roleId": role_id, "projectId": project_id}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> MemberRemoved:
         """Removes a person from the organization, or the caller themselves when the ID is theirs (they leave), in one step: every role they hold here, their place in its teams, every API key of theirs here revoked at once, and the invitations they sent. What they made stays: it is the organization's. The last owner returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Answers `keysRevoked`. One audit log entry, `members:delete`."""
-        return MemberRemoved.from_dict(await self._transport.request("DELETE", f"/v2/members/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return MemberRemoved.from_dict(await self._transport.request("DELETE", f"/v2/members/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
 
 __all__ = ["Member", "MemberUpdate", "MemberRemoved", "Members", "AsyncMembers"]

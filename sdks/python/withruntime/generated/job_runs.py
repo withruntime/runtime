@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import OutputChunk
 
@@ -152,6 +151,7 @@ class JobRunOutput:
         })
 
 
+
 @told
 class JobRun:
     """One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
@@ -164,95 +164,95 @@ class JobRun:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def object(self) -> Literal["job.run", "unknown"]:
         """Always `job.run`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def job(self) -> str:
         """Its job's ID."""
-        return self.info.job
+        return read(self, "job")
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
         """Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def at(self) -> str:
         """The time it is for: its schedule's, or when it was asked for."""
-        return self.info.at
+        return read(self, "at")
 
     @property
     def attempt(self) -> int:
         """Its attempt at that time, from 1."""
-        return self.info.attempt
+        return read(self, "attempt")
 
     @property
     def manual(self) -> bool:
         """Someone asked for it (`run`), rather than its schedule."""
-        return self.info.manual
+        return read(self, "manual")
 
     @property
     def created_at(self) -> str:
         """When it was made."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def started_at(self) -> Optional[str]:
         """When its command started, as its server said it; none until then, nor when its end was the first word of it."""
-        return self.info.started_at
+        return read(self, "started_at")
 
     @property
     def late_ms(self) -> Optional[int]:
         """How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness."""
-        return self.info.late_ms
+        return read(self, "late_ms")
 
     @property
     def ended_at(self) -> Optional[str]:
         """When its command ended."""
-        return self.info.ended_at
+        return read(self, "ended_at")
 
     @property
     def exit_code(self) -> Optional[int]:
         """Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end."""
-        return self.info.exit_code
+        return read(self, "exit_code")
 
     @property
     def succeeded(self) -> bool:
         """It ended with exit code 0."""
-        return self.info.succeeded
+        return read(self, "succeeded")
 
     @property
     def output_bytes(self) -> Optional[int]:
         """How many bytes its command wrote, stdout and stderr together."""
-        return self.info.output_bytes
+        return read(self, "output_bytes")
 
     @property
     def last_lines(self) -> Optional[str]:
         """The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there."""
-        return self.info.last_lines
+        return read(self, "last_lines")
 
     def __repr__(self) -> str:
-        return f"JobRun({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
-    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "JobRun":
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "JobRun":
         """Returns a run.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    def output(self, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
+    def output(self, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        return self._c.output(self.id, cursor=cursor, max_bytes=max_bytes)
+        return self._c.output(self.id, cursor=cursor, max_bytes=max_bytes, **given)
 
 
 @told
@@ -262,29 +262,30 @@ class JobRuns:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[JobRunItem]:
+    def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[JobRunItem]:
         """Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return page(self._transport.request("GET", f"/v2/job-runs", query={"job": job, "order": order, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobRunInfo.from_dict(d), (JobRun, self)), lambda c: self.list(job=job, order=order, cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/job-runs", query=compact({"job": job, "order": order, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(JobRunInfo.from_dict(d), (JobRun, self)), lambda c: self.list(job=job, order=order, cursor=c, limit=limit, **given), limit)
 
-    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> JobRun:
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> JobRun:
         """Returns a run.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return JobRun(self, JobRunInfo.from_dict(self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return JobRun(self, JobRunInfo.from_dict(self._transport.request("GET", f"/v2/job-runs/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def output(self, id: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
+    def output(self, id: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}/output", query={"cursor": cursor, "maxBytes": max_bytes}, idempotent=True))
+        return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/job-runs/{quoted(id)}/output", query=compact({"cursor": cursor, "maxBytes": max_bytes}, given), idempotent=True))
+
 
 
 @told
@@ -299,95 +300,95 @@ class AsyncJobRun:
     @property
     def id(self) -> str:
         """Its id."""
-        return self.info.id
+        return read(self, "id")
 
     @property
     def object(self) -> Literal["job.run", "unknown"]:
         """Always `job.run`."""
-        return self.info.object
+        return read(self, "object")
 
     @property
     def job(self) -> str:
         """Its job's ID."""
-        return self.info.job
+        return read(self, "job")
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
         """Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start."""
-        return self.info.state
+        return read(self, "state")
 
     @property
     def at(self) -> str:
         """The time it is for: its schedule's, or when it was asked for."""
-        return self.info.at
+        return read(self, "at")
 
     @property
     def attempt(self) -> int:
         """Its attempt at that time, from 1."""
-        return self.info.attempt
+        return read(self, "attempt")
 
     @property
     def manual(self) -> bool:
         """Someone asked for it (`run`), rather than its schedule."""
-        return self.info.manual
+        return read(self, "manual")
 
     @property
     def created_at(self) -> str:
         """When it was made."""
-        return self.info.created_at
+        return read(self, "created_at")
 
     @property
     def started_at(self) -> Optional[str]:
         """When its command started, as its server said it; none until then, nor when its end was the first word of it."""
-        return self.info.started_at
+        return read(self, "started_at")
 
     @property
     def late_ms(self) -> Optional[int]:
         """How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness."""
-        return self.info.late_ms
+        return read(self, "late_ms")
 
     @property
     def ended_at(self) -> Optional[str]:
         """When its command ended."""
-        return self.info.ended_at
+        return read(self, "ended_at")
 
     @property
     def exit_code(self) -> Optional[int]:
         """Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end."""
-        return self.info.exit_code
+        return read(self, "exit_code")
 
     @property
     def succeeded(self) -> bool:
         """It ended with exit code 0."""
-        return self.info.succeeded
+        return read(self, "succeeded")
 
     @property
     def output_bytes(self) -> Optional[int]:
         """How many bytes its command wrote, stdout and stderr together."""
-        return self.info.output_bytes
+        return read(self, "output_bytes")
 
     @property
     def last_lines(self) -> Optional[str]:
         """The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there."""
-        return self.info.last_lines
+        return read(self, "last_lines")
 
     def __repr__(self) -> str:
-        return f"AsyncJobRun({self.info!r})"
+        return f"{type(self).__name__}({self.info!r})"
 
-    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> "AsyncJobRun":
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncJobRun":
         """Returns a run.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state)).info)
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    async def output(self, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
+    async def output(self, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        return await self._c.output(self.id, cursor=cursor, max_bytes=max_bytes)
+        return await self._c.output(self.id, cursor=cursor, max_bytes=max_bytes, **given)
 
 
 @told
@@ -397,29 +398,29 @@ class AsyncJobRuns:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncJobRunItem]:
+    def list(self, *, job: str, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncJobRunItem]:
         """Lists a job's runs, oldest first unless `order` is `newest`, deleted ones included while their records are kept.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return async_page(self._transport.request("GET", f"/v2/job-runs", query={"job": job, "order": order, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(JobRunInfo.from_dict(d), (AsyncJobRun, self)), lambda c: self.list(job=job, order=order, cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/job-runs", query=compact({"job": job, "order": order, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(JobRunInfo.from_dict(d), (AsyncJobRun, self)), lambda c: self.list(job=job, order=order, cursor=c, limit=limit, **given), limit)
 
-    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncJobRun:
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncJobRun:
         """Returns a run.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return AsyncJobRun(self, JobRunInfo.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)))
+        return AsyncJobRun(self, JobRunInfo.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    async def output(self, id: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None) -> JobRunOutput:
+    async def output(self, id: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return JobRunOutput.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quote(id, safe='')}/output", query={"cursor": cursor, "maxBytes": max_bytes}, idempotent=True))
+        return JobRunOutput.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quoted(id)}/output", query=compact({"cursor": cursor, "maxBytes": max_bytes}, given), idempotent=True))
 
 
 if TYPE_CHECKING:

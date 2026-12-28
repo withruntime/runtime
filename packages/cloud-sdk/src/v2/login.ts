@@ -148,6 +148,8 @@ type OAuthAnswer = {
 
 /** A login's exit code when it ended before the approval: no key yet, so `login && next` never runs the next. */
 export const NOT_YET = 3;
+/** What a login says when its approval made a key this computer would not keep: another login ends the same way. */
+export const UNSAVED = "the key could not be saved in";
 /** Under the two minutes Claude Code gives a command. */
 const SHELL_MS = 90_000;
 
@@ -263,7 +265,7 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
       try {
         save(file, key);
       } catch (e) {
-        const why = `runtime login: the key could not be saved in ${file} (${(e as Error).message}).`;
+        const why = `runtime login: ${UNSAVED} ${file} (${(e as Error).message}).`;
         // The key exists now and is held nowhere else: shown once to the person at this
         // terminal, never into a file or a log standard output may be.
         if (isTty()) {

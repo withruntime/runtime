@@ -12,6 +12,8 @@ module Withruntime
   # - +machine_memory_gib+: The most memory any one thing in it has, in GB (10^9 bytes). At least 0.
   # - +new_machines_per_second+: The most it starts a second. At least 0.
   ProjectLimits = Struct.new(:running_vcpu, :running_memory_gib, :machine_vcpu, :machine_memory_gib, :new_machines_per_second, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -45,6 +47,8 @@ module Withruntime
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   # - +limits+: Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's.
   ProjectInfo = Struct.new(:id, :object, :name, :default, :created_at, :state, :deleted_at, :limits, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -78,6 +82,8 @@ module Withruntime
   # - +name+: Its name, unique in the organization. At least 1 character. At most 64 characters.
   # - +limits+: Its own limits ([`ProjectLimits`]); none, its organization's.
   ProjectCreate = Struct.new(:name, :limits, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -98,6 +104,8 @@ module Withruntime
   # A project's own limits, set.
   # - +limits+: Its limits, the whole set: each one given is set, each one left out is its organization's again.
   ProjectLimitsSet = Struct.new(:limits, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -116,6 +124,8 @@ module Withruntime
   # A new name; everything else stays as it is.
   # - +name+: Its name. At least 1 character. At most 64 characters.
   Rename = Struct.new(:name, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -131,8 +141,11 @@ module Withruntime
     end
   end
 
+
   # One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
   class Project
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -177,24 +190,24 @@ module Withruntime
     end
 
     def inspect
-      "#<Project #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
     # Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's.
-    def limits(limits, idempotency_key: nil)
-      @info = @c.limits(@info.id, limits: limits, idempotency_key: idempotency_key)
+    def limits(limits = nil, idempotency_key: nil, **given)
+      @info = @c.limits(@info.id, limits: limits, idempotency_key: idempotency_key, **given)
       self
     end
 
     # Renames a project; what is in it stays as it is. A name another project has returns 409.
-    def update(name, idempotency_key: nil)
-      @info = @c.update(@info.id, name: name, idempotency_key: idempotency_key)
+    def update(name = nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, name: name, idempotency_key: idempotency_key, **given)
       self
     end
 
@@ -206,40 +219,45 @@ module Withruntime
 
   # A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
   class Projects
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
       @transport = transport
     end
 
-    # Lists the organization's projects, the default first, then by name.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/projects", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| ProjectInfo.from(i) }
+    # Lists the organization's projects, oldest first.
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/projects", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| ProjectInfo.from(i) }
     end
 
     # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
-    def get(id, wait: nil, if_state: nil)
-      Project.new(self, ProjectInfo.from(@transport.request("GET", "/v2/projects/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+    def get(id, wait: nil, if_state: nil, **given)
+      Project.new(self, ProjectInfo.from(@transport.request("GET", "/v2/projects/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(name:, limits: nil, idempotency_key: nil)
-      Project.new(self, ProjectInfo.from(@transport.request("POST", "/v2/projects", body: { "name" => name, "limits" => limits }.compact, idempotency_key: idempotency_key, idempotent: true)))
+    def create(name: nil, limits: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, name: name)
+      Project.new(self, ProjectInfo.from(@transport.request("POST", "/v2/projects", body: Withruntime.fields({ "name" => name, "limits" => limits }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's.
-    def limits(id, limits:, idempotency_key: nil)
-      ProjectInfo.from(@transport.request("POST", "/v2/projects/#{URI.encode_www_form_component(id)}:limits", body: { "limits" => limits }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def limits(id, limits: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, limits: limits)
+      ProjectInfo.from(@transport.request("POST", "/v2/projects/#{Withruntime.quoted(id)}:limits", body: Withruntime.fields({ "limits" => limits }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Renames a project; what is in it stays as it is. A name another project has returns 409.
-    def update(id, name:, idempotency_key: nil)
-      ProjectInfo.from(@transport.request("POST", "/v2/projects/#{URI.encode_www_form_component(id)}:update", body: { "name" => name }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, name: name)
+      ProjectInfo.from(@transport.request("POST", "/v2/projects/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
     def delete(id, idempotency_key: nil)
-      ProjectInfo.from(@transport.request("DELETE", "/v2/projects/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      ProjectInfo.from(@transport.request("DELETE", "/v2/projects/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

@@ -19,6 +19,8 @@ module Withruntime
   # - +link+: Its link, shown once, in a create's answer: the address it was sent to signs in through it to join.
   # - +emailed+: Whether it was emailed: false when the address asked for no email from Runtime, or the mail did not go. Its link then is the way to send it. A create's answer.
   Invitation = Struct.new(:id, :object, :email, :role, :role_id, :project_id, :invited_by, :created_at, :expires_at, :state, :link, :emailed, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -62,6 +64,8 @@ module Withruntime
   # - +role_id+: One of the organization's own roles, by its ID, in place of a built-in one: an organization whose plan has custom roles.
   # - +project_id+: The one project their role is held to; none: the whole organization. One project: an organization whose plan has custom roles.
   InvitationCreate = Struct.new(:emails, :role, :role_id, :project_id, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -86,6 +90,9 @@ module Withruntime
   # What one create sent.
   # - +items+: Each invitation, with its link and whether it was emailed, in the order the addresses came.
   InvitationsSent = Struct.new(:items, keyword_init: true) do
+    include Told
+    include Listed
+
     def self.from(h)
       return nil if h.nil?
 
@@ -108,6 +115,8 @@ module Withruntime
   # - +deleted_at+: When it was cancelled.
   # - +email+: The address it was sent to.
   InvitationCancelled = Struct.new(:id, :object, :state, :deleted_at, :email, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -134,6 +143,8 @@ module Withruntime
   # An invitation's link, by its token.
   # - +token+: The token its link carries (`invite=`). At least 1 character. At most 200 characters.
   InvitationToken = Struct.new(:token, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -159,6 +170,8 @@ module Withruntime
   # - +invited_by+: Who sent it: their address.
   # - +expires_at+: When its link stops working.
   InvitationShown = Struct.new(:org_id, :org_name, :email, :role, :role_name, :project_name, :invited_by, :expires_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -193,6 +206,8 @@ module Withruntime
   # - +org_name+: 
   # - +role+: The built-in role they hold there; none when it is one of the organization's own.
   InvitationAccepted = Struct.new(:org_id, :org_name, :role, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -214,6 +229,8 @@ module Withruntime
 
   # An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days.
   class Invitations
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -221,28 +238,31 @@ module Withruntime
     end
 
     # Lists the invitations still pending, newest first. A link is shown only in its create's answer.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/invitations", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Invitation.from(i) }
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/invitations", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Invitation.from(i) }
     end
 
     # Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again: a new link and 7 more days, the old link dead. An address already a member returns 409 `already_member`; with single sign-on required, an address off the organization's domain returns 400 `sso_domain`. Each invitation is one audit log entry, `invitations:create`.
-    def create(emails:, role: nil, role_id: nil, project_id: nil, idempotency_key: nil)
-      InvitationsSent.from(@transport.request("POST", "/v2/invitations", body: { "emails" => emails, "role" => role, "roleId" => role_id, "projectId" => project_id }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def create(emails: nil, role: nil, role_id: nil, project_id: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, emails: emails)
+      InvitationsSent.from(@transport.request("POST", "/v2/invitations", body: Withruntime.fields({ "emails" => emails, "role" => role, "roleId" => role_id, "projectId" => project_id }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Cancels a pending invitation: its link opens nothing from now. One audit log entry, `invitations:delete`.
     def delete(id, idempotency_key: nil)
-      InvitationCancelled.from(@transport.request("DELETE", "/v2/invitations/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      InvitationCancelled.from(@transport.request("DELETE", "/v2/invitations/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end returns 404.
-    def show(token:, idempotency_key: nil)
-      InvitationShown.from(@transport.request("POST", "/v2/invitations:show", body: { "token" => token }.compact, idempotency_key: idempotency_key, idempotent: true))
+    # Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404.
+    def show(token: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, token: token)
+      InvitationShown.from(@transport.request("POST", "/v2/invitations:show", body: Withruntime.fields({ "token" => token }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end returns 404. One audit log entry, `invitations:accept`.
-    def accept(token:, idempotency_key: nil)
-      InvitationAccepted.from(@transport.request("POST", "/v2/invitations:accept", body: { "token" => token }.compact, idempotency_key: idempotency_key))
+    # Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`.
+    def accept(token: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, token: token)
+      InvitationAccepted.from(@transport.request("POST", "/v2/invitations:accept", body: Withruntime.fields({ "token" => token }, given), idempotency_key: idempotency_key))
     end
   end
 end

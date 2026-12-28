@@ -2,40 +2,20 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, told, EventStream } from "./runtime.js";
+import { Paginated, told, EventStream, Transport } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { RepoSource } from "./sandboxes.js";
-import type { JobRetry } from "./sandboxes.js";
-import type { VolumeMount } from "./sandboxes.js";
-import type { JobError } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
-import type { SandboxRun } from "./sandboxes.js";
-import type { MachineStart } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
-import type { HostHeaders } from "./sandboxes.js";
-import type { NetworkRules } from "./sandboxes.js";
 import type { V1Limit } from "./sandboxes.js";
-import type { SandboxSettings } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunMachine } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
-import type { CodeForms } from "./sandboxes.js";
-import type { CodeResult } from "./sandboxes.js";
-import type { CodeError } from "./sandboxes.js";
 import type { CodeRun } from "./sandboxes.js";
-import type { RunBytes } from "./sandboxes.js";
 import type { FileWritten } from "./sandboxes.js";
-import type { Point } from "./sandboxes.js";
-import type { ScreenSize } from "./sandboxes.js";
 import type { Acted } from "./sandboxes.js";
-import type { RunAnswer } from "./sandboxes.js";
-import type { RunError } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
-import type { ExecEventError } from "./sandboxes.js";
-import type { ExecEvent } from "./sandboxes.js";
-import type { OutputChunk } from "./sandboxes.js";
 import type { ProcessOutput } from "./sandboxes.js";
 import type { ProcessWritten } from "./sandboxes.js";
 import type { ProcessList } from "./sandboxes.js";
@@ -51,11 +31,8 @@ import type { FileRenamed } from "./sandboxes.js";
 import type { FileLink } from "./sandboxes.js";
 import type { FileLinksRevoked } from "./sandboxes.js";
 import type { SandboxNetwork } from "./sandboxes.js";
-import type { MetricPoint } from "./sandboxes.js";
-import type { MetricsBase } from "./sandboxes.js";
 import type { SandboxMetrics } from "./sandboxes.js";
 import type { Forked } from "./sandboxes.js";
-import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { CodeEvent } from "./sandboxes.js";
 
@@ -499,7 +476,7 @@ export class Notebook {
     return this.info.image;
   }
 
-  /** The secrets it may get, by name, at most 64: only those of them whose scope admits it; [] none; every one whose scope admits it when omitted. A name with no secret yet takes effect once that secret is created. Set at create; a fork keeps it. At most 64 items. */
+  /** The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives those five an identity token. A fork keeps it. At most 64 items. */
   get secrets(): string[] | undefined {
     return this.info.secrets;
   }
@@ -524,7 +501,7 @@ export class Notebook {
     return this.info.source;
   }
 
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
@@ -634,12 +611,12 @@ export class Notebook {
     return this.info.refused;
   }
 
-  /** A create's answer alone, for one that makes its password (`makePassword`): the password, shown only here: a get, or a create that found it (`getOrCreate`), has none. In the machine, by exec: `sudo cat /run/secrets/RUNTIME_PASSWORD`. */
+  /** For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it, shown only here, as `password` is. */
+  /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }

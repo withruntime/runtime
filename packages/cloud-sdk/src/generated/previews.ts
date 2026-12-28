@@ -12,6 +12,8 @@ export interface PreviewCreate {
   visibility?: "private" | "public" | (string & {});
   /** The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items. */
   embedOrigins?: string[];
+  /** The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, as on your own computer, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is. */
+  host?: "public" | "localhost" | (string & {});
   /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
   ttlSeconds?: number;
 }
@@ -40,6 +42,8 @@ export interface PreviewInfo {
   tokenExpiresAt?: string;
   /** The sites that may show it in an iframe; none for any site. */
   embedOrigins?: string[];
+  /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
+  host?: "public" | "localhost" | (string & {});
   /** When it was created. */
   createdAt: string;
   /** When it was deleted: a delete's answer, its state `deleted`. */
@@ -135,6 +139,11 @@ export class Preview {
   /** The sites that may show it in an iframe; none for any site. */
   get embedOrigins(): string[] | undefined {
     return this.info.embedOrigins;
+  }
+
+  /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
+  get host(): "public" | "localhost" | (string & {}) | undefined {
+    return this.info.host;
   }
 
   /** When it was created. */

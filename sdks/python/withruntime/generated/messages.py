@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -128,21 +127,21 @@ class Messages:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def read(self, id: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, limit: Optional[int] = None) -> SessionMessages:
+    def read(self, id: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, limit: Optional[int] = None, **given: NoReturn) -> SessionMessages:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return SessionMessages.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/messages", query={"cursor": cursor, "waitSeconds": wait_seconds, "limit": limit}, idempotent=True))
+        return SessionMessages.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/messages", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "limit": limit}, given), idempotent=True))
 
-    def send(self, id: str, *, idempotency_key: Optional[str] = None) -> Message:
+    def send(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Message:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Message.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/messages", idempotency_key=idempotency_key, idempotent=True))
+        return Message.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/messages", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
 @told
@@ -152,21 +151,21 @@ class AsyncMessages:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def read(self, id: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, limit: Optional[int] = None) -> SessionMessages:
+    async def read(self, id: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, limit: Optional[int] = None, **given: NoReturn) -> SessionMessages:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return SessionMessages.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/messages", query={"cursor": cursor, "waitSeconds": wait_seconds, "limit": limit}, idempotent=True))
+        return SessionMessages.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/messages", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "limit": limit}, given), idempotent=True))
 
-    async def send(self, id: str, *, idempotency_key: Optional[str] = None) -> Message:
+    async def send(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Message:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Message.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/messages", idempotency_key=idempotency_key, idempotent=True))
+        return Message.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/messages", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
 __all__ = ["Message", "SessionMessages", "Messages", "AsyncMessages"]

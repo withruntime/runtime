@@ -14,6 +14,8 @@ module Withruntime
   # - +created_at+: When it was added.
   # - +rotated_at+: When its key was last replaced.
   TunnelPeer = Struct.new(:id, :name, :public_key, :address, :routes, :created_at, :rotated_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -45,6 +47,8 @@ module Withruntime
   # - +sandbox_id+: What has the address.
   # - +address+: Its address in the subnet.
   TunnelMember = Struct.new(:sandbox_id, :address, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -71,6 +75,8 @@ module Withruntime
   # - +peers+: The org's own computers and routers on it.
   # - +members+: The addresses in the subnet of everything in it.
   TunnelSettings = Struct.new(:subnet, :gateway_address, :endpoint, :gateway_public_key, :rate, :peers, :members, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -112,6 +118,8 @@ module Withruntime
   # - +disabled+: Turned off: no traffic passes.
   # - +created_at+: When it was made.
   Tunnel = Struct.new(:subnet, :gateway_address, :endpoint, :gateway_public_key, :rate, :peers, :members, :id, :object, :state, :disabled, :created_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -151,6 +159,8 @@ module Withruntime
 
   # Deprecated: WireGuard tunnels are no longer offered, and the list is always empty.
   class Tunnels
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -160,9 +170,9 @@ module Withruntime
     # Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
     #
     # @deprecated Always answers an empty page, as WireGuard tunnels are no longer offered.
-    def list(cursor: nil, limit: nil)
+    def list(cursor: nil, limit: nil, **given)
       Withruntime.deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
-      Withruntime.page(@transport.request("GET", "/v2/tunnels", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Tunnel.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/tunnels", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Tunnel.from(i) }
     end
   end
 end

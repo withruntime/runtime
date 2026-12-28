@@ -100,6 +100,15 @@ Every class above with `files` has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec
 
 - `Sandbox` also has `Previews.Create`.
 - `Job` also has `Run`.
+- `PostgresMachine` also has `Connection`.
+- `MySQL` also has `Connection`.
+- `KeyValueStore` also has `Connection`.
+- `DocumentDatabase` also has `Connection`.
+- `SearchMachine` also has `Connection`.
+- `Queue` also has `Connection`.
+- `StreamMachine` also has `Connection`.
+- `AnalyticsDatabase` also has `Connection`.
+- `WorkflowsMachine` also has `Connection`.
 - `Image` also has `Logs`.
 - `Project` also has `Limits`.
 - `Domain` also has `Verify`.

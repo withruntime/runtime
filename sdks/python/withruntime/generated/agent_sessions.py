@@ -6,45 +6,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
-from .sandboxes import Door
-from .sandboxes import RepoSource
-from .sandboxes import JobRetry
-from .sandboxes import VolumeMount
-from .sandboxes import JobError
-from .sandboxes import Schedule
-from .sandboxes import SandboxRun
-from .sandboxes import MachineStart
-from .sandboxes import MachineStartState
-from .sandboxes import MachineReady
-from .sandboxes import HostHeaders
-from .sandboxes import NetworkRules
-from .sandboxes import V1Limit
-from .sandboxes import SandboxSettings
 from .sandboxes import SandboxInfo
-from .sandboxes import RunMachine
 from .sandboxes import Process
-from .sandboxes import CodeForms
-from .sandboxes import CodeResult
-from .sandboxes import CodeError
 from .sandboxes import CodeRun
-from .sandboxes import RunBytes
 from .sandboxes import FileWritten
-from .sandboxes import Point
-from .sandboxes import ScreenSize
 from .sandboxes import Acted
-from .sandboxes import RunAnswer
-from .sandboxes import RunError
 from .sandboxes import Run
 from .sandboxes import RunEvent
-from .sandboxes import ExecEventError
-from .sandboxes import ExecEvent
-from .sandboxes import OutputChunk
 from .sandboxes import ProcessOutput
 from .sandboxes import ProcessWritten
 from .sandboxes import ProcessList
@@ -61,11 +34,8 @@ from .sandboxes import FileRenamed
 from .sandboxes import FileLink
 from .sandboxes import FileLinksRevoked
 from .sandboxes import SandboxNetwork
-from .sandboxes import MetricPoint
-from .sandboxes import MetricsBase
 from .sandboxes import SandboxMetrics
 from .sandboxes import Forked
-from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import CodeEvent
 
@@ -77,50 +47,50 @@ class AgentSessions:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, idempotency_key: Optional[str] = None) -> SandboxItem:
+    def create(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
 
-    def run(self, *, idempotency_key: Optional[str] = None) -> Run:
+    def run(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Run:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Run.from_dict(self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=idempotency_key, idempotent=True))
+        return Run.from_dict(self._transport.request("POST", f"/v2/agent-sessions:run", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def run_stream(self, *, idempotency_key: Optional[str] = None) -> EventStream[RunEvent, Run]:
+    def run_stream(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> EventStream[RunEvent, Run]:
         """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
-        return EventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+        return EventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions:run", query=compact({}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
                 lambda d: Run.from_dict(d), idempotency_key)
 
-    def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
+    def get_run(self, id: str, *, wait: Optional[float] = None, **given: NoReturn) -> Run:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return Run.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
+        return Run.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/run", query=compact({"wait": wait}, given), idempotent=True))
 
-    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> SandboxItem:
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return made(SandboxInfo.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+        return made(SandboxInfo.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
 
-    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[SandboxItem]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[SandboxItem]:
         """Deprecated: agents are not offered. Returns an empty page.
 
         Deprecated: Agents are not offered. Returns an empty page.
         """
         deprecated("Agents are not offered. Returns an empty page.")
-        return page(self._transport.request("GET", f"/v2/agent-sessions", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")})), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit), limit)
+        return page(self._transport.request("GET", f"/v2/agent-sessions", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")})), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -128,49 +98,49 @@ class AgentSessions:
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/agent-sessions/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+        return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/agent-sessions/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
 
-    def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
+    def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:pause", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
 
-    def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
+    def resume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:resume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
 
-    def exec(self, id: str, *, idempotency_key: Optional[str] = None) -> Process:
+    def exec(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:exec", idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:exec", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def read(self, id: str, *, path: str) -> None:
+    def read(self, id: str, *, path: str, **given: NoReturn) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files", query={"path": path}, idempotent=True)
+        return self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/files", query=compact({"path": path}, given), idempotent=True)
 
-    def write(self, id: str, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
+    def write(self, id: str, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileWritten.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, idempotency_key=idempotency_key, idempotent=True))
+        return FileWritten.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
+    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
@@ -178,39 +148,39 @@ class AgentSessions:
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
+        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
-    def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> ProcessWritten:
+    def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return ProcessWritten.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", idempotency_key=idempotency_key, idempotent=True))
+        return ProcessWritten.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/processes/{quoted(process)}:write", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def signal_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> Process:
+    def signal_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/processes/{quoted(process)}:signal", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def resize_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> Process:
+    def resize_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:resize", idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/processes/{quoted(process)}:resize", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def list_processes(self, id: str) -> ProcessList:
+    def list_processes(self, id: str, **given: NoReturn) -> ProcessList:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return ProcessList.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/processes", idempotent=True))
+        return ProcessList.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/processes", query=compact({}, given), idempotent=True))
 
     def remove(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRemoved:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -218,192 +188,192 @@ class AgentSessions:
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileRemoved.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:remove", idempotency_key=idempotency_key, idempotent=True))
+        return FileRemoved.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:remove", idempotency_key=idempotency_key, idempotent=True))
 
-    def stat(self, id: str, *, path: str, sha256: Optional[bool] = None) -> FileInfo:
+    def stat(self, id: str, *, path: str, sha256: Optional[bool] = None, **given: NoReturn) -> FileInfo:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return FileInfo.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/stat", query={"path": path, "sha256": sha256}, idempotent=True))
+        return FileInfo.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/files/stat", query=compact({"path": path, "sha256": sha256}, given), idempotent=True))
 
-    def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None, **given: NoReturn) -> FileList:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return FileList.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
+        return FileList.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/files/list", query=compact({"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, given), idempotent=True))
 
-    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> EventStream[FileEvent, None]:
+    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None, **given: NoReturn) -> EventStream[FileEvent, None]:
         """Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said."""
-        return EventStream(lambda key: self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}, FileEvent.from_dict,
+        return EventStream(lambda key: self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/watch", query=compact({"path": path, "recursive": recursive}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}, FileEvent.from_dict,
                 lambda _: None)
 
-    def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
+    def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None, **given: NoReturn) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, idempotent=True)
+        return self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/files/archive", query=compact({"path": path, "gzip": gzip, "user": user, "exclude": exclude}, given), idempotent=True)
 
-    def upload_folder(self, id: str, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    def upload_folder(self, id: str, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quoted(id)}/files/archive", query=compact({"path": path, "user": user}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def begin_folder_upload(self, id: str, *, idempotency_key: Optional[str] = None) -> FolderUpload:
+    def begin_folder_upload(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUpload.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUpload.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files/archive/uploads", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def write_folder_upload(self, id: str, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
+    def write_folder_upload(self, id: str, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadReceived:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUploadReceived.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadReceived.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quoted(id)}/files/archive/uploads/{quoted(upload)}", query=compact({"offset": offset}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUnpacked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:commit", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files/archive/uploads/{quoted(upload)}:commit", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUploadAborted:
+    def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadAborted:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUploadAborted.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:abort", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadAborted.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files/archive/uploads/{quoted(upload)}:abort", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def mkdir(self, id: str, *, idempotency_key: Optional[str] = None) -> FileMade:
+    def mkdir(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileMade:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileMade.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:mkdir", idempotency_key=idempotency_key, idempotent=True))
+        return FileMade.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:mkdir", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def rename(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRenamed:
+    def rename(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileRenamed:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileRenamed.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:rename", idempotency_key=idempotency_key, idempotent=True))
+        return FileRenamed.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:rename", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def link(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLink:
+    def link(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLink:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileLink.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:link", idempotency_key=idempotency_key, idempotent=True))
+        return FileLink.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:link", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
+    def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLinksRevoked:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileLinksRevoked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:revokeLinks", idempotency_key=idempotency_key, idempotent=True))
+        return FileLinksRevoked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:revokeLinks", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def get_network(self, id: str) -> SandboxNetwork:
+    def get_network(self, id: str, **given: NoReturn) -> SandboxNetwork:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/network", idempotent=True))
+        return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/network", query=compact({}, given), idempotent=True))
 
-    def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
+    def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
+        return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/metrics", query=compact({"range": range}, given), idempotent=True))
 
-    def set_network(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    def set_network(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxNetwork:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/network", idempotency_key=idempotency_key, idempotent=True))
+        return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/agent-sessions/{quoted(id)}/network", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> ForkedItem:
+    def fork(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ForkedItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(Forked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}), "sandboxes")
+        return made(Forked.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:fork", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}), "sandboxes")
 
-    def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
+    def restore(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:restore", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
 
-    def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> SnapshotItem:
+    def snapshot(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(Stored.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:snapshot", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
 
-    def update(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
+    def update(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
 
-    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> None:
+    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, idempotent=True)
+        return self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality}, given), idempotent=True)
 
-    def act(self, id: str, *, idempotency_key: Optional[str] = None) -> Acted:
+    def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Acted.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:act", idempotency_key=idempotency_key, idempotent=True))
+        return Acted.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:act", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def run_code(self, id: str, *, idempotency_key: Optional[str] = None) -> CodeRun:
+    def run_code(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> CodeRun:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return CodeRun.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:runCode", idempotency_key=idempotency_key, idempotent=True))
+        return CodeRun.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:runCode", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None) -> EventStream[CodeEvent, CodeRun]:
+    def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> EventStream[CodeEvent, CodeRun]:
         """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
-        return EventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:runCode", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
+        return EventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:runCode", query=compact({}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
                 lambda d: CodeRun.from_dict(d), idempotency_key)
 
 
@@ -414,50 +384,50 @@ class AsyncAgentSessions:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
+    async def create(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
-    async def run(self, *, idempotency_key: Optional[str] = None) -> Run:
+    async def run(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Run:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Run.from_dict(await self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=idempotency_key, idempotent=True))
+        return Run.from_dict(await self._transport.request("POST", f"/v2/agent-sessions:run", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def run_stream(self, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[RunEvent, Run]:
+    def run_stream(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncEventStream[RunEvent, Run]:
         """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
-        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions:run", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions:run", query=compact({}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
                 lambda d: Run.from_dict(d), idempotency_key)
 
-    async def get_run(self, id: str, *, wait: Optional[float] = None) -> Run:
+    async def get_run(self, id: str, *, wait: Optional[float] = None, **given: NoReturn) -> Run:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return Run.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/run", query={"wait": wait}, idempotent=True))
+        return Run.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/run", query=compact({"wait": wait}, given), idempotent=True))
 
-    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None) -> AsyncSandboxItem:
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return made(SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}", query={"wait": wait, "ifState": if_state}, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
+        return made(SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
-    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[AsyncSandboxItem]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncSandboxItem]:
         """Deprecated: agents are not offered. Returns an empty page.
 
         Deprecated: Agents are not offered. Returns an empty page.
         """
         deprecated("Agents are not offered. Returns an empty page.")
-        return async_page(self._transport.request("GET", f"/v2/agent-sessions", query={"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")})), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit), limit)
+        return async_page(self._transport.request("GET", f"/v2/agent-sessions", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")})), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -465,49 +435,49 @@ class AsyncAgentSessions:
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/agent-sessions/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
+        return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/agent-sessions/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
-    async def pause(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
+    async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:pause", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:pause", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
-    async def resume(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
+    async def resume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:resume", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:resume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
-    async def exec(self, id: str, *, idempotency_key: Optional[str] = None) -> Process:
+    async def exec(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:exec", idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:exec", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def read(self, id: str, *, path: str) -> None:
+    async def read(self, id: str, *, path: str, **given: NoReturn) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files", query={"path": path}, idempotent=True)
+        return await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/files", query=compact({"path": path}, given), idempotent=True)
 
-    async def write(self, id: str, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None) -> FileWritten:
+    async def write(self, id: str, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files", query={"path": path, "mode": mode, "offset": offset, "sha256": sha256}, idempotency_key=idempotency_key, idempotent=True))
+        return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None) -> ProcessOutput:
+    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
@@ -515,39 +485,39 @@ class AsyncAgentSessions:
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}/output", query={"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, idempotent=True))
+        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
-    async def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> ProcessWritten:
+    async def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:write", idempotency_key=idempotency_key, idempotent=True))
+        return ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/processes/{quoted(process)}:write", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def signal_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> Process:
+    async def signal_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:signal", idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/processes/{quoted(process)}:signal", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def resize_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None) -> Process:
+    async def resize_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/processes/{quote(process, safe='')}:resize", idempotency_key=idempotency_key, idempotent=True))
+        return Process.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/processes/{quoted(process)}:resize", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def list_processes(self, id: str) -> ProcessList:
+    async def list_processes(self, id: str, **given: NoReturn) -> ProcessList:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return ProcessList.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/processes", idempotent=True))
+        return ProcessList.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/processes", query=compact({}, given), idempotent=True))
 
     async def remove(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRemoved:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -555,192 +525,192 @@ class AsyncAgentSessions:
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileRemoved.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:remove", idempotency_key=idempotency_key, idempotent=True))
+        return FileRemoved.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:remove", idempotency_key=idempotency_key, idempotent=True))
 
-    async def stat(self, id: str, *, path: str, sha256: Optional[bool] = None) -> FileInfo:
+    async def stat(self, id: str, *, path: str, sha256: Optional[bool] = None, **given: NoReturn) -> FileInfo:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return FileInfo.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/stat", query={"path": path, "sha256": sha256}, idempotent=True))
+        return FileInfo.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/files/stat", query=compact({"path": path, "sha256": sha256}, given), idempotent=True))
 
-    async def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None) -> FileList:
+    async def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None, **given: NoReturn) -> FileList:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return FileList.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/list", query={"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, idempotent=True))
+        return FileList.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/files/list", query=compact({"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, given), idempotent=True))
 
-    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None) -> AsyncEventStream[FileEvent, None]:
+    def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None, **given: NoReturn) -> AsyncEventStream[FileEvent, None]:
         """Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said."""
-        return AsyncEventStream(lambda key: self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/watch", query={"path": path, "recursive": recursive}, idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}, FileEvent.from_dict,
+        return AsyncEventStream(lambda key: self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/watch", query=compact({"path": path, "recursive": recursive}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}, FileEvent.from_dict,
                 lambda _: None)
 
-    async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None) -> None:
+    async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None, **given: NoReturn) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive", query={"path": path, "gzip": gzip, "user": user, "exclude": exclude}, idempotent=True)
+        return await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/files/archive", query=compact({"path": path, "gzip": gzip, "user": user, "exclude": exclude}, given), idempotent=True)
 
-    async def upload_folder(self, id: str, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    async def upload_folder(self, id: str, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive", query={"path": path, "user": user}, idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quoted(id)}/files/archive", query=compact({"path": path, "user": user}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def begin_folder_upload(self, id: str, *, idempotency_key: Optional[str] = None) -> FolderUpload:
+    async def begin_folder_upload(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUpload.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUpload.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files/archive/uploads", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def write_folder_upload(self, id: str, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None) -> FolderUploadReceived:
+    async def write_folder_upload(self, id: str, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadReceived:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUploadReceived.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}", query={"offset": offset}, idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadReceived.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quoted(id)}/files/archive/uploads/{quoted(upload)}", query=compact({"offset": offset}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUnpacked:
+    async def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUnpacked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:commit", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUnpacked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files/archive/uploads/{quoted(upload)}:commit", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None) -> FolderUploadAborted:
+    async def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadAborted:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FolderUploadAborted.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files/archive/uploads/{quote(upload, safe='')}:abort", idempotency_key=idempotency_key, idempotent=True))
+        return FolderUploadAborted.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files/archive/uploads/{quoted(upload)}:abort", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def mkdir(self, id: str, *, idempotency_key: Optional[str] = None) -> FileMade:
+    async def mkdir(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileMade:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileMade.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:mkdir", idempotency_key=idempotency_key, idempotent=True))
+        return FileMade.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:mkdir", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def rename(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRenamed:
+    async def rename(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileRenamed:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileRenamed.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:rename", idempotency_key=idempotency_key, idempotent=True))
+        return FileRenamed.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:rename", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def link(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLink:
+    async def link(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLink:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileLink.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:link", idempotency_key=idempotency_key, idempotent=True))
+        return FileLink.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:link", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None) -> FileLinksRevoked:
+    async def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLinksRevoked:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return FileLinksRevoked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}/files:revokeLinks", idempotency_key=idempotency_key, idempotent=True))
+        return FileLinksRevoked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/files:revokeLinks", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def get_network(self, id: str) -> SandboxNetwork:
+    async def get_network(self, id: str, **given: NoReturn) -> SandboxNetwork:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/network", idempotent=True))
+        return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/network", query=compact({}, given), idempotent=True))
 
-    async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None) -> SandboxMetrics:
+    async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
         """
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
-        return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/metrics", query={"range": range}, idempotent=True))
+        return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/metrics", query=compact({"range": range}, given), idempotent=True))
 
-    async def set_network(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxNetwork:
+    async def set_network(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxNetwork:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quote(id, safe='')}/network", idempotency_key=idempotency_key, idempotent=True))
+        return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/agent-sessions/{quoted(id)}/network", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def fork(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncForkedItem:
+    async def fork(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncForkedItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(Forked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:fork", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}), "sandboxes")
+        return made(Forked.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:fork", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}), "sandboxes")
 
-    async def restore(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
+    async def restore(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:restore", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:restore", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
-    async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
+    async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:snapshot", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:snapshot", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
 
-    async def update(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
+    async def update(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:update", idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
-    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None) -> None:
+    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return await self._transport.request("GET", f"/v2/agent-sessions/{quote(id, safe='')}/screenshot", query={"format": format, "quality": quality}, idempotent=True)
+        return await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality}, given), idempotent=True)
 
-    async def act(self, id: str, *, idempotency_key: Optional[str] = None) -> Acted:
+    async def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return Acted.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:act", idempotency_key=idempotency_key, idempotent=True))
+        return Acted.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:act", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def run_code(self, id: str, *, idempotency_key: Optional[str] = None) -> CodeRun:
+    async def run_code(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> CodeRun:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
 
         Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
         """
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
-        return CodeRun.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:runCode", idempotency_key=idempotency_key, idempotent=True))
+        return CodeRun.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:runCode", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncEventStream[CodeEvent, CodeRun]:
+    def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncEventStream[CodeEvent, CodeRun]:
         """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
-        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions/{quote(id, safe='')}:runCode", idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
+        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:runCode", query=compact({}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
                 lambda d: CodeRun.from_dict(d), idempotency_key)
 
 

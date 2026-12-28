@@ -307,7 +307,7 @@ public final class Projects {
     }
   }
 
-  /** Lists the organization's projects, the default first, then by name. */
+  /** Lists the organization's projects, oldest first. */
   public Page<Project> list(ProjectListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/projects", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Project::of);
   }

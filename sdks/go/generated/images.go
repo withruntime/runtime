@@ -86,7 +86,7 @@ type ImageCreate struct {
 	Start *MachineStart `json:"start,omitzero"`
 	// Build What its build runs on.
 	Build *ImageBuild `json:"build,omitzero"`
-	// DeleteAfterSeconds Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone; one an App boots is deleted once none does. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+	// DeleteAfterSeconds Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
@@ -226,7 +226,7 @@ func (c *Images) ListAll(ctx context.Context, q ImageListQuery, opts *RequestOpt
 	})
 }
 
-// Delete Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
+// Delete Deletes an image version, for good. Everything already started from it keeps running.
 func (c *Images) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "DELETE", "/v2/images/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -290,7 +290,7 @@ func (s *Image) Refresh(ctx context.Context, q *ImageGetQuery, opts *RequestOpti
 	return nil
 }
 
-// Delete Deletes an image version. Everything already started from it keeps running. One an App boots from is refused with image_in_use (409) naming the App.
+// Delete Deletes an image version, for good. Everything already started from it keeps running.
 func (s *Image) Delete(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

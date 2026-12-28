@@ -9,6 +9,8 @@ module Withruntime
   # - +url+: The https URL to send each event to.
   # - +events+: The events to send it, at most 32; `["*"]` (every one) when omitted.
   WebhookCreate = Struct.new(:url, :events, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -36,6 +38,8 @@ module Withruntime
   # - +secret+: Its signing secret (`whsec_...`): returned when it is made, and never again.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   Webhook = Struct.new(:id, :object, :url, :events, :state, :created_at, :secret, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -67,6 +71,8 @@ module Withruntime
 
   # A signed POST to your URL for each event it names.
   class Webhooks
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -74,18 +80,19 @@ module Withruntime
     end
 
     # Makes a webhook, returning its signing secret this once.
-    def create(url:, events: nil, idempotency_key: nil)
-      Webhook.from(@transport.request("POST", "/v2/webhooks", body: { "url" => url, "events" => events }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def create(url: nil, events: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, url: url)
+      Webhook.from(@transport.request("POST", "/v2/webhooks", body: Withruntime.fields({ "url" => url, "events" => events }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Lists the org's, oldest first.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/webhooks", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Webhook.from(i) }
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/webhooks", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Webhook.from(i) }
     end
 
     # Deletes it: nothing more is sent to it.
     def delete(id, idempotency_key: nil)
-      Webhook.from(@transport.request("DELETE", "/v2/webhooks/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      Webhook.from(@transport.request("DELETE", "/v2/webhooks/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

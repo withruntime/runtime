@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
-import { Paginated, Transport, told } from "./runtime.js";
+import { Paginated, told, Transport } from "./runtime.js";
 import type { JobRetry } from "./sandboxes.js";
 import type { VolumeMount } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
@@ -22,7 +22,7 @@ export interface JobSchedule {
   at?: string;
   /** A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`. */
   cron?: string;
-  /** The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted. */
+  /** The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; when omitted, UTC at a create, and the one it has at an update. */
   timezone?: string;
 }
 
@@ -52,10 +52,10 @@ export interface JobSettings {
   maxCost?: string;
 }
 
-/** A job to create: its schedule and run are required. */
+/** A job to create: its run is required. */
 export interface JobCreate extends JobSettings {
-  /** When it runs. */
-  schedule: JobSchedule;
+  /** When it runs; once, now, when omitted. */
+  schedule?: JobSchedule;
   /** The command each run runs; the run ends when it ends. */
   run: SandboxRun;
   /** Its name, unique in its project. */

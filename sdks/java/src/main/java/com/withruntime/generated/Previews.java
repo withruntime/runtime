@@ -26,6 +26,9 @@ public final class Previews {
     /** The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items. */
     public List<String> embedOrigins;
 
+    /** The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, as on your own computer, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is. */
+    public String host;
+
     /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
     public Long ttlSeconds;
 
@@ -44,6 +47,11 @@ public final class Previews {
       return this;
     }
 
+    public PreviewCreate host(String v) {
+      this.host = v;
+      return this;
+    }
+
     public PreviewCreate ttlSeconds(Long v) {
       this.ttlSeconds = v;
       return this;
@@ -55,6 +63,7 @@ public final class Previews {
       o.port = KitJson.asLong(m.get("port"));
       o.visibility = KitJson.asString(m.get("visibility"));
       o.embedOrigins = KitJson.asStringList(m.get("embedOrigins"));
+      o.host = KitJson.asString(m.get("host"));
       o.ttlSeconds = KitJson.asLong(m.get("ttlSeconds"));
       return o;
     }
@@ -64,6 +73,7 @@ public final class Previews {
       if (port != null) m.put("port", port);
       if (visibility != null) m.put("visibility", visibility);
       if (embedOrigins != null) m.put("embedOrigins", embedOrigins);
+      if (host != null) m.put("host", host);
       if (ttlSeconds != null) m.put("ttlSeconds", ttlSeconds);
       return m;
     }
@@ -103,6 +113,9 @@ public final class Previews {
 
     /** The sites that may show it in an iframe; none for any site. */
     public List<String> embedOrigins;
+
+    /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
+    public String host;
 
     /** When it was created. */
     public String createdAt;
@@ -165,6 +178,11 @@ public final class Previews {
       return this;
     }
 
+    public Preview host(String v) {
+      this.host = v;
+      return this;
+    }
+
     public Preview createdAt(String v) {
       this.createdAt = v;
       return this;
@@ -189,6 +207,7 @@ public final class Previews {
       o.token = KitJson.asString(m.get("token"));
       o.tokenExpiresAt = KitJson.asString(m.get("tokenExpiresAt"));
       o.embedOrigins = KitJson.asStringList(m.get("embedOrigins"));
+      o.host = KitJson.asString(m.get("host"));
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       return o;
@@ -207,6 +226,7 @@ public final class Previews {
       if (token != null) m.put("token", token);
       if (tokenExpiresAt != null) m.put("tokenExpiresAt", tokenExpiresAt);
       if (embedOrigins != null) m.put("embedOrigins", embedOrigins);
+      if (host != null) m.put("host", host);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       return m;

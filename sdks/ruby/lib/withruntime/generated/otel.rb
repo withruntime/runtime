@@ -10,6 +10,8 @@ module Withruntime
   # - +headers+: Headers sent with each request (an API key), at most 16.
   # - +events+: The events to send it; `["*"]` (every one) when omitted.
   ExportCreate = Struct.new(:endpoint, :headers, :events, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -39,6 +41,8 @@ module Withruntime
   # - +created_at+: When it was made.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   Export = Struct.new(:id, :object, :endpoint, :header_names, :events, :state, :created_at, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -70,6 +74,8 @@ module Withruntime
 
   # The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint.
   class Otel
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -77,18 +83,19 @@ module Withruntime
     end
 
     # Makes an OpenTelemetry export.
-    def create(endpoint:, headers: nil, events: nil, idempotency_key: nil)
-      Export.from(@transport.request("POST", "/v2/otel", body: { "endpoint" => endpoint, "headers" => headers, "events" => events }.compact, idempotency_key: idempotency_key, idempotent: true))
+    def create(endpoint: nil, headers: nil, events: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, endpoint: endpoint)
+      Export.from(@transport.request("POST", "/v2/otel", body: Withruntime.fields({ "endpoint" => endpoint, "headers" => headers, "events" => events }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Lists the org's, oldest first.
-    def list(cursor: nil, limit: nil)
-      Withruntime.page(@transport.request("GET", "/v2/otel", query: { "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| Export.from(i) }
+    def list(cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/otel", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Export.from(i) }
     end
 
     # Deletes it: nothing more is sent to it.
     def delete(id, idempotency_key: nil)
-      Export.from(@transport.request("DELETE", "/v2/otel/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      Export.from(@transport.request("DELETE", "/v2/otel/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

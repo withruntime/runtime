@@ -64,7 +64,7 @@ export interface SecretSettings {
   format?: string;
   /** The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name. */
   envName?: string;
-  /** What may use it; everything the organization runs when omitted. */
+  /** What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026). */
   scope?: SecretScope;
   /** How it may be used. Hidden secrets only. */
   policies?: SecretPolicies;
@@ -156,7 +156,7 @@ export class Secret {
     return this.info.envName;
   }
 
-  /** What may use it; everything the organization runs when omitted. */
+  /** What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026). */
   get scope(): SecretScope | undefined {
     return this.info.scope;
   }
@@ -207,13 +207,13 @@ export class Secret {
     return this;
   }
 
-  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404). */
+  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404). */
   async set(input: SecretSet = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.set(this.name, input, options);
     return this;
   }
 
-  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret. */
+  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404. */
   delete(options?: RequestOptions): Promise<SecretInfo> {
     return this.#c.delete(this.name, options);
   }
@@ -244,12 +244,12 @@ export class Secrets {
     return new Secret(this, await this.transport.request<SecretInfo>("GET", `/v2/secrets/${encodeURIComponent(name)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 400 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404). */
+  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404). */
   set(name: string, input: SecretSet = {}, options?: RequestOptions): Promise<SecretInfo> {
     return this.transport.request<SecretInfo>("PUT", `/v2/secrets/${encodeURIComponent(name)}`, { body: input, options, idempotent: true });
   }
 
-  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Deleted again, it returns the same deleted secret. */
+  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404. */
   delete(name: string, options?: RequestOptions): Promise<SecretInfo> {
     return this.transport.request<SecretInfo>("DELETE", `/v2/secrets/${encodeURIComponent(name)}`, { options, idempotent: true });
   }

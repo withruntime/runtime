@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, TYPE_CHECKING, Tuple, Union
-from urllib.parse import quote
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
+from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -159,17 +158,17 @@ class Ports:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Port:
+    def create(self, *, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Port:
         """Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port."""
-        return Port.from_dict(self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}), idempotency_key=idempotency_key, idempotent=True))
+        return Port.from_dict(self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> Page[Port]:
-        """Lists the org's public TCP ports, or those of one thing you run, by `connect`."""
-        return page(self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit), limit)
+    def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[Port]:
+        """Lists the org's public TCP ports, or those of one thing you run, oldest first."""
+        return page(self._transport.request("GET", f"/v2/ports", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Port:
         """Closes a public TCP port and the connections through it."""
-        return Port.from_dict(self._transport.request("DELETE", f"/v2/ports/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return Port.from_dict(self._transport.request("DELETE", f"/v2/ports/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
 
 @told
@@ -179,17 +178,17 @@ class AsyncPorts:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None, idempotency_key: Optional[str] = None) -> Port:
+    async def create(self, *, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Port:
         """Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port."""
-        return Port.from_dict(await self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}), idempotency_key=idempotency_key, idempotent=True))
+        return Port.from_dict(await self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None) -> AsyncPages[Port]:
-        """Lists the org's public TCP ports, or those of one thing you run, by `connect`."""
-        return async_page(self._transport.request("GET", f"/v2/ports", query={"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit), limit)
+    def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[Port]:
+        """Lists the org's public TCP ports, or those of one thing you run, oldest first."""
+        return async_page(self._transport.request("GET", f"/v2/ports", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Port:
         """Closes a public TCP port and the connections through it."""
-        return Port.from_dict(await self._transport.request("DELETE", f"/v2/ports/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
+        return Port.from_dict(await self._transport.request("DELETE", f"/v2/ports/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
 
 __all__ = ["PortCreate", "PortSettings", "Port", "Ports", "AsyncPorts"]

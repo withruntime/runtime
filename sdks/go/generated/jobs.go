@@ -24,7 +24,7 @@ type JobSchedule struct {
 	At *string `json:"at,omitzero"`
 	// Cron A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
 	Cron *string `json:"cron,omitzero"`
-	// Timezone The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted.
+	// Timezone The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; when omitted, UTC at a create, and the one it has at an update.
 	Timezone *string `json:"timezone,omitzero"`
 }
 
@@ -54,11 +54,11 @@ type JobSettings struct {
 	MaxCost *string `json:"maxCost,omitzero"`
 }
 
-// JobCreate A job to create: its schedule and run are required.
+// JobCreate A job to create: its run is required.
 type JobCreate struct {
 	JobSettings
-	// Schedule When it runs.
-	Schedule JobSchedule `json:"schedule"`
+	// Schedule When it runs; once, now, when omitted.
+	Schedule *JobSchedule `json:"schedule,omitzero"`
 	// Run The command each run runs; the run ends when it ends.
 	Run SandboxRun `json:"run"`
 	// Name Its name, unique in its project.

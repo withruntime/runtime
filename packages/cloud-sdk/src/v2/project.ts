@@ -4,9 +4,12 @@
 import { ASIDE } from "./needs.js";
 
 /** A folder as `up` runs it. `compose`: Docker's Compose (`text` for one that has none, only a Dockerfile). `site`: its
- * files served as they are, or the folder its `build` (its packages, dev ones too, then its own script) writes. `app`:
+ * files served as they are, or the folder its `build` (its packages, dev ones too, then its own script) writes, `from` where a
+ * workspace holds the one that writes it. `beside`: a Compose file that holds only the databases of the program next to it, which
+ * runs beside them on the machine's own network, as on its author's computer: `localhost` is each of theirs. `in`: the folder of
+ * deployment its Compose file is in, which runs the whole project from there. `app`:
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
-export type Project = { kind: "compose"; text?: string } | { kind: "site"; build?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string };
+export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number } } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string };
 
 /** Where builds write a site, looked for in this order once one has run. */
 export const BUILT = ["dist", "build", "out", ".output/public", "public", "_site", "dist/*/browser", "dist/*"];
@@ -33,23 +36,109 @@ const runsOf = (command: string, scripts: Record<string, string>, files: string[
 /** A folder run as one service that listens on `port`, told it as $PORT. */
 const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: [{path: .env, required: false}]\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
 
+/** The same, beside the databases its folder's own Compose file runs, told at `port` on the network its author's `localhost` is. */
+const besides = (text: string): Project => {
+  const port = /^      PORT: "(\d+)"$/m.exec(text)![1]!;
+  return { kind: "compose", beside: { text: text.replace(/^  app:$/m, "  runtime-app:").replace(/^    ports: .*$/m, "    network_mode: host"), port: Number(port) } };
+};
+
+/** What a program is not: the databases, queues and mail catchers a Compose file runs for one. */
+const STORES = /(^|\/)(postgres|postgis|pgvector|timescaledb(-ha)?|mysql|mariadb|mongo|redis|redis-stack(-server)?|valkey|keydb|dragonfly|memcached|rabbitmq|nats|kafka|cp-kafka|zookeeper|cp-zookeeper|redpanda|elasticsearch|opensearch|kibana|opensearch-dashboards|clickhouse(-server)?|qdrant|minio|mc|localstack|adminer|pgadmin4?|phpmyadmin|mongo-express|redis-commander|redisinsight|mailhog|mailpit|maildev|meilisearch|typesense)$/;
+
+/** Whether a Compose file, `text`, runs only what its program needs, and not it. */
+export function storesOf(text: string): boolean {
+  const said = text.replace(/^\s*#.*$/gm, ""), images = [...said.matchAll(/^\s+image:\s*["']?([^\s"'#]+)/gm)].map(([, i]) => i!.replace(/\$\{\w+:?-([^}]*)\}/g, "$1").replace(/@.*$/, "").replace(/:[^/:]*$/, ""));
+  return images.length > 0 && !/^\s+(build|extends|dockerfile\w*):|^include:/m.test(said) && images.every((i) => STORES.test(i));
+}
+
+/** The profile a Compose file, `text`, keeps its program in, where all it starts with none named is what a program needs: `docker compose
+ * up` alone then runs a database and no program (28 Dec: 1 of 34 strangers' projects). The only one of them, or the one named for this;
+ * never one named for its author's own work. None where a program starts without one. */
+export function profileOf(text: string): string | undefined {
+  const lines = text.replace(/\r/g, "").replace(/(^|\s)#.*$/gm, "").split("\n").filter((l) => l.trim()), from = lines.indexOf("services:");
+  const rest = lines.slice(from + 1), end = rest.findIndex((l) => /^\S/.test(l)), body = end < 0 ? rest : rest.slice(0, end), deep = /^ */.exec(body[0] ?? "")![0];
+  if (from < 0 || !deep) return undefined;
+  const services = body.join("\n").split(new RegExp(`^${deep}(?=\\S)`, "m")).filter(Boolean).map((its) => {
+    const said = /^\s+profiles:\s*(\[[^\]]*\]|(?:\n\s*-.*)+)/m.exec(its)?.[1];
+    return { needed: storesOf(its), profiles: said === undefined ? undefined : [...said.matchAll(/[\w.-]*\w/g)].map(([p]) => p) };
+  });
+  if (services.some((s) => !s.profiles && !s.needed)) return undefined;
+  const its = [...new Set(services.filter((s) => !s.needed).flatMap((s) => s.profiles ?? []))].filter((p) => !/dev|test|debug|tool|seed|migrat|e2e|^ci$|local|gpu|cuda/i.test(p));
+  return its.length === 1 ? its[0] : its.find((p) => /^(deploy|prod|production|app|full|all)$/i.test(p));
+}
+
+/** Whether a Compose file, `text`, reaches out of its own folder. */
+const reaches = (text: string) => /(^|[\s"':=])\.\.([/"'\s,}\]]|$)/m.test(text);
+
+/** The folder of deployment whose Compose file runs the project it is in, from the top of `files`. */
+const deployOf = (files: string[], read: (file: string) => string): string | undefined =>
+  files.filter((f) => /^\.?(deploy\w*|docker|infra|ops)\/(docker-)?compose\.ya?ml$/.test(f)).sort().find((f) => reaches(read(f)) && !storesOf(read(f)))?.replace(/\/[^/]*$/, "");
+
+/** The Dockerfiles in folders of `files` that are built from the top, as their COPY lines say: what they copy is there, and not beside
+ * them (28 Dec: a service's own folder was sent as its context, and its first COPY found nothing). A folder of deployment's first. */
+export function rootedOf(files: string[], read: (file: string) => string): string[] {
+  const there = (at: string, of: string) => { const f = `${at}${of}`.replace(/^\.\//, "").replace(/\/$/, ""); return f === "" || f === "." || files.some((x) => x === f || x.startsWith(`${f}/`)); };
+  const of = files.filter((f) => /^([^/]+\/){1,3}Dockerfile$/.test(f) && !ASIDE.test(f)).filter((f) => {
+    const own = f.slice(0, -"Dockerfile".length);
+    const copied = [...read(f).replace(/\\\n/g, " ").matchAll(/^\s*(?:COPY|ADD)\s+((?:--\w+(?:=\S+)?\s+)*)([^\[\n]+)$/gim)].filter(([, flags]) => !/--from=/.test(flags!)).flatMap(([, , a]) => a!.trim().split(/\s+/).slice(0, -1)).filter((x) => !/[*?$<]|:\/\//.test(x) && x !== "." && x !== "./");
+    return copied.length > 0 && copied.every((x) => there("", x)) && !copied.every((x) => there(own, x));
+  });
+  const rank = (f: string) => (/(^|\/)\.?(docker|deploy\w*|build|infra)\//.test(f) ? 0 : APART.test(f.slice(0, -"/Dockerfile".length)) ? 3 : FRONT.test(f.slice(0, -"/Dockerfile".length)) ? 1 : 2);
+  return of.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+/** A Dockerfile, `text`, as the port it says it listens on: where it says, else where its command does, else on the $PORT it is given. */
+const portOf = (text: string) => [/^\s*EXPOSE\s+(\d+)/im, /^\s*(?:CMD|ENTRYPOINT)\b.*--port[\s",=]+(\d+)/im].map((r) => r.exec(text)?.[1]).find(Boolean) ?? "8080";
+
 /** The same of an image made of `lines`, which stand in the Compose text and in no file of the folder's. */
 const image = (lines: string[], port = "8080") => service(`build:\n      context: .\n      dockerfile_inline: |\n${lines.map((l) => `        ${l.replaceAll("$", "$$$$")}`).join("\n")}`, port);
+
+/** The port a Node project's own container shares, by the Compose text `up` wrote for it there before a web service's machine found its
+ * program's port: such a project goes on in it ([`projectOf`]'s `shares`). None of any other text. */
+export const sharesOf = (compose: string) => /^services:\n {2}app:\n {4}build:\n {6}context: \.\n {6}dockerfile_inline: \|\n {8}FROM node:[^]*\n {4}env_file: \[\{path: \.env, required: false\}\]\n[^]*\n {4}ports: \["(\d+):\1"\]\n$/.exec(compose)?.[1];
 
 /** PHP's own server hands out any file of its folder: a hidden one (a .env) is answered 404. And its
  * code is told what its door was asked by, or its page asks for its own styles by http, which a browser refuses. */
 const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)#", $p)) { http_response_code(404); return true; } return false;' > /router.php && echo '<?php if (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") $_SERVER["HTTPS"] = "on";' > /https.php`;
+
+/** A Java program's start: its port as each framework reads it. */
+const JAVA = "SERVER_PORT=$PORT QUARKUS_HTTP_PORT=$PORT MICRONAUT_SERVER_PORT=$PORT java -jar /app.jar";
+
+/** A Go program's start. Laravel's listens to its own machine alone, on a port of its own, until these say otherwise (its deployment
+ * guide); its sessions and cache are tables its own `migrate` makes. Any other's never reads them. */
+const GO = "/bin/app", LARAVEL = `if [ -n "$DATABASE_URL" ]; then /bin/app migrate --force || /bin/app migrate; fi; SERVER_HOST=0.0.0.0 SERVER_PORT=$PORT exec /bin/app`;
 
 /** By the file that tells it: how its image is made (a Go module with no `package main` is a library: its build says so and ends,
  * where `go build` of a library wrote a file no machine runs, begun again ten times over 87 s: two of the fresh set, 27 Dec;
  * it names no variable of the shell's, which a failed build's report said Compose found unset), what goes before its Procfile's `web:` (none: that one names a
  * path of its host's), and the start it has without. */
 const OTHERS: [string, string[], string | undefined, string][] = [
-  ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", "RUN go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, "/bin/app"],
+  ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", "RUN go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "RUN cargo build --release && cp $(find target/release -maxdepth 1 -type f -executable | head -1) /bin/app"], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile; fi"], "if [ -f bin/rails ] && [ -n \"$DATABASE_URL\" ]; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
   ["composer.json", ["FROM composer:2", "WORKDIR /app", "COPY . .", "RUN composer install --no-dev --ignore-platform-reqs", `RUN if grep -q '"build"' package.json 2> /dev/null; then apk add --no-cache nodejs npm && npm install && npm run build; fi`, HIDDEN], undefined, "if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; php -d auto_prepend_file=/https.php -S 0.0.0.0:$PORT -t $(for d in public web .; do [ ! -f $d/index.php ] || break; done; echo $d) /router.php"],
+  ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", "RUN mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
+  ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", "RUN if [ -f gradlew ]; then sh gradlew assemble -x test; else gradle assemble -x test; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
+
+/** The Java a build names, as the oldest official one that has it; 21 when it names none. */
+function jdkOf(files: string[], read: (file: string) => string): string {
+  const text = files.filter((f) => /(^|\/)(pom\.xml|build\.gradle(\.kts)?)$/.test(f)).map(read).join("\n");
+  const asked = Math.max(0, ...[...text.matchAll(/<(?:java\.version|maven\.compiler\.(?:release|source)|release)>\s*(?:1\.)?(\d+)|JavaLanguageVersion\.of\((\d+)|(?:source|target)Compatibility\s*=\s*["']?(?:JavaVersion\.VERSION_)?(?:1[._])?(\d+)/g)].map((m) => Number(m[1] ?? m[2] ?? m[3])));
+  return String(!asked ? 21 : ([17, 21, 25].find((v) => v >= asked) ?? asked));
+}
+
+/** Whether a folder in a language the machine does not hold answers visitors, said by its own code: asked where a package.json is
+ * beside it, whose scripts then only build its pages (28 Dec: a Rust service's was run as a site, and its build wrote no page). A Go
+ * program does whatever framework it imports, but beside a site of its own: there it is a tool of that site's. */
+const SERVES: Record<string, (files: string[], read: (file: string) => string) => boolean> = {
+  "go.mod": (files, read) => files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /"net\/http"|gin-gonic\/gin|labstack\/echo|gofiber\/fiber|go-chi\/chi/.test(read(f)))
+    || (files.some((f) => /^(cmd\/([^/]+\/)*)?[^/]+\.go$/.test(f) && /^package main\b/m.test(read(f))) && !files.includes("index.html") && !Object.keys({ ...JSON.parse(read("package.json")).dependencies, ...JSON.parse(read("package.json")).devDependencies }).some((d) => SITES.includes(d))),
+  "Cargo.toml": (files, read) => files.some((f) => /(^|\/)Cargo\.toml$/.test(f) && /^(axum|actix-web|rocket|warp|hyper|poem|salvo|tide|tiny_http|loco-rs|laravel-rust)\b/m.test(read(f))),
+  Gemfile: (files) => ["config.ru", "bin/rails"].some((f) => files.includes(f)),
+  "composer.json": (files) => ["artisan", "index.php", "public/index.php"].some((f) => files.includes(f)),
+  "pom.xml": () => true, "build.gradle": () => true, "build.gradle.kts": () => true,
+};
 
 /** The Ruby a folder names, as its official image's tag: exactly that one, or the newest its `~>` or `>=` takes; 3 when none can be read. */
 export function rubyOf(files: string[], read: (file: string) => string): string {
@@ -78,14 +167,18 @@ export function renderOf(text: string): { dockerfile?: string; context?: string;
   return { ...(dockerfile && { dockerfile }), ...(context && { context: context === "" ? "." : context }), ...(start && { start }), ...(root && root !== "." && { root }) };
 }
 
-/** The project in a folder of `files`, each read by `read`; undefined when nothing here says how it runs. */
-export function projectOf(files: string[], read: (file: string) => string): Project | undefined {
+/** The project in a folder of `files`, each read by `read`; undefined when nothing here says how it runs. `shares`: the port of
+ * the container of its own that a Node project runs in already ([`sharesOf`]). */
+export function projectOf(files: string[], read: (file: string) => string, shares?: string): Project | undefined {
   const has = (f: string) => files.includes(f);
-  if (files.some((f) => /^(docker-)?compose\.ya?ml$/.test(f))) return { kind: "compose" };
+  const stacks = files.filter((f) => /^(docker-)?compose(\.override)?\.ya?ml$/.test(f));
+  if (stacks.length) return (stacks.length === 1 && !stacks[0]!.includes("override") && storesOf(read(stacks[0]!)) && programOf(files.filter((f) => f !== stacks[0]), read)) || { kind: "compose" };
+  // An image that names a program and no command of it is told one by the Compose file its author deploys it with.
+  const deploy = deployOf(files, read);
   if (has("Dockerfile")) {
-    // It listens where it says, else where its command does, else on the $PORT it is given.
-    const port = [/^\s*EXPOSE\s+(\d+)/im, /^\s*(?:CMD|ENTRYPOINT)\b.*--port[\s",=]+(\d+)/im].map((r) => r.exec(read("Dockerfile"))?.[1]).find(Boolean);
-    return service("build: .", port ?? "8080");
+    const last = read("Dockerfile").replace(/^\s*#.*$/gm, "").split(/^\s*FROM\s/im).at(-1)!;
+    if (deploy && !/^\s*CMD\b/im.test(last) && /^\s*ENTRYPOINT\s*\[\s*"[^",]+"\s*\]/im.test(last)) return { kind: "compose", in: deploy };
+    return service("build: .", portOf(read("Dockerfile")));
   }
   const told = /^web:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1];
   // What it tells another cloud, it has told: Render's file names its image's Dockerfile and folder, or its start.
@@ -98,10 +191,15 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
   // A language the machine does not hold comes with its own official image. Laravel's package.json only builds its pages' assets.
   // A library has nothing to run: a Go module with no `package main`, a gem with no app beside it.
   const library: Record<string, () => boolean> = { "go.mod": () => !files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /^package main\b/m.test(read(f))), Gemfile: () => files.some((f) => /^[^/]+\.gemspec$/.test(f)) && !["config.ru", "bin/rails", "app.rb"].some(has) };
+  // Nor is a build of many services one program where each has an image of its own.
+  for (const f of ["pom.xml", "build.gradle", "build.gradle.kts"]) library[f] = () => (!files.some((x) => x.startsWith("src/main/")) && rootedOf(files, read).length > 0) || files.some((x) => /(^|\/)build\.gradle(\.kts)?$/.test(x) && /com\.android\.|android\.application/.test(read(x))) || !files.some((x) => /\.(java|kt|groovy)$/.test(x) && !/(^|\/)(test|tests)\//.test(x) && /@SpringBootApplication|@QuarkusMain|@MicronautApplication|\bstatic void main\b|^fun main\(/m.test(read(x)));
   const other = OTHERS.find(([file]) => has(file) && !(web === undefined && library[file]?.()));
-  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")))) return image([...other[1].map((l) => l.replace("RUBY", rubyOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3]}`]);
+  const scripts = other && has("package.json") ? ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {}) : {};
+  // Its pages' assets are built before it, by a Node beside its own language.
+  const assets = !other || !has("package.json") || other[0] === "composer.json" ? [] : [other[1][0]!.includes("alpine") ? "RUN apk add --no-cache nodejs npm" : "COPY --from=node:22-slim /usr/local/ /usr/local/", `RUN npm install -g yarn --force && npm install${scripts["build"] && other[0] !== "Gemfile" ? " && npm run build" : ""}`];
+  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) return image([...other[1].flatMap((l) => (l === "COPY . ." ? [l, ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3] === GO && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : other[3]}`]);
   if (has("package.json")) {
-    const node = nodeOf(files, read, web !== undefined);
+    const node = nodeOf(files, read, web, shares);
     return node?.kind === "app" && web && !told ? { ...node, web } : node;
   }
   // A folder with packages of its own is a project of its own ([`inside`]), not one of this one's.
@@ -119,13 +217,29 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
   return has("index.html") ? { kind: "site" } : undefined;
 }
 
+/** The program of `files` beside the databases its Compose file runs: an image that builds from the top, else what its files say, in an
+ * image of its own. None for a Django project, whose hosts its machine's address goes to, nor for pages alone. */
+function programOf(files: string[], read: (file: string) => string): Project | undefined {
+  const rooted = files.includes("Dockerfile") ? undefined : rootedOf(files, read)[0];
+  if (rooted) return besides((rootedService(rooted, read) as { text: string }).text);
+  const its = projectOf(files, read);
+  if (its?.kind === "compose") return its.text ? besides(its.text) : undefined;
+  if (its?.kind !== "app" || its.django) return undefined;
+  const node = files.includes("package.json"), start = its.web ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
+  const lines = node ? ["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${its.build ?? "bun install"}`] : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", "RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then uv pip install --python .venv/bin/python -r requirements.txt; fi", "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin"];
+  return besides((image([...lines, `CMD ${its.migrate ? `${its.migrate} && ` : ""}${start}`]) as { text: string }).text);
+}
+
+/** The image of `dockerfile`, built from the top of its folder. */
+const rootedService = (dockerfile: string, read: (file: string) => string) => service(`build:\n      context: .\n      dockerfile: ${dockerfile}`, portOf(read(dockerfile)));
+
 /** The folders of a project, to two deep, that run by themselves, where its own top says nothing: each by the file that names its
  * packages or its image, the outermost of each branch. None of its tests, documents or examples, and none whose Compose file reaches out of it. */
 export function inside(files: string[], read: (file: string) => string): string[] {
-  const at = [...new Set(files.filter((f) => !ASIDE.test(f)).flatMap((f) => /^((?:[^/]+\/){1,2})((docker-)?compose\.ya?ml|Dockerfile|Procfile|package\.json|requirements\.txt|pyproject\.toml|manage\.py|go\.mod|Cargo\.toml|Gemfile|composer\.json)$/.exec(f)?.[1] ?? []))].sort();
+  const at = [...new Set(files.filter((f) => !ASIDE.test(f)).flatMap((f) => /^((?:[^/]+\/){1,2})((docker-)?compose\.ya?ml|Dockerfile|Procfile|package\.json|requirements\.txt|pyproject\.toml|manage\.py|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?)$/.exec(f)?.[1] ?? []))].sort();
   const runs = at.filter((d) => {
     const own = files.filter((f) => f.startsWith(d)).map((f) => f.slice(d.length)), its = projectOf(own, (f) => read(d + f));
-    return its && !(its.kind === "site" && !its.build) && !(its.kind === "compose" && !its.text && own.some((f) => /^(docker-)?compose\.ya?ml$/.test(f) && /(^|[\s"':=])\.\.([/"'\s,}\]]|$)/m.test(read(d + f))));
+    return its && !(its.kind === "site" && !its.build) && !(its.kind === "compose" && !its.text && own.some((f) => /^(docker-)?compose\.ya?ml$/.test(f) && reaches(read(d + f))));
   });
   return runs.filter((d) => !runs.some((o) => o !== d && d.startsWith(o))).map((d) => d.slice(0, -1));
 }
@@ -134,8 +248,11 @@ export function inside(files: string[], read: (file: string) => string): string[
 const stands = (html: string) => !/%PUBLIC_URL%|\ssrc=["']\/?(?:src\/)?[\w./-]+\.(?:tsx?|jsx|vue|svelte)["']|\{\{|\{%/.test(html);
 const FRONT = /(^|\/)(web|www|site|website|frontend|front|client|ui|app|dashboard|docs)[\w-]*$/i, APART = /(^|\/)[\w-]*(desktop|mobile|native|electron|extension|cli|worker)[\w-]*$/i;
 
-/** A way a folder runs: the folder `at` in it ("" its top) as `project`. */
-export type Way = { at: string; project: Project };
+/** The folder people open before the others: one named for its pages first, one for another screen last. */
+const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
+
+/** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. */
+export type Way = { at: string; project: Project; of?: string };
 
 /** Each way the folder of `files` runs, the likeliest first. Its top where that says how. Where it says nothing: each folder
  * in it that runs by itself ([`inside`]), one that holds its pages before one that serves them and one for another screen
@@ -144,20 +261,21 @@ export type Way = { at: string; project: Project };
 export function waysOf(files: string[], read: (file: string) => string): Way[] {
   const top = projectOf(files, read);
   if (top) return [{ at: "", project: top }];
-  const rank = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
-  const runs = inside(files, read).sort((a, b) => rank(a) - rank(b)).map((at) => ({ at, project: projectOf(files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), (f) => read(`${at}/${f}`))! }));
+  // An image that is built from the top runs from there, never its folder alone.
+  const rooted = rootedOf(files, read), images = rooted.map((f): Way => ({ at: "", project: rootedService(f, read), of: f }));
+  const deploy = deployOf(files, read), whole: Way[] = deploy ? [{ at: "", project: { kind: "compose", in: deploy }, of: `${deploy}'s Compose file` }] : [];
+  const runs = inside(files, read).filter((d) => !rooted.some((f) => f.startsWith(`${d}/`))).sort((a, b) => rankOf(a) - rankOf(b)).map((at) => ({ at, project: projectOf(files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), (f) => read(`${at}/${f}`))! }));
   const order = ["docs", "public", "site", "www", "web", "html", "dist", "build"];
   const place = (d: string) => (order.indexOf(d.replace(/^.*\//, "")) + order.length + 1) % (order.length + 1);
   const pages = files.filter((f) => /^([^/]+\/){1,3}index\.html$/.test(f) && !/(^|\/)(node_modules|tests?|e2e|__tests__|templates?|examples?|fixtures?)\//.test(f) && stands(read(f))).map((f) => f.slice(0, -"/index.html".length))
     .filter((d) => !runs.some((r) => d === r.at || d.startsWith(`${r.at}/`))).sort((a, b) => a.split("/").length - b.split("/").length || place(a) - place(b) || a.localeCompare(b));
-  return [...runs, ...pages.slice(0, 1).map((at): Way => ({ at, project: { kind: "site" } }))];
+  return [...whole, ...images, ...runs, ...pages.slice(0, 1).map((at): Way => ({ at, project: { kind: "site" } }))];
 }
 
-function nodeOf(files: string[], read: (file: string) => string, named: boolean): Project | undefined {
-  const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; homepage?: string };
+function nodeOf(files: string[], read: (file: string) => string, web?: string, shares?: string): Project | undefined {
+  const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; homepage?: string; packageManager?: string; workspaces?: unknown };
   const first = (...names: string[]) => names.find((f) => files.includes(f));
   const text = (...names: string[]) => files.filter((f) => names.includes(f)).map(read).join("\n");
-  const code = files.filter((f) => /^(src\/)?(index|server|app|main)\.[cm]?[jt]s$/.test(f)).map(read).join("\n");
   const uses = (name: string) => name in { ...p.dependencies, ...p.devDependencies };
   // bun puts a yarn.lock's packages where some do not find each other (24 Dec: Create React App's ajv).
   const newer = first("bun.lock", "bun.lockb", "yarn.lock") ? undefined : upgraded(text("pnpm-lock.yaml") || text("package-lock.json"));
@@ -166,26 +284,36 @@ function nodeOf(files: string[], read: (file: string) => string, named: boolean)
   // SvelteKit's automatic adapter makes a Node server where it is told this, as Google's builder tells it.
   // A site made for a folder of another address (GitHub Pages') has one of its own here.
   const root = p.homepage && uses("react-scripts") ? ["PUBLIC_URL=/ ", ""] : /\bvite build$/.test(p.scripts?.["build"] ?? "") && /\bbase:\s*["'`]\/[\w-]/.test(text("vite.config.js", "vite.config.ts", "vite.config.mjs")) ? ["", " -- --base=/"] : ["", ""];
-  const build = !p.scripts?.["build"] ? newer : `${install} && ${OLD} && ${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
+  // An adapter for another host's own servers writes nothing that runs elsewhere: SvelteKit's and Astro's own for Node takes its place,
+  // of the version its framework takes, in the machine's copy alone (28 Dec: "the build wrote no index.html" of adapter-vercel's).
+  const major = (name: string) => Number(/\d+/.exec(({ ...p.dependencies, ...p.devDependencies } as Record<string, string>)[name] ?? "")?.[0] ?? 99);
+  const kit = ["vercel", "netlify", "cloudflare", "cloudflare-workers"].some((h) => uses(`@sveltejs/adapter-${h}`)), astro = ["vercel", "netlify", "cloudflare"].find((h) => uses(`@astrojs/${h}`));
+  const swap = kit
+    ? `bun add -d @sveltejs/adapter-node@${{ 1: "1", 2: "5" }[major("@sveltejs/kit")] ?? "latest"} && sed -i -E 's#@sveltejs/adapter-(vercel|netlify|cloudflare(-workers)?)#@sveltejs/adapter-node#' $(ls svelte.config.* vite.config.* 2> /dev/null) && `
+    : astro ? `bun add @astrojs/node@${{ 3: "6", 4: "8", 5: "9" }[major("astro")] ?? "latest"} && echo 'import node from "@astrojs/node"; export default () => node({ mode: "standalone" });' > runtime-adapter.mjs && sed -i -E 's#@astrojs/${astro}(/[a-z]+)?(["'"'"'])#./runtime-adapter.mjs\\2#' $(ls astro.config.*) && ` : "";
+  const build = !p.scripts?.["build"] ? newer : `${install} && ${OLD} && ${swap}${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
   const start = p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "";
   // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
   const dev = DEV.test(start ?? "") || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   // One that applies what is written, never one that writes, resets or asks (`prisma migrate dev`).
   const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
   const migrate = applies && `npm run ${applies[0]}`;
-  // A port written in the code, and none read from its environment: its own container shares that one.
-  const at = /\.listen\(\s*(\w+)/.exec(code)?.[1] ?? "port";
-  const own = !named && !/\benv\b.*\bPORT\b|\bPORT\b.*\benv\b/.test(code) && /^(?!.*PORT)(node|bun|tsx|ts-node|nodemon)\b/.test(start ?? "node") && /^\d{4,5}$/.exec(/^\d/.test(at) ? at : (new RegExp(`\\b${at}\\s*[:=]\\s*(\\d+)`).exec(code)?.[1] ?? ""))?.[0];
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   const run = main && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
-  if (own && (start || run)) return image(["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`, `CMD ${start ? "npm start" : run}`], own);
-  if (named || (start && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(migrate && { migrate }) };
+  if (shares && (web || (start ? !dev : run))) return image(["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`, `CMD ${web ?? (start ? "npm start" : run)}`], shares);
+  // A top that is a site or a program itself runs as it is, whatever packages are beside it: many keep pnpm's settings in a workspace file.
+  const itself = SITES.some(uses) || files.includes("index.html") || /^(NODE_ENV=\w+ )?(node|bun|tsx|ts-node) [\w./-]+\.[cm]?[jt]s\b/.test(runs);
+  const member = web === undefined && !itself && (!start || dev || files.includes("pnpm-workspace.yaml")) ? memberOf(files, read, p, install) : undefined;
+  if (member) return member;
+  if (web || (start && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(migrate && { migrate }) };
   const app = (web: string): Project => ({ kind: "app", build, web, ...(migrate && { migrate }) });
   if (uses("next") && !/output:\s*["']export/.test(text("next.config.js", "next.config.mjs", "next.config.ts"))) return app("node_modules/.bin/next start");
   if (uses("nuxt")) return app("node .output/server/index.mjs");
   if (uses("@astrojs/node")) return app("HOST=0.0.0.0 node dist/server/entry.mjs");
-  if (svelte || uses("@sveltejs/adapter-node")) return app("node build");
-  if (p.scripts?.["build"] && !first("server.js", "server.ts")) return { kind: "site", build };
+  if (astro) return app("if [ -f dist/server/entry.mjs ]; then HOST=0.0.0.0 exec node dist/server/entry.mjs; else exec python3 -m http.server $PORT -d dist; fi");
+  if (svelte || kit || uses("@sveltejs/adapter-node")) return app("node build");
+  // Its pages, unless its main file listens at a port (a router's `history.listen(` takes a function).
+  if (p.scripts?.["build"] && !first("server.js", "server.ts") && !(main && /\.listen\(\s*(\d|((Number|parseInt)\()?[^()]*port\b)/i.test(read(main)))) return { kind: "site", build };
   return run ? app(run) : first("index.html") ? { kind: "site" } : undefined;
 }
 
@@ -203,6 +331,45 @@ export function importsOf(files: string[], read: (file: string) => string): stri
   const code = files.filter((f) => f.endsWith(".py")).map(read).join("\n");
   const modules = [...code.matchAll(/^[ \t]*(?:import[ \t]+([\w.]+(?:[ \t]*,[ \t]*[\w.]+)*)|from[ \t]+([A-Za-z_]\w*)[\w.]*[ \t]+import\b)/gm)].flatMap(([, many, one]) => (one ? [one] : many!.split(",").map((m) => m.trim().split(".")[0]!)));
   return [...new Set(modules)].filter((m) => !own.has(m) && (KNOWN.has(m) || Object.hasOwn(NAMED, m))).map((m) => NAMED[m] ?? m.replaceAll("_", "-")).sort();
+}
+
+/** A package whose build writes pages, beside those of its own that serve. */
+const PAGES = ["astro", "react-scripts", "gatsby", "@docusaurus/core", "vitepress", "vuepress", "@angular/core", "@11ty/eleventy", "@vue/cli-service"];
+/** One whose folder is a site or a web program by itself. */
+const SITES = ["next", "nuxt", "@sveltejs/kit", ...PAGES];
+
+/** The one package of a workspace that people open, where its top says no start: its web app before its others, never a library, a
+ * desktop's or a phone's. The workspace is installed whole by its own manager and what it needs of its other packages built first,
+ * in their order; then it is served from its place. Its top's package.json does not go with it: nothing is left to install. */
+function memberOf(files: string[], read: (file: string) => string, top: { packageManager?: string; workspaces?: unknown }, install: string): Project | undefined {
+  const pnpm = files.includes("pnpm-workspace.yaml") || /^pnpm@/.test(top.packageManager ?? "");
+  if (!top.workspaces && !files.includes("pnpm-workspace.yaml")) return undefined;
+  type Package = { name?: string; scripts?: Record<string, string>; dependencies?: object; devDependencies?: object };
+  // The packages it names, no other: its manager installs nothing for a folder it does not name.
+  const listed = files.includes("pnpm-workspace.yaml") ? [...(/^packages:[ \t]*\n((?:[ \t]*(?:-.*|#.*)?\n?)*)/m.exec(read("pnpm-workspace.yaml"))?.[1] ?? "").matchAll(/^[ \t]*-[ \t]*["']?([^"'#\s]+)/gm)].map(([, g]) => g!)
+    : [(top.workspaces as { packages?: string[] }).packages ?? top.workspaces].flat().filter((g): g is string => typeof g === "string");
+  const matches = (g: string, at: string) => new RegExp(`^${g.replace(/^!?(\.\/)?|\/$/g, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*|\*/g, (w) => (w === "**" ? ".*" : "[^/]*"))}$`).test(at);
+  const inIt = (at: string) => listed.some((g) => !g.startsWith("!") && matches(g, at)) && !listed.some((g) => g.startsWith("!") && matches(g, at));
+  const all = files.filter((f) => /^([^/]+\/){1,3}package\.json$/.test(f) && !ASIDE.test(f) && inIt(f.slice(0, -"/package.json".length))).map((f) => ({ at: f.slice(0, -"/package.json".length), p: JSON.parse(read(f)) as Package }));
+  const uses = (p: Package) => Object.keys({ ...p.dependencies, ...p.devDependencies });
+  const found = all.flatMap(({ at, p }) => {
+    if (uses(p).some((d) => /^(electron|expo|react-native|@tauri-apps\/cli|@capacitor\/core|vscode)$/.test(d))) return [];
+    const own = files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), its = nodeOf(own, (f) => read(`${at}/${f}`));
+    const pages = its?.kind === "site" && its.build && (own.includes("index.html") || uses(p).some((d) => PAGES.includes(d)));
+    return its?.kind === "app" || pages ? [{ at, its: its as { kind: "app" | "site"; build?: string; web?: string } }] : [];
+  }).sort((a, b) => rankOf(a.at) - rankOf(b.at) || Number(b.at.startsWith("apps/")) - Number(a.at.startsWith("apps/")) || a.at.localeCompare(b.at));
+  const [first] = found;
+  if (!first) return undefined;
+  const needed: string[] = [], visit = (at: string) => {
+    for (const d of uses(all.find((x) => x.at === at)!.p)) {
+      const dep = all.find((x) => x.p.name === d);
+      if (dep && dep.at !== first.at && !needed.includes(dep.at)) visit(dep.at), dep.p.scripts?.["build"] && !needed.includes(dep.at) && needed.push(dep.at);
+    }
+  };
+  visit(first.at);
+  const manager = /^pnpm@[\d.]+/.exec(top.packageManager ?? "")?.[0] ?? "pnpm@10";
+  const whole = [pnpm ? `CI=1 npx -y ${manager} install --no-frozen-lockfile` : install, ...needed.map((d) => `(cd ${d} && npm run build)`), ...(first.its.build?.includes(OLD) ? [`(cd ${first.at} && ${first.its.build.slice(first.its.build.indexOf(OLD))})`] : []), "rm -f package.json"].join(" && ");
+  return first.its.kind === "site" ? { kind: "site", build: whole, from: first.at } : { kind: "app", build: whole, web: `cd ${first.at} && ${first.its.web ?? "npm start"}` };
 }
 
 function pythonOf(files: string[], read: (file: string) => string): Project | undefined {

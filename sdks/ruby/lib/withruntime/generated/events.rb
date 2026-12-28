@@ -16,6 +16,8 @@ module Withruntime
   # - +paused_at+: When the resource's pause began (or its run ended), on an event of it paused or stopped.
   # - +created_at+: When it happened.
   Event = Struct.new(:id, :object, :type, :resource_id, :state, :reason, :exit_code, :paused_at, :created_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -49,6 +51,8 @@ module Withruntime
 
   # What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days.
   class Events
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -56,8 +60,8 @@ module Withruntime
     end
 
     # Lists the organization's lifecycle events of the last 14 days, newest first, paginated: each one a webhook is sent, with the same `id` and `type`.
-    def list(cursor: nil, limit: nil, type: nil, resource_id: nil)
-      Withruntime.page(@transport.request("GET", "/v2/events", query: { "cursor" => cursor, "limit" => limit, "type" => type, "resourceId" => resource_id }, idempotent: true)) { |i| Event.from(i) }
+    def list(cursor: nil, limit: nil, type: nil, resource_id: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/events", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit, "type" => type, "resourceId" => resource_id }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, type: type, resource_id: resource_id, **given) }) { |i| Event.from(i) }
     end
   end
 end

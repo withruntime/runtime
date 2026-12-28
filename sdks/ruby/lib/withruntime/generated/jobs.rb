@@ -10,6 +10,8 @@ module Withruntime
   # - +only+: The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
   # - +env+: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
   JobSecrets = Struct.new(:only, :env, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -30,8 +32,10 @@ module Withruntime
   # When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two.
   # - +at+: The one time it runs.
   # - +cron+: A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
-  # - +timezone+: The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted.
+  # - +timezone+: The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; when omitted, UTC at a create, and the one it has at an update.
   JobSchedule = Struct.new(:at, :cron, :timezone, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -64,6 +68,8 @@ module Withruntime
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
   JobSettings = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -99,7 +105,7 @@ module Withruntime
     end
   end
 
-  # A job to create: its schedule and run are required.
+  # A job to create: its run is required.
   # - +retry+: How a failed run is run again; never when omitted.
   # - +secrets+: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
   # - +vcpu+: Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
@@ -109,11 +115,13 @@ module Withruntime
   # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
-  # - +schedule+: When it runs.
+  # - +schedule+: When it runs; once, now, when omitted.
   # - +run+: The command each run runs; the run ends when it ends.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by; each run carries them.
   JobCreate = Struct.new(:retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :schedule, :run, :name, :labels, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -176,6 +184,8 @@ module Withruntime
   # - +revision+: Its revision, changed by every change to it.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   JobInfo = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :id, :object, :name, :state, :labels, :next_run_at, :last_error, :created_at, :revision, :deleted_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -231,8 +241,11 @@ module Withruntime
     end
   end
 
+
   # One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept.
   class Job
+    include Told
+
     # What it was when last read, and what is under it.
     attr_reader :info
 
@@ -342,14 +355,14 @@ module Withruntime
     end
 
     def inspect
-      "#<Job #{@info.inspect}>"
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
     # Returns a job.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def refresh(wait: nil, if_state: nil)
-      @info = @c.get(@info.id, wait: wait, if_state: if_state).info
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
@@ -363,38 +376,40 @@ module Withruntime
     # Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def pause(idempotency_key: nil)
-      @info = @c.pause(@info.id, idempotency_key: idempotency_key)
+    def pause(idempotency_key: nil, **given)
+      @info = @c.pause(@info.id, idempotency_key: idempotency_key, **given)
       self
     end
 
     # Resumes a paused job: its next run is made at its schedule's next time from now.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def resume(idempotency_key: nil)
-      @info = @c.resume(@info.id, idempotency_key: idempotency_key)
+    def resume(idempotency_key: nil, **given)
+      @info = @c.resume(@info.id, idempotency_key: idempotency_key, **given)
       self
     end
 
     # Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def update(schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, idempotency_key: nil)
-      @info = @c.update(@info.id, schedule: schedule, run: run, retry: binding.local_variable_get(:retry), secrets: secrets, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, image: image, user: user, volumes: volumes, max_cost: max_cost, idempotency_key: idempotency_key)
+    def update(schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, schedule: schedule, run: run, retry: binding.local_variable_get(:retry), secrets: secrets, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, image: image, user: user, volumes: volumes, max_cost: max_cost, idempotency_key: idempotency_key, **given)
       self
     end
 
     # Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def run(idempotency_key: nil)
-      @info = @c.run(@info.id, idempotency_key: idempotency_key)
+    def run(idempotency_key: nil, **given)
+      @info = @c.run(@info.id, idempotency_key: idempotency_key, **given)
       self
     end
   end
 
   # Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept.
   class Jobs
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -404,25 +419,26 @@ module Withruntime
     # Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def create(retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, schedule:, run:, name: nil, labels: nil, idempotency_key: nil)
+    def create(retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, schedule: nil, run: nil, name: nil, labels: nil, idempotency_key: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      Job.new(self, JobInfo.from(@transport.request("POST", "/v2/jobs", body: { "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost, "schedule" => schedule, "run" => run, "name" => name, "labels" => labels }.compact, idempotency_key: idempotency_key, idempotent: true)))
+      Withruntime.needs(given, run: run)
+      Job.new(self, JobInfo.from(@transport.request("POST", "/v2/jobs", body: Withruntime.fields({ "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost, "schedule" => schedule, "run" => run, "name" => name, "labels" => labels }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns a job.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def get(id, wait: nil, if_state: nil)
+    def get(id, wait: nil, if_state: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      Job.new(self, JobInfo.from(@transport.request("GET", "/v2/jobs/#{URI.encode_www_form_component(id)}", query: { "wait" => wait, "ifState" => if_state }, idempotent: true)))
+      Job.new(self, JobInfo.from(@transport.request("GET", "/v2/jobs/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Lists the project's jobs, newest first.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def list(label: nil, cursor: nil, limit: nil)
+    def list(label: nil, cursor: nil, limit: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      Withruntime.page(@transport.request("GET", "/v2/jobs", query: { "label" => label, "cursor" => cursor, "limit" => limit }, idempotent: true)) { |i| JobInfo.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/jobs", query: Withruntime.fields({ "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(label: label, cursor: c, limit: limit, **given) }) { |i| JobInfo.from(i) }
     end
 
     # Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
@@ -430,39 +446,39 @@ module Withruntime
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def delete(id, idempotency_key: nil)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobInfo.from(@transport.request("DELETE", "/v2/jobs/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
+      JobInfo.from(@transport.request("DELETE", "/v2/jobs/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def pause(id, idempotency_key: nil)
+    def pause(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobInfo.from(@transport.request("POST", "/v2/jobs/#{URI.encode_www_form_component(id)}:pause", idempotency_key: idempotency_key, idempotent: true))
+      JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:pause", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Resumes a paused job: its next run is made at its schedule's next time from now.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def resume(id, idempotency_key: nil)
+    def resume(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobInfo.from(@transport.request("POST", "/v2/jobs/#{URI.encode_www_form_component(id)}:resume", idempotency_key: idempotency_key, idempotent: true))
+      JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:resume", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def update(id, schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, idempotency_key: nil)
+    def update(id, schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, idempotency_key: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobInfo.from(@transport.request("POST", "/v2/jobs/#{URI.encode_www_form_component(id)}:update", body: { "schedule" => schedule, "run" => run, "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost }.compact, idempotency_key: idempotency_key, idempotent: true))
+      JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "schedule" => schedule, "run" => run, "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def run(id, idempotency_key: nil)
+    def run(id, idempotency_key: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobInfo.from(@transport.request("POST", "/v2/jobs/#{URI.encode_www_form_component(id)}:run", idempotency_key: idempotency_key, idempotent: true))
+      JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:run", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

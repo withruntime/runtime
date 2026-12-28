@@ -1,6 +1,6 @@
 {
   "name": "withruntime",
-  "version": "1.51.5",
+  "version": "1.52.0",
   "description": "Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: AI agent sandboxes, code interpreters, headless browsers, desktops, GitHub Actions runners, containers and functions. Drop-ins for E2B, Daytona, Vercel Sandbox and Modal. SDK, CLI, MCP.",
   "license": "Apache-2.0",
   "type": "module",
@@ -110,7 +110,7 @@
     "vercel-sandbox"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && chmod +x dist/v2/bin.js && cp openapi.json dist/v2/openapi.json"
+    "build": "tsc -p tsconfig.json && chmod +x dist/v2/bin.js && cp commands.json dist/v2/commands.json"
   },
   "peerDependencies": {
     "pg": ">=8.16"

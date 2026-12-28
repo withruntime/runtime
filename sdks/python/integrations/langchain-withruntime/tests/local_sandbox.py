@@ -29,8 +29,8 @@ from withruntime import ForbiddenError, InvalidRequestError, NotFoundError
 WORKSPACE = "/workspace"
 
 
-def _refused(kind: type, status: int, message: str) -> Exception:
-    return kind(status, "refused", message, "req_local", None)
+def _refused(kind: type, status: int, reason: str, message: str) -> Exception:
+    return kind(status, "refused", message, "req_local", None, details={"reason": reason})
 
 
 class LocalFiles:
@@ -44,14 +44,16 @@ class LocalFiles:
 
     def read(self, path: str) -> bytes:
         target = self.host(path)
+        if any(p.is_file() for p in target.parents):
+            raise _refused(InvalidRequestError, 400, "not_a_directory", f"a part of {path} is not a directory")
         if target.is_dir():
-            raise _refused(InvalidRequestError, 400, f"{path} is a directory")
+            raise _refused(InvalidRequestError, 400, "is_a_directory", f"{path} is a directory")
         if not target.exists():
-            raise _refused(NotFoundError, 404, f"{path}: no such file")
+            raise _refused(NotFoundError, 404, "file_not_found", f"no such file: {path}")
         try:
             return target.read_bytes()
         except PermissionError:
-            raise _refused(ForbiddenError, 403, f"{path}: permission denied") from None
+            raise _refused(ForbiddenError, 403, "permission_denied", f"{path}: permission denied") from None
 
     def write(self, path: str, data: str | bytes, **_: Any) -> dict[str, Any]:
         target = self.host(path)

@@ -21,6 +21,8 @@ module Withruntime
   # - +request_id+: The request's ID.
   # - +created_at+: When it was asked.
   AuditLine = Struct.new(:id, :object, :action, :allowed, :reason, :target, :account_id, :agent_id, :key_id, :project_id, :cost, :address, :request_id, :created_at, keyword_init: true) do
+    include Told
+
     def self.from(h)
       return nil if h.nil?
 
@@ -64,6 +66,8 @@ module Withruntime
 
   # The organization's audit log: every write and every refused call, with who asked, from where, and what it committed. On the Scale and Enterprise plans.
   class Audit
+    include Told
+
     attr_reader :transport
 
     def initialize(transport)
@@ -71,8 +75,8 @@ module Withruntime
     end
 
     # Lists the organization's audit log, newest first, paginated: each write and each refused call, over the days the plan keeps (365 on Scale). On other plans it returns 403.
-    def list(cursor: nil, limit: nil, action: nil)
-      Withruntime.page(@transport.request("GET", "/v2/audit", query: { "cursor" => cursor, "limit" => limit, "action" => action }, idempotent: true)) { |i| AuditLine.from(i) }
+    def list(cursor: nil, limit: nil, action: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/audit", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit, "action" => action }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, action: action, **given) }) { |i| AuditLine.from(i) }
     end
   end
 end
