@@ -1337,6 +1337,9 @@ public final class Sandboxes {
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
     public Boolean deleteProtection;
 
+    /** Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing. */
+    public NetworkRules network;
+
     /** The time limit a v1 call set, read-only; none on one no v1 call gave one. */
     public V1Limit v1Limit;
 
@@ -1540,6 +1543,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox network(NetworkRules v) {
+      this.network = v;
+      return this;
+    }
+
     public Sandbox v1Limit(V1Limit v) {
       this.v1Limit = v;
       return this;
@@ -1588,6 +1596,7 @@ public final class Sandboxes {
       o.cdpUrl = KitJson.asString(m.get("cdpUrl"));
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.network = (m.get("network") == null ? null : NetworkRules.of(m.get("network")));
       o.v1Limit = (m.get("v1Limit") == null ? null : V1Limit.of(m.get("v1Limit")));
       return o;
     }
@@ -1634,6 +1643,7 @@ public final class Sandboxes {
       if (cdpUrl != null) m.put("cdpUrl", cdpUrl);
       if (deleteAt != null) m.put("deleteAt", deleteAt);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (network != null) m.put("network", network.toMap());
       if (v1Limit != null) m.put("v1Limit", v1Limit.toMap());
       return m;
     }

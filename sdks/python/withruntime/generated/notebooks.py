@@ -22,6 +22,8 @@ from .sandboxes import SandboxRun
 from .sandboxes import MachineStart
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady
+from .sandboxes import HostHeaders
+from .sandboxes import NetworkRules
 from .sandboxes import V1Limit
 from .sandboxes import SandboxSettings
 from .sandboxes import SandboxInfo
@@ -57,8 +59,6 @@ from .sandboxes import FileMade
 from .sandboxes import FileRenamed
 from .sandboxes import FileLink
 from .sandboxes import FileLinksRevoked
-from .sandboxes import HostHeaders
-from .sandboxes import NetworkRules
 from .sandboxes import SandboxNetwork
 from .sandboxes import MetricPoint
 from .sandboxes import MetricsBase

@@ -569,8 +569,9 @@ module Withruntime
   # - +cdp_url+: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
+  # - +network+: Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
   # - +v1_limit+: The time limit a v1 call set, read-only; none on one no v1 call gave one.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :copies, :source, :make_password, :id, :schedule, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_protection, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :copies, :source, :make_password, :id, :schedule, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_protection, :network, :v1_limit, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -615,6 +616,7 @@ module Withruntime
         cdp_url: h["cdpUrl"],
         delete_at: h["deleteAt"],
         delete_protection: h["deleteProtection"],
+        network: NetworkRules.from(h["network"]),
         v1_limit: V1Limit.from(h["v1Limit"]),
       )
     end
@@ -661,6 +663,7 @@ module Withruntime
         "cdpUrl" => self.cdp_url,
         "deleteAt" => self.delete_at,
         "deleteProtection" => self.delete_protection,
+        "network" => self.network,
         "v1Limit" => self.v1_limit,
       }.compact
     end

@@ -30,6 +30,29 @@ const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_
 /** The names a project's own settings, `text`, give a value: any but an address on its author's computer. */
 export const ownOf = (text: string) => pairs(text).filter(([, v]) => v && !LOCAL.test(v)).map(([k]) => k);
 
+/** A value its author left for whoever runs it to fill: none, or a word that says so. */
+const BLANK = /^$|change|your|replace|example|secret|password|xxx|todo|<.*>|\*\*\*/i;
+/** A name whose value only has to be the same wherever the project reads it: a password between its own services, a key it seals with. */
+const SEALS = /PASSWORD|PASSWD|_KEK|SALT|ENCRYPTION_KEY|JWT|SESSION|COOKIE/;
+
+/** The file of settings a Compose folder lacks, made of its own `example` as its README says to (`cp .env.example .env`): each
+ * line as its author wrote it, but a password or a signing secret left to fill, which gets a value of `random`, and so does one
+ * of `insists` (what its Compose file will not start without) that no line sets. `held`, the one made at an `up` before, keeps
+ * each value it has: a database in a volume keeps the password it was first made with. `given`: the names made here. */
+export function envOf(example: string, insists: string[], held: string, random: () => string): { text: string; given: string[] } {
+  const [was, given, seen] = [new Map(pairs(held)), [] as string[], new Set<string>()];
+  const make = (k: string) => (given.push(k), random());
+  const lines = example.replace(/\n+$/, "").split("\n").map((line) => {
+    const [, k, v = ""] = /^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/.exec(line) ?? [];
+    if (!k) return line;
+    seen.add(k);
+    const value = v.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
+    return was.has(k) ? `${k}=${was.get(k)}` : (SIGNS.test(k) || SEALS.test(k)) && BLANK.test(value) ? `${k}=${make(k)}` : line;
+  });
+  const more = insists.filter((k) => !seen.has(k) && (was.has(k) || SIGNS.test(k) || SEALS.test(k) || /SECRET/.test(k))).map((k) => `${k}=${was.get(k) ?? make(k)}`);
+  return { text: `${[...lines, ...more].join("\n").replace(/\n+$/, "")}\n`, given };
+}
+
 /** The names a Compose file, `text`, will not start without a value of (`${X:?why}`). */
 export const insistsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/(?<!\$)(?:\$\$)*\$\{(\w+):?\?/g)].map(([, k]) => k!))];
 

@@ -298,6 +298,8 @@ type SandboxInfo struct {
 	DeleteAt *string `json:"deleteAt,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
+	// Network Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
+	Network *NetworkRules `json:"network,omitzero"`
 	// V1Limit The time limit a v1 call set, read-only; none on one no v1 call gave one.
 	V1Limit *V1Limit `json:"v1Limit,omitzero"`
 }

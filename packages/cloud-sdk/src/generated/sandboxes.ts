@@ -289,6 +289,8 @@ export interface SandboxInfo extends SandboxSettings {
   deleteAt?: string;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
   deleteProtection?: boolean;
+  /** Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing. */
+  network?: NetworkRules;
   /** The time limit a v1 call set, read-only; none on one no v1 call gave one. */
   v1Limit?: V1Limit;
 }

@@ -155708,6 +155708,9 @@
             "type": "boolean",
             "description": "Whether its delete is refused (409 `delete_protected`) until an update turns this off."
           },
+          "network": {
+            "$ref": "#/components/schemas/NetworkRules"
+          },
           "v1Limit": {
             "$ref": "#/components/schemas/V1Limit"
           }

@@ -80,12 +80,14 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
   }
   const web = /^web:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1];
   // A language the machine does not hold comes with its own official image. Laravel's package.json only builds its pages' assets.
-  const other = OTHERS.find(([file]) => has(file));
+  // A library has nothing to run: a Go module with no `package main`, a gem with no app beside it.
+  const library: Record<string, () => boolean> = { "go.mod": () => !files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /^package main\b/m.test(read(f))), Gemfile: () => files.some((f) => /^[^/]+\.gemspec$/.test(f)) && !["config.ru", "bin/rails", "app.rb"].some(has) };
+  const other = OTHERS.find(([file]) => has(file) && !(web === undefined && library[file]?.()));
   if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")))) return image([...other[1].map((l) => l.replace("RUBY", rubyOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3]}`]);
   if (has("package.json")) return nodeOf(files, read, web !== undefined);
   // A folder with packages of its own is a project of its own ([`inside`]), not one of this one's.
   const apart = files.filter((f) => /\/(requirements\.txt|pyproject\.toml)$/.test(f)).map((f) => f.replace(/[^/]*$/, ""));
-  const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f) && !apart.some((d) => f.startsWith(d))), its: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read);
+  const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f) && !ASIDE.test(f) && !apart.some((d) => f.startsWith(d))), its: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read);
   // A Django project says its settings' module in its manage.py; one with a place for its static files has them put there,
   // as every host of Django does, or its pages end in an error.
   const django = /DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']/.exec(has("manage.py") ? read("manage.py") : "")?.[1];
@@ -107,6 +109,29 @@ export function inside(files: string[], read: (file: string) => string): string[
     return its && !(its.kind === "site" && !its.build) && !(its.kind === "compose" && !its.text && own.some((f) => /^(docker-)?compose\.ya?ml$/.test(f) && /(^|[\s"':=])\.\.([/"'\s,}\]]|$)/m.test(read(d + f))));
   });
   return runs.filter((d) => !runs.some((o) => o !== d && d.startsWith(o))).map((d) => d.slice(0, -1));
+}
+
+/** A page that stands as it is: none that names its own unbuilt source, a builder's placeholder or a template's fields. */
+const stands = (html: string) => !/%PUBLIC_URL%|\ssrc=["']\/?(?:src\/)?[\w./-]+\.(?:tsx?|jsx|vue|svelte)["']|\{\{|\{%/.test(html);
+const FRONT = /(^|\/)(web|www|site|website|frontend|front|client|ui|app|dashboard|docs)[\w-]*$/i, APART = /(^|\/)[\w-]*(desktop|mobile|native|electron|extension|cli|worker)[\w-]*$/i;
+
+/** A way a folder runs: the folder `at` in it ("" its top) as `project`. */
+export type Way = { at: string; project: Project };
+
+/** Each way the folder of `files` runs, the likeliest first. Its top where that says how. Where it says nothing: each folder
+ * in it that runs by itself ([`inside`]), one that holds its pages before one that serves them and one for another screen
+ * last; then the one folder that holds a page as it stands, as GitHub Pages serves a `docs` (28 Dec: of a fresh set of 64
+ * strangers' projects, 30 were refused here, 20 of them holding such a page and 4 a folder that runs). */
+export function waysOf(files: string[], read: (file: string) => string): Way[] {
+  const top = projectOf(files, read);
+  if (top) return [{ at: "", project: top }];
+  const rank = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
+  const runs = inside(files, read).sort((a, b) => rank(a) - rank(b)).map((at) => ({ at, project: projectOf(files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), (f) => read(`${at}/${f}`))! }));
+  const order = ["docs", "public", "site", "www", "web", "html", "dist", "build"];
+  const place = (d: string) => (order.indexOf(d.replace(/^.*\//, "")) + order.length + 1) % (order.length + 1);
+  const pages = files.filter((f) => /^([^/]+\/){1,3}index\.html$/.test(f) && !/(^|\/)(node_modules|tests?|e2e|__tests__|templates?|examples?|fixtures?)\//.test(f) && stands(read(f))).map((f) => f.slice(0, -"/index.html".length))
+    .filter((d) => !runs.some((r) => d === r.at || d.startsWith(`${r.at}/`))).sort((a, b) => a.split("/").length - b.split("/").length || place(a) - place(b) || a.localeCompare(b));
+  return [...runs, ...pages.slice(0, 1).map((at): Way => ({ at, project: { kind: "site" } }))];
 }
 
 function nodeOf(files: string[], read: (file: string) => string, named: boolean): Project | undefined {
