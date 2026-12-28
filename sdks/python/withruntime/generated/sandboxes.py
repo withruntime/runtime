@@ -410,7 +410,7 @@ class SandboxSettings:
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
     secrets: Optional[List[str]] = None
     #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
@@ -491,7 +491,7 @@ class SandboxCreate:
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
     secrets: Optional[List[str]] = None
     #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
@@ -505,7 +505,7 @@ class SandboxCreate:
     copies: Optional[int] = None
     #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
-    #: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, and what starts from a snapshot of one in an organization made from 29 December 2026, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
+    #: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. In an organization made from 29 December 2026, what starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
     networks: Optional[List[str]] = None
     #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
@@ -808,7 +808,7 @@ class SandboxInfo(Answer):
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
     secrets: Optional[List[str]] = None
     #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
@@ -854,6 +854,8 @@ class SandboxInfo(Answer):
     start: Optional["MachineStartState"] = None
     #: An update's answer alone, for one with `files` and a start with a ready check: how its wait went.
     ready: Optional["MachineReady"] = None
+    #: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
+    only_answers: Optional[bool] = None
     #: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
     refused: Optional[Dict[str, str]] = None
     #: For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
@@ -876,7 +878,7 @@ class SandboxInfo(Answer):
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, delete_protection: Optional[bool] = None, network: Optional["NetworkRules"] = None, v1_limit: Optional["V1Limit"] = None) -> None:
+    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, only_answers: Optional[bool] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, delete_protection: Optional[bool] = None, network: Optional["NetworkRules"] = None, v1_limit: Optional["V1Limit"] = None) -> None:
         self.id = id
         self.object = object
         self.state = state
@@ -909,6 +911,7 @@ class SandboxInfo(Answer):
         self.paused_at = paused_at
         self.start = start
         self.ready = ready
+        self.only_answers = only_answers
         self.refused = refused
         self.password = password
         self.connection_string = connection_string
@@ -954,6 +957,7 @@ class SandboxInfo(Answer):
             paused_at=d.get("pausedAt"),
             start=MachineStartState.from_dict(d["start"]) if d.get("start") is not None else None,
             ready=MachineReady.from_dict(d["ready"]) if d.get("ready") is not None else None,
+            only_answers=d.get("onlyAnswers"),
             refused=d.get("refused"),
             password=d.get("password"),
             connection_string=d.get("connectionString"),
@@ -999,6 +1003,7 @@ class SandboxInfo(Answer):
             "pausedAt": self.paused_at,
             "start": self.start,
             "ready": self.ready,
+            "onlyAnswers": self.only_answers,
             "refused": self.refused,
             "password": self.password,
             "connectionString": self.connection_string,
@@ -1442,7 +1447,7 @@ class RunRequest:
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
     secrets: Optional[List[str]] = None
     #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
@@ -1456,7 +1461,7 @@ class RunRequest:
     copies: Optional[int] = None
     #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
-    #: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, and what starts from a snapshot of one in an organization made from 29 December 2026, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
+    #: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. In an organization made from 29 December 2026, what starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
     networks: Optional[List[str]] = None
     #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
@@ -4466,7 +4471,7 @@ class Machine:
 
     @property
     def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
+        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
         return read(self, "secrets")
 
     @property
@@ -4588,6 +4593,11 @@ class Machine:
     def ready(self) -> Optional["MachineReady"]:
         """An update's answer alone, for one with `files` and a start with a ready check: how its wait went."""
         return read(self, "ready")
+
+    @property
+    def only_answers(self) -> Optional[bool]:
+        """`true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each."""
+        return read(self, "only_answers")
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
@@ -5202,7 +5212,7 @@ class AsyncMachine:
 
     @property
     def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
+        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
         return read(self, "secrets")
 
     @property
@@ -5324,6 +5334,11 @@ class AsyncMachine:
     def ready(self) -> Optional["MachineReady"]:
         """An update's answer alone, for one with `files` and a start with a ready check: how its wait went."""
         return read(self, "ready")
+
+    @property
+    def only_answers(self) -> Optional[bool]:
+        """`true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each."""
+        return read(self, "only_answers")
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:

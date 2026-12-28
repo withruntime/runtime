@@ -304,7 +304,7 @@ class DevEnvironment:
 
     @property
     def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
+        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
         return read(self, "secrets")
 
     @property
@@ -426,6 +426,11 @@ class DevEnvironment:
     def ready(self) -> Optional["MachineReady"]:
         """An update's answer alone, for one with `files` and a start with a ready check: how its wait went."""
         return read(self, "ready")
+
+    @property
+    def only_answers(self) -> Optional[bool]:
+        """`true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each."""
+        return read(self, "only_answers")
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
@@ -1201,7 +1206,7 @@ class AsyncDevEnvironment:
 
     @property
     def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
+        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
         return read(self, "secrets")
 
     @property
@@ -1323,6 +1328,11 @@ class AsyncDevEnvironment:
     def ready(self) -> Optional["MachineReady"]:
         """An update's answer alone, for one with `files` and a start with a ready check: how its wait went."""
         return read(self, "ready")
+
+    @property
+    def only_answers(self) -> Optional[bool]:
+        """`true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each."""
+        return read(self, "only_answers")
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
