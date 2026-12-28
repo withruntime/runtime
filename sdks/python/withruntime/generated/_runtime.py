@@ -264,7 +264,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("runnow", "trigger", ""),
     ("runnow", "run", ""),
     ("trigger", "run", ""),
-    ("extend", "update", " with idle_pause_seconds, how long it runs with nothing asked of it: it has no other end"),
+    ("extend", "update", " with extend_seconds, how much later its time limit pauses it"),
     ("keepalive", "update", " with idle_pause_seconds, how long it runs with nothing asked of it: it has no other end"),
     ("create", "set", ""),
     ("open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
@@ -311,7 +311,9 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("mongodb", "document_databases", ""),
     ("valkey", "key_value_stores", ""),
     ("redis", "key_value_stores", ""),
+    ("kv", "key_value_stores", ""),
     ("cron", "cron_jobs", ""),
+    ("crons", "cron_jobs", ""),
     ("links", "previews", ""),
     ("whoami", "me", ""),
     ("runners", "ci_runners", ""),
@@ -545,6 +547,25 @@ def _chmod(client: Any, id: str) -> Any:
             mode = f"{mode:03o}"
         return _acts(client, id, "files/chmod", {"path": path, "mode": mode, **given})
     return chmod
+
+
+def _key(client: Any, id: str, does: str) -> Any:
+    """One key of a key-value store, by the store's own path for it: its value, or None for no such key."""
+    def asked(method: str, key: str, field: str, body: Optional[Dict[str, Any]] = None) -> Any:
+        path = f"/v2/{client._at}/{quoted(id)}/keys/{quoted(str(key))}"
+        return _then(client._transport.request(method, path, body=body, idempotent=True, runs=True), lambda its: its.get(field))
+
+    def read(key: str) -> Any:
+        return asked("GET", key, "value")
+
+    def write(key: str, value: Any, ttl: Optional[int] = None, **given: Any) -> Any:
+        if isinstance(value, (bytes, bytearray)):
+            raise TypeError("a key's value is a text, a number or JSON here: bytes go by your own Redis client, at the address connection() answers")
+        return asked("PUT", key, "written", {k: v for k, v in {"value": value, "ttlSeconds": ttl, **given}.items() if v is not None})
+
+    def end(key: str) -> Any:
+        return asked("DELETE", key, "deleted")
+    return {"read": read, "write": write, "end": end}[does]
 
 
 def _appended(client: Any, id: str, path: str, data: Any, **given: Any) -> Any:
@@ -901,6 +922,17 @@ def _does(one: Any, word: str) -> Any:
             said = parts[0] if len(parts) == 1 else [str(p) for p in parts]
             return _acts(client, id, "command", {"command": said if isinstance(said, str) else [str(p) for p in said], **given})
         return command
+    if client._at == "key-value-stores" and word in ("get", "getkey", "set", "setkey", "put", "del", "delkey", "deletekey"):
+        return _key(client, id, "read" if word.startswith("get") else "write" if word in ("set", "setkey", "put") else "end")
+    if client._at in ("sandboxes", "browsers", "desktops") and word in ("extend", "settimeout"):
+        # Its time limit pauses it, disk and memory kept: moved later, or set from now.
+        field = "extend_seconds" if word == "extend" else "timeout_seconds"
+
+        def limit(seconds: Union[float, str], **given: Any) -> Any:
+            # A text says its own unit ("1h"), which the API reads under the field's plain name.
+            its = {field[:-len("_seconds")]: seconds} if isinstance(seconds, str) else {field: int(seconds)}
+            return one.update(**its, **given)
+        return limit
     if word == "watch":
         return one.watch_files
     if word in ("search", "grep"):
@@ -1818,7 +1850,7 @@ class _Request:
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
                         # Never zstd, which httpx asks for by itself where `zstandard` is installed: it fails at a file sent as
-                        # several frames, as a machine started before 28 Dec 2026 sends one over 1 MiB.
+                        # several frames, as an older machine sends one over 1 MiB.
                         "accept-encoding": "gzip, deflate", "runtime-version": API_VERSION, "x-runtime-client": "python"}
         # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
         # every project.
@@ -1930,14 +1962,16 @@ def _job_key_id() -> Optional[str]:
     return key_id if key_id and asks else None
 
 
-def _token_ask() -> Tuple[str, Dict[str, str]]:
-    """Where and how a job asks GitHub for its token for GITHUB_AUDIENCE."""
-    asking, url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
-    if not asking or not url:
+def _token_ask(http: Any) -> httpx.Request:
+    """The request by which a job asks GitHub for its token for GITHUB_AUDIENCE, to be sent on `http`."""
+    url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+    if not url or not os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN"):
         raise ValueError("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or "
                          "job `permissions: id-token: write`.")
     url += ("&" if "?" in url else "?") + urllib.parse.urlencode({"audience": GITHUB_AUDIENCE})
-    return url, {"authorization": "bearer " + asking}
+    asked: httpx.Request = http.build_request("GET", url, headers={"authorization": "bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]},
+                                              timeout=CALL_TIMEOUT_MS / 1000)
+    return asked
 
 
 def _token_of(status: int, content: bytes) -> str:
@@ -2417,8 +2451,7 @@ class Transport(_Base):
                 idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
                 events: bool = False) -> Any:
         if not self._held():
-            url, headers = _token_ask()
-            got = self.http.get(url, headers=headers, timeout=CALL_TIMEOUT_MS / 1000)
+            got = self.http.send(_token_ask(self.http))
             job = Transport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
@@ -2426,14 +2459,12 @@ class Transport(_Base):
         carded = False
         while True:
             try:
-                if events:
-                    # Its head alone, its body read as it comes when it is its events.
-                    res = self.http.send(self.http.build_request(method, r.url, content=r.content(_Pieces), headers=r.attempt_headers(),
-                                                                 timeout=r.timeout), stream=True)
-                    if not r.live(res):
-                        res.read()
-                else:
-                    res = self.http.request(method, r.url, content=r.content(_Pieces), headers=r.attempt_headers(), timeout=r.timeout)
+                # Built, then sent: the key is in no frame's variables, which an error reporter keeps when a connection fails.
+                # Of its events its head alone, its body read as it comes.
+                res = self.http.send(self.http.build_request(method, r.url, content=r.content(_Pieces), headers=r.attempt_headers(),
+                                                             timeout=r.timeout), stream=events)
+                if events and not r.live(res):
+                    res.read()
             except httpx.TransportError as e:
                 # A lost connection or a timeout may have run the call: sent
                 # again only when the verb is safe to (it reads, or dedupes),
@@ -2500,8 +2531,7 @@ class AsyncTransport(_Base):
                       events: bool = False) -> Any:
         import asyncio
         if not self._held():
-            url, headers = _token_ask()
-            got = await self.http.get(url, headers=headers, timeout=CALL_TIMEOUT_MS / 1000)
+            got = await self.http.send(_token_ask(self.http))
             job = AsyncTransport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(await job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
@@ -2509,15 +2539,10 @@ class AsyncTransport(_Base):
         carded = False
         while True:
             try:
-                if events:
-                    res = await self.http.send(self.http.build_request(method, r.url, content=r.content(_AsyncPieces),
-                                                                       headers=r.attempt_headers(), timeout=r.timeout),
-                                               stream=True)
-                    if not r.live(res):
-                        await res.aread()
-                else:
-                    res = await self.http.request(method, r.url, content=r.content(_AsyncPieces), headers=r.attempt_headers(),
-                                                  timeout=r.timeout)
+                res = await self.http.send(self.http.build_request(method, r.url, content=r.content(_AsyncPieces),
+                                                                   headers=r.attempt_headers(), timeout=r.timeout), stream=events)
+                if events and not r.live(res):
+                    await res.aread()
             except httpx.TransportError as e:
                 if (idempotent or _not_sent(e)) and attempt < self.max_retries:
                     await asyncio.sleep(min(2.0, 0.1 * 2**attempt))

@@ -202,7 +202,7 @@ if (command === "record") {
     const [a, b] = [join(tmp, pkg, dir), join(out, dir)];
     if (release) {
       mkdirSync(join(tmp, pkg), { recursive: true });
-      // Through a file, never a buffer: the TypeScript SDK's archive is 3.5 MB, past Node's 1 MiB default (2-5 Dec, every release red).
+      // Through a file, never a buffer: the TypeScript SDK's archive is 3.5 MB, past Node's 1 MiB default.
       execFileSync("git", ["-C", mirror, "archive", "-o", join(tmp, pkg, "a.tar"), release, "--", dir]);
       execFileSync("tar", ["-x", "-C", join(tmp, pkg), "-f", join(tmp, pkg, "a.tar")]);
     }
@@ -220,7 +220,7 @@ if (command === "record") {
     }
     due.push({ pkg, version: versions.get(pkg) ?? refuse(`no version of ${pkg} among ${process.argv.slice(5).join(" ")}`) });
   }
-  // Each ships only when its own code changed (Marc, 5 Dec: "only when things change"); the line's one number skips it.
+  // Each ships only when its own code changed; the line's one number skips it.
   for (const { pkg, a, b } of kept) {
     // Nothing changed since the release the registry holds: the copy keeps that release's files and version, and the
     // packages inside its folder (langchain-withruntime in sdks/python) keep their own.

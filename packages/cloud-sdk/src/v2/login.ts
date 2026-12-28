@@ -43,8 +43,8 @@ function save(file: string, key: string): void {
 
 /** A login begun and not yet collected, kept beside the key it will be (mode 600): a login cut before its approval, as
  * an agent's shell cuts a command after a minute or two, is taken up again by the next login, command or MCP server on
- * this computer, the link already shown still the one to approve. Before (24 Dec 2026), the code lived in the cut
- * process alone, so an approval after the cut reached no one. */
+ * this computer, the link already shown still the one to approve. A code that lived in the cut process alone would
+ * leave an approval after the cut reaching no one. */
 type Begun = { code: string; userCode: string; link: string; interval: number; until: number };
 const begunFile = (baseUrl: string, env?: NodeJS.ProcessEnv): string => `${keyFile(baseUrl, env)}.login`;
 

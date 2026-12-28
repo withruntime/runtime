@@ -432,12 +432,22 @@ module Withruntime
       @info.delete_at
     end
 
+    # Seconds it runs before it pauses, from each wake; none on one with no time limit.
+    def timeout_seconds
+      @info.timeout_seconds
+    end
+
+    # When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit.
+    def pauses_at
+      @info.pauses_at
+    end
+
     # Whether its delete is refused (409 `delete_protected`) until an update turns this off.
     def delete_protection
       @info.delete_protection
     end
 
-    # The time limit a v1 call set, read-only; none on one no v1 call gave one.
+    # Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
     def v1_limit
       @info.v1_limit
     end

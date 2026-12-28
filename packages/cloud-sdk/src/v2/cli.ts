@@ -60,7 +60,7 @@ const brief = (text: string) => text.split(/(?<=[.:]) /)[0]!.replace(/:$/, ".");
 const listed = (rows: [string, string][]) => rows.map(([name, doc]) => `  ${name.padEnd(28)} ${doc}`);
 
 /** The top of the help: the shortcuts, this file's own commands and each product, in the API's own words. A product's
- * verbs are its own help's ([`verbs`]). Before (24 Dec 2026) it listed every verb of every product, 260 KB, more than
+ * verbs are its own help's ([`verbs`]): every verb of every product is 260 KB, more than
  * an agent reads at once. */
 export function usage(commands: Command[], products: [string, string][]): string {
   return [
@@ -122,7 +122,7 @@ function help(c: Command): string {
 }
 
 /** One flag's text as its field's type in the API's description, refused here, before anything is sent, when it is
- * not one. 18 Nov 2026: a number went as its text (`--memory-gb 4` as "4"), and the API refused it. */
+ * not one. A number sent as its text (`--memory-gb 4` as "4") is refused by the API. */
 export function value(f: Flag, raw: string): unknown {
   switch (f.type) {
     case "integer":
@@ -265,7 +265,7 @@ function guess(raw: string): unknown {
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
  * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; whether a list is
  * printed there as a `table`, as its `ids` alone or as their `count`; the file here its bytes go `out` to; and `each` thing a delete of several names. */
-type Here = { out?: string; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; each?: string[]; stops?: boolean; halt?: Halt };
+type Here = { out?: string; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; each?: string[]; labels?: Record<string, string>; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -358,7 +358,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   const positional: string[] = [];
   // A command given by its flag (`--cmd 'npm test && npm run lint'`) is the API's text form, a shell command line
   // (bash -lc), or, given as a JSON list, a program and its arguments; so is one given more than once, each text as
-  // typed, and what follows `--`. 18 Nov 2026: one --cmd went as a one-item list, so the text was looked for as a program
+  // typed, and what follows `--`. One --cmd sent as a one-item list would be looked for as a program
   // (program_not_found).
   const command = c.flags.find((f) => f.command);
   const commands: string[] = [];
@@ -383,7 +383,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     if (a === "--") {
       const rest = argv.slice(i + 1);
       // A job runs a command; what else is made may run one or serve, which it is told apart by its own flag.
-      const runs = !command && c.flags.some((f) => f.field === "run") && !c.flags.some((f) => f.field === "start");
+      const runs = !command && c.flags.some((f) => f.field === "run") && (/^(jobs|cronJobs)$/.test(c.product) || !c.flags.some((f) => f.field === "start"));
       // Made with a port to reach it at, it is a server, kept running.
       const serves = !command && !runs && args["port"] !== undefined && c.flags.some((f) => f.field === "start");
       if (!command && !runs && !serves) throw new Error(`${c.name} takes nothing after --.`);
@@ -460,6 +460,14 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       args["visibility"] = inline === "false" ? "private" : "public";
       continue;
     }
+    // One label of an update's thing is set beside those it has: `labels` is all of them.
+    if (!f && c.verb === "update" && /^(label|tag)$/.test(name) && c.flags.some((x) => x.field === "labels")) {
+      const [, key, value] = /^([^=:]+)[=:](.*)$/s.exec(inline ?? argv[++i] ?? "") ?? [];
+      if (key === undefined) throw new Error(`--${name} takes one label, KEY=VALUE.`);
+      const here = args[GIVEN] as Here | undefined;
+      args[GIVEN] = { ...here, labels: { ...here?.labels, [key]: value! } };
+      continue;
+    }
     if (!f) {
       const word = name.replace(/[-_]([a-z0-9])/g, (_, x: string) => x.toUpperCase());
       // Whether this waits for its command is this CLI's to know (`-d`): the API is asked to run it either way.
@@ -471,7 +479,9 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       // is a field the API could read.
       if (c.deletes || c.shortcut || inline === "" || (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name)))
         throw new Error(`${c.name} has no flag --${name}${meant(c, name, all)}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`);
-      const said = guess(inline ?? (unread(a, argv[i + 1]) ? argv[++i]! : "true"));
+      // `--sort -created_at`: the newest first.
+      const order = /^(sort|order)(-by)?$/.test(kebab(name)) && /^-[a-z]\w+$/i.test(argv[i + 1] ?? "");
+      const said = guess(inline ?? (order || unread(a, argv[i + 1]) ? argv[++i]! : "true"));
       args[word] = args[word] === undefined ? said : [args[word], said].flat();
       continue;
     }
@@ -525,6 +535,11 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   if (isLogs(c) && positional.length === 1) positional.push(c.name === RAN ? "latest" : "start");
   // An empty word is an unset variable's: nothing of its line is deleted.
   if (c.deletes && positional.includes("")) throw new Error(`${c.name}: one of its names is empty.`);
+  // A key's delete said as a store's would take the store and all its keys.
+  if (c.deletes && positional.length > 1 && c.product === "keyValueStores") throw new Error(`${c.name} deletes a store with every key in it, one store a command, and nothing was deleted. For a key of it: runtime kv del ${positional.join(" ")}`);
+  // `delete box /tmp/a.txt` is of one file in it: read as two names, it took the machine and all its files.
+  const path = c.deletes && positional.length > 1 && all.some((x) => x.name === `${c.product}.exec`) ? positional.find((p) => p.includes("/")) : undefined;
+  if (path !== undefined) throw new Error(`${c.name} deletes the whole of each it is given, and ${path} names none, so nothing was deleted. For a file in it: runtime ${kebab(c.product)} files delete ${positional.join(" ")}`);
   if (c.deletes && positional.length > 1 && c.args.length === 1) args[GIVEN] = { each: positional.splice(1) };
   if (positional.length > c.args.length) {
     // A shortcut's command after its flags, without `--`.
@@ -703,8 +718,7 @@ const printed = new WeakSet<object>();
 
 /** A call of `name` (`product.verb`): run as its product's stream when it is one's start ([`STREAMS`]) and names none
  * of the fields the stream sets (`--wait false` answers the process at once), its output written as it comes; else the
- * verb's own call. 15 Dec: `runtime sandboxes exec` waited whole and printed nothing until its end, so an agent ran a
- * 10-minute build with wait false into a log and read the log's tail 44 times. What `here` gives it of this terminal
+ * verb's own call. What `here` gives it of this terminal
  * goes with it ([`fed`]). */
 export async function called(t: Transport, routes: Record<string, Route>, name: string, args: Record<string, unknown>, here: Here = {}): Promise<unknown> {
   // It streams whenever it may: `--stream` asks for what it does.
@@ -998,6 +1012,13 @@ const ported = (given: string[]) => given.flatMap((a, i) => (/^\d{1,5}$/.test(a)
 /** A step's `name` typed as `raw`: a place on the screen is a number. */
 const guessed = (name: string, raw: string): unknown => (/^(x|y|toX|toY)$/.test(name) ? guess(raw) : raw);
 
+/** Redis's own client beside its server, and the words of its commands a store is asked by name: none empties it. */
+const VALKEY = ["valkey-cli", "-s", "/run/valkey/valkey.sock", "-e"];
+const REDIS = /^(get|set|del|unlink|exists|expire|persist|ttl|type|incr|incrby|decr|decrby|append|mget|mset|keys|scan|ping|dbsize|hget|hset|hdel|hgetall|lpush|rpush|lpop|rpop|lrange|llen|sadd|srem|smembers|zadd|zrange)$/;
+
+/** Whether `given` begins with `n` words, none a flag. */
+const bareWords = (given: string[], n: number) => given.length >= n && given.slice(0, n).every((a) => a !== "" && !a.startsWith("-"));
+
 /** `argv` as our own line for it, where another cloud's says it in other words than ours or in another order; none deletes. */
 function worded(commands: Command[], argv: string[]): string[] {
   const [first = "", second = "", ...rest] = argv;
@@ -1045,6 +1066,13 @@ function worded(commands: Command[], argv: string[]): string[] {
     const image = given.some((a) => /^--image(=|$)/.test(a));
     if (words.length === (image ? 0 : 1)) return [first, "create", ...(image ? given : ["--image", words[0]!, ...given.filter((a) => a !== words[0])])];
   }
+  // A key of a store, by Redis's own words: the store is named first, and its client run beside it.
+  if (product === "keyValueStores" && REDIS.test(verb) && bareWords(rest, verb === "keys" || verb === "ping" || verb === "dbsize" || verb === "scan" ? 1 : 2)) {
+    const [id = "", ...given] = rest, more = given.length ? given : verb === "keys" ? ["*"] : verb === "scan" ? ["0"] : [];
+    return [first, "exec", id, "--", ...VALKEY, verb, ...more.flatMap((a) => { const [, inline] = /^--(?:ttl|ex|expires-in|ttl-seconds)(?:=(.*))?$/.exec(a) ?? [a]; return inline !== undefined && inline !== a ? ["EX", inline] : /^--(ttl|ex|expires-in|ttl-seconds)$/.test(a) ? ["EX"] : [a]; })];
+  }
+  // A schedule's job run now (`cron run nightly`): a run of steps on a new one names them.
+  if (product === "cronJobs" && verb === "run" && bareWords(rest, 1) && !rest.includes("--") && !/^\s*[[{]/.test(rest[0]!) && !rest.some((a) => /^--(steps|image)(=|$)/.test(a))) return [first, "trigger", ...rest];
   // A verb of ours is ours, whatever another cloud means by it (`sandboxes link ID --path FILE`).
   const own = commands.some((x) => !x.shortcut && x.product === product && x.verb === verb) && !rest.slice(1).some((a) => /^(--port(=|$)|\d{1,5}$)/.test(a));
   const machine = !own && commands.some((x) => x.name === `${product}.update`) && commands.some((x) => x.name === `${product}.${LOGS}`);
@@ -1062,7 +1090,15 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (verb === "stop" && id && commands.some((x) => x.name === `${product}.pause`)) return [first, "pause", ...rest];
     if (/^(upload|push)$/.test(verb) && more.length === 2 && !more.some((a) => a.startsWith("-"))) return ["cp", more[0]!, `${id}:${more[1]}`];
     if (/^(download|pull)$/.test(verb) && /^[12]$/.test(String(more.length)) && !more.some((a) => a.startsWith("-"))) return ["cp", `${id}:${more[0]}`, more[1] ?? "."];
-    if (/^(command|cmd|cli)$/.test(verb) && product === "keyValueStores" && more.length) return [first, "exec", id, "--", "valkey-cli", "-s", "/run/valkey/valkey.sock", "-e", ...(more[0] === "--" ? more.slice(1) : more)];
+    // Its time limit moved later, or set from now: by the word whose unit the API reads (`1h`).
+    if (/^(extend|set-timeout)$/.test(verb) && id && more.length && more.length <= 2) {
+      const by = /^(?:--(?:by|seconds|duration|for|timeout)(?:=(.*))?)$/.exec(more[0]!);
+      const time = by ? (by[1] ?? more[1]) : more.length === 1 ? more[0] : undefined;
+      if (time && !time.startsWith("-")) return [first, "update", id, verb === "extend" ? "--extend" : "--timeout", time];
+    }
+    // One label of it, beside those it has.
+    if (/^(label|tag)$/.test(verb) && more.length && more.every((a) => /^[^-=][^=]*=/.test(a))) return [first, "update", id, ...more.flatMap((a) => ["--label", a])];
+    if (/^(command|cmd|cli)$/.test(verb) && product === "keyValueStores" && more.length) return [first, "exec", id, "--", ...VALKEY, ...(more[0] === "--" ? more.slice(1) : more)];
     if (verb === "restart" && id) return [first, "update", id, "--restart", ...more];
     if (verb === "expose") return ["previews", "create", ...ported(rest)];
     if (/^(ports?|previews?|links?)$/.test(verb)) return /^(ls|list)$/.test(id) ? ofOne("previews", more) : /^(create|open|expose|share|add)$/.test(id) ? ["previews", "create", ...ported(more)] : more.some((a) => /^(--port(=|$)|\d+$)/.test(a)) ? ["previews", "create", ...ported(rest)] : ofOne("previews", rest);
@@ -1079,6 +1115,8 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (verb === "deploy") {
       const at = rest.findIndex((a) => /\.[mc]?[jt]s$/.test(a) && existsSync(a));
       if (product === "functions" && at >= 0) return [first, "create", ...rest.slice(0, at), ...rest.slice(at + 1), `--code=${readFileSync(rest[at]!, "utf8")}`];
+      // A new version of one that runs, by the image it names; a folder of this computer's is `up`'s.
+      if (/^(webServices|workers|containers)$/.test(product) && bareWords(rest, 1) && !folder(id) && rest.some((a) => /^--image(=|$)/.test(a))) return [first, "update", ...rest];
       if (/^(sites|webServices|containers)$/.test(product)) return ["up", ...rest];
     }
   }
@@ -1234,6 +1272,12 @@ export async function main(argv: string[]): Promise<number> {
       });
       return print(image);
     }
+    if (here.labels) {
+      // Ours of its maker and its key stay its own: an update never takes them.
+      const now = (await called(t, routes, `${c.product}.get`, { id: args["id"] })) as { labels?: Record<string, unknown> };
+      const own = Object.entries(now.labels ?? {}).filter(([k]) => !k.startsWith("runtime."));
+      args["labels"] = { ...Object.fromEntries(own), ...(args["labels"] as object | undefined), ...here.labels };
+    }
     if (here.each) {
       let code = 0;
       for (const one of [args[c.args[0]!], ...here.each]) {
@@ -1286,7 +1330,7 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 /** Runs `command`, which calls the API: refused for having no key on this computer, it logs in as `runtime login` does
- * and begins again. Before (24 Dec 2026), `runtime up` and `runtime ssh` with no key ended there. */
+ * and begins again. */
 async function keyed(baseUrl: string, command: () => Promise<number>, c?: Command): Promise<number> {
   const held = Boolean(process.env["RUNTIME_API_KEY"]);
   try {

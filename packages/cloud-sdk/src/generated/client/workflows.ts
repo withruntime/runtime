@@ -110,8 +110,8 @@ type Row = unknown[];
  * seconds, never hung on TCP's minutes of retrying. */
 class Conn {
   private dead: Error | null = null;
-  /** Notifications heard so far by channel, so one amid a query ends the wait after it at once (16 Dec: dropped, 1 s
-   * or 5 s), and the waits on them: many on one kept listener, each woken by its own channel alone. */
+  /** Notifications heard so far by channel, so one amid a query ends the wait after it at once (dropped, it would
+   * wait 1 s or 5 s), and the waits on them: many on one kept listener, each woken by its own channel alone. */
   readonly heard = new Map<string, number>();
   private waiters = new Set<{ ch: string; w: () => void }>();
 

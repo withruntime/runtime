@@ -1,0 +1,117 @@
+/* What `up` does with a project's own words when it did not come online: a program most often ends by saying what it lacks, and what mends that is
+   known. Each rule here reads that text and changes one thing, and the same way is run again on the same machine (28 Dec: of 339 strangers' projects
+   that did not come online, about 40 named their own mend). The text only ever chooses among these rules: nothing in it is run, and no package is
+   fetched by a name it alone gives. What is changed is kept with the machine by its `key`, so each later `up` of the project begins with it. */
+import type { Project } from "./project.js";
+import { NAMED, KNOWN } from "./project.js";
+
+/** One mend: what is changed of how it runs, by its `key`, or the settings made up for it, and what its owner is told. */
+export type Mend = { key?: string; env?: Record<string, string>; said: string };
+/** What is known of the project: its files' text, the settings it was given, its address and a new random value. */
+export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; origin: string; draw: () => string };
+
+const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
+const LACKS = [
+  new RegExp(`(?<![\\w$])(${NAME})(?!\\w)["'\`)\\]]*(?:\\s+(?:environment|env|variable|var|is|are|was|has|must|not|been|be|and|or|config\\w*|value|setting|to|a|["'\`]?${NAME}["'\`]?)\\b,?)*[\\s:]+["'\`]?(?:[Rr]equired|[Mm]issing|not set|not defined|not configured|not provided|not found|undefined|unset|empty|be set|be provided|be defined|be configured)`, "g"),
+  new RegExp(`(?:[Mm]issing|[Rr]equired?s?|[Ss]et|[Pp]rovide|[Dd]efine|[Cc]onfigure|[Nn]eeds?)\\b[^\\n]{0,60}?(?<![\\w$])(${NAME})(?!\\w)`, "g"),
+];
+/** A line that lacks nothing: it goes on without. */
+const ASIDE_LINE = /\b(warn(ing)?|optional|default(s|ing)?|deprecated|disabled|skipp(ed|ing)|fall(s|ing)? back)\b/i;
+/** `value`, 32 random bytes in hex, as the line that asks for `name` says its shape. */
+const shapedFor = (said: string, name: string, value: string | undefined) => {
+  const line = said.split("\n").find((l) => l.includes(name) && /\b(fernet|base-?64)\b/i.test(l));
+  return line && value && /^[0-9a-f]{64}$/.test(value) ? Buffer.from(value, "hex").toString("base64").replace(/[+/]/g, (c) => (/fernet|url/i.test(line) ? (c === "+" ? "-" : "_") : c)) : value;
+};
+/** Settings no value made here stands in for: a store's address, with the store behind it, and what its machine or `up` says itself. */
+const NOT_MADE = /(^|_)(DATABASE|DB|POSTGRES|PG|MYSQL|MARIADB|MONGO(DB)?|REDIS|SQL)(_\w+)?_?(URL|URI|DSN|HOST|PORT)$|^RUNTIME_/;
+
+/** The settings `said` names as lacking, that the project's own files read. */
+export function lacksOf(said: string, { files, read, given }: Pick<Knows, "files" | "read" | "given">): string[] {
+  const names = new Set<string>();
+  for (const line of said.split("\n")) if (!ASIDE_LINE.test(line)) {
+    for (const how of LACKS) for (const [all, k] of line.matchAll(how)) for (const n of new Set([k!, ...(all.match(new RegExp(`(?<![\\w$])${NAME}(?!\\w)`, "g")) ?? [])])) names.add(n);
+  }
+  const its = [...names].filter((n) => !given(n) && !NOT_MADE.test(n));
+  if (!its.length) return [];
+  const code = files.filter((f) => !/(^|\/)(node_modules|dist|build)\/|\.(md|mdx|lock)$|lock\.(json|yaml)$/.test(f)).map(read).join("\n");
+  return its.filter((n) => new RegExp(`(?<!\\w)${n}(?!\\w)`).test(code));
+}
+
+/** A value a program starts with, by its setting's name: random where it guards something, else plain. None for a name no rule here knows, nor for a
+ * switch, which may be one that lets more in. */
+export function madeUpFor(name: string, origin: string, draw: () => string): string | undefined {
+  if (name === "NODE_ENV" || /(^|_)(APP|GO|RAILS|RACK|MIX)_ENV$/.test(name)) return "production";
+  if (/(EXPIR\w*|TTL|SECONDS|MINUTES|TIMEOUT|LIMIT|COUNT|SIZE|MAX|ROUNDS)$/.test(name)) return "3600";
+  if (/(^|_)(ENABLED?|DEBUG|DISABLED?|ALLOW(ED)?|SKIP|INSECURE|TRUST(ED)?|BYPASS|PORT)(_|$)/.test(name) && !/(ORIGINS?|HOSTS?)$/.test(name)) return undefined;
+  if (/(URL|URI|ENDPOINT|ORIGINS?|WEBHOOK|SITE|(URL|API)_BASE)$/.test(name)) return origin;
+  if (/(HOST|HOSTNAME|DOMAIN)$/.test(name)) return new URL(origin).hostname;
+  if (/(SECRET|TOKENS?|KEYS?|PASS|PASSWORD|PASSPHRASE|SALT|PEPPER|HASH|CREDENTIALS?)(_|$)/.test(name)) return draw();
+  if (/(EMAIL|MAIL|FROM|SENDER)(_|$)/.test(name)) return "admin@example.com";
+  if (/(USER|USERNAME|LOGIN|ADMIN|OWNER)$/.test(name)) return "admin";
+  if (/REGION$/.test(name)) return "us-east-1";
+  return /PREFIX$/.test(name) ? "api" : undefined;
+}
+
+/** The text `up` itself wrote of a program: its image and start. */
+const textOf = (p: Project) => (p.kind === "compose" ? p.beside?.text ?? p.text : undefined);
+const withText = (p: Project, text: string): Project => (p.kind !== "compose" ? p : p.beside ? { ...p, beside: { ...p.beside, text } } : { ...p, text });
+
+/** TypeScript's own check goes on past what it finds, writing what it compiles all the same: the bundler after it needs no more. */
+const SOFT = `{ for b in $(find . -maxdepth 6 -path '*/node_modules/.bin/*' \\( -name tsc -o -name vue-tsc -o -name svelte-check \\)); do [ -e "$b.own" ] || { mv "$b" "$b.own" && printf '#!/bin/sh\\n"$0.own" "$@" || true\\n' > "$b" && chmod +x "$b"; }; done; }`;
+const soft = (build: string, dollar = "$") => build.replace(/((?:\b\w+=\S* )*)npm run build/g, (_, env: string) => `${SOFT.replaceAll("$", () => dollar)} && ${env}npm run build`);
+
+const SERVES = "serve|server|web|start|ui|dashboard|runserver|http|daemon|up";
+/** The command that serves, of those a program lists where it was begun with none. */
+export function serveOf(said: string): string | undefined {
+  if (!/\b(usage|commands?|subcommands?)\b.*:|^\s*usage\b/im.test(said)) return undefined;
+  const listed = [...said.matchAll(new RegExp(`^\\s{1,8}(${SERVES})(?=\\s{2,}\\S|\\s*[([<]|,|\\s*$)|^\\s*(?:[Uu]sage:\\s*|USAGE:\\s*)?[\\w./-]+ (${SERVES})(?=\\s+[[<-]|\\s*$)|[{,](${SERVES})(?=[,}])`, "gm"))].map((m) => m[1] ?? m[2] ?? m[3]!);
+  return SERVES.split("|").find((c) => listed.includes(c));
+}
+
+/** The newest Python that every package it names is made for, where the one here is not, by uv's own words. */
+export function pythonFor(said: string): string | undefined {
+  const tags = /only found wheels for `[^`]+` [^\n]*Python ABI tags?: ([`cp\d, ]+)/.exec(said)?.[1], [, least] = /does not satisfy Python>=3\.(\d+)/.exec(said) ?? [], [, under] = /does not satisfy Python(?:>=[\d.]+,)?<3\.(\d+)/.exec(said) ?? [];
+  const minor = tags ? Math.max(...[...tags.matchAll(/cp3(\d+)/g)].map(([, m]) => Number(m)), 0) : under ? Number(under) - 1 : Number(least ?? 0);
+  return minor >= 8 && minor <= 14 ? `3.${minor}` : undefined;
+}
+
+const TOOLS = "streamlit|gunicorn|uvicorn|gradio|hypercorn", START = /^( +CMD (?:exec )?\/bin\/(?:app|program))$/m;
+const packageOf = (module: string) => NAMED[module] ?? module.replaceAll("_", "-");
+/** `project` changed as `key` says, a mend it was given now or at an `up` before; undefined where it is not a project that takes it (its owner has said since how it runs). */
+export function mended(project: Project, key: string, files: string[]): Project | undefined {
+  const [rule, of = ""] = key.split(":"), text = textOf(project), build = project.kind === "compose" ? undefined : project.build;
+  if (rule === "types") {
+    const its = build ? soft(build) : text && soft(text, "$$");
+    return !its || its === (build ?? text) ? undefined : build ? ({ ...project, build: its } as Project) : withText(project, its);
+  }
+  if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
+  if (project.kind !== "app") return undefined;
+  // Its packages are installed anew by that Python, once.
+  if (rule === "runs") return /^3\.(8|9|1[0-4])$/.test(of) ? ({ ...project, build: [build, `echo ${of} > .python-version`, `{ [ "$(cat /app/.python-version 2> /dev/null)" = ${of} ] || rm -rf /app/.venv; }`].filter(Boolean).join(" && ") }) : undefined;
+  if (rule === "tool") return project.web && new RegExp(`^(${TOOLS}) `).exec(project.web)?.[1] === of ? { ...project, web: `uv run --no-project --python python3 --with ${of} ${project.web}` } : undefined;
+  if (!files.includes("requirements.txt") && !/> requirements\.txt/.test(build ?? "")) return undefined;
+  const lists = (line: string): Project => ({ ...project, build: [build, line].filter(Boolean).join(" && ") });
+  if (rule === "cv2") return lists(`sed -i -E 's/^(opencv(-contrib)?-python)([^-]|$)/\\1-headless\\3/' requirements.txt`);
+  return rule === "python" && (KNOWN.has(of) || Object.hasOwn(NAMED, of)) ? lists(`printf '\\n%s\\n' ${packageOf(of)} >> requirements.txt`) : undefined;
+}
+
+/** All that mends `project`, which said `said` and did not come online, that `had` holds not yet: none where no rule knows. */
+export function mendsOf(project: Project, said: string, knows: Knows, had: Set<string>): Mend[] {
+  const plain = said.replace(/\x1b\[[0-9;]*m/g, ""), own = project.kind === "compose" && textOf(project) === undefined, { files } = knows;
+  // Its own Compose file says its programs' settings itself: only one it takes from outside can be given.
+  const stack = own ? files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)).map(knows.read).join("\n") : "", takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack);
+  const unset = own ? (/^Its Compose file does not start without a value for ([\w, ]+):/m.exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];
+  const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k))])];
+  const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : [[k, v]]; })), names = Object.keys(env);
+  const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain);
+  const all: (Mend | "" | false | undefined)[] = [
+    names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: made up, so that it starts. What needs your own works once you give it: --env ${names[0]}=...` },
+    /\berror TS\d+/.test(plain) && { key: "types", said: "Its types do not check, which its pages do not need: built all the same." },
+    /libGL\.so|libgthread|libglib-2/.test(plain) && /\bcv2\b/.test(plain) && { key: "cv2", said: "Its OpenCV draws on a screen, which no server has: the one made for servers takes its place." },
+    python && { key: `runs:${python}`, said: `Its packages are not made for the Python here: run by Python ${python}, which they are.` },
+    tool && { key: `tool:${tool}`, said: `It starts by ${tool}, which its own list of packages leaves out: installed.` },
+    module && !files.some((f) => f.split("/").some((d) => d.replace(/\.py$/, "") === module)) && { key: `python:${module}`, said: `It imports ${module}, which its own list of packages leaves out: ${packageOf(module)} is installed.` },
+    serve && { key: `serve:${serve}`, said: `Begun with no command, it lists them and ends: begun with ${serve}.` },
+  ];
+  return all.flatMap((m) => (m && (!m.key || (!had.has(m.key) && mended(project, m.key, files) !== undefined)) ? [m] : []));
+}

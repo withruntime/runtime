@@ -1,7 +1,7 @@
 {
   "name": "runtime",
   "version": "1.1.1",
-  "description": "Runtime Cloud for Gemini CLI: sandboxes to run code in on a cheaper, faster, and better cloud, over MCP.",
+  "description": "Runtime Cloud for Gemini CLI: a cheaper, faster, and better cloud, over MCP. Put apps online, run code in sandboxes, open browsers and keep databases.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
     "runtime": {

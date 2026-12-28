@@ -6,17 +6,20 @@
 export type Needs = { database: Record<string, (host: string) => string>; secrets: string[]; addresses: Record<string, string>; others: string[] };
 
 /** How code reads one, in each language `up` runs. */
-const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*")([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
+const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*"|(?:get|fetch)_env!?\(\s*"|GetEnvironmentVariable\(\s*"|Environment\.get\(\s*"|Platform\.environment\[\s*["']|System\/getenv\s+"|(?:lookupEnv|getEnv)\s+"|Sys\.getenv\(\s*["'])([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
 const URL_OF = /^((PG|DB|DATABASE|POSTGRES|POSTGRESQL)_(PRISMA_)?UR[LI](_NON_POOLING|_UNPOOLED)?|DIRECT_(DATABASE_)?URL|SQLALCHEMY_DATABASE_URI)$/;
 const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
-const CLIENT = /["'\s/](pg|postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"/;
+const CLIENT = /["'\s/](pg|postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b/;
 /** What signs a session or a token, for which any random value is right: never a key that encrypts what is kept. */
 const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
 /** Where a project keeps what is about it, not it. */
 export const ASIDE = /(^|\/)(tests?|e2e|__tests__|docs|examples?)\//;
 const ADDRESS = /(^|_)(AUTH|BASE|APP|SITE|SERVER|PUBLIC|ROOT|WEB)_UR[LI]$/;
 const LOCAL = /^\w+(?:\+\w+)?:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(\/.*)?$/;
+
+/** What `name` holds of the app's own address: Phoenix's, its host alone; any other's, all of it and the path after. */
+export const heldAt = (name: string, origin: string, path: string) => (name === "PHX_HOST" ? new URL(origin).hostname : `${origin}${path}`);
 
 /** The file of settings that `file` is its project's example of (`api/.env.example`, `env.sample`), where it is one. */
 export function exampleOf(file: string): string | undefined {
@@ -42,7 +45,7 @@ export function unbuiltOf(text: string): { service: string; name: string } | und
 }
 
 /** The services of a Compose file, `text`, that ask for an NVIDIA GPU, each with what takes its asking back: Docker begins none of the stack on a
- * machine that has none, though a model's server runs on CPUs too (28 Dec: 10 of 979 strangers' projects ask for one). */
+ * machine that has none, though a model's server runs on CPUs too (10 of 979 strangers' projects ask for one). */
 export function gpusOf(text: string): Record<string, string> {
   const services = /^services:[ \t]*\n((?:[ \t]+.*\n?|\n)*)/m.exec(text.replace(/^\s*#.*\n/gm, ""))?.[1] ?? "";
   return Object.fromEntries([...services.matchAll(/^  ([\w.-]+):[ \t]*\n((?:    .*\n?|\n)*)/gm)].flatMap(([, service, of]) => {
@@ -56,7 +59,7 @@ export function gpusOf(text: string): Record<string, string> {
 }
 
 /** The names and values an environment's file holds. */
-const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/gm)].map(([, k, v]) => [k!, v!.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2")] as const);
+export const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/gm)].map(([, k, v]) => [k!, v!.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2")] as const);
 
 /** The names a project's own settings, `text`, give a value: any but an address on its author's computer. */
 export const ownOf = (text: string) => pairs(text).filter(([, v]) => v && !LOCAL.test(v)).map(([k]) => k);
@@ -64,7 +67,7 @@ export const ownOf = (text: string) => pairs(text).filter(([, v]) => v && !LOCAL
 /** A value its author left for whoever runs it to fill: none, or a word that says so. */
 const BLANK = /^$|change|your|replace|example|secret|password|xxx|todo|<.*>|\*\*\*/i;
 /** A name whose value only has to be the same wherever the project reads it: a password between its own services, a key it seals with.
- * Never another server's password, nor half of a pair of keys (28 Dec: a random one in place of none hid that it was never set). */
+ * Never another server's password, nor half of a pair of keys: a random one in place of none hides that it was never set. */
 const SEALS = /^(?!.*(MAIL|SMTP|LDAP|KEYCHAIN|PROXY|PEM$|PUBLIC_KEY|PRIVATE_KEY|_PATH$|_FILE$|_URL$|EXPIR|_TTL|ALGORITHM|ISSUER|AUDIENCE|_NAME$)).*(PASSWORD|PASSWD|_KEK|SALT|ENCRYPTION_KEY|JWT|SESSION|COOKIE)/;
 
 /** What an example's own words say of the names under them that whoever runs it draws: never of a key another company gives, whose page they name. */
@@ -79,7 +82,7 @@ const OWN = /^(PUBLIC|APP|SITE|BASE|WEB|WEBSITE|ROOT|SERVER|EXTERNAL)$/;
 
 /** Which of `insists` (what a Compose file, `stack`, will not start without) a plain value fits: `host` and `origin`, the machine's own
  * address as a domain and as a URL, where the name is generic (`DOMAIN`, `APP_URL`), or one of the project's own `names`, or the file itself
- * makes its public address of it; `admin`, the name of its first user (28 Dec: two of eight strangers' projects that ended here).
+ * makes its public address of it; `admin`, the name of its first user.
  * None for a name of anything else: a person, a place, a mail server, an account or a key at another company is its owner's to say. */
 export function plainOf(stack: string, insists: string[], names: string[]): Record<string, "host" | "origin" | "admin"> {
   const word = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, ""), own = new Set(names.map(word));
@@ -126,7 +129,7 @@ export function envOf(example: string, insists: string[], held: string, random: 
 }
 
 /** The names a Compose file, `text`, will not start without a value of (`${X:?why}`). */
-export const insistsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/(?<!\$)(?:\$\$)*\$\{(\w+):?\?/g)].map(([, k]) => k!))];
+export const insistsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/(?<!\$)(?:\$\$)*\$\{([A-Za-z_]\w*):?\?/g)].map(([, k]) => k!))];
 
 /** The random value a Compose file's name is given, of `hex`: as long as the file says it must be (`${KEY:?32 characters}`), else whole. */
 export const drawnOf = (text: string, name: string, hex: string) => {
@@ -148,11 +151,11 @@ function laravelOf(files: string[], read: (file: string) => string): string | un
 
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = []): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
-  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma)$/.test(f)).map(read).join("\n");
+  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => (/\.exs?$/.test(f) ? read(f).replace(/^\s*#.*$/gm, "") : read(f))).join("\n");
   // A Worker's names are its bindings', its settings in files of their own.
   const worker = files.some((f) => /^wrangler\.(jsonc?|toml)$/.test(f));
   const example = new Map(pairs(files.filter((f) => !f.includes("/") && (exampleOf(f) || (worker && /^\.dev\.vars\.(example|sample)$/.test(f)))).map(read).join("\n")));
-  const packages = its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml)$/);
+  const packages = its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml|mix\.exs)$/);
   // One that falls back on SQLite runs without.
   const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !(URL_OF.test(name!) && /sqlite/i.test(after!))).map(([, name]) => name!));
   // Those a framework hands to its server's code by a module of its own: SvelteKit's, private alone, and Astro's.
@@ -196,7 +199,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   }
   for (const k of wants) {
     const local = LOCAL.exec(example.get(k) ?? "");
-    if (ADDRESS.test(k) && insisted.has(k) && !example.get(k)) needs.addresses[k] = "";
+    if (k === "PHX_HOST") needs.addresses[k] = "";
+    else if (ADDRESS.test(k) && insisted.has(k) && !example.get(k)) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
   }
   needs.others = wants.filter((k) => reads.has(k) && !(k in needs.addresses) && (example.has(k) || insisted.has(k) || (tls && URL_OF.test(k))) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k));
@@ -208,10 +212,12 @@ const HERE = /^(localhost|127\.0\.0\.1|\[?::1\]?|0\.0\.0\.0)$/;
 /** One that is ready before the program beside it starts, asked each second until it is and hardly ever after. */
 const READY = (test: string) => `    healthcheck: {test: ${JSON.stringify(["CMD-SHELL", test])}, interval: 1h, start_period: 120s, start_interval: 1s}\n`;
 
-/** The MongoDB, Redis and MySQL, and a Spring program's own Postgres, that the program of `files` reads the address of, with no Compose file that runs one: the Compose text of
+/** The MongoDB, Redis and MySQL, and a Spring program's own Postgres, that the program of `files` reads the address of, with no Compose file that runs one: the
+ * Compose text of
  * them, each on its machine's own `localhost` alone, `env` the names that hold an address and what they are where their owner says none, and
  * `names` what each is for. A name its own settings, or `given` at the command, say is that one's, and nothing runs for it. Of
- * Laravel its MySQL alone; none for Rails or Django, which have a database by their own rules. Before (28 Dec), such a program ended at ECONNREFUSED 127.0.0.1:27017. */
+ * Laravel its MySQL alone; none for Rails or Django, which have a database by their own rules. Without them such a program ends at ECONNREFUSED
+ * 127.0.0.1:27017. */
 export function storesFor(files: string[], read: (file: string) => string, given: string[] = []): { services: Record<string, string>; env: Record<string, string>; names: Record<string, string[]> } | undefined {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|go|rs|prisma|java|kt)$|(^|\/)application[\w-]*(\.example)?\.(properties|ya?ml)(\.example)?$/.test(f)).map(read).join("\n");
@@ -272,5 +278,27 @@ export function storesFor(files: string[], read: (file: string) => string, given
     add("mysql", "MySQL", { ...Object.fromEntries(links.map((k) => [k, `mysql://${user}:${password}@127.0.0.1:${port}/${db}`])), ...Object.fromEntries(parts.map((k) => [k, ((m) => (m[1] ? "127.0.0.1" : m[2] ? port : m[3] ? user : m[4] ? password : db))(part(k)!)])) },
       `    image: mysql:8\n    restart: unless-stopped\n    environment: ${JSON.stringify({ ...(password ? { MYSQL_ROOT_PASSWORD: password } : { MYSQL_ALLOW_EMPTY_PASSWORD: "yes" }), MYSQL_DATABASE: db, ...(user === "root" ? {} : { MYSQL_USER: user, MYSQL_PASSWORD: password }) })}\n    ports: ["127.0.0.1:${port}:3306"]\n    volumes: ["mysql:/var/lib/mysql"${first}]\n${READY("mysqladmin ping -h 127.0.0.1 --silent")}`);
   }
+  // A .NET program says each by a name of its settings file, `ConnectionStrings:Shop`, that an environment's `ConnectionStrings__Shop` goes before.
+  const net = connectionsOf(files, read).filter(([k]) => !given.includes(k)), nets = its(/\.(cs|fs|vb)proj$|(^|\/)Directory\.Packages\.props$/);
+  const named = (is: (v: string) => boolean, held: (db: string) => string) => Object.fromEntries(net.filter(([, v]) => is(v)).map(([k, v]) => [k, held(/(?:Database|Initial Catalog)\s*=\s*([\w-]+)/i.exec(v)?.[1] ?? "app")]));
+  const cache = named((v) => /^(localhost|127\.0\.0\.1|redis)(:6379)?(,|$)/.test(v), () => "127.0.0.1:6379"), sqls = (v: string) => /(Server|Host|Data Source)\s*=/i.test(v) && !/(Data Source|Filename)\s*=\s*[^;]*\.(db|sqlite3?)\b/i.test(v);
+  if (Object.keys(cache).length && !services["redis"]) add("redis", "Redis", cache, `    image: redis:8-alpine\n    restart: unless-stopped\n    command: ["redis-server","--appendonly","yes"]\n    ports: ["127.0.0.1:6379:6379"]\n    volumes: ["redis:/data"]\n${READY("redis-cli ping | grep -q PONG")}`);
+  if (net.some(([, v]) => sqls(v))) {
+    const db = net.flatMap(([, v]) => (sqls(v) ? [/(?:Database|Initial Catalog)\s*=\s*([\w-]+)/i.exec(v)?.[1] ?? "app"] : []))[0]!;
+    if (/Npgsql/.test(nets)) add("postgres", "PostgreSQL", named(sqls, (d) => `Host=127.0.0.1;Port=5432;Database=${d};Username=postgres;Password=runtime`), `    image: postgres:17-alpine\n    restart: unless-stopped\n    environment: ${JSON.stringify({ POSTGRES_PASSWORD: "runtime", POSTGRES_DB: db })}\n    ports: ["127.0.0.1:5432:5432"]\n    volumes: ["postgres:/var/lib/postgresql/data"]\n${READY("pg_isready -h 127.0.0.1")}`);
+    else if (/Pomelo|MySql/i.test(nets)) add("mysql", "MySQL", named(sqls, (d) => `Server=127.0.0.1;Port=3306;Database=${d};Uid=root;Pwd=runtime`), `    image: mysql:8\n    restart: unless-stopped\n    environment: ${JSON.stringify({ MYSQL_ROOT_PASSWORD: "runtime", MYSQL_DATABASE: db })}\n    ports: ["127.0.0.1:3306:3306"]\n    volumes: ["mysql:/var/lib/mysql"]\n${READY("mysqladmin ping -h 127.0.0.1 --silent")}`);
+    else if (/SqlServer|SqlClient/.test(nets)) add("sqlserver", "SQL Server (Microsoft's free Express edition, under its licence)", named(sqls, (d) => `Server=127.0.0.1,1433;Database=${d};Uid=sa;Pwd=Runtime-1433;TrustServerCertificate=True`),
+      `    image: mcr.microsoft.com/mssql/server:2022-latest\n    restart: unless-stopped\n    environment: ${JSON.stringify({ ACCEPT_EULA: "Y", MSSQL_PID: "Express", MSSQL_SA_PASSWORD: "Runtime-1433", MSSQL_MEMORY_LIMIT_MB: "1536" })}\n    ports: ["127.0.0.1:1433:1433"]\n    volumes: ["sqlserver:/var/opt/mssql"]\n${READY(`/opt/mssql-tools18/bin/sqlcmd -C -b -S 127.0.0.1 -U sa -P Runtime-1433 -Q "if db_id('${db}') is null create database [${db}]"`)}`);
+  }
   return Object.keys(services).length ? { services, env, names: by } : undefined;
+}
+
+/** What a .NET program's settings say its databases are at, on its author's own computer: each by the name its environment gives it. The file of the
+ * mode it runs in goes before the first. One at another's address is that one's. */
+function connectionsOf(files: string[], read: (file: string) => string): [name: string, value: string][] {
+  const held = new Map<string, string>();
+  for (const f of files.filter((f) => /(^|\/)appsettings(\.(Development|Production))?\.json$/.test(f) && !ASIDE.test(f)).sort((a, b) => ["Development.json", ".json", "Production.json"].findIndex((x) => a.endsWith(x)) - ["Development.json", ".json", "Production.json"].findIndex((x) => b.endsWith(x))))
+    for (const [, k, v] of (/"ConnectionStrings"\s*:\s*\{([^}]*)\}/.exec(read(f))?.[1] ?? "").matchAll(/"([\w-]+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) if (v || !held.has(k!)) held.set(k!, v!.replaceAll("\\\\", "\\"));
+  const here = (v: string) => /^(localhost|127\.0\.0\.1|redis)(:6379)?(,|$)/.test(v) || /(?:Server|Host|Data Source)\s*=\s*(?:tcp:)?(localhost|127\.0\.0\.1|\.|\(local\)|\(localdb\)[^;]*|host\.docker\.internal|db|postgres|sqlserver|mssql|mysql|[\w.-]*\\\w+|DESKTOP-\w+|LAPTOP-\w+)\s*([,:;]|$)/i.test(v);
+  return [...held].filter(([, v]) => here(v)).map(([k, v]) => [`ConnectionStrings__${k}`, v]);
 }

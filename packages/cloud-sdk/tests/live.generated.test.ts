@@ -44,8 +44,8 @@ live("the SDK on a live API", () => {
     }
   }, 180_000);
 
-  // 18 Nov 2026: RUNTIME_PROJECT was used only by key pairs, so a sweep under an org key listed and deleted 15
-  // machines across every project of org Runtime. A key over two projects, scoped to one, reaches that one alone.
+  // RUNTIME_PROJECT scopes every key, not key pairs alone: a sweep under an org key lists and deletes no machine
+  // of another project. A key over two projects, scoped to one, reaches that one alone.
   test("RUNTIME_PROJECT scopes every call: list and delete reach only its project", async () => {
     const stamp = Date.now();
     const a = await runtime.projects.create({ name: `sdk-live-scope-a-${stamp}` });
@@ -82,8 +82,8 @@ live("the SDK on a live API", () => {
     expect(e).toBeInstanceOf(NotFoundError);
   });
 
-  // 18 Nov 2026: SDK 1.0.0's Preview handle signed, rotated and read by its id, where the routes take its name
-  // (404), and sandbox.previews, which the web-app guide calls, was not in it.
+  // The Preview handle signs, rotates and reads by its name, as the routes take it (its id is a 404), and
+  // sandbox.previews, which the web-app guide calls, is in the SDK.
   test("a sandbox's preview: shared, signed, rotated, read and stopped by its handle", async () => {
     const sbx = await runtime.sandboxes.create({ labels: { sdk: "live-preview" } });
     try {
@@ -101,7 +101,8 @@ live("the SDK on a live API", () => {
     }
   }, 180_000);
 
-  // 26 Nov 2026: on an image with no bash (Alpine's), every command given as text exited 127, `bash: not found`.
+  // On an image with no bash (Alpine's), a command given as text runs all the same, never 127, `bash: not
+  // found`.
   test("a command given as text runs on an image without bash", async () => {
     const image = await runtime.images.create({ name: "sdk-live-alpine", image: "alpine:3.21" });
     try {

@@ -637,12 +637,22 @@ export class Notebook {
     return this.info.deleteAt;
   }
 
+  /** Seconds it runs before it pauses, from each wake; none on one with no time limit. */
+  get timeoutSeconds(): number | undefined {
+    return this.info.timeoutSeconds;
+  }
+
+  /** When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit. */
+  get pausesAt(): string | undefined {
+    return this.info.pausesAt;
+  }
+
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
   get deleteProtection(): boolean | undefined {
     return this.info.deleteProtection;
   }
 
-  /** The time limit a v1 call set, read-only; none on one no v1 call gave one. */
+  /** Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit. */
   get v1Limit(): V1Limit | undefined {
     return this.info.v1Limit;
   }

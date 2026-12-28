@@ -1,6 +1,8 @@
 /* What a folder is, read from its own files ([`projectOf`]). Its packages and the start it names are runtime-app's, in
    the machine; only a start it does not name is told here, as the `web:` line its author would write. */
 
+import { cloudOf } from "./clouds.js";
+import { languageOf } from "./languages.js";
 import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
 
 /** A folder as `up` runs it. `compose`: Docker's Compose (`text` for one that has none, only a Dockerfile). `site`: its
@@ -11,11 +13,12 @@ import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
  * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`wholeOf`]), it at
  * `port`, `serves` the pages' own server's. `app`:
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
-export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true };
+export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true };
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
- * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides. Before
- * (28 Dec), such a page came and its scripts did not: 2 of 34 strangers' projects. */
+ * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides.
+ * Without
+ * it such a page comes and its scripts do not. */
 export const ELSEWHERE = `x=; while IFS= read -r u; do u=\${u#*/}; [ ! -f "$d/$u" ] || break; r=$u; while [ -z "$x" ] && [ "$r" != "\${r#*/}" ]; do r=\${r#*/}; [ ! -f "$d/$r" ] || x=\${u%"/$r"}; done; [ -z "$x" ] || break; done < <(grep -oE "(src|href)=[\\"']?/[^/\\"'<> ?#][^\\"'<> ?#]*\\.(m?js|css)\\b" "$d/index.html")
 if [ -n "$x" ]; then t=$(mktemp -d); mkdir -p "$t/$x"; cp -a "$d/." "$t/$x/"; cp -al "$t/$x/." "$t/"; rm "$t/index.html"; echo "<!doctype html><script>location.replace('/$x/' + location.search + location.hash)</script><meta http-equiv=\\"refresh\\" content=\\"1; url=/$x/\\">" > "$t/index.html"; d=$t; fi`;
 
@@ -29,7 +32,7 @@ const DEV = /^(npx |bunx )?(vite(?! preview)|react-scripts start|vue-cli-service
 export const OLD = `{ [ "$(node -p 'parseInt(require("webpack/package.json").version)' 2>/dev/null || echo 5)" -ge 5 ] || export NODE_OPTIONS=--openssl-legacy-provider; }`;
 
 /** The packages for this machine that npm's `lock`, written on its author's computer, names and does not hold: npm leaves out those of any other
- * system (its issue 4828), and a build then ends at "Cannot find native binding" (28 Dec: rolldown's, of a lock made on a Mac). */
+ * system (its issue 4828), and a build then ends at "Cannot find native binding" (rolldown's, of a lock made on a Mac). */
 const lacking = (lock: string): string[] => {
   const held = ((/^\s*\{[^]*"optionalDependencies"/.test(lock) ? JSON.parse(lock) : {}) as { packages?: Record<string, { optionalDependencies?: Record<string, string> }> }).packages ?? {};
   const its = Object.entries(held).flatMap(([at, p]) => Object.entries(p.optionalDependencies ?? {}).filter(([name, v]) => /[-/]linux-x64(-gnu)?$/.test(name) && /^[\w.^~-]+$/.test(v) && !held[`node_modules/${name}`] && !held[`${at}/node_modules/${name}`]));
@@ -78,7 +81,8 @@ function answers(code: string): boolean {
 
 /** A folder run as one service that listens on `port`, told it as $PORT. */
 /** The settings files a program is handed, a later one's word over an earlier one's: those `needsOf` counts as said, in the order Next.js reads
- * them. Before (28 Dec), `.env` alone: over a `.env.production` its framework reads itself, which then lost. One online since then goes on with `.env` alone (`up.ts`). */
+ * them. `.env` alone would go over a `.env.production` its framework reads itself, which then loses. One put online with `.env` alone goes on with it
+ * (`up.ts`). */
 export const SETTINGS_FILES = `[${[".env", ".env.production", ".env.local"].map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
 const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
 
@@ -98,7 +102,7 @@ export function storesOf(text: string): boolean {
 }
 
 /** The profile a Compose file, `text`, keeps its program in, where all it starts with none named is what a program needs: `docker compose
- * up` alone then runs a database and no program (28 Dec: 1 of 34 strangers' projects). The only one of them, or the one named for this;
+ * up` alone then runs a database and no program. The only one of them, or the one named for this;
  * never one named for its author's own work. None where a program starts without one. */
 export function profileOf(text: string): string | undefined {
   const lines = text.replace(/\r/g, "").replace(/(^|\s)#.*$/gm, "").split("\n").filter((l) => l.trim()), from = lines.indexOf("services:");
@@ -121,7 +125,7 @@ const deployOf = (files: string[], read: (file: string) => string): string | und
   files.filter((f) => /^\.?(deploy\w*|docker|infra|ops)\/(docker-)?compose\.ya?ml$/.test(f)).sort().find((f) => reaches(read(f)) && !storesOf(read(f)))?.replace(/\/[^/]*$/, "");
 
 /** The Dockerfiles in folders of `files` that are built from the top, as their COPY lines say: what they copy is there, and not beside
- * them (28 Dec: a service's own folder was sent as its context, and its first COPY found nothing). A folder of deployment's first. */
+ * them (a service's own folder sent as its context has nothing for its first COPY). A folder of deployment's first. */
 export function rootedOf(files: string[], read: (file: string) => string): string[] {
   const there = (at: string, of: string) => { const f = `${at}${of}`.replace(/^\.\//, "").replace(/\/$/, ""); return f === "" || f === "." || files.some((x) => x === f || x.startsWith(`${f}/`)); };
   const of = files.filter((f) => /^([^/]+\/){1,3}Dockerfile$/.test(f) && !ASIDE.test(f)).filter((f) => {
@@ -143,9 +147,9 @@ const image = (lines: string[], port = "8080") => service(`build:\n      context
  * program's port: such a project goes on in it ([`projectOf`]'s `shares`). None of any other text. */
 export const sharesOf = (compose: string) => /^services:\n {2}app:\n {4}build:\n {6}context: \.\n {6}dockerfile_inline: \|\n {8}FROM node:[^]*\n {4}env_file: \[\{path: \.env, required: false\}[^\n]*\]\n[^]*\n {4}ports: \["(\d+):\1"\]\n$/.exec(compose)?.[1];
 
-/** PHP's own server hands out any file of its folder: a hidden one (a .env) is answered 404. And its
+/** PHP's own server hands out any file of its folder: a hidden one (a .env) and a database are answered 404. And its
  * code is told what its door was asked by, or its page asks for its own styles by http, which a browser refuses. */
-const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)#", $p)) { http_response_code(404); return true; } return false;' > /router.php && echo '<?php if (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") $_SERVER["HTTPS"] = "on";' > /https.php`;
+const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)|[.](sqlite3?|db|sql)(-wal|-shm|-journal)?$#i", $p)) { http_response_code(404); return true; } return false;' > /router.php && echo '<?php if (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") $_SERVER["HTTPS"] = "on";' > /https.php`;
 
 /** A Java program's start: its port as each framework reads it. */
 const JAVA = "SERVER_PORT=$PORT QUARKUS_HTTP_PORT=$PORT MICRONAUT_SERVER_PORT=$PORT java -jar /app.jar";
@@ -159,7 +163,24 @@ const KEEPS_FOR = (...folders: string[]) => folders.map((f) => `--mount=type=cac
 /** Cargo builds again what is newer than its last build, by the files' times, which a computer whose clock is behind gets wrong: so each file is
  * old but one whose content is not the last build's, and all are new where that one failed. One its machine's memory ends (several crates at once
  * need more than one) is finished a crate at a time (28 Dec: of a stranger's project, 503 s and then nothing). */
-const CARGO = `RUN ${KEEPS_FOR("/usr/local/cargo/registry", "/usr/local/cargo/git", "/app/target")}all() { find . -path ./target -prune -o -type f -exec "$@" {} +; }; all sha256sum | sort > /tmp/now; if [ -f target/.built ]; then all touch -d @1; sort /tmp/now target/.built | uniq -u | cut -c67- | sort -u | while IFS= read -r f; do [ ! -e "$f" ] || touch "$f"; done; else all touch; fi; rm -f target/.built; find target -maxdepth 2 -path 'target/release/*' -type f -executable -delete; { cargo build --release || CARGO_BUILD_JOBS=1 cargo build --release; } && cp /tmp/now target/.built && cp $(find target/release -maxdepth 1 -type f -executable | head -1) /bin/app`;
+const CARGO = (crate?: { name: string; bin: string }) => `RUN ${KEEPS_FOR("/usr/local/cargo/registry", "/usr/local/cargo/git", "/app/target")}all() { find . -path ./target -prune -o -type f -exec "$@" {} +; }; all sha256sum | sort > /tmp/now; if [ -f target/.built ]; then all touch -d @1; sort /tmp/now target/.built | uniq -u | cut -c67- | sort -u | while IFS= read -r f; do [ ! -e "$f" ] || touch "$f"; done; else all touch; fi; rm -f target/.built; find target -maxdepth 2 -path 'target/release/*' -type f -executable -delete; { cargo build --release${crate ? ` -p ${crate.name}` : ""} || CARGO_BUILD_JOBS=1 cargo build --release${crate ? ` -p ${crate.name}` : ""}; } && cp /tmp/now target/.built && cp ${crate ? `target/release/${crate.bin}` : "$(find target/release -maxdepth 1 -type f -executable | head -1)"} /bin/app`;
+/** Of several crates, the one that serves and is a program: a workspace's desktop app beside it asks for a screen's libraries, and the first of its programs
+ * may be its command line (28 Dec: four strangers' projects). */
+export function crateOf(files: string[], read: (file: string) => string): { name: string; bin: string } | undefined {
+  const its = files.filter((f) => /(^|\/)Cargo\.toml$/.test(f) && !ASIDE.test(f)).flatMap((f) => {
+    const text = read(f), at = f.slice(0, -"Cargo.toml".length), name = /^\[package\][^[]*?^name\s*=\s*"([^"]+)"/m.exec(text)?.[1], bin = /^\[\[bin\]\][^[]*?^name\s*=\s*"([^"]+)"/m.exec(text)?.[1];
+    return name && WEB_CRATE.test(text) && (bin || files.includes(`${at}src/main.rs`)) ? [{ name, bin: bin ?? name, at }] : [];
+  }).sort((a, b) => rankOf(a.at.replace(/\/$/, "")) - rankOf(b.at.replace(/\/$/, "")) || a.at.length - b.at.length);
+  const one = its.find((c) => BACK.test(c.at.replace(/\/$/, ""))) ?? its[0];
+  return one && files.filter((f) => /(^|\/)Cargo\.toml$/.test(f)).length > 1 ? { name: one.name, bin: one.bin } : undefined;
+}
+/** A program of many commands, one of which serves: begun by its name alone, it prints them and ends (28 Dec: two of seven). */
+const servesBy = (files: string[], read: (file: string) => string) => files.some((f) => {
+  if (!/\.(rs|go)$/.test(f) || ASIDE.test(f)) return false;
+  const code = read(f);
+  return f.endsWith(".rs") ? /\bSubcommand\b/.test(code) && /^\s*Serve\b\s*[{(,]/m.test(code) || /\bSome\("serve"\)|^\s*"serve"\s*(\||=>)/m.test(code) : /\bUse:\s*"serve\b/.test(code);
+});
+const WEB_CRATE = /^(axum|actix-web|rocket|warp|hyper|poem|salvo|tide|tiny_http|loco-rs|laravel-rust)\b/m;
 
 /** What a PHP project installs, and what its pages are built with where it builds any. */
 /** A Laravel or Symfony program's mode: its visitors', whatever the `.env` of its author's computer says. Laravel's error page shows a stranger
@@ -172,18 +193,28 @@ const TABLES = 'if [ -f bin/console ] && grep -q doctrine/doctrine-migrations co
 const PHP = "composer install --no-dev --ignore-platform-reqs";
 const PAGES_OF_PHP = (then: string) => `if grep -q '"build"' package.json 2> /dev/null; then { command -v npm > /dev/null || apk add --no-cache nodejs npm; } && { ${then}; }; fi`;
 
+/** The module of a Gradle build that is a program by Gradle's own `application`, as Ktor's are: it starts by the script that plugin writes, as its jar
+ * holds none of what it needs. None where Spring's or another plugin makes one jar of all. */
+export function gradleOf(files: string[], read: (file: string) => string): string | undefined {
+  const every = files.filter((f) => /(^|\/)build\.gradle(\.kts)?$/.test(f)), its = [...every.filter((f) => !ASIDE.test(f)), ...every.filter((f) => /^(examples?|samples?)\//.test(f))].map((f) => [f.replace(/\/?build\.gradle(\.kts)?$/, ""), read(f)] as const);
+  if (its.some(([, text]) => /org\.springframework\.boot|io\.quarkus|io\.micronaut\.application/.test(text) && !/apply\s+false/.test(text))) return undefined;
+  const ones = its.filter(([, text]) => /^\s*(application|id\s*\(?["']application["']\)?|id\s*\(?["']io\.ktor\.plugin["']\)?.*|alias\(libs\.plugins\.ktor\).*|apply plugin:\s*["']application["'])\s*$/m.test(text) && /mainClass/.test(text));
+  return (ones.find(([d]) => BACK.test(d)) ?? ones[0])?.[0];
+}
+
 /** By the file that tells it: how its image is made (a Go module with no `package main` is a library: its build says so and ends,
- * where `go build` of a library wrote a file no machine runs, begun again ten times over 87 s: two of the fresh set, 27 Dec;
- * sums its go.sum lacks are fetched, as `go mod tidy` does; it names no variable of the shell's, which a failed build's report said Compose found unset), what goes before its Procfile's `web:` (none: that one names a
+ * where `go build` of a library writes a file no machine runs, begun again and again;
+ * sums its go.sum lacks are fetched, as `go mod tidy` does; it names no variable of the shell's, which a failed build's report says Compose found unset), what
+ * goes before its Procfile's `web:` (none: that one names a
  * path of its host's), and the start it has without. */
 const OTHERS: [string, string[], string | undefined, string][] = [
   ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/go/pkg/mod", "/root/.cache/go-build")}` + "[ -d vendor ] || export GOFLAGS=-mod=mod; go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
-  ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", CARGO], undefined, "/bin/app"],
+  ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "CARGO"], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile; fi"], "if [ -f bin/rails ] && [ -n \"$DATABASE_URL\" ]; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
   // What it installs comes before its code, so that a change installs nothing again; asked again after, for what its own files add.
   ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${PHP} && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}PHP_CLI_SERVER_WORKERS=8 php -d auto_prepend_file=/https.php -S 0.0.0.0:\$PORT -t \$(for d in public web .; do [ ! -f \$d/index.php ] || break; done; echo \$d) /router.php`],
   ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/root/.m2")}` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
-  ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}` + "if [ -f gradlew ]; then sh gradlew assemble -x test; else gradle assemble -x test; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
+  ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}` + "if [ -f gradlew ]; then sh gradlew assemble; else gradle assemble; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
 
 /** The Java a build names, as the oldest official one that has it; 21 when it names none. */
@@ -194,16 +225,48 @@ function jdkOf(files: string[], read: (file: string) => string): string {
 }
 
 /** Whether a folder in a language the machine does not hold answers visitors, said by its own code: asked where a package.json is
- * beside it, whose scripts then only build its pages (28 Dec: a Rust service's was run as a site, and its build wrote no page). A Go
+ * beside it, whose scripts then only build its pages (a Rust service's, run as a site, writes no page). A Go
  * program does whatever framework it imports, but beside a site of its own: there it is a tool of that site's. */
 const SERVES: Record<string, (files: string[], read: (file: string) => string) => boolean> = {
   "go.mod": (files, read) => files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /"net\/http"|gin-gonic\/gin|labstack\/echo|gofiber\/fiber|go-chi\/chi/.test(read(f)))
     || (files.some((f) => /^(cmd\/([^/]+\/)*)?[^/]+\.go$/.test(f) && /^package main\b/m.test(read(f))) && !files.includes("index.html") && !Object.keys({ ...JSON.parse(read("package.json")).dependencies, ...JSON.parse(read("package.json")).devDependencies }).some((d) => SITES.includes(d))),
-  "Cargo.toml": (files, read) => files.some((f) => /(^|\/)Cargo\.toml$/.test(f) && /^(axum|actix-web|rocket|warp|hyper|poem|salvo|tide|tiny_http|loco-rs|laravel-rust)\b/m.test(read(f))),
+  "Cargo.toml": (files, read) => files.some((f) => /(^|\/)Cargo\.toml$/.test(f) && WEB_CRATE.test(read(f))),
   Gemfile: (files) => ["config.ru", "bin/rails"].some((f) => files.includes(f)),
   "composer.json": (files) => ["artisan", "index.php", "public/index.php"].some((f) => files.includes(f)),
   "pom.xml": () => true, "build.gradle": () => true, "build.gradle.kts": () => true,
 };
+
+/** The folder of pages that a Go or Rust program of `files` holds within itself or reads as built (`//go:embed web/dist`, `#[folder = "ui/dist"]`), and which
+ * its author builds before it: none in a folder just cloned, so the program ends its build, or shows an empty page. */
+export function heldOf(files: string[], read: (file: string) => string): string | undefined {
+  const fronts = files.filter((f) => /^([\w-]+\/){1,3}package\.json$/.test(f) && !ASIDE.test(f)).map((f) => f.slice(0, -"/package.json".length)).filter((d) => FRONT.test(d) && !APART.test(d) && !files.some((f) => /^(dist|build|out)\//.test(f.slice(d.length + 1)) && f.startsWith(`${d}/`) && f.endsWith("index.html")) && (JSON.parse(read(`${d}/package.json`)) as { scripts?: Record<string, string> }).scripts?.["build"]);
+  if (!fronts.length) return undefined;
+  const code = files.filter((f) => /\.(go|rs)$/.test(f) && !ASIDE.test(f) && !f.endsWith("_test.go")).map(read).join("\n");
+  return fronts.find((d) => new RegExp(`${d.replace(/^.*\//, "")}/(dist|build|out)\\b`).test(code)) ?? (/(go:embed|RustEmbed|include_dir!|folder\s*=)[^\n]*\b(dist|build|out)\b/.test(code) ? fronts[0] : undefined);
+}
+
+/** What a Dockerfile copies that no file of the project is and its author builds by hand before it (`COPY target/app.jar`, `COPY web/dist`): each folder
+ * that makes one, "" the top, and the build that does, run in its own language's image on the machine that builds the rest (28 Dec: 6 strangers' projects). */
+export function firstOf(files: string[], read: (file: string) => string): { at: string; run: string }[] {
+  const steps = new Map<string, string>();
+  for (const f of files.filter((f) => /(^|\/)([\w.-]+\.)?Dockerfile(\.[\w-]+)?$/.test(f) && !ASIDE.test(f))) {
+    const own = f.replace(/[^/]*$/, ""), text = read(f).replace(/^\s*#.*$/gm, "").replace(/\\\r?\n/g, " ");
+    for (const [, args] of text.matchAll(/^\s*(?:COPY|ADD)\s+(?!.*--from)([^\n[<]+)$/gim)) for (const from of args!.trim().split(/\s+/).filter((a) => !a.startsWith("--")).slice(0, -1)) {
+      const [, before = "", made] = /^(?:\.?\/)?((?:[\w@.-]+\/)*?)(target|build\/libs|dist|build|out)(?=\/|$)/.exec(from) ?? [];
+      if (!made) continue;
+      // The folder an image is built from is its Dockerfile's or the project's top: what is there in either is no build's to make.
+      const tops = [...new Set([own, ""])].map((top) => top + before), says = made === "target" ? ["pom.xml"] : made === "build/libs" ? ["build.gradle", "build.gradle.kts"] : ["package.json"];
+      if (tops.some((at) => files.some((x) => x.startsWith(`${at}${made}/`)))) continue;
+      const at = tops.find((at) => says.some((x) => files.includes(at + x)));
+      if (at === undefined || steps.has(at)) continue;
+      const under = files.filter((x) => x.startsWith(at)).map((x) => x.slice(at.length)), its = (x: string) => read(at + x), by = (image: string, run: string) => `docker run --rm -v "$PWD":/w -w /w ${image} sh -c '${run}'`;
+      if (made === "target") steps.set(at, by(`maven:3-eclipse-temurin-${jdkOf(under, its)}`, "mvn -q -B package -DskipTests"));
+      else if (made === "build/libs") steps.set(at, by(`gradle:jdk${jdkOf(under, its)}`, "if [ -f gradlew ]; then sh gradlew assemble; else gradle assemble; fi"));
+      else if ((JSON.parse(its("package.json")) as { scripts?: Record<string, string> }).scripts?.["build"]) steps.set(at, by("node:22", `${under.includes("pnpm-lock.yaml") ? "npx -y pnpm@10 install" : under.includes("yarn.lock") ? "npx -y yarn@1 install" : "npm install"} && npm run build`));
+    }
+  }
+  return [...steps].map(([at, run]) => ({ at: at.replace(/\/$/, ""), run }));
+}
 
 /** What PHP is built with beside its own: the databases its code opens, Laravel's and Doctrine's both, and each extension it or a package of it names. */
 export function phpOf(files: string[], read: (file: string) => string): string[] {
@@ -225,12 +288,21 @@ export function rubyOf(files: string[], read: (file: string) => string): string 
 }
 
 /** What `up` puts beside a Django project (`module`, its settings) whose host it is to allow: its own settings, and the one address
- * it has here. An empty list under DEBUG lets the machine itself in, and still does. */
+ * it has here. An empty list under DEBUG lets the machine itself in, and still does. DEBUG stays as it is, since a project may serve its uploads by it. */
 export const DJANGO = (module: string, host: string) => `# Put here by \`npx withruntime up\`: this project's own settings, and the address it has on Runtime.
 import importlib, os
 _its = vars(importlib.import_module(os.environ.get("RUNTIME_DJANGO_SETTINGS") or "${module}"))
 globals().update({k: v for k, v in _its.items() if k.isupper()})
 ALLOWED_HOSTS = [*(_its.get("ALLOWED_HOSTS") or (_its.get("DEBUG") and [".localhost", "127.0.0.1", "[::1]"]) or []), "${host}"]
+DEFAULT_EXCEPTION_REPORTER = _its.get("DEFAULT_EXCEPTION_REPORTER") or "runtime_settings.ErrorPage"
+def __getattr__(name):
+    # With DEBUG on, Django's error page shows every visitor these settings and the values in hand. Here it is its plain one, and the log says why.
+    if name != "ErrorPage": raise AttributeError(name)
+    from django.views import debug, defaults
+    class ErrorPage(debug.ExceptionReporter):
+        def get_traceback_html(self): return super().get_traceback_html() if self.is_email else defaults.server_error(self.request).content.decode()
+        def get_traceback_text(self): return super().get_traceback_text() if self.is_email else "Server Error (500)"
+    return ErrorPage
 `;
 
 /** What a Render blueprint, `text`, says of its first web service: its Dockerfile and the folder it is built in, or its
@@ -290,10 +362,15 @@ export function projectOf(files: string[], read: (file: string) => string, share
   // Its pages' assets are built before it, by a Node beside its own language.
   const assets = !other || !has("package.json") || other[0] === "composer.json" ? [] : [other[1][0]!.includes("alpine") ? "RUN apk add --no-cache nodejs npm" : "COPY --from=node:22-slim /usr/local/ /usr/local/", `RUN npm install -g yarn --force && npm install${scripts["build"] && other[0] !== "Gemfile" ? " && npm run build" : ""}`];
   if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) {
-    const its = image([...other[1].flatMap((l) => (l === "PHP_EXTENSIONS" ? (phpOf(files, read).length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${phpOf(files, read).join(" ")}`] : []) : l === "COPY . ." ? [l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : other[3]}`]);
+    const module = /^build\.gradle/.test(other[0]) ? gradleOf(files, read) : undefined;
+    const held = /^(go\.mod|Cargo\.toml)$/.test(other[0]) ? heldOf(files, read) : undefined, install = held && (files.includes(`${held}/pnpm-lock.yaml`) ? "pnpm install" : files.includes(`${held}/yarn.lock`) ? "npx -y yarn@1 install" : "bun install");
+    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run build && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP_EXTENSIONS" ? (phpOf(files, read).length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${phpOf(files, read).join(" ")}`] : []) : l === "CARGO" ? [CARGO(crateOf(files, read))] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
     // Symfony reads its settings files itself, a mode's own last (`.env.prod`): handed `.env` as well, that one would win.
     return has("bin/console") && its.kind === "compose" ? { ...its, text: its.text!.replace(/^    env_file: .*\n/m, "") } : its;
   }
+  // One the machine does not hold either, by its own tool: before a package.json that starts nothing, which there builds its pages alone.
+  const built = has("package.json") && ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {})["start"] ? undefined : languageOf(files, read);
+  if (built) return image([...built.lines, `CMD ${built.start}`]);
   if (has("package.json")) {
     const node = nodeOf(files, read, web, shares, works && web === undefined ? reader ?? true : undefined);
     return node?.kind === "app" && web && !told ? { ...node, web } : node;
@@ -301,7 +378,7 @@ export function projectOf(files: string[], read: (file: string) => string, share
   const list = listOf(files, read), asksUv = files.some((f) => /^(pyproject|uv)\.toml$/.test(f) && /^\s*required-version\s*=/m.test(read(f)));
   const reads = works && web === undefined ? reader ?? readerOf(python, read) : undefined;
   if (reads) return { kind: "app", worker: true, web: reads, ...(list && { build: list }) };
-  // Django's own folder below the list of its packages (`Pipfile.lock` beside `shop/manage.py`, 28 Dec) is run from there, by what the top names.
+  // Django's own folder below the list of its packages (`Pipfile.lock` beside `shop/manage.py`) is run from there, by what the top names.
   const downs = files.filter((f) => /^[\w-]+\/manage\.py$/.test(f) && !ASIDE.test(f) && !apart.some((d) => f.startsWith(d)));
   const under = !web && !has("manage.py") && downs.length === 1 && files.some((f) => /^(requirements([-_.]\w+)?\.txt|requirements\/\w+\.txt|uv\.lock|Pipfile\.lock|pyproject\.toml)$/.test(f)) && !files.some((f) => /^[^/]+\/package\.json$/.test(f)) ? downs[0]!.slice(0, -"manage.py".length) : "";
   const program: Project | undefined = web ? { kind: "app", web } : pythonOf(under ? files.flatMap((f) => (f.startsWith(under) && f.endsWith(".py") ? f.slice(under.length) : [])) : python, (f) => read(under + f), asksUv);
@@ -325,7 +402,7 @@ export const workersOf = (files: string[], read: (file: string) => string): [nam
 };
 
 /** A program beside its databases ([`besides`]) with its `workers`: each its own image, settings and databases again, told a port of its own, as one
- * that answers a health check would take its `web:`'s. Before (28 Dec), `up` ran `web:` alone and said it served: its jobs waited for ever. */
+ * that answers a health check would take its `web:`'s. With `web:` alone its jobs wait for ever. */
 const working = (its: Project, workers: [string, string][]): Project => (its.kind !== "compose" || !its.beside || !workers.length ? its : { ...its, works: true, beside: { ...its.beside, text: its.beside.text
   + workers.map(([name, run], i) => `  runtime-${name}:\n    extends: {service: runtime-app}\n    command: ${JSON.stringify(["sh", "-c", run.replaceAll("$", "$$$$")])}\n    environment: {PORT: "${8090 + i}"}\n`).join("") } });
 
@@ -369,8 +446,9 @@ const rootedService = (dockerfile: string, read: (file: string) => string) => se
 
 /** The folders of a project, to two deep, that run by themselves, where its own top says nothing: each by the file that names its
  * packages or its image, the outermost of each branch. None of its tests, documents or examples, and none whose Compose file reaches out of it. */
-export function inside(files: string[], read: (file: string) => string): string[] {
-  const at = [...new Set(files.filter((f) => !ASIDE.test(f)).flatMap((f) => /^((?:[^/]+\/){1,2})((docker-)?compose\.ya?ml|Dockerfile|Procfile|package\.json|requirements\.txt|pyproject\.toml|manage\.py|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?)$/.exec(f)?.[1] ?? []))].sort();
+export function inside(files: string[], read: (file: string) => string, of = (f: string) => !ASIDE.test(f)): string[] {
+  // The pages' half of an Elixir program is built with it, and starts nothing.
+  const at = [...new Set(files.filter((f) => of(f) && !(/(^|\/)assets\//.test(f) && files.includes(`${f.replace(/(^|\/)assets\/.*$/, "$1")}mix.exs`))).flatMap((f) => /^((?:[^/]+\/){1,2})((docker-)?compose\.ya?ml|Dockerfile|Procfile|package\.json|requirements\.txt|pyproject\.toml|manage\.py|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|[^/]+\.(?:slnx?|[cf]sproj|cabal)|mix\.exs|build\.sbt|project\.clj|deps\.edn|Package\.swift|pubspec\.yaml|deno\.jsonc?|stack\.yaml|(?:app|server|plumber)\.R|shard\.yml|build\.zig|gleam\.toml)$/.exec(f)?.[1] ?? []))].sort();
   const runs = at.filter((d) => {
     const own = files.filter((f) => f.startsWith(d)).map((f) => f.slice(d.length)), its = projectOf(own, (f) => read(d + f));
     return its && !(its.kind === "site" && !its.build) && !(its.kind === "compose" && !its.text && own.some((f) => /^(docker-)?compose\.ya?ml$/.test(f) && reaches(read(d + f))));
@@ -389,12 +467,12 @@ export const BACK = /(^|\/)(back-?end|back|server|api|service)$/i;
 const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
 
 /** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. `stored`:
- * the same beside the databases it needs and has no Compose file for, as one never put online runs. `above`: its pages are built of files over
- * that folder too, so all of the project is sent and they are built in their place. */
-export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true };
+ * the same beside the databases it needs and has no Compose file for, as one never put online runs. `above`: it is built of files over
+ * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it. */
+export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string };
 
 /** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place: pages whose data is beside their folder.
- * Before (28 Dec), that folder alone was sent, and its build found no such file. */
+ * That folder sent alone, its build finds no such file. */
 export function readsAbove(at: string, files: string[], read: (file: string) => string): boolean {
   const over = files.filter((f) => !f.startsWith(`${at}/`)), there = (p: string) => over.some((f) => f === p || f.startsWith(`${p}/`) || f.startsWith(`${p}.`) || (/\.[cm]?jsx?$/.test(p) && f.startsWith(p.replace(/jsx?$/, "ts"))));
   return files.some((f) => f.startsWith(`${at}/`) && !ASIDE.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f) && /\.([cm]?[jt]sx?|vue|svelte|astro|css|scss)$|(^|\/)(package|tsconfig[\w.]*)\.json$/.test(f)
@@ -405,34 +483,53 @@ export function readsAbove(at: string, files: string[], read: (file: string) => 
     }));
 }
 
+/** Whether a part that the folder `at` is built of, by its own language's list, is a folder over it: a library's example, which is run on the library beside it. */
+function partsAbove(at: string, files: string[], read: (file: string) => string): boolean {
+  return files.some((f) => f.startsWith(`${at}/`) && /(^|\/)(mix\.exs|go\.mod|Cargo\.toml|settings\.gradle(\.kts)?|[^/]+\.[cf]sproj)$/.test(f) && [...read(f).matchAll(/(?:\bpath:\s*"|\bInclude="|=>\s*|\bpath\s*=\s*"|includeBuild\(?\s*["'])((?:\.\.[/\\]?)+)/g)].some(([, up]) => up!.split("..").length - 1 > f.slice(at.length + 1).split("/").length - 1));
+}
+
 /** Each way the folder of `files` runs, the likeliest first. Its top where that says how. Where it says nothing: each folder
  * in it that runs by itself ([`inside`]), one that holds its pages before one that serves them and one for another screen
- * last; then the one folder that holds a page as it stands, as GitHub Pages serves a `docs` (28 Dec: of a fresh set of 64
- * strangers' projects, 30 were refused here, 20 of them holding such a page and 4 a folder that runs). `given`: the names the command gives a value. */
+ * last; then the one folder that holds a page as it stands, as GitHub Pages serves a `docs` (of 64 strangers' projects, 20 hold such a page
+ * and 4 a folder that runs). `given`: the names the command gives a value. */
 export function waysOf(files: string[], read: (file: string) => string, given: string[] = []): Way[] {
+  const ways = foundOf(files, read, given), told = files.some((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile|Procfile)$/.test(f)) ? undefined : cloudOf(files, read), first = ways[0], pagesAlone = ways.every((w) => w.project.kind === "site");
+  if (!told || !(pagesAlone || (told.first && first!.at === "" && first!.project.kind === "app" && !first!.project.worker))) return ways;
+  // Told how by its own file for another cloud: before a guess of its pages, after a program of its own. One that has a program is never shown as its documentation alone.
+  const way: Way = { at: "", project: told.project, cloud: told.by };
+  return told.first && pagesAlone ? [way, ...ways] : [...ways, way];
+}
+/** The ways that what a project is written in says. */
+function foundOf(files: string[], read: (file: string) => string, given: string[]): Way[] {
   const top = projectOf(files, read);
   if (top) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
   // An image that is built from the top runs from there, never its folder alone.
   const rooted = rootedOf(files, read), images = rooted.map((f): Way => ({ at: "", project: rootedService(f, read), of: f }));
   const deploy = deployOf(files, read), whole: Way[] = deploy ? [{ at: "", project: { kind: "compose", in: deploy }, of: `${deploy}'s Compose file` }] : [];
-  const runs = inside(files, read).filter((d) => !rooted.some((f) => f.startsWith(`${d}/`))).sort((a, b) => rankOf(a) - rankOf(b)).map((at): Way => {
+  const run = (at: string): Way => {
     const [own, its] = [files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), (f: string) => read(`${at}/${f}`)], project = projectOf(own, its)!;
     if (project.kind === "site" && project.build && !project.from && readsAbove(at, files, read)) return { at, project: { kind: "site", build: `(cd ${at} && ${project.build})`, from: at }, above: true };
-    return { at, project, ...storedOf(project, own, its, given) };
-  });
+    const way = { at, project, ...storedOf(project, own, its, given) };
+    // One whose own list names a folder over it as a part of it is built from the top, in its place.
+    return project.kind === "compose" && project.text && partsAbove(at, files, read) ? { ...(JSON.parse(JSON.stringify(way).replaceAll("        COPY . .\\n", `        COPY . .\\n        WORKDIR /app/${at}\\n`)) as Way), above: true } : way;
+  };
+  const runs = inside(files, read).filter((d) => !rooted.some((f) => f.startsWith(`${d}/`))).sort((a, b) => rankOf(a) - rankOf(b)).map(run);
   const order = ["docs", "public", "site", "www", "web", "html", "dist", "build"];
   const place = (d: string) => (order.indexOf(d.replace(/^.*\//, "")) + order.length + 1) % (order.length + 1);
   const pages = files.filter((f) => /^([^/]+\/){1,3}index\.html$/.test(f) && !/(^|\/)(node_modules|tests?|e2e|__tests__|templates?|examples?|fixtures?)\//.test(f) && stands(read(f))).map((f) => f.slice(0, -"/index.html".length))
     .filter((d) => !runs.some((r) => d === r.at || d.startsWith(`${r.at}/`))).sort((a, b) => a.split("/").length - b.split("/").length || place(a) - place(b) || a.localeCompare(b));
-  return [...whole, ...images, ...runs, ...pages.slice(0, 1).map((at): Way => ({ at, project: { kind: "site" } }))];
+  const ways = [...whole, ...images, ...runs, ...pages.slice(0, 1).map((at): Way => ({ at, project: { kind: "site" } }))];
+  // A library starts nothing, and shows what it does by the example beside it.
+  return ways.length ? ways : inside(files, read, (f) => /^(examples?|demos?|samples?|playground)\//.test(f)).slice(0, 1).map(run);
 }
 
 /** The settings a Cloudflare Worker is deployed by, at the top of its folder. */
 export const WRANGLER = /^wrangler\.(jsonc?|toml)$/;
 
-/** The start of the Cloudflare Worker that `files` deploy, as they are: in Cloudflare's own runtime, by its own command line, its D1, KV, R2, Durable Objects and
+/** The start of the Cloudflare Worker that `files` deploy, as they are: in Cloudflare's own runtime, by its own command line, its D1, KV, R2, Durable Objects
+ * and
  * queues on its machine's disk, kept as any app's files are, its D1 migrations applied first. None where its settings name pages alone or its own `runs`
- * starts a server of its own. Before (28 Dec), one that imports `cloudflare:workers` ended at its build, and one that reads a binding found none. */
+ * starts a server of its own. In any other runtime, one that imports `cloudflare:workers` ends at its build, and one that reads a binding finds none. */
 function workerOf(files: string[], read: (file: string) => string, runs: string, opennext: boolean): string | undefined {
   const at = files.find((f) => WRANGLER.test(f)), its = at ? read(at).replace(/^\s*(\/\/|#).*$/gm, "").replace(/\s\/\/ .*$/gm, "") : "";
   const name = (k: string) => new RegExp(`(?:^|[\\s{,"])${k}"?\\s*[:=]\\s*["']([\\w./@-]+)["']`), all = (k: string) => [...new Set([...its.matchAll(new RegExp(name(k), "g"))].map(([, v]) => v!))];
@@ -448,7 +545,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const first = (...names: string[]) => names.find((f) => files.includes(f));
   const text = (...names: string[]) => files.filter((f) => names.includes(f)).map(read).join("\n");
   const uses = (name: string) => name in { ...p.dependencies, ...p.devDependencies };
-  // bun puts a yarn.lock's packages where some do not find each other (24 Dec: Create React App's ajv).
+  // bun puts a yarn.lock's packages where some do not find each other (Create React App's ajv).
   const newer = first("bun.lock", "bun.lockb", "yarn.lock") ? undefined : upgraded(text("pnpm-lock.yaml") || text("package-lock.json"));
   const lacks = first("bun.lock", "bun.lockb", "yarn.lock", "pnpm-lock.yaml") ? [] : lacking(text("package-lock.json"));
   // A package in a folder of it that its scripts run (`npm --prefix web run build`) has packages of its own, which no script of its installs.
@@ -459,20 +556,22 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   // SvelteKit's automatic adapter makes a Node server where it is told this, as Google's builder tells it.
   // A site made for a folder of another address (GitHub Pages') has one of its own here.
   const root = p.homepage && uses("react-scripts") ? ["PUBLIC_URL=/ ", ""] : /\bvite build$/.test(p.scripts?.["build"] ?? "") && /\bbase:\s*["'`]\/[\w-]/.test(text("vite.config.js", "vite.config.ts", "vite.config.mjs")) ? ["", " -- --base=/"] : ["", ""];
-  // An adapter for another host's own servers writes nothing that runs elsewhere: SvelteKit's and Astro's own for Node takes its place,
-  // of the version its framework takes, in the machine's copy alone (28 Dec: "the build wrote no index.html" of adapter-vercel's).
+  // An adapter for another host's own servers writes nothing that runs elsewhere (adapter-vercel's build writes no index.html):
+  // SvelteKit's and Astro's own for Node takes its place,
+  // of the version its framework takes, in the machine's copy alone.
   const major = (name: string) => Number(/\d+/.exec(({ ...p.dependencies, ...p.devDependencies } as Record<string, string>)[name] ?? "")?.[0] ?? 99);
   const kit = ["vercel", "netlify", "cloudflare", "cloudflare-workers"].some((h) => uses(`@sveltejs/adapter-${h}`)), astro = ["vercel", "netlify", "cloudflare"].find((h) => uses(`@astrojs/${h}`));
   const swap = kit
     ? `bun add -d @sveltejs/adapter-node@${{ 1: "1", 2: "5" }[major("@sveltejs/kit")] ?? "latest"} && sed -i -E 's#@sveltejs/adapter-(vercel|netlify|cloudflare(-workers)?)#@sveltejs/adapter-node#' $(ls svelte.config.* vite.config.* 2> /dev/null) && `
     : astro ? `bun add @astrojs/node@${{ 3: "6", 4: "8", 5: "9" }[major("astro")] ?? "latest"} && echo 'import node from "@astrojs/node"; export default () => node({ mode: "standalone" });' > runtime-adapter.mjs && sed -i -E 's#@astrojs/${astro}(/[a-z]+)?(["'"'"'])#./runtime-adapter.mjs\\2#' $(ls astro.config.*) && ` : "";
-  // Node.js runs a TypeScript file whose imports are types alone by no flag of its own: the `tsx` it is written with does (Google AI Studio's
-  // `node server.ts`; 28 Dec: "Named export 'NextFunction' not found").
+  // Node.js runs a TypeScript file whose imports are types alone by no flag of its own ("Named export 'NextFunction' not found"): the `tsx`
+  // it is written with does (Google AI Studio's
+  // `node server.ts`).
   const typed = uses("tsx") && /^((?:\w+=\S+ )*)node ((?:--\S+ )*[\w./-]+\.[cm]?ts(?:\s.*)?)$/.exec(p.scripts?.["start"] ?? ""), begins = typed ? `${typed[1]}node_modules/.bin/tsx ${typed[2]}` : undefined;
   const start = begins ?? p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "", opennext = uses("@opennextjs/cloudflare");
   const worker = web === undefined ? workerOf(files, read, runs, opennext) : undefined;
   // A tool its start runs (`tsx`, `dotenv/config`) that it names for its author alone: its machine installs what a program runs on, so it is
-  // named so there, in the machine's copy (28 Dec: "tsx: not found").
+  // named so there, in the machine's copy (else "tsx: not found").
   const lent = Object.keys(p.devDependencies ?? {}).filter((d) => /^(@[\w.-]+\/)?[\w.-]+$/.test(d) && !(d in (p.dependencies ?? {})) && (worker || new RegExp(`(^|[\\s/;&|(])${(({ "@nestjs/cli": "nest", "npm-run-all": "(npm-run-all|run-[sp])", "dotenv-cli": "dotenv", "env-cmd": "env-cmd" }) as Record<string, string>)[d] ?? d.replace(/[^\w/@-]/g, "\\$&")}(?=$|[\\s/;&|)])`).test(runs)));
   const named = lent.length && !shares ? `node -e 'const f = require("fs"), p = JSON.parse(f.readFileSync("package.json")); for (const d of process.argv.slice(1)) { (p.dependencies ??= {})[d] = p.devDependencies[d]; delete p.devDependencies[d]; } f.writeFileSync("package.json", JSON.stringify(p, null, 2));' ${lent.join(" ")}` : "";
   // Astro writes the types of what it holds at its first start: a build that checks types before it has none in a folder just cloned.
@@ -513,18 +612,18 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
 
 /** The modules known to come in the package of their own name. Any other is never asked of the package index: a project's own
  * missing `config` or `utils` would run whatever a stranger put there under that name, beside its secrets. */
-const KNOWN = new Set("aiofiles aiogram aiohttp aiomysql aiosqlite alembic altair anthropic apscheduler arrow asyncpg bcrypt bokeh boto3 botocore bottle cachetools catboost ccxt celery certifi cherrypy chromadb click cohere colorama cryptography dash datasets deep_translator diffusers dj_database_url django duckdb edge_tts email_validator faker falcon fastapi feedparser firebase_admin flask flask_bcrypt flask_caching flask_cors flask_jwt_extended flask_limiter flask_login flask_mail flask_migrate flask_restful flask_session flask_socketio flask_sqlalchemy flask_wtf folium gensim geopandas geopy gradio groq gtts gunicorn html5lib httpx huggingface_hub humanize hypercorn imageio itsdangerous jinja2 joblib jsonschema keras langchain langchain_anthropic langchain_community langchain_core langchain_openai langdetect langgraph lightgbm litellm llama_index loguru lxml markdown marshmallow matplotlib mcp mistralai motor moviepy msgpack networkx nicegui nltk numpy ollama onnxruntime openai openpyxl orjson pandas passlib pdfplumber peewee pendulum playwright plotly polars praw prometheus_client psutil psycopg pyarrow pydantic pydantic_settings pydub pygments pymongo pymysql pypdf PyPDF2 pytz qdrant_client qrcode quart redis regex replicate reportlab requests rich sanic schedule scipy scrapy seaborn selenium sendgrid sentence_transformers sentry_sdk shapely simplejson spacy spotipy sqlalchemy sqlmodel starlette streamlit stripe structlog supabase sympy tabulate tenacity tensorflow textblob tiktoken toml tomli torch tornado tqdm transformers tweepy twilio typer ujson unidecode urllib3 uvicorn waitress watchdog websockets werkzeug whitenoise wikipedia wtforms xgboost xlsxwriter xmltodict yfinance yt_dlp".split(" "));
+export const KNOWN = new Set("aiofiles aiogram aiohttp aiomysql aiosqlite alembic altair anthropic apscheduler arrow asyncpg bcrypt bokeh boto3 botocore bottle cachetools catboost ccxt celery certifi cherrypy chromadb click cohere colorama cryptography dash datasets deep_translator diffusers dj_database_url django duckdb edge_tts email_validator faker falcon fastapi feedparser firebase_admin flask flask_bcrypt flask_caching flask_cors flask_jwt_extended flask_limiter flask_login flask_mail flask_migrate flask_restful flask_session flask_socketio flask_sqlalchemy flask_wtf folium gensim geopandas geopy gradio groq gtts gunicorn html5lib httpx huggingface_hub humanize hypercorn imageio itsdangerous jinja2 joblib jsonschema keras langchain langchain_anthropic langchain_community langchain_core langchain_openai langdetect langgraph lightgbm litellm llama_index loguru lxml markdown marshmallow matplotlib mcp mistralai motor moviepy msgpack networkx nicegui nltk numpy ollama onnxruntime openai openpyxl orjson pandas passlib pdfplumber peewee pendulum playwright plotly polars praw prometheus_client psutil psycopg pyarrow pydantic pydantic_settings pydub pygments pymongo pymysql pypdf PyPDF2 pytz qdrant_client qrcode quart redis regex replicate reportlab requests rich sanic schedule scipy scrapy seaborn selenium sendgrid sentence_transformers sentry_sdk shapely simplejson spacy spotipy sqlalchemy sqlmodel starlette streamlit stripe structlog supabase sympy tabulate tenacity tensorflow textblob tiktoken toml tomli torch tornado tqdm transformers tweepy twilio typer ujson unidecode urllib3 uvicorn waitress watchdog websockets werkzeug whitenoise wikipedia wtforms xgboost xlsxwriter xmltodict yfinance yt_dlp".split(" "));
 /** A module whose package has another name. */
-const NAMED: Record<string, string> = { cv2: "opencv-python-headless", PIL: "pillow", sklearn: "scikit-learn", yaml: "pyyaml", dotenv: "python-dotenv", bs4: "beautifulsoup4", jwt: "pyjwt", dateutil: "python-dateutil", telegram: "python-telegram-bot", discord: "discord.py", serial: "pyserial", Crypto: "pycryptodome", magic: "python-magic", fitz: "pymupdf", docx: "python-docx", pptx: "python-pptx", socketio: "python-socketio", psycopg2: "psycopg2-binary", MySQLdb: "mysqlclient", OpenSSL: "pyopenssl", attr: "attrs", github: "pygithub", dns: "dnspython", jose: "python-jose", multipart: "python-multipart", googleapiclient: "google-api-python-client", git: "gitpython", skimage: "scikit-image", zmq: "pyzmq", usb: "pyusb", nacl: "pynacl", slugify: "python-slugify", decouple: "python-decouple", rest_framework: "djangorestframework", corsheaders: "django-cors-headers", websocket: "websocket-client", telebot: "pytelegrambotapi", faiss: "faiss-cpu" };
+export const NAMED: Record<string, string> = { cv2: "opencv-python-headless", PIL: "pillow", sklearn: "scikit-learn", yaml: "pyyaml", dotenv: "python-dotenv", bs4: "beautifulsoup4", jwt: "pyjwt", dateutil: "python-dateutil", telegram: "python-telegram-bot", discord: "discord.py", serial: "pyserial", Crypto: "pycryptodome", magic: "python-magic", fitz: "pymupdf", docx: "python-docx", pptx: "python-pptx", socketio: "python-socketio", psycopg2: "psycopg2-binary", MySQLdb: "mysqlclient", OpenSSL: "pyopenssl", attr: "attrs", github: "pygithub", dns: "dnspython", jose: "python-jose", multipart: "python-multipart", googleapiclient: "google-api-python-client", git: "gitpython", skimage: "scikit-image", zmq: "pyzmq", usb: "pyusb", nacl: "pynacl", slugify: "python-slugify", decouple: "python-decouple", rest_framework: "djangorestframework", corsheaders: "django-cors-headers", websocket: "websocket-client", telebot: "pytelegrambotapi", faiss: "faiss-cpu" };
 
 /** What writes the `requirements.txt` that a Python project of `files` has not, where it has no `uv.lock` either: its machine installs from
  * those two at the top alone. Of the file that names its packages, else of its pyproject.toml, else of what it imports ([`importsOf`]), so each
- * has an environment of its own. Before (28 Dec), what it imports was lent over this machine's own packages, a new numpy over their old scipy. */
+ * has an environment of its own: lent over this machine's own packages, a new numpy meets their old scipy. */
 function listOf(files: string[], read: (file: string) => string): string | undefined {
   if (files.includes("requirements.txt")) return undefined;
   const imports = importsOf(files, read);
   if (files.includes("uv.lock")) {
-    // Its lock is installed without its groups. One that holds the server its code imports, and no other list does, comes too (28 Dec: `dashboard = ["streamlit"]`).
+    // Its lock is installed without its groups. One that holds the server its code imports, and no other list does, comes too (`dashboard = ["streamlit"]`).
     const toml = files.includes("pyproject.toml") ? read("pyproject.toml").replace(/^\s*#.*$/gm, "") : "", its = /^\[project\].*(?:\n(?!\[).*)*/m.exec(toml)?.[0] ?? "", names = (text: string, m: string) => new RegExp(`["']${m}(?![\\w-])`, "i").test(text);
     const left = imports.filter((m) => SERVERS.has(m) && !names(its, m) && names(toml, m));
     return left.length ? grouped(left, /^\s*required-version\s*=/m.test(toml)) : undefined;
@@ -535,7 +634,7 @@ function listOf(files: string[], read: (file: string) => string): string | undef
   return named ? `echo '-r ${named}' > requirements.txt` : imports.length ? `printf '%s\\n' ${imports.join(" ")} > requirements.txt` : undefined;
 }
 /** The packages a pyproject.toml names, written as `requirements.txt`: with the smallest of its optional groups that holds one its code imports and
- * the first list leaves out (28 Dec: `app = ["streamlit"]`, its page's own), and itself where it is compiled, which no import finds uncompiled. */
+ * the first list leaves out (`app = ["streamlit"]`, its page's own), and itself where it is compiled, which no import finds uncompiled. */
 const listed = (imports: string[]) => `python3 -c 'import re, sys, tomllib; its = tomllib.load(open("pyproject.toml", "rb")); p = its["project"]; of = lambda d: re.split(r"[^A-Za-z0-9._-]", d)[0].lower().replace("_", "-"); have = set(map(of, p["dependencies"])); more = [min(g, key=len) for m in sys.argv[1:] if m not in have for g in [[g for g in p.get("optional-dependencies", {}).values() if m in map(of, g)]] if g]; print(*dict.fromkeys(p["dependencies"] + sum(more, [])), *(["."] if re.match("scikit_build_core|maturin|mesonpy", its.get("build-system", {}).get("build-backend", "")) else []), sep="\\n")'${imports.map((m) => ` ${m}`).join("")} > requirements.txt`;
 
 /** What answers visitors, among Python's packages. */
@@ -546,7 +645,7 @@ const grouped = (left: string[], asksUv: boolean) => `uv export -q${asksUv ? " -
 const PIPENV = `python3 -c 'import json; [print(n + ("[" + ",".join(p["extras"]) + "]" if p.get("extras") else "") + (" @ git+" + p["git"] + "@" + p.get("ref", "HEAD") if "git" in p else p.get("version", "")) + (" ; " + p["markers"] if p.get("markers") else "")) for n, p in json.load(open("Pipfile.lock"))["default"].items()]' > requirements.txt`;
 
 /** The packages a Python project of `files` imports, as a `requirements.txt` names them: each module of a well-known package ([`KNOWN`],
- * [`NAMED`]) that is no file or folder of the project (28 Dec: an app.py and its templates alone, Flask never installed). */
+ * [`NAMED`]) that is no file or folder of the project (an app.py and its templates alone name Flask nowhere else). */
 export function importsOf(files: string[], read: (file: string) => string): string[] {
   const own = new Set(files.flatMap((f) => f.replace(/\.py$/, "").split("/")));
   const code = files.filter((f) => f.endsWith(".py")).map(read).join("\n");
@@ -578,14 +677,16 @@ function memberOf(files: string[], read: (file: string) => string, top: { packag
     const own = files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), its = nodeOf(own, (f) => read(`${at}/${f}`));
     const pages = its?.kind === "site" && its.build && (own.includes("index.html") || uses(p).some((d) => PAGES.includes(d)));
     return its?.kind === "app" || pages ? [{ at, its: its as { kind: "app" | "site"; build?: string; web?: string } }] : [];
-    // Its documentation is what people open where nothing else is (28 Dec: a library's own site).
+    // Its documentation is what people open where nothing else is (a library's own site).
   }).sort((a, b) => Number(/(^|\/)docs$/.test(a.at)) - Number(/(^|\/)docs$/.test(b.at)) || rankOf(a.at) - rankOf(b.at) || Number(b.at.startsWith("apps/")) - Number(a.at.startsWith("apps/")) || a.at.localeCompare(b.at));
   const [first] = found;
   if (!first) return undefined;
-  const needed: string[] = [], visit = (at: string) => {
+  // Each once: two packages may ask for each other (28 Dec: one such project ended `up` itself).
+  const needed: string[] = [], seen = new Set<string>(), visit = (at: string) => {
+    seen.add(at);
     for (const d of uses(all.find((x) => x.at === at)!.p)) {
       const dep = all.find((x) => x.p.name === d);
-      if (dep && dep.at !== first.at && !needed.includes(dep.at)) visit(dep.at), dep.p.scripts?.["build"] && !needed.includes(dep.at) && needed.push(dep.at);
+      if (dep && !seen.has(dep.at)) visit(dep.at), dep.p.scripts?.["build"] && needed.push(dep.at);
     }
   };
   visit(first.at);
@@ -624,6 +725,9 @@ function pythonOf(files: string[], read: (file: string) => string, asksUv: boole
     const at = `${f.replace(/\.py$/, "").replaceAll("/", ".")}:`;
     const made = /^(\w+)(?:\s*:\s*\w+)?\s*=\s*(FastAPI|Starlette|Flask|Quart)\(/m.exec(code);
     if (made) return made[2] === "Flask" ? lent("gunicorn", `gunicorn ${at}${made[1]} --bind 0.0.0.0:$PORT`) : lent("uvicorn", `uvicorn ${at}${made[1]} --host 0.0.0.0 --port $PORT`);
+    // Made by a function of the file's own that makes one: `app = create_app()`.
+    const by = [...code.matchAll(/^(\w+)(?:\s*:\s*\w+)?\s*=\s*([a-z_]\w*)\(/gm)].find(([, , f]) => new RegExp(`^def ${f}\\b`, "m").test(code))?.[1], kind = by && /\b(FastAPI|Starlette|Flask|Quart)\(/.exec(code)?.[1];
+    if (kind) return kind === "Flask" ? lent("gunicorn", `gunicorn ${at}${by} --bind 0.0.0.0:$PORT`) : lent("uvicorn", `uvicorn ${at}${by} --host 0.0.0.0 --port $PORT`);
     if (/^def create_app\(\s*\)/m.test(code) && /Flask\(/.test(code)) return lent("gunicorn", `gunicorn "${at}create_app()" --bind 0.0.0.0:$PORT`);
     if (/^\s*(import|from) streamlit\b/m.test(code)) return { kind: "app", web: `streamlit run ${f} --server.port $PORT --server.address 0.0.0.0 --server.headless true` };
     if (/^\s*(import|from) gradio\b/m.test(code)) return { kind: "app", web: `GRADIO_SERVER_NAME=0.0.0.0 GRADIO_SERVER_PORT=$PORT python ${f}` };

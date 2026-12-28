@@ -463,13 +463,23 @@ class DevEnvironment:
         return read(self, "delete_at")
 
     @property
+    def timeout_seconds(self) -> Optional[int]:
+        """Seconds it runs before it pauses, from each wake; none on one with no time limit."""
+        return read(self, "timeout_seconds")
+
+    @property
+    def pauses_at(self) -> Optional[str]:
+        """When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit."""
+        return read(self, "pauses_at")
+
+    @property
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
         return read(self, "delete_protection")
 
     @property
     def v1_limit(self) -> Optional["V1Limit"]:
-        """The time limit a v1 call set, read-only; none on one no v1 call gave one."""
+        """Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit."""
         return read(self, "v1_limit")
 
     def __repr__(self) -> str:
@@ -1365,13 +1375,23 @@ class AsyncDevEnvironment:
         return read(self, "delete_at")
 
     @property
+    def timeout_seconds(self) -> Optional[int]:
+        """Seconds it runs before it pauses, from each wake; none on one with no time limit."""
+        return read(self, "timeout_seconds")
+
+    @property
+    def pauses_at(self) -> Optional[str]:
+        """When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit."""
+        return read(self, "pauses_at")
+
+    @property
     def delete_protection(self) -> Optional[bool]:
         """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
         return read(self, "delete_protection")
 
     @property
     def v1_limit(self) -> Optional["V1Limit"]:
-        """The time limit a v1 call set, read-only; none on one no v1 call gave one."""
+        """Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit."""
         return read(self, "v1_limit")
 
     def __repr__(self) -> str:

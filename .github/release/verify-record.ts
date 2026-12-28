@@ -1,10 +1,8 @@
-// The publish workflow's first step in every job (publish.yml): it publishes only a copy the line made and signed
-// (Marc, 14 October 2026). Anyone who can push a tag to the public mirror could start this workflow, so it takes
-// nothing on their word: the tag `publish/<commit>` carries a record signed by the line key (ARCHITECTURE.md
-// `signing`, `linekey`), checked here with the public halves in lands.pub beside it, the file every server pins
-// (facts/image/image/lands.pub, which export.sh copies with each copy of .github): a signature by any key it lists holds, so a rotation's two keys both do. The record names the commit of Runtime's main
-// repository the copy came from (its "Copied from" line), the mirror tree it publishes, exactly, and each package's
-// version (`due=`), and is at most 30 minutes old.
+// The publish workflow's first step in every job (publish.yml): it publishes only a copy the line made and signed. Anyone who can push a tag to the public
+// mirror could start this workflow, so it takes nothing on their word: the tag `publish/<commit>` carries a record signed by the line key, checked here with
+// the public halves in lands.pub beside it, the file every server pins (facts/image/image/lands.pub, which export.sh copies with each copy of .github): a
+// signature by any key it lists holds, so a rotation's two keys both do. The record names the commit of Runtime's main repository the copy came from (its
+// "Copied from" line), the mirror tree it publishes, exactly, and each package's version (`due=`), and is at most 30 minutes old.
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 
 export const SDKS_TARGET = "sdks";

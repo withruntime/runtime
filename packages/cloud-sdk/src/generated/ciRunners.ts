@@ -86,7 +86,7 @@ export interface CiInstallation {
   connectedAt: string;
   /** The pull request in each repository it reaches; empty while the first is being opened. */
   pullRequests: CiPullRequest[];
-  /** Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub); or why its jobs run with no build cache: `no-cache` when its key lacks the cache's actions (a key made before 18 Dec: connect again). */
+  /** Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub); or why its jobs run with no build cache: `no-cache` when its key lacks the cache's actions (an older key: connect again). */
   fault?: string;
 }
 

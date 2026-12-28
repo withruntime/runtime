@@ -37,9 +37,9 @@ build_one() {
             && node -e 'import("./dist/v2/index.js").then(m => { if (!m.Runtime) process.exit(1) })' \
             && npm pack --silent --dry-run >/dev/null)
           say "npm withruntime $(node -p 'require(process.argv[1]).version' "$out/packages/cloud-sdk/package.json"): built" ;;
-      # The wheel installed as `pip install withruntime` leaves it, on the oldest Python
-      # pyproject claims: a name only 3.14's lazy annotations forgave (Union, 16 Nov) failed
-      # every import on 3.9-3.13 while the newest Python's checks passed.
+      # The wheel installed as `pip install withruntime` leaves it, on the oldest Python pyproject
+      # claims: a name only 3.14's lazy annotations forgive (Union) fails every import on 3.9-3.13
+      # while the newest Python's checks pass.
       python) local oldest; oldest=$(sed -n 's/^requires-python = ">=\([0-9.]*\)"$/\1/p' "$out/sdks/python/pyproject.toml")
           (cd "$out/sdks/python" && python3 -m pip wheel -q --no-deps -w "$tmp/wheel" . >/dev/null) \
             && uv venv -q --python "$oldest" "$tmp/venv" \

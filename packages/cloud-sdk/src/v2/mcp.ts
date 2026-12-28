@@ -1,16 +1,14 @@
-/* `runtime mcp`: Runtime's MCP tools over stdio, for a client that starts a
-   process rather than calling a URL. Each JSON-RPC line read is sent as is
-   to the API's own MCP endpoint (POST /mcp, which serves every verb and
-   shortcut the spec names) under RUNTIME_API_KEY, and its answer written
-   back as one line: the tools are always the server's, never this
-   package's, so a verb is a tool the moment it is live.
+/* `runtime mcp`: Runtime's MCP tools over stdio, for a client that starts a process rather than
+   calling a URL. Each JSON-RPC line read is sent as is to the API's own MCP endpoint (POST /mcp,
+   which serves every verb and shortcut the spec names) under RUNTIME_API_KEY, and its answer
+   written back as one line: the tools are always the server's, never this package's, so a verb is a
+   tool the moment it is live.
 
-   With no key (none set, none saved by `runtime login`), the bridge answers
-   itself with one tool, runtime_connect, which signs this computer in as
-   `runtime login` does, from inside the agent; once approved, the server's
-   tools are listed. 24 Nov 2026: without a key every message was refused,
-   `initialize` too, so a client added before `npx withruntime login` showed
-   the server as failed and nothing said what to do. */
+   With no key (none set, none saved by `runtime login`), the bridge answers itself with one tool,
+   runtime_connect, which signs this computer in as `runtime login` does, from inside the agent;
+   once approved, the server's tools are listed. Were every message refused without a key,
+   `initialize` too, a client added before `npx withruntime login` would show the server as failed
+   and nothing would say what to do. */
 
 import { createInterface } from "node:readline";
 import { type Fetch, RuntimeApiError, SILENT_MS, Transport } from "../generated/runtime.js";
@@ -40,11 +38,10 @@ type Message = { id?: unknown; method?: unknown; params?: { name?: unknown; prot
 type Args = { name?: unknown; arguments?: unknown; idempotencyKey?: unknown } | undefined;
 
 /** The bridge: `handle` takes one line a client sent, and each answer goes to `write`. Each line is sent by the SDK's
- * own transport, as every client's call is: its key and the project (RUNTIME_PROJECT) go with it, and a
- * retryable answer is retried. Each waits at most `silentMs` for each byte of its answer: a connection silent longer
- * is dropped, and the request sent again on a new one when sending it again is safe ([`resendable`]); else its error
- * names the wait. Before (10 Dec), the bridge had its own HTTP, and
- * the project was never sent, so an agent kept to one project acted in every project of its org. */
+ * own transport, as every client's call is: its key and the project (RUNTIME_PROJECT) go with it, so an agent kept to
+ * one project acts in no other of its org, and a retryable answer is retried. Each waits at most `silentMs` for each
+ * byte of its answer: a connection silent longer is dropped, and the request sent again on a new one when sending it
+ * again is safe ([`resendable`]); else its error names the wait. */
 export function bridge(
   baseUrl: string,
   write: (m: unknown) => void,

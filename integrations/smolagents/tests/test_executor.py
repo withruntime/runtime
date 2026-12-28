@@ -109,7 +109,7 @@ class Executor(unittest.TestCase):
         executor = RuntimeExecutor(["numpy", "pillow"], sandbox=sbx)
         self.assertEqual(executor.installed_packages, ["numpy", "pillow"])
         self.assertIn("[sys.executable, '-m', 'pip', 'install', '--quiet', *['numpy', 'pillow']]", sbx.runs[0][0])
-        # 2 October 2026: without it the package was installed but not importable.
+        # Without it the package is installed but not importable.
         self.assertIn("site.addsitedir(site.getusersitepackages())", sbx.runs[0][0])
 
     def test_cleanup_deletes_only_a_sandbox_it_created(self):

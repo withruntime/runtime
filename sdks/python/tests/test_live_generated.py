@@ -33,8 +33,8 @@ class Wire(unittest.TestCase):
 @unittest.skipUnless(KEY_FILE, "RUNTIME_API_KEY_FILE names no key")
 class Live(unittest.TestCase):
     def test_runtime_project_scopes_every_call(self) -> None:
-        # 18 Nov 2026: RUNTIME_PROJECT was used only by key pairs, so a sweep under an org key listed and deleted 15
-        # machines across every project of org Runtime. A key over two projects, scoped to one, reaches that one alone.
+        # RUNTIME_PROJECT scopes every key, not key pairs alone: a sweep under an org key lists and deletes no machine
+        # of another project. A key over two projects, scoped to one, reaches that one alone.
         import time
         stamp = int(time.time() * 1000)
         with Runtime(api_key=_key()) as org:
@@ -115,8 +115,8 @@ class Live(unittest.TestCase):
         asyncio.run(go())
 
     def test_a_sandbox_preview_by_its_handle(self) -> None:
-        # 18 Nov 2026: SDK 1.0.0's Preview handle signed, rotated and read by its id, where the routes take its name
-        # (404), and sandbox.previews, which the web-app guide calls, was not in it.
+        # The Preview handle signs, rotates and reads by its name, as the routes take it (its id is a 404), and
+        # sandbox.previews, which the web-app guide calls, is in the SDK.
         with Runtime(api_key=_key()) as runtime:
             sbx = runtime.sandboxes.create(labels={"sdk": "live-preview-py"})
             try:

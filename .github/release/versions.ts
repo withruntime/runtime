@@ -1,25 +1,20 @@
-// What version each SDK ships at, decided once per landing by the line (cli.ts `next` and `due`, run by
-// facts/line/line/src/sdks.rs) and carried by the record it signs (`due=<target>:<X.Y.Z>,...`), which
-// the mirror's publish workflow publishes exactly. A version is a counter whose one home is the registry: no pull
-// request names one or says how far it moves (Marc, 26 Nov, `sdks` and `nomajor`).
+// What version each SDK ships at, decided once per landing by the line (cli.ts `next` and `due`, run by facts/line/line/src/sdks.rs) and carried by the record
+// it signs (`due=<target>:<X.Y.Z>,...`), which the mirror's publish workflow publishes exactly. A version is a counter whose one home is the registry: no pull
+// request names one or says how far it moves.
 //
-// - From: the registry's newest live version, alone (a deprecated or yanked one is not live; no number is reused). A record the mirror holds is no version: on 30 Nov 57 records were refused
-//   and never published, and counting them sent npm from 1.1.2 to 1.4.58 (2 Dec; Marc: "Yes, republish 1.2.0").
-// - Against: the mirror's tree of the release that published the registry's newest (the tag whose due line names
-//   that version), the one record of what that version holds; none found, the package is due.
-// - Step: minor only when a client gains something to call, send or read since that release's description of the API
-//   (a path, an operation, a parameter, a field, an enum's value, a header, a shortcut: the set's `spec-gen step`,
-//   compat.rs `gained`, the one classifier), or none is found; else patch: words, examples, a fix in an SDK's own code
-//   (Marc, 9 Dec: "every thing goes up by 0.x.0 instead of 0.0.x even if it's very small"). Never major: a break
-//   never ships (`nomajor`).
-// - One line: js, Python, Ruby and Java share one version, the highest of their counts ([`LINE`]); each ships only
-//   when its own code changed, so one unchanged skips a number (Marc, 5 Dec: "only when things change"); Go keeps its own.
-// - Due: only a package whose tree differs from that release's, its version lines aside: nothing changed, nothing
-//   published. An upload that failed leaves it due, so the next landing tags the same code again at the same number
-//   (counted from tags, one failing run per landing sent 0.34.21 to 0.34.55 on 29 Nov).
+// - From: the registry's newest live version, alone (a deprecated or yanked one is not live; no number is reused). A record the mirror holds is no version: one
+//   that was refused was never published, and counting it would skip numbers.
+// - Against: the mirror's tree of the release that published the registry's newest (the tag whose due line names that version), the one record of what that
+//   version holds; none found, the package is due.
+// - Step: minor only when a client gains something to call, send or read since that release's description of the API (a path, an operation, a parameter, a
+//   field, an enum's value, a header, a shortcut: the set's `spec-gen step`, compat.rs `gained`, the one classifier), or none is found; else patch: words,
+//   examples, a fix in an SDK's own code. Never major: a break never ships.
+// - One line: js, Python, Ruby and Java share one version, the highest of their counts ([`LINE`]); each ships only when its own code changed, so one unchanged
+//   skips a number; Go keeps its own.
+// - Due: only a package whose tree differs from that release's, its version lines aside: nothing changed, nothing published. An upload that failed leaves it
+//   due, so the next landing tags the same code again at the same number (counted from tags, each failing run would take a new number).
 //
-// Node runs this file in the mirror with its types stripped, so it imports nothing and uses no syntax that has to be
-// compiled.
+// Node runs this file in the mirror with its types stripped, so it imports nothing and uses no syntax that has to be compiled.
 
 export type Pkg = "js" | "python" | "ruby" | "go" | "java" | Integration;
 
@@ -51,8 +46,8 @@ export const SDKS: Record<Pkg, { dir: string; targets: readonly string[]; versio
 };
 export const PKGS = Object.keys(SDKS) as Pkg[];
 /** The SDKs that share one version: each release names the same number for all of them, the highest any of their
- * registries' counts gives, and all of them ship whenever one is due (Marc, 2 Dec: "Yes, move to 1.2.0", after Maven
- * sat at 0.34.x beside 1.x). Go keeps its own line: its version is its import path (withruntime.com/go/v2). */
+ * registries' counts gives, and each ships only when its own code changed. Go keeps its own line: its version is its
+ * import path (withruntime.com/go/v2). */
 export const LINE: readonly Pkg[] = ["js", "python", "ruby", "java"];
 
 /** `versions` with every package on [`LINE`] at the highest of their versions, one not counted (its registry withheld)

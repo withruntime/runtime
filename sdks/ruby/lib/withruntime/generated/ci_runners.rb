@@ -163,7 +163,7 @@ module Withruntime
   # - +key_id+: The key the connect made, which its jobs' runners are made with: revoking it disconnects GitHub.
   # - +connected_at+: When it was connected.
   # - +pull_requests+: The pull request in each repository it reaches; empty while the first is being opened.
-  # - +fault+: Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub); or why its jobs run with no build cache: `no-cache` when its key lacks the cache's actions (a key made before 18 Dec: connect again).
+  # - +fault+: Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub); or why its jobs run with no build cache: `no-cache` when its key lacks the cache's actions (an older key: connect again).
   CiInstallation = Struct.new(:installation_id, :account, :key_id, :connected_at, :pull_requests, :fault, keyword_init: true) do
     include Told
 

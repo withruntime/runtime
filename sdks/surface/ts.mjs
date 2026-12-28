@@ -6,8 +6,8 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 // The TypeScript of the package checked (release.sh runs this in its folder, beside its own tsc), never one found
-// beside this file: the release's work tree installs only the package (24 Nov 2026: `typescript` was not found from
-// sdks/surface, so every npm release was refused as a break).
+// beside this file: the release's work tree installs only the package, so `typescript` is not found from
+// sdks/surface, and every npm release would be refused as a break.
 const ts = createRequire(join(process.cwd(), "package.json"))("typescript");
 
 const [oldEntry, newEntry, out] = process.argv.slice(2);

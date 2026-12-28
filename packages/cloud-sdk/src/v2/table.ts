@@ -1,7 +1,6 @@
 /* The CLI's commands, read from the API's description shipped in the package (`commands.json`: the spec it was built from,
-   each call once): no command reads the network for it. Before (16 Dec 2026), each command first fetched GET
-   /v2/openapi.json, which the API serves whole (4,638,381 bytes, no ETag): a second connection and 0.84-1.0 s from
-   Denver before its own call, `runtime sandboxes list` 1.37-1.93 s end to end. */
+   each call once): no command reads the network for it. GET /v2/openapi.json, which the API serves whole (4,638,381 bytes,
+   no ETag), would be a second connection and 0.84-1.0 s from Denver before each command's own call. */
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

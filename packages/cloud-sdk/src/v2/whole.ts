@@ -1,6 +1,6 @@
-/* A project whose top says nothing and which is two programs: pages in one folder (`frontend`) and what answers them in another (`backend`). Both
-   run on one machine at one address ([`wholeOf`]), as on their author's computer, where the pages' own dev server sends each call on. Before (28 Dec),
-   the pages ran alone: they came, and every call they made failed. 24 of 450 strangers' projects are so. */
+/* A project whose top says nothing and which is two programs: pages in one folder (`frontend`) and what answers them in another (`backend`). Both run
+   on one machine at one address ([`wholeOf`]), as on their author's computer, where the pages' own dev server sends each call on. Run alone, the pages
+   would come, and every call they make would fail. 24 of 450 strangers' projects are so. */
 
 import { exampleOf, needsOf, storesFor } from "./needs.js";
 import { BACK, BUILT, FRONT, programOf, storedOf, type Way } from "./project.js";

@@ -1,17 +1,14 @@
 #!/usr/bin/env node
-// TypeScript 5, the compiler the SDK is built and published with, by name.
-// The root installs both `typescript` (^5) and `typescript7`
-// (npm:typescript@7.0.2), and each ships a `tsc` bin, so which one
-// node_modules/.bin/tsc (and `bunx tsc`) runs is the installer's choice.
-// This runs the `typescript` package's own command, refuses any version but
-// 5, hands it the arguments unchanged and exits as it did. Type checks run
-// TypeScript 7 as `tsgo` (tsgo.mjs).
+// TypeScript 5, the compiler the SDK is built and published with, by name. The root installs both
+// `typescript` (^5) and `typescript7` (npm:typescript@7.0.2), and each ships a `tsc` bin, so which
+// one node_modules/.bin/tsc (and `bunx tsc`) runs is the installer's choice. This runs the
+// `typescript` package's own command, refuses any version but 5, hands it the arguments unchanged
+// and exits as it did. Type checks run TypeScript 7 as `tsgo` (tsgo.mjs).
 //
-// `typescript` is looked up from the package being built (the directory this
-// runs in, which `bun run build` sets), then from here. The public mirror has
-// no root `typescript`, only the one its SDK declares, and an install there
-// links it into that package alone: looking up from here found nothing and the
-// 22 October 2026 npm publish failed.
+// `typescript` is looked up from the package being built (the directory this runs in, which `bun
+// run build` sets), then from here. The public mirror has no root `typescript`, only the one its
+// SDK declares, and an install there links it into that package alone: looked up from here alone it
+// is not found, and the npm publish fails.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";

@@ -115,7 +115,7 @@ type HostHeaders struct {
 
 // NetworkRules Where it may connect out, past the walls each one has.
 type NetworkRules struct {
-	// AllowOutbound The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. At most 1000 items.
+	// AllowOutbound The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. Mail ports 465 and 587 open once your organization pays. At most 1000 items.
 	AllowOutbound []string `json:"allowOutbound,omitzero"`
 	// DenyOutbound Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 256 items.
 	DenyOutbound []string `json:"denyOutbound,omitzero"`
@@ -206,15 +206,17 @@ type SandboxCreate struct {
 	Snapshot *string `json:"snapshot,omitzero"`
 	// Network Where it may connect out from its first start; every public host when omitted.
 	Network *NetworkRules `json:"network,omitzero"`
-	// Env Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not.
+	// Env Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not.
 	Env map[string]string `json:"env,omitzero"`
 	// AutoWake Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
 	AutoWake *bool `json:"autoWake,omitzero"`
 	// DeleteAfterSeconds Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
+	// TimeoutSeconds Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. What ends it for good is `deleteAfterSeconds`. At least 0. At most 86400.
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 	// Files Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitzero"`
-	// Git A public Git repository a sandbox or a dev environment begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`.
+	// Git A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`.
 	Git *GitClone `json:"git,omitzero"`
 	// Packages Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
 	Packages *Packages `json:"packages,omitzero"`
@@ -251,7 +253,7 @@ type MachineReady struct {
 	WaitedMs int64 `json:"waitedMs"`
 }
 
-// V1Limit A time limit a v1 call set (1.0's `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: v2 sets none.
+// V1Limit A time limit in 1.0's words (its `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: one v2 sets only pauses.
 type V1Limit struct {
 	// EndsAt When it ends this run; none while it is not running.
 	EndsAt *string `json:"endsAt,omitzero"`
@@ -320,11 +322,15 @@ type SandboxInfo struct {
 	CdpUrl *string `json:"cdpUrl,omitzero"`
 	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
 	DeleteAt *string `json:"deleteAt,omitzero"`
+	// TimeoutSeconds Seconds it runs before it pauses, from each wake; none on one with no time limit.
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
+	// PausesAt When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit.
+	PausesAt *string `json:"pausesAt,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 	// Network Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
 	Network *NetworkRules `json:"network,omitzero"`
-	// V1Limit The time limit a v1 call set, read-only; none on one no v1 call gave one.
+	// V1Limit Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
 	V1Limit *V1Limit `json:"v1Limit,omitzero"`
 }
 
@@ -1193,6 +1199,10 @@ type MachineUpdate struct {
 	AutoWake *bool `json:"autoWake,omitzero"`
 	// DeleteAfterSeconds Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
+	// TimeoutSeconds Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400.
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
+	// ExtendSeconds Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400.
+	ExtendSeconds *int64 `json:"extendSeconds,omitzero"`
 	// Files Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitzero"`
 	// Restart true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written.
@@ -1211,7 +1221,7 @@ type MachineUpdate struct {
 	Schedule *Schedule `json:"schedule,omitzero"`
 	// Run A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
 	Run *SandboxRun `json:"run,omitzero"`
-	// Image The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused on anything but a cron job.
+	// Image A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. A cron job's: what each of its runs boots from then on. Refused on anything else.
 	Image *string `json:"image,omitzero"`
 	// PullSecret The secret holding a private `image`'s registry login, as an images create takes it.
 	PullSecret *string `json:"pullSecret,omitzero"`

@@ -5,7 +5,7 @@
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, isAbsolute, join, posix, relative, sep } from "node:path";
 import { Transport, callRoute, routesOf } from "../generated/runtime.js";
@@ -13,8 +13,9 @@ import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
-import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
-import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
+import { type Mend, mended, mendsOf } from "./mends.js";
+import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, unbuiltOf } from "./needs.js";
+import { firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { commandsOf, document } from "./table.js";
 import { wholeOf } from "./whole.js";
 
@@ -26,8 +27,10 @@ const FOLDER = "compose.folder";
 const PRODUCT = "compose.product";
 /** On a web service or a site that never served: when its last `up` failed, and which programs listened at its port then, the sample it is born with or
  * none. Off once it serves. The file that `up` ended by asking for may make its folder another product, which then takes its place: within the hour, and
- * while no other program came to listen there, so nobody ever met what is deleted (28 Dec: the next `up` refused the very Dockerfile it had asked for). */
+ * while no other program came to listen there, so nobody ever met what is deleted. Without it the next `up` refuses the very Dockerfile it asked for. */
 const UNSERVED = "compose.unserved";
+/** The label that keeps how `up` mended what a machine runs (mends.ts), by each mend's key; and that of one that has not come online yet. */
+const [MENDS, UNMET] = ["compose.mends", "compose.unmet"];
 const LISTENS = "ss -Hltnp 'sport = :8080' | sed -E 's/.*pid=([0-9]+).*/-\\1/; t; s/.*/unknown/' | sort -u | tr -d '\\n'";
 const NOUN: Record<string, string> = { containers: "container", webServices: "web service", sites: "site", workers: "worker" };
 /** What a stack's container is made with when its flags say nothing: the peak of the public stacks it was raced on fits. */
@@ -36,7 +39,8 @@ const STACK = { image: "runtime/standard", vcpu: 4, memoryGB: 8, diskGB: 32, idl
  * asks for no more than `up` gives by itself, whoever wrote it: a larger machine, a network or a secret is a flag's to give. Pure. */
 export function machineOf(text: string): Thing {
   const line = /^x-runtime:(.*)$/m.exec(text)?.[1];
-  if (line === undefined) return {};
+  // A block or an anchor of that name is its author's own.
+  if (line === undefined || !/^\s*[{[]/.test(line)) return {};
   const no = (why: string) => new Error(`its Compose file's x-runtime ${why}`);
   let says: Thing;
   try {
@@ -91,8 +95,9 @@ const ASKS_GIT = /(^|[\s"'\/=])\.git\b(?!\/hooks)|\bgit\b["'\s,\[]+(rev-parse|de
 const BUILDERS = /^(Dockerfile.*|(docker-)?compose.*\.ya?ml|pyproject\.toml|setup\.(py|cfg)|package\.json|Makefile|build\.rs|(vite|next|nuxt|astro|svelte|webpack|vue)\.config\.\w+)$/;
 
 /** The newest commit of `dir`, for a build to ask of as on its author's computer: `pack`, the commit and the names in it (no file's content and no
- * commit before it), and `said`, what makes a repository of it, the same bytes each time (so no log of its refs, whose lines hold the time), in the folder it runs in. Before (28 Dec), a build that
- * stamps its version ended there: 1 of 34 strangers' projects. */
+ * commit before it), and `said`, what makes a repository of it, the same bytes each time (so no log of its refs, whose lines hold the time), in the folder it
+ * runs in. A build that
+ * stamps its version ends without it. */
 export function commitOf(dir: string): { pack: Buffer; said: (pack: string) => string } | undefined {
   const [head, objects] = [git(dir, "rev-parse", "--verify", "HEAD")?.trim(), git(dir, "rev-list", "--objects", "--no-object-names", "--filter=blob:none", "-1", "HEAD")];
   if (!head || head.length !== 40 || !objects) return undefined;
@@ -190,6 +195,8 @@ export function namedOf(dir: string, sent: string[]): string[] {
 
 /** A database's own port, which no browser opens. */
 const STORE = (port: number) => [5432, 3306, 6379, 27017].includes(port);
+/** Ports no browser opens: a store's, and those of mail, shells, names and queues. */
+const PAGELESS = (port: number) => STORE(port) || [22, 25, 53, 110, 143, 465, 587, 993, 995, 1883, 2222, 5672, 8883].includes(port);
 
 /** The port a Compose file, `text`, publishes its pages at, as it is written: the lowest that is no database's; none where it names none. */
 const pageOf = (text: string) => [...text.replace(/^\s*#.*$/gm, "").replace(/\$\{\w+:?-([^}]*)\}/g, "$1").matchAll(/(?:^\s*-\s*|[[,]\s*)["']?(?:0\.0\.0\.0:)?(\d+):(\d+)(?:\/tcp)?["']?\s*(?=$|#|,|\])/gm)].filter(([, , to]) => !STORE(Number(to))).map(([, at]) => Number(at)).sort((a, b) => a - b)[0];
@@ -211,6 +218,8 @@ export function portsOf(said: string): Record<"shared" | "kept", { service: stri
     for (const [service, s] of Object.entries(c.services ?? {})) for (const p of s.ports ?? []) take(service, Number(p.published ?? 0), p.protocol ?? "tcp", p.host_ip ?? "");
   }
   const of = (m: Map<number, string>) => [...m].map(([port, service]) => ({ service, port })).sort((a, b) => a.port - b.port);
+  // One that opens its mail's ports and keeps its page to this machine, for a proxy of its author's: that page is what a visitor is shown.
+  if (open.size && [...open.keys()].every(PAGELESS) && [...alone.keys()].some((p) => !PAGELESS(p))) return { shared: of(new Map([...open, ...[...alone].filter(([p]) => !PAGELESS(p))])), kept: of(alone).filter((p) => PAGELESS(p.port) && !open.has(p.port)) };
   return open.size ? { shared: of(open), kept: of(alone).filter((p) => !open.has(p.port)) } : { shared: of(alone), kept: [] };
 }
 
@@ -248,7 +257,8 @@ name = "%d-" + "0" * 32 + os.environ.get("__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
 def ask(port):
     # One that refuses the name refuses it at any path; a page its author locked to this machine refuses alone, and stays so.
     first, any_ = (refusal(port, name % port, 2, p, **{"X-Forwarded-Proto": "https"}) for p in ("/", "/no-such-page"))
-    if first and first == any_ and not refusal(port, f"localhost:{port}", 10): local.append(port)
+    # Asked by the name it takes it answers otherwise, be it that nothing is at its top; one that asks who calls says the same to any name.
+    if first and first == any_ and refusal(port, f"localhost:{port}", 10) != first: local.append(port)
 def held(s):
     its = run("docker", "compose", "ps", "-aq", s).split()
     return json.loads(run("docker", "inspect", *its)) if its else []
@@ -316,13 +326,13 @@ print(json.dumps({"ports": [{"service": s, "port": p} for s, p in [x for x in fo
 
 /**
  * A stack's Docker asks a second registry for what Docker Hub refuses: it lets one address pull 100 times an hour, and a machine shares its own with
- * others (28 Dec: 21 of 143 projects ended on its 429, each image there in the second). The order is `registryorder`'s, for a machine whose image is
+ * others (21 of 143 projects ended on its 429, each image there in the second). The order is `registryorder`'s, for a machine whose image is
  * older than it; settings of the owner's own stay, and nothing that runs is begun again.
  */
 export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl try-reload-or-restart docker; fi; true`;
 
 /**
- * Public images that are gone, whose files start nowhere now: each released version of Docker Hub's `openjdk`, and MinIO's (28 Dec: 14 of 1587 strangers'
+ * Public images that are gone, whose files start nowhere now: each released version of Docker Hub's `openjdk`, and MinIO's (14 of 1587 strangers'
  * projects keep files in it). The same program, by those who make it now, stands in under the old name on the stack's machine alone: the same Java, and
  * MinIO's community fork, of the same commands, folder and health checks. Only where the registry says there is none (Quay's word for a repository taken
  * away is that one may not see it): one still to be had is used itself.
@@ -344,14 +354,14 @@ const BEGINS = "rm /run/up 2> /dev/null || exec docker compose up -d";
 const KEEPS = (srv: string) => `rm /run/up 2> /dev/null || exec python3 -I ${srv}.up`;
 
 /** Before a stack's first start: each folder of its own that its services mount and it does not have, made one that any user of
- * theirs writes in. Docker would make it root's alone, and a service that runs as another could not write (25 Dec: a SQLite
- * database, 500 on every page). A file it lacks is named and nothing starts: Docker would put an
+ * theirs writes in. Docker would make it root's alone, and a service that runs as another could not write (a SQLite
+ * database then answers 500 on every page). A file it lacks is named and nothing starts: Docker would put an
  * empty folder there, which a container keeps for good once the file is sent. A folder that is there and is mounted to be written in, and that anyone may
- * read, any of them writes in too, as on its author's Mac (28 Dec: 13 of 1286 strangers' projects run a service as a user of its own over such a one). No
+ * read, any of them writes in too, as on its author's Mac (13 of 1286 strangers' projects run a service as a user of its own over such a one). No
  * private one, no file, and nothing past a link is touched.
- * A network or a volume its file takes from outside it, which the machine cannot hold yet, is made (28 Dec: a proxy's network).
- * Then an image that several services build under one name is built by the first alone, once: built by all at once, each but one ended at
- * "already exists" (28 Dec). */
+ * A network or a volume its file takes from outside it, which the machine cannot hold yet, is made (a proxy's network).
+ * Then an image that several services build under one name is built by the first alone, once: built by all at once, each but one ends at
+ * "already exists". */
 const MOUNTS = String.raw`import json, os, re, subprocess, sys
 try:
     whole = json.load(sys.stdin)
@@ -390,7 +400,7 @@ d=$(mktemp -d); s=$PWD; cp -- *compose*.y*ml .env "$d" 2> /dev/null; cd "$d"
 for n in {1..20}; do f=$(docker compose config -q 2>&1 | sed -n "s|^env file $d/\(.*\) not found.*|\1|p" | head -1); [ -n "$f" ] || break; [ -e "$s/$f" ] || echo "lacks $f"; mkdir -p "$(dirname "$f")"; : > "$f"; done; rm -rf "$d"`;
 
 /** How long a stack's service has to take its first connection: a web service's own, unless it says another. One still at its
- * first start (it listens on nothing and its machine is busy: a database's migrations, 28 Dec: Twenty) has as long as that
+ * first start (it listens on nothing and its machine is busy: a database's migrations, as Twenty's) has as long as that
  * lasts and 15 s more, 10 minutes in all. */
 const ANSWERS_WITHIN_S = 60, STARTS_WITHIN_S = 600;
 
@@ -438,6 +448,57 @@ for p in (os.path.join(to, p) for p, _ in put if not whose(p) and (not os.path.l
 subprocess.run(["bash", "-o", "pipefail", "-c", 'tar --format=posix -cf - . | tar --no-overwrite-dir -xpf - -C "$0"', to], check=True)
 keep(new.items())
 if os.path.exists(sent): os.remove(sent)`;
+
+/** What no visitor is meant to read of a project: its settings and keys, then its databases. */
+const PRIVATE = [
+  /(^|\/)(\.env(\.(?!example|sample|template|dist)[\w.-]+)?|\.npmrc|\.netrc|\.pypirc|id_(rsa|ecdsa|ed25519)|[^/]*service[-_]?account[^/]*\.json|(credentials|secrets?|client_secret[^/]*)\.(json|ya?ml|toml)|[^/]+\.(pem|key|p12|pfx))$/i,
+  /\.(sqlite3?|db|sql)$/i,
+];
+
+/** Of the private ones of the `files` of `dir`, those that the address `url` gives as they are to whoever asks: a server of a project's whole folder
+ * gives these too (`express.static(".")`). Asked for from here, as a visitor would, and told by what they hold, since a page may answer every path. */
+async function givenAway(url: string, dir: string, files: string[]): Promise<string[]> {
+  const its = PRIVATE.flatMap((is) => files.filter((f) => is.test(f)).sort((a, b) => a.split("/").length - b.split("/").length)).slice(0, 16);
+  const at = new URL(url), token = at.searchParams.get("runtime_preview_token"), of = Buffer.alloc(4096);
+  const opened = its.map((f) => {
+    const fd = openSync(join(dir, f), "r"), holds = Buffer.from(of.subarray(0, readSync(fd, of, 0, of.length, 0)));
+    closeSync(fd);
+    // From its own folder's top too, where a service of the project serves that one alone.
+    return Promise.all([...new Set([f, f.replace(/^[^/]+\//, "")])].map(async (path) => {
+      const r = await fetch(new URL(`/${path.split("/").map(encodeURIComponent).join("/")}`, at), { headers: { range: `bytes=0-${of.length - 1}`, ...(token && { "x-runtime-preview-token": token }) }, signal: AbortSignal.timeout(5_000) });
+      let got = Buffer.alloc(0);
+      if (r.ok && r.body) for await (const part of r.body as unknown as AsyncIterable<Uint8Array>) if ((got = Buffer.concat([got, part])).length >= holds.length) break;
+      return holds.length > 0 && got.subarray(0, holds.length).equals(holds);
+    }).map((asked) => asked.catch(() => false)));
+  });
+  return (await Promise.all(opened)).flatMap((any, i) => (any.includes(true) ? [its[i]!] : []));
+}
+
+/** What a build for browsers puts before a name whose value its pages may show. */
+const SHOWN = /^(NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|PUBLIC|VITE|REACT_APP|VUE_APP|GATSBY)_/;
+/** Whether the value `v` of `name` is its owner's alone, by its maker's own mark or its name: never a key made to be in a page (`pk_`, an `ANON_KEY`). */
+function secret(name: string, v: string): boolean {
+  if (v.length < 12) return false;
+  if (/^(sk-|[sr]k_(live|test)_|whsec_|gh[opsru]_|github_pat_|xox[abp]-|SG\.|hf_|gsk_|xai-|r8_|pplx-|sbp_|sb_secret_|rtkey_|\w+(\+srv)?:\/\/[^/\s]*:[^/\s]+@)/.test(v)) return true;
+  if (v.startsWith("eyJ")) return /"service_role"/.test(Buffer.from(v.split(".")[1] ?? "", "base64url").toString());
+  return /SECRET|PASSWORD|PRIVATE_KEY|SERVICE_ROLE|GEMINI|OPENAI|ANTHROPIC|CLAUDE/.test(name.replace(SHOWN, "")) && !/^(pk_|https?:)|PUBLISHABLE/.test(v) && !/_(URL|MODEL|HOST|ID)$/.test(name);
+}
+
+/** The names of `held`, a project's settings, whose secret values the page at `url` or a script of it holds: a build put them there, and every visitor has them. */
+async function inPages(url: string, held: [name: string, value: string][]): Promise<string[]> {
+  const secrets = held.filter(([k, v]) => secret(k, v)), at = new URL(url), token = at.searchParams.get("runtime_preview_token"), seen = new Set<string>(), found = new Set<string>();
+  const read = async (to: string): Promise<string[]> => {
+    const r = await fetch(to, { headers: token ? { "x-runtime-preview-token": token } : {}, signal: AbortSignal.timeout(8_000) }), text = r.ok ? await r.text() : "";
+    for (const [k, v] of secrets) if (text.includes(v)) found.add(k);
+    // A script names those it opens later from its own folder, and a build's list of them from the top.
+    return [...text.matchAll(/["'`=]([\w@./-]+\.m?js)\b/g)].flatMap(([, f]) => [new URL(f!, to), new URL(f!.replace(/^[./]*/, "/"), at)]).filter((u) => u.origin === at.origin).map((u) => u.href);
+  };
+  for (let next = secrets.length ? [new URL("/", at).href] : [], round = 0; next.length && round < 3; round++) {
+    for (const u of next) seen.add(u);
+    next = [...new Set((await Promise.all(next.map((u) => read(u).catch(() => [])))).flat())].filter((u) => !seen.has(u)).slice(0, 40);
+  }
+  return [...found];
+}
 
 /** `text` as a shell takes it whole. */
 const quoted = (text: string) => (/^[\w./:#-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`);
@@ -511,18 +572,18 @@ class Unsaid extends Error {}
 
 /** `up` of `dir` with the flags `argv`. */
 async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promise<number> {
-  const say = (line: string) => process.stderr.write(`${line}\n`);
+  const say = (line: string) => { ours = true; try { process.stderr.write(`${line}\n`); } finally { ours = false; } };
   const home = relative(realpathSync(dir), existsSync(homedir()) ? realpathSync(homedir()) : homedir());
   if (!home.startsWith("..") && !isAbsolute(home)) throw new Error(`${realpathSync(dir)} holds your home folder, keys and all; run up in a project's own folder.`);
   const { sent: all } = filesOf(dir);
   const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => readFileSync(join(dir, f), "utf8")];
   // What no file of the folder says, whoever runs up may: `--start` is then its start, as a Procfile's `web:` would
-  // say it, and no file is added to the project. Before (27 Dec), up ended here whatever it was told.
+  // say it, and no file is added to the project.
   const flag = argv.indexOf("--start"), begins = by.fields["start"], word = flag >= 0 ? argv[flag + 1] : typeof begins === "object" ? JSON.stringify(begins) : (begins as string | undefined), start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
   const given = argv.flatMap((a, i) => /^(\w+)=/.exec(argv[i - 1] === "--env" ? a : /^--env=(.*)$/.exec(a)?.[1] ?? "")?.[1] ?? []).concat(Object.keys((by.fields["env"] as Thing | undefined) ?? {}));
   const parts = waysOf(own, read, given), every = parts[0]?.at ? [...own, ...settingsOf(dir, all, parts.map((w) => w.at))] : own, whole = parts[0]?.at && !start ? wholeOf(parts, every, read, given) : undefined;
   const found = whole ? [whole, ...parts] : parts, ways: Way[] = found.length && (!found[0]!.at || !start) ? found : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
-  if (!ways.length) throw new Unsaid(`nothing in ${by.as("")} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for what answers no visitor), a package.json, a Python app or an index.html, at its top or in a folder of it. Or say its start, a web app's, which listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
+  if (!ways.length) throw new Unsaid(`nothing in ${by.as("")} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for what answers no visitor), a package.json, a Python app, what another language builds by (go.mod, Cargo.toml, a web .csproj, mix.exs) or an index.html, at its top or in a folder of it. Or say its start, a web app's, which listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   const top = basename(realpathSync(dir));
   const name = nameIn(argv) ?? (by.fields["name"] as string | undefined) ?? nameOf(top);
   // What runs under this name already is one of these ways, by the folder it was made of: a deploy goes that way alone.
@@ -532,7 +593,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     if (e.status !== 404) throw e;
     return undefined;
   })) as Thing | undefined);
-  const its = made && ways.find((w) => (made!["labels"] as Thing | undefined)?.[FOLDER] === (by.label?.(w.at) ?? folderOf(join(dir, w.at))));
+  const its = made && ways.find((w) => Boolean(w.cloud) === keysOf(made).includes("cloud") && (made!["labels"] as Thing | undefined)?.[FOLDER] === (by.label?.(w.at) ?? folderOf(join(dir, w.at))));
   // A Node project that runs in a container of its own already goes on in it, at the port it shares: its links and its domains are there.
   if (its && its.project.kind !== "compose" && own.includes(posix.join(its.at, "package.json")) && ((made!["labels"] as Thing)[PRODUCT] ?? "containers") === "containers") {
     const wrote = (await callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `/srv/${name}/compose.yaml`] })) as Thing;
@@ -554,15 +615,31 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     else if (/^  runtime-app:$/m.test(program)) its.project = storedOf(its.project, own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), given, [await at("compose.yaml"), program]).stored ?? its.project;
   }
   // Each way in turn until one answers. One that did not is deleted again, with what was made for it: it held nothing but
-  // what this command put there. The last stays as it failed, to be mended. Before (28 Dec), a top that said nothing ended
-  // here with a command for each folder to type; of 64 strangers' projects 30 ended so.
+  // what this command put there. The last stays as it failed, to be mended.
   for (const [n, way] of tried.entries()) {
     const both = way.project.kind === "compose" ? way.project.whole : undefined;
     const others = ways.filter((w) => w !== way && w.at && w.at !== both?.front && w.at !== both?.back).map((w) => `  npx withruntime up ${by.as(w.at)} --name ${nameOf(`${top}-${w.at}`)}`);
     if (both) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${both.front} and its ${both.back} together, at one address.`);
     else if (way.of) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${way.of}, which is built from there.`);
     if (way.at) say(`Nothing at the top of ${by.as("")} says how it runs: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
-    const code = await one(t, routes, way.above ? dir : join(dir, way.at), { as: by.as(way.at), label: by.label?.(way.at), ...(way.above && { above: way.at }), fields: by.fields, answer: by.answer }, way.project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), made, undo: n < tried.length - 1 }, say);
+    const from = way.above ? dir : join(dir, way.at), before = way.at && !way.above ? `${way.at}/` : "", its = own.filter((f) => f.startsWith(before)).map((f) => f.slice(before.length));
+    const kept: Kept = { made, mine: [] }, keys = keysOf(made), had = new Set([...given, ...keys]), lacks: Record<string, string> = {};
+    if (way.cloud) say(`Its ${way.cloud} says how its pages are built: doing as it says.`);
+    if (way.cloud && !keys.includes("cloud")) keys.push("cloud");
+    // What an `up` before found it lacks is so still. What its own words say now, it is given all at once, and run again where it is, until they say nothing new.
+    let [code, more] = [0, [] as Mend[]];
+    for (;;) {
+      const project = keys.reduce((p, k) => mended(p, k, its) ?? p, way.project), origin = new URL(String(kept.made?.["url"] ?? "http://localhost:8080")).origin;
+      const mends = (said: string) => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => had.has(k), origin, draw: () => randomBytes(32).toString("hex") }, had)).length > 0;
+      code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above && { above: way.at }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, keys, lacks, mends: (last) => mends(last ?? said()), undo: n < tried.length - 1 }, say));
+      if (code !== MENDED) break;
+      for (const m of more) {
+        say(m.said);
+        for (const k of [...(m.key ? [m.key] : []), ...Object.keys(m.env ?? {})]) had.add(k);
+        if (m.key) keys.push(m.key);
+        Object.assign(lacks, m.env);
+      }
+    }
     if (code === 0 && (way.at || way.of) && others.length) say(`Other folders of it run too, each by its own command:\n${others.join("\n")}`);
     if (code <= 0 || n === tried.length - 1) return Math.abs(code);
     say(`${way.of ?? way.at} did not run; its machine is deleted again.`);
@@ -570,6 +647,31 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   }
   return 1;
 }
+
+/** What `one` ends with where a rule mends it; how much of its words is read. */
+const [MENDED, HEARD] = [-2, 100_000];
+/** Whether what is written is `up`'s own word, which is no project's: "set JWT_SECRET, as nothing here did" lacks nothing. Of it a project said what
+ * follows "Its last lines:", and Docker which settings its Compose file has no value for. */
+let ours = false;
+/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; where it is a server's error, then the page's text and what $1 prints. */
+const ERRED = String.raw`p=$(curl -s -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0/") || exit 0; s=${"$"}{p##*$'\n'}
+case $s in 5??) echo "$s"; bash -c "$1" | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr '\n' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g' | head -c 4000;; esac`;
+const wordsOf = (chunk: string) => (!ours || chunk.startsWith("Its Compose file does not start without a value for ") ? chunk : /Its last lines:\n([^]*)$/.exec(chunk)?.[1] ?? "");
+/** `run`, given what the project wrote to this terminal since it began: its build's lines and its program's last. */
+async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
+  const write = process.stderr.write;
+  let said = "";
+  process.stderr.write = ((chunk: string | Uint8Array, ...more: never[]) => ((said = (said + wordsOf(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString())).slice(-HEARD)), write.call(process.stderr, chunk, ...more))) as typeof write;
+  try {
+    return await run(() => said);
+  } finally {
+    process.stderr.write = write;
+  }
+}
+/** How what is `made` was mended, and by which way of its folder it runs, as its label keeps it. */
+const keysOf = (made: Thing | undefined) => String((made?.["labels"] as Thing | undefined)?.[MENDS] ?? "").split(" ").filter(Boolean);
+/** What a way made and holds from one run of it to the next: its machine, and all that this `up` made for it. */
+type Kept = { made: Thing | undefined; mine: [string, unknown][] };
 
 /** What a run that did not serve ends with: what `up` took the folder to be, and the one file that says it otherwise. Whoever runs `up`, an agent
  * most of the time, has the whole project to read, and no rule here does: with this it writes that file, and runs `up` again. */
@@ -588,33 +690,52 @@ export function mendOf(project: Project, as: string, fetched: boolean): string {
     + "An agent can write it from these lines and the project's README.";
 }
 
-/** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, or the one that holds it where its folder `above` reads files over it, named as [`By`] says, `made` what holds that name already. `undo`: what
- * it makes is deleted again where it does not answer. */
-async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, above, fields, answer }: { as: string; label: string | undefined; above?: string } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, made, undo }: { bidden: boolean; made: Thing | undefined; undo: boolean }, say: (line: string) => void): Promise<number> {
+/** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, or the one that holds it where its folder `above` reads files over it, named as [`By`] says, `kept` what holds that name already. `keys`: how it is mended, `lacks`: settings made up for
+ * it, `mends`: whether a rule mends what it said. `undo`: what it makes is deleted again where it does not answer. */
+async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, above, fields, answer }: { as: string; label: string | undefined; above?: string } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, kept, keys, lacks, mends, undo }: { bidden: boolean; kept: Kept; keys: string[]; lacks: Record<string, string>; mends: (last?: string) => boolean; undo: boolean }, say: (line: string) => void): Promise<number> {
   const doc = document();
   const { sent: all, left } = filesOf(dir), both = project.kind === "compose" ? project.whole : undefined, settled = both ? settingsOf(dir, all, [both.front, both.back]) : above ? settingsOf(dir, all, [above]) : [];
   const [own, read] = [[...readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), ...settled], (f: string) => readFileSync(join(dir, f), "utf8")];
   const { kind } = project;
+  let made = kept.made;
   const product = productOf(project), worker = project.kind !== "site" && project.worker === true;
   const { name: named, ...flags } = parse(commandsOf(doc).find((c) => c.name === `${product}.create`)!, argv);
   const { name: wished, ...more } = fields, asked: Thing = { ...flags, ...more };
+  if (Object.keys(lacks).length) asked["env"] = { ...lacks, ...(asked["env"] as Thing | undefined) };
   if (!name) throw new Error(`no name can be made of the folder ${basename(realpathSync(dir))}; give one with --name.`);
   /** The programs that listen at the port `id`'s visitors reach; undefined where that cannot be known. */
   const listening = async (of: string, id: unknown) => {
     const said = ((await callRoute(t, routes[`${of}.exec`]!, { id, cwd: "/", cmd: ["bash", "-c", LISTENS] }).catch(() => undefined)) as Thing | undefined)?.["stdout"];
     return /^(-\d+)*$/.test(String(said)) ? String(said) : undefined;
   };
-  const folder = label ?? folderOf(join(dir, above ?? "")), alone = label === undefined ? {} : { networks: [], secrets: [] }, mine: [string, unknown][] = [];
+  const folder = label ?? folderOf(join(dir, above ?? "")), alone = label === undefined ? {} : { networks: [], secrets: [] }, mine = kept.mine;
+  /** Whether it was never online. One that was is given nothing new: what it lacks now is its owner's to say. */
+  const unmet = () => mine.length > 0 || UNMET in ((made?.["labels"] as Thing | undefined) ?? {});
+  /** Its labels as they are, changed so. */
+  const mark = async (change: (its: Thing) => Thing) => { made = kept.made = { ...made, labels: change({ ...(made?.["labels"] as Thing | undefined) }) }; await call("update", { id: made["id"], labels: made["labels"] }); };
+  /** It answers: what said it never had goes. */
+  const online = async () => { if ([UNSERVED, UNMET].some((k) => k in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark(({ [UNSERVED]: _, [UNMET]: __, ...l }) => l); return 0; };
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
+  /** What the project says where its own page at `port` of its machine is an error of its server (`logs` prints its program's last lines), told to its owner. */
+  const erred = async (port: number, logs: string) => {
+    const said = String((await call("exec", { id: made!["id"], ...(kind === "compose" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", ERRED, String(port), logs] }).catch(() => ({} as Thing)))["stdout"] ?? "");
+    const [, status, words = ""] = /^(5\d\d)\n([^]*)$/.exec(said) ?? [];
+    if (!status) return false;
+    if (unmet() && mends(words)) return true;
+    say(`Its page answers ${status}, an error of its own. What it says:\n${words.trim().split("\n").slice(-12).join("\n")}`);
+    return false;
+  };
   const failed = async (code: number) => {
+    if (unmet() && mends()) return MENDED;
     if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id });
     else {
       say(mendOf(project, as, label !== undefined));
       // What never served is marked so, where nothing but this `up`, or one that failed before it, put anything there. Who listened at first stays said.
       const its = (made?.["labels"] as Thing | undefined) ?? {}, marked = String(its[UNSERVED] ?? "").split("/")[1] ?? (mine.some(([of]) => of === product) ? await listening(product, made!["id"]) : undefined);
       if (["webServices", "sites"].includes(product) && marked !== undefined) {
-        await call("update", { id: made!["id"], labels: { ...its, [UNSERVED]: `${Date.now()}/${marked}` } }).then(() => say(`${name} never served: where that file makes it a container, the next up within the hour deletes this ${NOUN[product]} and takes its name.`), () => undefined);
-      } else if (kind !== "compose" && label === undefined) say(`${name} stays a ${NOUN[product]}: where that file makes it a container, give that one a name of its own with --name.`);
+        await call("update", { id: made!["id"], labels: { ...its, [UNMET]: "yes", [UNSERVED]: `${Date.now()}/${marked}` } }).then(() => say(`${name} never served: where that file makes it a container, the next up within the hour deletes this ${NOUN[product]} and takes its name.`), () => undefined);
+      } else if (unmet() && !(UNMET in its)) await mark((l) => ({ ...l, [UNMET]: "yes" }));
+      if ((!["webServices", "sites"].includes(product) || marked === undefined) && kind !== "compose" && label === undefined) say(`${name} stays a ${NOUN[product]}: where that file makes it a container, give that one a name of its own with --name.`);
     }
     return code;
   };
@@ -629,7 +750,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // A start it was told in place of a file is the app's own, never its machine's.
   if (bidden) delete asked["start"];
   const settings = asked;
-  const labels = { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder, [PRODUCT]: product };
+  const labels: Record<string, unknown> = { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder, [PRODUCT]: product, ...(keys.length && { [MENDS]: keys.join(" ") }) };
   const marks = (made?.["labels"] as Thing | undefined) ?? {}, was = String(marks[PRODUCT]), old = made?.["id"], [, since, then] = /^(\d+)\/(.*)$/.exec(String(marks[UNSERVED])) ?? [];
   if (made && was !== product && marks[FOLDER] === folder && Date.now() - Number(since ?? 0) < 3_600_000 && (was === "sites" || (await listening(was, old)) === then)) {
     say(`${name} was a ${NOUN[was]} that never served, and its folder now runs as a ${NOUN[product]}: that one is deleted, and this one takes its name.`);
@@ -643,7 +764,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (kind === "compose" && says["diskGB"] === undefined && settings["diskGB"] === undefined) its["diskGB"] = Math.min(Number(its["diskGB"] ?? 8 * Number(its["memoryGB"])), 8 * Number(its["memoryGB"]));
     const rests = its["idlePauseSeconds"] === undefined && !worker ? "sleeps while nobody uses it" : its["idlePauseSeconds"] ? `sleeps after ${its["idlePauseSeconds"]} quiet seconds` : worker ? "never sleeps, as it answers no visitor" : "never sleeps (--idle-pause-seconds 300 lets it)";
     say(`${name}: a new ${NOUN[product]} of ${its["vcpu"]} vCPU and ${its["memoryGB"]} GB that ${rests}. What it costs: https://withruntime.com/pricing`);
-    made = await call("create", { ...its, name, labels });
+    made = kept.made = await call("create", { ...its, name, labels });
     mine.push([product, made["id"]]);
   } else {
     // Refused before anything is sent: one not made here, one of another product, and one of another folder not named.
@@ -654,12 +775,22 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (named === undefined && of !== folder) throw new Error(`${name} is not this folder's; ${wished === undefined ? "give this one a name of its own with --name." : `give this one a name of its own, or replace what ${name} runs: npx withruntime up ${quoted(realpathSync(dir))} --name ${name}`}`);
     if (Object.keys(settings).length) await call("update", { id: made["id"], ...settings, ...(settings["labels"] ? { labels } : {}) });
   }
+  // Kept before it runs so, so whatever ends this `up`, the next begins with it.
+  if (keys.length && (made["labels"] as Thing | undefined)?.[MENDS] !== labels[MENDS]) await mark((l) => ({ ...l, [MENDS]: labels[MENDS] }));
   const id = made["id"], database = `${name}-db`;
   if (answer) Object.assign(answer, { product, id, name, url: undefined, urls: undefined });
+  const valued = [...sent.filter((f) => /(^|\/)\.env(\.(local|production))?$/.test(f)).flatMap((f) => pairs(read(f))), ...Object.entries((asked["env"] as Record<string, string> | undefined) ?? {})].map(([k, v]): [string, string] => [k, v]);
   /** The address `url` of its `service` told to whoever ran this. */
   const serves = (url: string, service?: string) => {
     if (!answer) process.stdout.write(`${service === undefined ? "" : `${service} `}${url}\n`);
     else Object.assign(answer, { url: answer["url"] ?? url, ...(service !== undefined && { urls: { ...(answer["urls"] as Thing | undefined), [service]: url } }) });
+    away.push(givenAway(url, dir, sent)), built.push(inPages(url, valued));
+  };
+  /** Each file no visitor is meant to read that an address told gives them, said. */
+  const away: Promise<string[]>[] = [], built: Promise<string[]>[] = [], warned = async () => {
+    const [all_, keys] = [[...new Set((await Promise.all(away)).flat())], [...new Set((await Promise.all(built)).flat())]];
+    if (keys.length) say(`Whoever opens it has the value of ${keys.join(", ")}: its build put ${keys.length > 1 ? "them" : "it"} in the page's own scripts. Use ${keys.length > 1 ? "each" : "it"} on a server the page asks instead, then make a new one where it came from.`);
+    if (all_.length) say(`Whoever opens it can also read ${all_.join(", ")}: it serves its whole folder. ${kind === "site" ? "Move what visitors are not meant to read out of it" : "Have it serve a folder of what visitors are meant to read alone (public/)"}, then run this again.`);
   };
   /** The address of a container's `port`, made where it has none; none where this key may make no link. */
   const linkAt = async (port: number) => ((await callRoute(t, routes["previews.create"]!, { id, port }).catch((e: unknown) => { if (!/previews:create/.test(String(e))) throw e; })) as Thing | undefined)?.["url"];
@@ -681,8 +812,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
    * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */
   async function wants(): Promise<typeof NONE> {
-    // Of pages and the program behind them, the program's folder says it.
-    const under = both ? own.filter((f) => f.startsWith(`${both.back}/`)).map((f) => f.slice(both.back.length + 1)) : own, readIts = both ? (f: string) => read(`${both.back}/${f}`) : read;
+    // Of pages and the program behind them, the program's folder says it; of one built in its place in a larger project, its own.
+    const at = both ? both.back : kind === "compose" ? above : undefined, under = at ? own.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : own, readIts = at ? (f: string) => read(`${at}/${f}`) : read;
     const all = needsOf(under, readIts);
     if (kind === "app" && ![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
     const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
@@ -715,14 +846,15 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     // A container's address is its port's own link's, made first where its program asks for it.
     const port = project.kind === "compose" && Object.keys(needs.addresses).length ? /^      PORT: "(\d+)"$/m.exec(ownText ?? "")?.[1] : undefined;
     const url = made!["url"] ?? (port && (await linkAt(Number(port))));
-    if (url) for (const [k, path] of Object.entries(needs.addresses)) env[k] = `${new URL(String(url)).origin}${path}`;
+    if (url) for (const [k, path] of Object.entries(needs.addresses)) env[k] = heldAt(k, new URL(String(url)).origin, path);
     // One it will not start without, where this key may make no link to tell: its machine's own.
-    else if (port) for (const [k, path] of Object.entries(needs.addresses)) env[k] = `http://localhost:${port}${path}`;
+    else if (port) for (const [k, path] of Object.entries(needs.addresses)) env[k] = heldAt(k, `http://localhost:${port}`, path);
     if (Object.keys(env).length) say(`${name}: set ${Object.keys(env).join(", ")}, as nothing here did.${needs.secrets.length ? ` To read one: npx withruntime ${product} exec ${name} -- printenv ${needs.secrets[0]}` : ""}`);
     needs.others = needs.others.filter((k) => !ownText?.includes(`      ${k}: `));
     const asks = needs.others.length ? `It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${kind === "compose" ? `up ${as} --name ${name}` : `${product} update ${name}`} --env ${needs.others[0]}=...` : undefined;
-    // All its machine was given, now or before, its one container gets too, by name; but what its own .env sets. Before
-    // (25 Dec), what this up gave alone: from the second on, its container was made again with no database's address.
+    // All its machine was given, now or before, its one container gets too, by name; but what its own .env sets. Given
+    // what this up
+    // gives alone, its container would be made again, from the second on, with no database's address.
     const its = new Set([...said.filter((l) => l.startsWith("-")).map((l) => l.slice(1)), ...(under.includes(".env") ? ownOf(readIts(".env")) : [])]);
     const inside = [...new Set([...said.filter((k) => /^[A-Za-z_]\w*$/.test(k) && !MACHINES.test(k) && !its.has(k)), ...Object.keys(asked["env"] ?? {}), ...Object.keys(env)])];
     return { asks, inside, env: Object.keys(env).length ? env : undefined, given: names.length > 0 || said.some((l) => l.startsWith("=")) };
@@ -737,12 +869,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // given an empty one.
   // The port its program was found at before is published still, while it is told the same one.
   const before = ownText && !mine.length ? String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/compose${project.kind === "compose" && project.beside ? ".override" : ""}.yaml`] }))["stdout"]) : "";
-  const toldAt = /^      PORT: "(\d+)"$/m, moved = toldAt.exec(before)?.[1] === toldAt.exec(ownText ?? "")?.[1] ? /^    ports: \["(\d+):\1"\]$/m.exec(before)?.[0] : undefined;
+  const toldAt = /^      PORT: "(\d+)"$/m, moved = toldAt.exec(before)?.[1] === toldAt.exec(ownText ?? "")?.[1] ? /^    (?:ports: \["(\d+):\1"\]|network_mode: host # \d+)$/m.exec(before)?.[0] : undefined;
   const asBefore = before.includes("    env_file: [{path: .env, required: false}]\n") ? ownText?.replace(SETTINGS_FILES, "[{path: .env, required: false}]") : ownText;
   const inIts = (moved ? asBefore?.replace(/^    ports: .*$/m, moved) : asBefore)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`);
   const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": inIts! } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
   // Settings its Compose file reads and its folder leaves out of git, with an example beside them: made there of the example,
-  // as its README says to. Before (28 Dec), up named the copy for its owner to do, and ended: 3 of 64 strangers' projects.
+  // as its README says to.
   const lacked = stack === undefined ? [] : insistsOf(stack).filter((k) => !(k in ((asked["env"] as Thing | undefined) ?? {})));
   const fits = plainOf(stack ?? "", lacked, [basename(realpathSync(dir)), ...(own.includes("package.json") ? [String((JSON.parse(read("package.json")) as Thing)["name"] ?? "").replace(/^@[^/]+\//, "")] : []), ...[...(stack ?? "").matchAll(/^(?:name|\s+container_name):\s*["']?([\w.-]+)/gm)].map(([, x]) => x!)]);
   // An image its owner is to name, with the Dockerfile that makes it beside: built of that one.
@@ -777,7 +909,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[to] = was || read(example);
     say(`${to} is not in your folder: made there of ${example}. To set your own, write ${to} and run this again.`);
   }
-  // With no example either, what its Compose file will not start without, but what names a place or a person (28 Dec: `${SECRET_KEY:?}` alone).
+  // With no example either, what its Compose file will not start without, but what names a place or a person (`${SECRET_KEY:?}` alone).
   if (stack !== undefined && !all.includes(`${pre}.env`) && !aside[`${pre}.env`] && lacked.length) {
     const was = mine.length ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${its}/.env`] }))["stdout"]);
     const values = await plain(was), { text, given, told } = envOf("", lacked, was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), "", values), names = lacked.filter((k) => given.includes(k) || told?.includes(k));
@@ -798,7 +930,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const beside = { Procfile: kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
   const tar = tarOf(dir, sent);
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
-  // hidden secret is never filled in and a network that allows the API alone does not reach (24 Dec: `up` failed there).
+  // hidden secret is never filled in and a network that allows the API alone does not reach.
   await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(aside), ...(kind === "app" ? ["Procfile"] : [])])].join("\n")}\n`) });
   await call("uploadFolder", { id: name, path: at, ...user, data: tar });
   for (const [f, text] of Object.entries(aside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(text) });
@@ -825,11 +957,13 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
   // A repository there already is its owner's, never touched.
   const repository = commit && `[ -e ${srv}/.git ] || { trap 'rm -rf ${srv}/.git ${at}.git' EXIT; (cd ${srv} && git init -q && ${commit.said(`${at}.git`)}) || true; }; `;
-  const compose = `{ ${HUB}; } && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ${GONE}; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const byHand = kind === "compose" ? firstOf(own, read) : [];
+  for (const { at } of byHand) say(`A Dockerfile of it copies what ${at || "its top"} builds, which is not in your folder: built there first.`);
+  const compose = `{ ${HUB}; } && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const of = kind === "site" && project.from ? `${project.from}/` : "";
-  const from = kind === "compose" || !project.build ? "." : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
+  const from = kind === "compose" || !project.build ? "." : kind === "site" && project.out ? project.out : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
   // Else the page nearest the top that the build itself wrote, wherever its settings say.
   const wrote = kind === "site" && project.build ? `find . \\( -name node_modules -o -name '.*' ! -name . \\) -prune -o -name index.html -newer ${at}.sent -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-` : "true";
   const publish = kind === "app"
@@ -858,8 +992,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     await call("update", { id, env, start: { cmd: ["bash", "-c", begins], cwd: its, user: "root" } });
     const ps = await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
     const published = portsOf(String(ps["stdout"]));
+    // What was moved there before (below) is at the port that says so.
+    const there = project.text ? /^    network_mode: host # (\d+)$/m.exec(inIts ?? "")?.[1] : undefined;
+    if (there) published.shared = [{ service: "app", port: Number(there) }];
     // Its services on its machine's own network publish nothing, and listen all the same (28 Dec: 13 of 450 strangers' projects).
-    if (!project.beside && published.shared.every((p) => STORE(p.port)) && /"network_mode":\s*"host"/.test(String(ps["stdout"]))) {
+    if (!there && !project.beside && published.shared.every((p) => STORE(p.port)) && /"network_mode":\s*"host"/.test(String(ps["stdout"]))) {
       const { ports, logs } = JSON.parse(String((await call("exec", { id, ...user, cwd: its, cmd: ["python3", "-I", "-c", HOSTED] }))["stdout"])) as { ports: typeof published.shared; logs: string };
       if (ports.length) say(`On its machine's own network: ${ports.map((p) => `${p.service} listens on port ${p.port}`).join(", ")}`);
       else if (!published.shared.length) return say(`Its services are on its machine's own network, and none listened at a port within 60 s. What they say:\n${logs}`), failed(1);
@@ -868,19 +1005,21 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     // Beside its databases, the program alone is shared: theirs are its own machine's.
     let { shared: ports, kept } = worker ? { shared: [], kept: [] } : both ? { shared: [{ service: "page", port: project.beside!.port }, { service: "runtime-app", port: both.port }, ...(both.serves ? [{ service: "front", port: both.serves }] : [])], kept: [] } : project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
     // A database's port is looked at with the others, and has a link only where the stack has no other.
-    let pages = both ? ports.slice(0, 1) : ports.some((p) => !STORE(p.port)) ? ports.filter((p) => !STORE(p.port)) : ports;
+    let pages = both ? ports.slice(0, 1) : [PAGELESS, STORE].map((not) => ports.filter((p) => !not(p.port))).find((its) => its.length) ?? ports;
     const stores = both ? [] : ports.filter((p) => !pages.includes(p));
-    // Live is that it answers, as a web service's is. Before (25 Dec), Docker's word that it began was enough: of 27 public
-    // projects that began, 11 answered nothing and `up` ended as a success.
+    // Live is that it answers, as a web service's is, never Docker's word that it began: of 27 public
+    // projects that began, 11 answered nothing.
     let [look, untold]: [Look, boolean] = [{ left: {}, quiet: [], ps: "" }, false];
     // Each link once, the moment its service answers: one that waits for its settings held back another's for 60 s (25 Dec).
+    // One moved to its machine's own network now, whose link is new; at a later `up` its owner's word on who may open it stands.
+    let own_ = false;
     const linked = new Set<number>(), closed: number[] = [], slow: Record<string, string> = {};
     const share = async (its: typeof ports, print = true) => {
       for (const { service, port } of its.filter((p) => !linked.has(p.port))) {
         linked.add(port);
         // Told the name its program answers to, each time: one that needs it no more is told its own again.
         const local = look.local?.includes(port), link = async (more: Thing) => (await callRoute(t, routes["previews.create"]!, { id, port, ...more }).catch((e: unknown) => { if (!(untold = /previews:create/.test(String(e)))) throw e; })) as Thing | undefined;
-        let p = await link(local ? { host: "localhost" } : {});
+        let p = await link({ ...(local && { host: "localhost" }), ...(own_ && { visibility: "private" }) });
         if (p?.["host"] === "localhost" && !local) p = await link({ host: "public" });
         if (!p) continue;
         if (p["token"]) closed.push(port);
@@ -891,16 +1030,35 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       }
     };
     let [waited, starting, heard] = [0, false, undefined as string | undefined];
+    /** Whether the one service answers a page or data at `port` of its own network's own address. */
+    const pageAt = async (port: string) => ((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", `p=$(docker inspect -f '{{.State.Pid}}' $(docker compose ps -q ${ports[0]!.service} | head -1)) && nsenter -t $p -n curl -s -m 5 -o /dev/null -w '%{http_code} %{content_type}' http://127.0.0.1:${port}/ | grep -qE '^(3|(2..|401|403|404) .*(text/|json))'`] })) as Thing)["exitCode"] === 0;
     for (let left = ANSWERS_WITHIN_S; ports.length && left > 0 && waited < STARTS_WITHIN_S; waited += 5) {
       look = await looked(...ports.map((p) => `${p.service}:${p.port}`));
       await share(pages.filter((p) => !look.left[p.service]));
       const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops").map(([service]) => service);
       if (!waits.length) break;
       left -= 5;
+      // One that ends each time it begins says why at once.
+      if (unmet() && Object.values(look.left).some(([state, , logs]) => state === "loops" && mends(logs))) break;
       // A program that never read the port it is told listens at its own: where `up` wrote its service, that one is published instead, as a web
-      // service's is found (28 Dec: "listens on *:3000, not on 0.0.0.0:8080"). Beside its databases it is on its machine's own network, where the port is open as it is.
+      // service's is found ("listens on *:3000, not on 0.0.0.0:8080"). Beside its databases it is on its machine's own network, where the port is open as it
+      // is.
       const on = (project.text || (project.beside && !both)) && Object.values(look.left).length === 1 ? /listens on (.*), not on/.exec(Object.values(look.left)[0]![1])?.[1] ?? "" : "";
-      const its_ = [...new Set([...on.matchAll(/(?:^|, )(?:\*|0\.0\.0\.0|\[::\]):(\d+)/g)].map(([, at]) => at!))], own = its_.length === 1 ? its_[0] : undefined;
+      // One that listens to its own container alone is reached by nobody: on its machine's own network a link reaches it there, as a link's visitor comes
+      // to that address, and no other machine does. At another port than it is told, only a page still alone there as the wait ends is it: not a debugger.
+      const alone = (project.text || (project.beside && !both)) && ports.length === 1 ? /^(?:127\.0\.0\.1|\[::ffff:127\.0\.0\.1\]):(\d+)$/.exec(on)?.[1] : undefined;
+      if (alone && (Number(alone) === ports[0]!.port ? heard === on : left <= 0 && (await pageAt(alone)))) {
+        const code = project.beside ? 0 : ((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", `sed -i -E 's/^    ports: .*$/    network_mode: host # ${alone}/' compose.yaml && python3 -I ${srv}.up >&2`] })) as Thing)["exitCode"];
+        if (code !== 0) break;
+        say(`${ports[0]!.service} listens to its own machine alone, at ${on}: its link goes there, and is yours alone, as every visitor is a local one to it, whom it may ask for no login.`);
+        pages = ports = [{ service: ports[0]!.service, port: Number(alone) }];
+        [own_, heard, left] = [true, undefined, Math.max(left, 15)];
+        continue;
+      }
+      const its_ = [...new Set([...on.matchAll(/(?:^|, )(?:\*|0\.0\.0\.0|\[::\]):(\d+)/g)].map(([, at]) => at!))], many = its_.length > 1 && ports.length === 1 ? its_.join(" ") : undefined;
+      let own = its_.length === 1 ? its_[0] : undefined;
+      // Of several, twice the same, the one that answers a page: not its encrypted twin, nor its metrics before it.
+      if (many && many === heard) for (const p of its_) if (!own && (await pageAt(p))) heard = own = p;
       if (own && own === heard) {
         const code = project.beside ? 0 : ((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", `sed -i -E 's/^    ports: .*$/    ports: ["${own}:${own}"]/' compose.yaml && python3 -I ${srv}.up >&2`] })) as Thing)["exitCode"];
         if (code !== 0) break;
@@ -909,7 +1067,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
         heard = undefined;
         continue;
       }
-      heard = own;
+      heard = alone ? on : own ?? many;
       if (!waited) say(`${name}: ${waits.join(", ")} began and does not answer yet; waiting up to ${ANSWERS_WITHIN_S} s`);
       if (left >= 15 || !look.works || !waits.some((s) => look.left[s]![1].includes("listens on nothing"))) continue;
       left = 15;
@@ -921,7 +1079,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (!ports.length) await call("exec", { id, cwd: "/", cmd: ["sleep", RUNS_FOR_S] }), (look = await looked());
     if (worker && !Object.keys(look.left).length) say(`${name} runs. It answers no visitor, so it has no address. What it says: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${its} logs`);
     else if (!ports.length) say(`${name} runs, and its Compose file publishes no port, so it has no address: publish one (ports: ["8080:8080"]) and run this again.`);
-    if (stores.length) say(`Not shared, as each is a database's own port: ${stores.map((p) => `${p.service} ${p.port}`).join(", ")}`);
+    if (stores.length) say(`Not shared, as no browser opens it: ${stores.map((p) => `${p.service} ${p.port}`).join(", ")}`);
     if (kept.length) say(`Not shared, as its Compose file keeps them on its own machine: ${kept.map((p) => `${p.service} ${p.port}`).join(", ")}`);
     if (look.quiet.length) say(`Nothing answers at port ${look.quiet.join(", ")} yet, which its services publish too.`);
     const dead = Object.entries(look.left).filter(([, [state]]) => state !== "off");
@@ -932,9 +1090,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       const share = `npx withruntime previews create ${String(id)} --port ${port}`;
       say(`${closed.length > 1 ? `Port ${port}: the` : "The"} link is private and opens for a day. A new link: ${share}. For everyone: ${share} --visibility public`);
     }
+    if (!dead.length && pages.length === 1 && (await erred(pages[0]!.port, `cd ${its} && docker compose logs --no-log-prefix --tail 40 ${pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service} 2>&1`))) return MENDED;
     // Pages that came stay, with why what is behind them does not: its owner mends that, and neither folder alone is the project.
+    await warned();
     if (both && dead.length && !look.left["page"] && !look.left["front"]) return say(mendOf(project, as, label !== undefined)), -1;
-    return dead.length ? failed(1) : 0;
+    return dead.length ? failed(1) : online();
   }
   // A web service begins its new version on its files' update, beside the old one, and answers once it serves.
   const now = kind === "app" ? await call("update", { id, env, files: beside }) : await call("get", { id });
@@ -948,7 +1108,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const p = start?.["processId"], read = p && `npx withruntime workers process-output ${name} ${String(p)}`;
     const says = !p ? "" : ((((await callRoute(t, routes["workers.processOutput"]!, { id, process: p }).catch(() => undefined)) as { chunks?: { text?: string }[] } | undefined)?.chunks ?? []).map((c) => c.text ?? "").join("").trimEnd().split("\n").slice(-10).join("\n"));
     say(`${name} runs, and is begun again whenever it ends. It answers no visitor, so it has no address.${says ? ` It says:\n${says}` : ""}${read ? `\nTo read more: ${read}` : ""}`);
-    return 0;
+    return online();
   }
   const ready = (now["ready"] as Thing | undefined)?.["state"];
   if (ready !== undefined && ready !== "ready") {
@@ -960,13 +1120,15 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     say(`${why}. ${start?.["lastLines"] ? `Its last lines:\n${String(start["lastLines"])}` : ended ? "It printed nothing." : `What it printed: npx withruntime ${product} list-processes ${name} names each process, newest first, and npx withruntime ${product} process-output ${name} <its id> reads one`}`);
     return failed(1);
   }
-  if ((made["labels"] as Thing | undefined)?.[UNSERVED]) await call("update", { id, labels: Object.fromEntries(Object.entries(made["labels"] as Thing).filter(([k]) => k !== UNSERVED)) });
+  if (kind === "app" && (await erred(8080, "true"))) return MENDED;
+  await online();
   // Its link asked for as it is, which changes nothing: whether its owner opened it to everyone, or why it has none.
   let refused: Error | undefined;
   const link = ((await callRoute(t, routes["previews.create"]!, { id, port: 8080 }).catch((e: Error) => void (refused = e))) ?? {}) as Thing;
   const url = link["visibility"] === "public" ? link["url"] : (now["url"] ?? (link["url"] && `${String(link["url"])}?runtime_preview_token=${String(link["token"])}`));
   if (url === undefined) return say(/previews:create/.test(String(refused)) ? UNTOLD(name) : `${name} serves, but its address could not be made: ${refused?.message}`), 0;
   serves(String(url));
+  await warned();
   const share = (to: string) => `npx withruntime previews create ${String(id)} --port 8080 --visibility ${to}`;
   if (link["visibility"] === "public") say(`Its address is open to everyone. To close it: ${share("private")}`);
   else say(`${refused ? "" : "The link is private and opens for a day. "}A new link: npx withruntime ${product} get ${name}. For everyone: ${share("public")}`);

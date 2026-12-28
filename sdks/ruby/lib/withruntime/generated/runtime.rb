@@ -186,7 +186,7 @@ module Withruntime
     ["runnow", "trigger", ""],
     ["runnow", "run", ""],
     ["trigger", "run", ""],
-    ["extend", "update", " with idle_pause_seconds, how long it runs with nothing asked of it: it has no other end"],
+    ["extend", "update", " with extend_seconds, how much later its time limit pauses it"],
     ["keepalive", "update", " with idle_pause_seconds, how long it runs with nothing asked of it: it has no other end"],
     ["create", "set", ""],
     ["open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
@@ -233,7 +233,9 @@ module Withruntime
     ["mongodb", "document_databases", ""],
     ["valkey", "key_value_stores", ""],
     ["redis", "key_value_stores", ""],
+    ["kv", "key_value_stores", ""],
     ["cron", "cron_jobs", ""],
+    ["crons", "cron_jobs", ""],
     ["links", "previews", ""],
     ["whoami", "me", ""],
     ["runners", "ci_runners", ""],
@@ -570,9 +572,9 @@ module Withruntime
     # Keys assumed in this process, by API and key ID: each [secret, end] used until ASSUMED_MARGIN_MS before its end.
     ASSUMED = {}
     ASSUMING = Mutex.new
-    # Kept connections (`kept`), each origin's idle ones, shared by every client in the process: a call takes one and
-    # gives it back, so calls one after another ride one connection and calls side by side each their own. Before
-    # (10 Dec 2026), each call opened a new TCP and TLS connection (Net::HTTP.start), ~130 ms from Denver.
+    # Kept connections, each origin's idle ones, shared by every client in the process: a call takes one and gives it
+    # back, so calls one after another ride one connection and calls side by side each their own. A new TCP and TLS
+    # connection for each call (Net::HTTP.start) is ~130 ms from Denver.
     KEPT = Hash.new { |h, k| h[k] = [] }
     KEEPING = Mutex.new
     # The process that keeps them. A fork (Puma's and Unicorn's workers, Resque's jobs) is copied with its parent's, on

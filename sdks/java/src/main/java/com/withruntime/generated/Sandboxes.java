@@ -479,7 +479,7 @@ public final class Sandboxes {
 
   /** Where it may connect out, past the walls each one has. */
   public static final class NetworkRules {
-    /** The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. At most 1000 items. */
+    /** The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. Mail ports 465 and 587 open once your organization pays. At most 1000 items. */
     public List<String> allowOutbound;
 
     /** Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 256 items. */
@@ -836,7 +836,7 @@ public final class Sandboxes {
     /** Where it may connect out from its first start; every public host when omitted. */
     public NetworkRules network;
 
-    /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not. */
+    /** Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not. */
     public Map<String, String> env;
 
     /** Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
@@ -845,10 +845,13 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
+    /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. What ends it for good is `deleteAfterSeconds`. At least 0. At most 86400. */
+    public Long timeoutSeconds;
+
     /** Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
-    /** A public Git repository a sandbox or a dev environment begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`. */
+    /** A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`. */
     public GitClone git;
 
     /** Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
@@ -1013,6 +1016,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
     public SandboxCreate files(Map<String, String> v) {
       this.files = v;
       return this;
@@ -1076,6 +1084,7 @@ public final class Sandboxes {
       o.env = KitJson.asStringMap(m.get("env"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.git = (m.get("git") == null ? null : GitClone.of(m.get("git")));
       o.packages = (m.get("packages") == null ? null : Packages.of(m.get("packages")));
@@ -1117,6 +1126,7 @@ public final class Sandboxes {
       if (env != null) m.put("env", env);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
       if (files != null) m.put("files", files);
       if (git != null) m.put("git", git.toMap());
       if (packages != null) m.put("packages", packages.toMap());
@@ -1275,7 +1285,7 @@ public final class Sandboxes {
     }
   }
 
-  /** A time limit a v1 call set (1.0's `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: v2 sets none. */
+  /** A time limit in 1.0's words (its `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: one v2 sets only pauses. */
   public static final class V1Limit {
     /** When it ends this run; none while it is not running. */
     public String endsAt;
@@ -1428,13 +1438,19 @@ public final class Sandboxes {
     /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
     public String deleteAt;
 
+    /** Seconds it runs before it pauses, from each wake; none on one with no time limit. */
+    public Long timeoutSeconds;
+
+    /** When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit. */
+    public String pausesAt;
+
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
     public Boolean deleteProtection;
 
     /** Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing. */
     public NetworkRules network;
 
-    /** The time limit a v1 call set, read-only; none on one no v1 call gave one. */
+    /** Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit. */
     public V1Limit v1Limit;
 
     public Sandbox vcpu(Long v) {
@@ -1632,6 +1648,16 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
+    public Sandbox pausesAt(String v) {
+      this.pausesAt = v;
+      return this;
+    }
+
     public Sandbox deleteProtection(Boolean v) {
       this.deleteProtection = v;
       return this;
@@ -1689,6 +1715,8 @@ public final class Sandboxes {
       o.url = KitJson.asString(m.get("url"));
       o.cdpUrl = KitJson.asString(m.get("cdpUrl"));
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
+      o.pausesAt = KitJson.asString(m.get("pausesAt"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       o.network = (m.get("network") == null ? null : NetworkRules.of(m.get("network")));
       o.v1Limit = (m.get("v1Limit") == null ? null : V1Limit.of(m.get("v1Limit")));
@@ -1736,6 +1764,8 @@ public final class Sandboxes {
       if (url != null) m.put("url", url);
       if (cdpUrl != null) m.put("cdpUrl", cdpUrl);
       if (deleteAt != null) m.put("deleteAt", deleteAt);
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      if (pausesAt != null) m.put("pausesAt", pausesAt);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
       if (network != null) m.put("network", network.toMap());
       if (v1Limit != null) m.put("v1Limit", v1Limit.toMap());
@@ -2393,7 +2423,7 @@ public final class Sandboxes {
     /** Where it may connect out from its first start; every public host when omitted. */
     public NetworkRules network;
 
-    /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not. */
+    /** Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not. */
     public Map<String, String> env;
 
     /** Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
@@ -2402,10 +2432,13 @@ public final class Sandboxes {
     /** Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
+    /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. What ends it for good is `deleteAfterSeconds`. At least 0. At most 86400. */
+    public Long timeoutSeconds;
+
     /** Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
-    /** A public Git repository a sandbox or a dev environment begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`. */
+    /** A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`. */
     public GitClone git;
 
     /** Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
@@ -2564,6 +2597,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public RunRequest timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
     public RunRequest files(Map<String, String> v) {
       this.files = v;
       return this;
@@ -2639,6 +2677,7 @@ public final class Sandboxes {
       o.env = KitJson.asStringMap(m.get("env"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.git = (m.get("git") == null ? null : GitClone.of(m.get("git")));
       o.packages = (m.get("packages") == null ? null : Packages.of(m.get("packages")));
@@ -2680,6 +2719,7 @@ public final class Sandboxes {
       if (env != null) m.put("env", env);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
       if (files != null) m.put("files", files);
       if (git != null) m.put("git", git.toMap());
       if (packages != null) m.put("packages", packages.toMap());
@@ -5225,7 +5265,7 @@ public final class Sandboxes {
 
   /** Where it may connect out. */
   public static final class SandboxNetwork {
-    /** The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. At most 1000 items. */
+    /** The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. Mail ports 465 and 587 open once your organization pays. At most 1000 items. */
     public List<String> allowOutbound;
 
     /** Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 256 items. */
@@ -6181,6 +6221,12 @@ public final class Sandboxes {
     /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
+    /** Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400. */
+    public Long timeoutSeconds;
+
+    /** Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400. */
+    public Long extendSeconds;
+
     /** Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
@@ -6208,7 +6254,7 @@ public final class Sandboxes {
     /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job. */
     public SandboxRun run;
 
-    /** The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused on anything but a cron job. */
+    /** A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. A cron job's: what each of its runs boots from then on. Refused on anything else. */
     public String image;
 
     /** The secret holding a private `image`'s registry login, as an images create takes it. */
@@ -6274,6 +6320,16 @@ public final class Sandboxes {
 
     public MachineUpdate deleteAfterSeconds(Long v) {
       this.deleteAfterSeconds = v;
+      return this;
+    }
+
+    public MachineUpdate timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
+    public MachineUpdate extendSeconds(Long v) {
+      this.extendSeconds = v;
       return this;
     }
 
@@ -6352,6 +6408,8 @@ public final class Sandboxes {
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
+      o.extendSeconds = KitJson.asLong(m.get("extendSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.restart = (m.get("restart") instanceof Boolean b ? b : null);
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
@@ -6381,6 +6439,8 @@ public final class Sandboxes {
       if (maxCost != null) m.put("maxCost", maxCost);
       if (autoWake != null) m.put("autoWake", autoWake);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      if (extendSeconds != null) m.put("extendSeconds", extendSeconds);
       if (files != null) m.put("files", files);
       if (restart != null) m.put("restart", restart);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);

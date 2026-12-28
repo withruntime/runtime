@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, openAsBlob, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
+import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
 import { basename, dirname, posix, resolve } from "node:path";
 import { type Live, type Route, type Transport, callRoute, chunks } from "../generated/runtime.js";
@@ -18,7 +19,7 @@ const lands = (to: string, name: string) => (/(^|\/)\.{0,2}$/.test(to) ? posix.j
 
 type At = { exists: boolean; type?: string; mode?: string; symlinkTarget?: string };
 
-/** `runtime cp <from> <to>`, one of the two `<sandbox>:<path>`: a file with its mode, or a folder's contents. */
+/** `runtime cp <from> <to>`, one of the two `<sandbox>:<path>`: a file with its mode, a folder's contents, or `-`, what is piped to this or to the next. */
 export async function cp(t: Transport, routes: Record<string, Route>, args: string[]): Promise<number> {
   const [from, to] = args.map((a) => /^([^/:\\]{2,}):(.*)$/s.exec(a));
   if (args.length !== 2 || !from === !to) {
@@ -37,6 +38,13 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
     throw new Error(`${args[0] ?? path}: its links lead nowhere.`);
   };
   if (to) {
+    // What is piped to this is one file's bytes: its path says its name.
+    if (args[0] === "-") {
+      const path = to[2]!;
+      if (/(^|\/)\.{0,2}$/.test(path) || (await look(path))[1].type === "directory") throw new Error(`${args[1]}: what is piped here has no name of its own: end the path with one.`);
+      await call("write", { path, data: readFileSync(0) });
+      return 0;
+    }
     const [file, name] = [args[0]!, basename(resolve(args[0]!))];
     let path = lands(to[2]!, name);
     if (folder(file)) await call("uploadFolder", { path, data: tarOf(file) });
@@ -52,6 +60,11 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
   const asked = from![2] || ".";
   const [path, at] = await look(asked);
   if (!at.exists) throw new Error(`${args[0]}: no such file or folder.`);
+  if (args[1] === "-") {
+    if (at.type === "directory") throw new Error(`${args[0]} is a folder: name a folder here for it to go to.`);
+    for await (const part of chunks(() => callRoute(t, routes["sandboxes.read"]!, { id, path }, undefined, true) as Promise<Live>)) if (!process.stdout.write(part)) await once(process.stdout, "drain");
+    return 0;
+  }
   const name = posix.basename(asked).replace(/^\.\.?$/, "");
   let here = lands(args[1]!, name);
   if (at.type === "directory") {

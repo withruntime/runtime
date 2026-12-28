@@ -1,14 +1,14 @@
 /** The one thing that begins a service `up` itself writes, at each deploy and at each boot of its machine: it lies beside the
  * service's folder, as `/srv/NAME.up`. What the app in a container wrote is put in the container that replaces it, before that
  * one starts, as a web service's folder is left alone: so no deploy, new variable or failed build loses a SQLite database, an
- * upload or a session. Before (28 Dec), each began a container of its image alone: rows written were gone 12 s later, a
- * Laravel site's whole database too.
+ * upload or a session. A container of its image alone would start without them: rows written gone, a Laravel site's whole
+ * database too.
  *
  * Kept: each file it made, and each its image holds that it wrote since, but code: that is the new image's, so a start that
  * writes its settings into a page never holds an old version up. Not kept: what a system, a build or a cache writes. A file its
- * folder has too is the app's own, and named. Everything is on disk beside the folder before the old container goes,
- * by that container's ID, and there until it is in the new one: a run cut anywhere is finished by the next, and one that
- * fails before starts the old again and replaces nothing. Said in python, on Docker's own words alone. */
+ * folder has too is the app's own, and named. Everything is on disk beside the folder before the old container goes, by that
+ * container's ID, and there until it is in the new one: a run cut anywhere is finished by the next, and one that fails before
+ * starts the old again and replaces nothing. Said in python, on Docker's own words alone. */
 export const KEPT = String.raw`import calendar, glob, hashlib, http.client, json, os, re, socket, subprocess, sys, tarfile, time, urllib.parse
 srv = os.path.abspath(sys.argv[0])[:-len(".up")]
 os.chdir(srv)

@@ -1,12 +1,9 @@
-// What each registry already has, and whether a version may go to it (Marc,
-// 14 October 2026: agents publish the SDKs by themselves). The line reads it to
-// pick each version (cli.ts next), and each job of the publish workflow asks it
-// again just before its upload (cli.ts decide). A version
-// the registry has is skipped: none takes one twice, and a rerun finishes
-// what a run left. A version at or below the registry's newest is refused:
-// npm would move `latest` backwards, and the others would list a release
-// older than one customers already have. Node runs this file in the public
-// mirror with its types stripped: it imports nothing.
+// What each registry already has, and whether a version may go to it. The line reads it to pick
+// each version (cli.ts next), and each job of the publish workflow asks it again just before its
+// upload (cli.ts decide). A version the registry has is skipped: none takes one twice, and a rerun
+// finishes what a run left. A version at or below the registry's newest is refused: npm would move
+// `latest` backwards, and the others would list a release older than one customers already have.
+// Node runs this file in the public mirror with its types stripped: it imports nothing.
 
 export type Target = "npm" | "mcp" | "pypi" | "maven" | "rubygems" | "go" | "langchain" | "pydantic-ai" | "google-adk" | "smolagents";
 /** Every job of the publish workflow, and Go's tag (versions.ts SDKS names each package's). */
@@ -21,7 +18,8 @@ export type Registry = {
   label: string;
   /** Every version it lists that customers get, or why it could not be read; a package it has never heard of lists
    * none. A version withdrawn (npm deprecated, PyPI yanked, the MCP registry's deprecated or deleted; a yanked gem is
-   * not listed) is not one: npm refused to unpublish 1.4.58 (2 Dec), so the next is counted from 1.1.2. */
+   * not listed) is not one: npm refuses to unpublish 1.4.58, which is deprecated, so the next is counted from the
+   * newest live one. */
   read(fetcher: Fetch): Promise<string[] | { unread: string }>;
   /** Every version number it has used, withdrawn ones and npm's unpublished ones too, where it says them: none is
    * used again. Its live ones ([`read`]) where it does not. */
@@ -30,10 +28,8 @@ export type Registry = {
   withheld?: string;
 };
 
-/** Tries a read takes: a cut connection or a registry's passing 5xx or 429
- * is read again (a GET), each try within its own time limit. On 15 October
- * 2026 one cut read ("socket connection was closed unexpectedly") was the
- * hub's whole SDK step for that tick, while npm answered in 0.1 s. */
+/** Tries a read takes: a cut connection or a registry's passing 5xx or 429 is read again (a GET),
+ * each try within its own time limit, so one cut read never ends the whole SDK step. */
 export const READ_TRIES = 3;
 export const READ_TIMEOUT = 30_000;
 /** The wait between tries; the tests set it to nothing. */
@@ -82,8 +78,8 @@ function reader(url: string, as: "json" | "text", parse: (body: any) => unknown)
 }
 
 /** Every version withruntime/go is tagged with (`v<X.Y.Z>`, every major), read from its refs as git reads them: the
- * line pushes each tag there, and the Go proxy lists one only after someone asks for it, so a proxy read missed v2.3.1
- * for an hour after its push (2 Dec) and would have had the next landing push the same tag again. */
+ * line pushes each tag there, and the Go proxy lists one only after someone asks for it, so a proxy read can miss a
+ * tag for an hour after its push and have the next landing push the same tag again. */
 const goVersions = reader("https://github.com/withruntime/go.git/info/refs?service=git-upload-pack", "text", (b) =>
   [...String(b).matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)$/gm)].map((m) => m[1]),
 );
@@ -151,7 +147,7 @@ export const REGISTRIES: Record<Target, Registry> = {
   maven: {
     pkg: "java",
     label: "Maven Central com.withruntime:withruntime",
-    withheld: "withheld since Marc's no to Sonatype's paid plan, 10 Dec 2026 (facts/fn-api `nomaven`); Maven Central keeps 1.6.2",
+    withheld: "withheld: publishing there takes Sonatype's paid plan; Maven Central keeps 1.6.2",
     read: reader(
       "https://repo1.maven.org/maven2/com/withruntime/withruntime/maven-metadata.xml",
       "text",
