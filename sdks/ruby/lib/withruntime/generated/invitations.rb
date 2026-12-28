@@ -21,6 +21,10 @@ module Withruntime
   Invitation = Struct.new(:id, :object, :email, :role, :role_id, :project_id, :invited_by, :created_at, :expires_at, :state, :link, :emailed, keyword_init: true) do
     include Told
 
+    include Hiding
+
+    def self.hides = %i[link]
+
     def self.from(h)
       return nil if h.nil?
 

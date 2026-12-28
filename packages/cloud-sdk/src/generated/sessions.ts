@@ -56,7 +56,7 @@ export class Sessions {
 
   /** Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`. */
   create(input: SessionCreate, options?: RequestOptions): Promise<SessionCreated> {
-    return this.transport.request<SessionCreated>("POST", `/v2/sessions`, { body: input, options, idempotent: true });
+    return this.transport.request<SessionCreated>("POST", `/v2/sessions`, { body: input, options, idempotent: true, hides: {"token":true} });
   }
 
   /** Ends a session now: its next call is refused. Its maker ends its own; an owner or an admin, any of the organization's. Ended already, it returns 404. */

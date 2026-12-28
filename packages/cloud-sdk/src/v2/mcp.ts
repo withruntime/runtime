@@ -52,7 +52,7 @@ export function bridge(
   const env = connect.env ?? process.env;
   /** The tools the server says only read (`readOnlyHint`), from the lists and searches it answered. */
   const reads = new Set<string>();
-  let key = env["RUNTIME_API_KEY"] || undefined;
+  let key = env["RUNTIME_API_KEY"] || savedKey(baseUrl, env);
   /** The client's transport for the key held, made again when a sign-in brings one. */
   let held: { key: string; transport: Transport } | undefined;
   const transport = (k: string): Transport => {

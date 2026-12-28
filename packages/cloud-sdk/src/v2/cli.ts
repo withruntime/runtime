@@ -18,7 +18,7 @@ import { type Command, type Flag, commandsOf, document, kebab, productsOf } from
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
 import { cp, folder, tarOf } from "./cp.js";
-import { up } from "./up.js";
+import { privateOf, up } from "./up.js";
 import { login, logout, openBrowser, savedKey, sitePage, waitsForCard } from "./login.js";
 
 /** This package's version, from its package.json. */
@@ -41,7 +41,7 @@ const OWN: Record<string, [string, string]> = {
   logout: ["logout", "Deletes the key runtime login saved."],
   mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
   ssh: ["ssh <id> [command]", "Opens a shell in a sandbox in this terminal, or runs a command in it."],
-  up: ["up [folder, Git address or app]", "Runs the project in a folder (this one when none is named), at a Git address such as github.com/owner/project, or an open-source app by its name (n8n, umami: withruntime.com/deploy), and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed."],
+  up: ["up [folder, Git address or app]", "Runs the project in a folder (this one when none is named), at a Git address such as github.com/owner/project, or an open-source app by its name (n8n, umami: withruntime.com/deploy), and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed. --same: what has its name was put online from another computer or folder, and is this same project."],
 };
 
 /** An own command's `--help`; up's flags are those every product a folder runs on is made with. */
@@ -1194,11 +1194,6 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
 export async function main(argv: string[]): Promise<number> {
   const [baseUrl, first] = [apiUrl(), argv[0]];
   cardWait.for = (message) => waitsForCard(message, baseUrl);
-  // The key every command sends, the MCP bridge's and the shims' too: the environment's, else the one login saved.
-  if (argv[0] !== "login" && argv[0] !== "logout" && !process.env["RUNTIME_API_KEY"]) {
-    const key = savedKey(baseUrl);
-    if (key) process.env["RUNTIME_API_KEY"] = key;
-  }
   const mine = Object.hasOwn(own, argv[0] ?? "") ? own[argv[0]!] : undefined;
   // An own command's `--help` tells of it, and begins nothing: no login that waits for someone, no shell, no folder sent.
   // Its flags end at `--`, and ssh's at its id: what follows is the command's (`ssh dev df -h`).
@@ -1265,7 +1260,8 @@ export async function main(argv: string[]): Promise<number> {
   return keyed(baseUrl, async () => {
     const t = new Transport({ baseUrl });
     if (ours) {
-      const data = tarOf(ours);
+      const [data, sent] = [tarOf(ours), privateOf(ours)];
+      if (sent.length) process.stderr.write(`Sent with ${ours}: ${sent.join(", ")}. The image holds each that its Dockerfile copies and its .dockerignore does not name.\n`);
       const { uploadTo, ...image } = (await called(t, routes, c.name, { ...args, context: "upload" })) as Thing;
       await t.request("PUT", String(uploadTo), { data, idempotent: true }).catch((e: Error) => {
         process.stderr.write(`${String(image["id"])} was made, but its folder could not be sent, so it will fail.\n`);
@@ -1331,9 +1327,9 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 /** Runs `command`, which calls the API: refused for having no key on this computer, it logs in as `runtime login` does
- * and begins again. */
+ * and begins again. Each client reads the saved key itself ([`savedKey`]): it is never in this process's environment, which every program it starts is given. */
 async function keyed(baseUrl: string, command: () => Promise<number>, c?: Command): Promise<number> {
-  const held = Boolean(process.env["RUNTIME_API_KEY"]);
+  const held = Boolean(process.env["RUNTIME_API_KEY"] || savedKey(baseUrl));
   try {
     return await command();
   } catch (e) {
@@ -1341,9 +1337,7 @@ async function keyed(baseUrl: string, command: () => Promise<number>, c?: Comman
   }
   const code = await login(baseUrl, { again: "the same command again: it goes on from there" });
   if (code !== 0) return code;
-  const key = savedKey(baseUrl);
-  if (!key) return 1;
-  process.env["RUNTIME_API_KEY"] = key;
+  if (!savedKey(baseUrl)) return 1;
   return command().catch((e) => failed(e, c));
 }
 

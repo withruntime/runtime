@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -32,7 +32,7 @@ class KeyValueStore(Machine):
     """One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> KeyValueStoreItem:
-        """Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a key-value store, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "KeyValueStore":
@@ -76,7 +76,7 @@ class KeyValueStores(Machines["KeyValueStore"]):
         return page(self._transport.request("GET", f"/v2/key-value-stores", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (KeyValueStore, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> KeyValueStoreItem:
-        """Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a key-value store, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/key-value-stores/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (KeyValueStore, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyValueStoreItem:
@@ -117,7 +117,7 @@ class AsyncKeyValueStore(AsyncMachine):
     """One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncKeyValueStoreItem:
-        """Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a key-value store, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncKeyValueStore":
@@ -161,7 +161,7 @@ class AsyncKeyValueStores(AsyncMachines["AsyncKeyValueStore"]):
         return async_page(self._transport.request("GET", f"/v2/key-value-stores", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncKeyValueStore, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncKeyValueStoreItem:
-        """Deletes a key-value store, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a key-value store, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/key-value-stores/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncKeyValueStore, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncKeyValueStoreItem:

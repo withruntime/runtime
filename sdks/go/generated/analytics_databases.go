@@ -376,7 +376,7 @@ func (c *AnalyticsDatabases) ListAll(ctx context.Context, q AnalyticsDatabaseLis
 	})
 }
 
-// Delete Deletes an analytics database, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes an analytics database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (c *AnalyticsDatabases) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/analytics-databases/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1005,7 +1005,7 @@ func (s *AnalyticsDatabase) Refresh(ctx context.Context, q *AnalyticsDatabaseGet
 	return nil
 }
 
-// Delete Deletes an analytics database, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes an analytics database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (s *AnalyticsDatabase) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

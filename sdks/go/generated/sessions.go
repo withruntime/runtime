@@ -5,6 +5,7 @@ package generated
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 )
 
@@ -47,6 +48,13 @@ type SessionCreated struct {
 	Session
 	// Token The token, to send as `Authorization: Bearer <token>` from the frontend.
 	Token string `json:"token"`
+}
+
+// Format is how every verb of fmt prints it: its credential is hidden.
+func (v SessionCreated) Format(f fmt.State, verb rune) {
+	type plain SessionCreated
+	v.Token = hidden(v.Token)
+	fmt.Fprintf(f, fmt.FormatString(f, verb), plain(v))
 }
 
 // Sessions A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key.

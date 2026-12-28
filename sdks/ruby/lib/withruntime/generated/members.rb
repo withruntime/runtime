@@ -131,7 +131,7 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/members", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Member.from(i) }
     end
 
-    # Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after.
+    # Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after.
     def update(id, role: nil, role_id: nil, project_id: nil, idempotency_key: nil, **given)
       Member.from(@transport.request("POST", "/v2/members/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "role" => role, "roleId" => role_id, "projectId" => project_id }, given), idempotency_key: idempotency_key, idempotent: true))
     end

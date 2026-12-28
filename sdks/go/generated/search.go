@@ -376,7 +376,7 @@ func (c *Search) ListAll(ctx context.Context, q SearchListQuery, opts *RequestOp
 	})
 }
 
-// Delete Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a search engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (c *Search) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/search/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1005,7 +1005,7 @@ func (s *SearchMachine) Refresh(ctx context.Context, q *SearchGetQuery, opts *Re
 	return nil
 }
 
-// Delete Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a search engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (s *SearchMachine) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

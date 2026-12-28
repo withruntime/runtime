@@ -258,6 +258,35 @@ function beside<T extends object>(it: T, all: Record<string, PropertyDescriptor>
   return it;
 }
 
+/** The fields of an answer that hold a credential (`true`), and those that hold a thing or a list of things with one. */
+export interface Hides {
+  readonly [field: string]: true | Hides;
+}
+
+/** `it`, printed (`console.log`, `util.inspect`) with `<hidden>` in place of each credential it holds, past the host where
+ * it is a link: read, compared, spread and sent (`JSON.stringify`), each is as it came. */
+function hiding<T>(it: T, hides: Hides = {}): T {
+  if (Array.isArray(it)) for (const one of it) hiding(one, hides);
+  else if (typeof it === "object" && it !== null) {
+    const own = Object.keys(hides).filter((name) => hides[name] === true);
+    for (const [name, inner] of Object.entries(hides)) if (inner !== true) hiding((it as Record<string, unknown>)[name], inner);
+    const printed = (value: unknown) => {
+      if (typeof value !== "string") return value;
+      const [open] = /^(?:\w+:\/\/[\w.-]+(?::\d+)?(?:\/|$))?/.exec(value)!;
+      return open === value ? value : `${open}<hidden>`;
+    };
+    if (own.length)
+      Object.defineProperty(it, Symbol.for("nodejs.util.inspect.custom"), {
+        configurable: true,
+        enumerable: false,
+        value(this: Record<string, unknown>) {
+          return { ...this, ...Object.fromEntries(own.filter((name) => name in this).map((name) => [name, printed(this[name])])) };
+        },
+      });
+  }
+  return it;
+}
+
 /** A process that a call answered, with what it does. */
 export function doing<T extends { id: string }>(client: object, id: string, it: T): T {
   const c = client as Handles & Record<string, Call>;
@@ -921,23 +950,23 @@ export class EventStream<E, A> implements AsyncIterable<E> {
 export class Live {
   readonly bytes: AsyncIterable<Uint8Array>;
   readonly lines: AsyncIterable<unknown>;
-  constructor(bytes: AsyncGenerator<Uint8Array>) {
+  constructor(bytes: AsyncGenerator<Uint8Array>, hides?: Hides) {
     this.bytes = bytes;
-    this.lines = lines(bytes);
+    this.lines = lines(bytes, hides);
   }
 }
 
 /** `bytes`' JSON values, one a line, blank lines skipped. */
-async function* lines(bytes: AsyncIterable<Uint8Array>): AsyncGenerator<unknown> {
+async function* lines(bytes: AsyncIterable<Uint8Array>, hides?: Hides): AsyncGenerator<unknown> {
   const decoder = new TextDecoder();
   let held = "";
   for await (const piece of bytes) {
     const whole = (held + decoder.decode(piece, { stream: true })).split("\n");
     held = whole.pop() ?? "";
-    for (const line of whole) if (line.trim()) yield JSON.parse(line);
+    for (const line of whole) if (line.trim()) yield hiding(JSON.parse(line), hides);
   }
   held += decoder.decode();
-  if (held.trim()) yield JSON.parse(held);
+  if (held.trim()) yield hiding(JSON.parse(held), hides);
 }
 
 /** An error the API returned: its body, the answer's status, its
@@ -1439,6 +1468,8 @@ export class Transport {
       /** Asked for its events (`Accept: application/x-ndjson`), or with `raw` its bytes: an answer of them is a [`Live`] as it comes, held by
        * its silence alone, `runsSeconds` and a margin when that is longer; any other is read whole, as every answer is. */
       events?: boolean;
+      /** What of its answer, or of each of its events, is a credential. */
+      hides?: Hides;
     } = {},
   ): Promise<T> {
     // A name or a path given where a call takes options was dropped, and the call made without it: `store.delete("a-key")`
@@ -1505,7 +1536,7 @@ export class Transport {
         res = await quiet.within(this.#fetch(url, sent));
         if (init.events && res.ok && (init.raw || (res.headers.get("content-type") ?? "").includes("ndjson"))) {
           // Its body read by its caller as it comes, its silence still guarded.
-          live = new Live(quiet.pieces(res));
+          live = new Live(quiet.pieces(res), init.hides);
         } else {
           const all = await quiet.read(res);
           bytes = res.ok && init.raw ? all : undefined;
@@ -1532,7 +1563,7 @@ export class Transport {
       }
       // A run's answer begins at once, so an error after that is in its body.
       const said = res.ok && init.runs && parsed?.error && typeof parsed.error === "object" ? parsed.error : undefined;
-      if (res.ok && !said) return answered((parsed ?? (text ? JSON.parse(text) : undefined)) as T);
+      if (res.ok && !said) return hiding(answered((parsed ?? (text ? JSON.parse(text) : undefined)) as T), init.hides);
       const status = said ? (said.status ?? 503) : res.status;
       const error = errorOf(
         status,

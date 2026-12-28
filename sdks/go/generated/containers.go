@@ -376,7 +376,7 @@ func (c *Containers) ListAll(ctx context.Context, q ContainerListQuery, opts *Re
 	})
 }
 
-// Delete Deletes a container, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a container, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (c *Containers) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/containers/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -996,7 +996,7 @@ func (s *Container) Refresh(ctx context.Context, q *ContainerGetQuery, opts *Req
 	return nil
 }
 
-// Delete Deletes a container, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a container, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (s *Container) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

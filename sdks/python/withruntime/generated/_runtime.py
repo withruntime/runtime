@@ -1341,7 +1341,7 @@ def read(handle: Any, name: str) -> Any:
 def _field(handle: Any, name: str) -> Any:
     value = getattr(handle.info, name)
     # A database's credential is in no get's answer: None there would be the wrong one, so its `connection` is asked. Not
-    # kept: a handle printed shows no password its create did not. asyncio's is `await db.connection()`.
+    # kept: a record holds what its own call answered. asyncio's is `await db.connection()`.
     ask = getattr(type(handle._c), "connection", None) if value is None and name in ("connection_string", "password") else None
     return value if ask is None or inspect.iscoroutinefunction(ask) else getattr(ask(handle._c, handle.info.id), name)
 
@@ -1458,6 +1458,15 @@ def _no_call(self: Any, *_: Any, **__: Any) -> Any:
 def record_repr(self: Any) -> str:
     """A record as `@dataclass` words it: its class, then each field and its value."""
     return f"{type(self).__qualname__}({', '.join(f'{f.name}={getattr(self, f.name)!r}' for f in dataclasses.fields(self))})"
+
+
+def hiding(*names: str) -> Callable[[Any], str]:
+    """`record_repr` of a record whose fields ``names`` hold credentials: ``<hidden>`` in place of each, past the host
+    where it is a link. Read, compared and sent (``to_dict``, ``asdict``), each is as it came."""
+    def shown(value: Any) -> Any:
+        host = re.match(r"(?:\w+://[\w.-]+(?::\d+)?(?:/|\Z))?", value) if isinstance(value, str) else None
+        return value if host is None or host.group() == value else host.group() + "<hidden>"
+    return lambda self: record_repr(dataclasses.replace(self, **{n: shown(getattr(self, n)) for n in names}))
 
 
 def record_eq(self: Any, other: Any) -> Any:

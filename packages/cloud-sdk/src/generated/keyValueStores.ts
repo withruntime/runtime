@@ -78,16 +78,16 @@ export class KeyValueStores extends Machines {
   /** Creates a key-value store, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<KeyValueStore>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/key-value-stores`, { body: input, options, idempotent: true }), (it) => new KeyValueStore(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/key-value-stores`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new KeyValueStore(this, it));
   }
 
   /** Returns a key-value store. */
   async get(id: string, query: KeyValueStoreGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<KeyValueStore> {
-    return new KeyValueStore(this, await this.transport.request<SandboxInfo>("GET", `/v2/key-value-stores/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new KeyValueStore(this, await this.transport.request<SandboxInfo>("GET", `/v2/key-value-stores/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 
   /** Returns how to connect to a key-value store from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
-    return this.transport.request<Connection>("GET", `/v2/key-value-stores/${encodeURIComponent(id)}/connection`, { options, idempotent: true });
+    return this.transport.request<Connection>("GET", `/v2/key-value-stores/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
 }

@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -143,7 +143,7 @@ class Connection:
     #: Its password.
     password: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("connection_string", "password")
     __eq__ = record_eq
 
     def __init__(self, id: str, connection_string: Optional[str] = None, address: Optional[str] = None, password: Optional[str] = None) -> None:
@@ -180,7 +180,7 @@ class PostgresMachine(Machine):
     """One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> PostgresMachineItem:
-        """Deletes a Postgres database, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a Postgres database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "PostgresMachine":
@@ -228,7 +228,7 @@ class Postgres(Machines["PostgresMachine"]):
         return page(self._transport.request("GET", f"/v2/postgres", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (PostgresMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> PostgresMachineItem:
-        """Deletes a Postgres database, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a Postgres database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/postgres/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (PostgresMachine, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> PostgresMachineItem:
@@ -273,7 +273,7 @@ class AsyncPostgresMachine(AsyncMachine):
     """One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncPostgresMachineItem:
-        """Deletes a Postgres database, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a Postgres database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncPostgresMachine":
@@ -321,7 +321,7 @@ class AsyncPostgres(AsyncMachines["AsyncPostgresMachine"]):
         return async_page(self._transport.request("GET", f"/v2/postgres", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncPostgresMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncPostgresMachineItem:
-        """Deletes a Postgres database, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a Postgres database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/postgres/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncPostgresMachine, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPostgresMachineItem:

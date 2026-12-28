@@ -376,6 +376,10 @@ module Withruntime
   KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, :secret, :redirect_to, keyword_init: true) do
     include Told
 
+    include Hiding
+
+    def self.hides = %i[secret]
+
     def self.from(h)
       return nil if h.nil?
 

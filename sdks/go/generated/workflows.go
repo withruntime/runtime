@@ -376,7 +376,7 @@ func (c *Workflows) ListAll(ctx context.Context, q WorkflowsListQuery, opts *Req
 	})
 }
 
-// Delete Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a workflow engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (c *Workflows) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/workflows/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1005,7 +1005,7 @@ func (s *WorkflowsMachine) Refresh(ctx context.Context, q *WorkflowsGetQuery, op
 	return nil
 }
 
-// Delete Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a workflow engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (s *WorkflowsMachine) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

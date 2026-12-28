@@ -296,6 +296,25 @@ module Withruntime
     def respond_to_missing?(name, all = false) = super
   end
 
+  # A record that holds credentials, its +hides+: printed (+inspect+, +puts+, +pp+, irb) with <hidden> in place of each,
+  # past the host where it is a link. Read, compared and sent (+to_h+, +to_wire+), each is as it came.
+  module Hiding
+    def inspect = Struct.instance_method(:inspect).bind_call(printed)
+    def to_s = inspect
+    def pretty_print(q) = Struct.instance_method(:pretty_print).bind_call(printed, q)
+
+    private
+
+    def printed
+      copy = dup
+      self.class.hides.each do |name|
+        host = self[name][%r{\A(?:\w+://[\w.-]+(?::\d+)?(?:/|\z))?}] if self[name].is_a?(String)
+        copy[name] = "#{host}<hidden>" unless host == self[name]
+      end
+      copy
+    end
+  end
+
   # An answer that is a list (+files.list+): each of its items, their count, and one or some by an index.
   module Listed
     include Enumerable

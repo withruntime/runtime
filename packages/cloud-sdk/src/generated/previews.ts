@@ -197,31 +197,31 @@ export class Previews {
 
   /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
   async create(id: string, input: PreviewCreate, options?: RequestOptions): Promise<Preview> {
-    return new Preview(this, await this.transport.request<PreviewInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/previews`, { body: input, options, idempotent: true }));
+    return new Preview(this, await this.transport.request<PreviewInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/previews`, { body: input, options, idempotent: true, hides: {"token":true} }));
   }
 
   /** Lists the previews of one thing you run, lowest port first. */
   list(query: PreviewListQuery & RequestOptions, options?: RequestOptions): Paginated<Listed<PreviewInfo, Preview>> {
-    return new Paginated<Listed<PreviewInfo, Preview>>((cursor) => this.transport.request<Page<Listed<PreviewInfo, Preview>>>("GET", `/v2/previews`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Preview(this, it));
+    return new Paginated<Listed<PreviewInfo, Preview>>((cursor) => this.transport.request<Page<Listed<PreviewInfo, Preview>>>("GET", `/v2/previews`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"token":true}} }), (it) => new Preview(this, it));
   }
 
   /** Returns a preview; `sign` returns one with a token. */
   async get(name: string, query: PreviewGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Preview> {
-    return new Preview(this, await this.transport.request<PreviewInfo>("GET", `/v2/previews/${encodeURIComponent(name)}`, { query: { ...query }, options, idempotent: true }));
+    return new Preview(this, await this.transport.request<PreviewInfo>("GET", `/v2/previews/${encodeURIComponent(name)}`, { query: { ...query }, options, idempotent: true, hides: {"token":true} }));
   }
 
   /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
   sign(name: string, query: PreviewSignQuery & RequestOptions = {}, options?: RequestOptions): Promise<PreviewInfo> {
-    return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:sign`, { query: { ...query }, options, idempotent: true });
+    return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:sign`, { query: { ...query }, options, idempotent: true, hides: {"token":true} });
   }
 
   /** Refuses every token signed for a preview so far, and returns a new one. */
   rotate(name: string, options?: RequestOptions): Promise<PreviewInfo> {
-    return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:rotate`, { options, idempotent: true });
+    return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:rotate`, { options, idempotent: true, hides: {"token":true} });
   }
 
   /** Stops sharing a port. */
   delete(name: string, options?: RequestOptions): Promise<PreviewInfo> {
-    return this.transport.request<PreviewInfo>("DELETE", `/v2/previews/${encodeURIComponent(name)}`, { options, idempotent: true });
+    return this.transport.request<PreviewInfo>("DELETE", `/v2/previews/${encodeURIComponent(name)}`, { options, idempotent: true, hides: {"token":true} });
   }
 }

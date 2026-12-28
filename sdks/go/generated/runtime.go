@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,6 +34,17 @@ import (
 
 // APIVersion is the API version this client is written for, sent as Runtime-Version.
 const APIVersion = "2026-10-27"
+
+// opensNothing is what a printed credential shows of itself: where it is a link, its scheme and host.
+var opensNothing = regexp.MustCompile(`^(?:\w+://[\w.-]+(?::\d+)?(?:/|$))?`)
+
+// hidden is credential v as it is printed.
+func hidden(v string) string {
+	if shown := opensNothing.FindString(v); shown != v {
+		return shown + "<hidden>"
+	}
+	return v
+}
 
 // longestWait is the longest wait a retry sleeps on: a refusal that
 // names a longer one is returned at once, with its RetryAfterMs.

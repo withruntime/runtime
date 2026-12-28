@@ -256,6 +256,10 @@ module Withruntime
   SecretSet = Struct.new(:visible, :hosts, :header, :format, :env_name, :scope, :policies, :value, :expected_version, keyword_init: true) do
     include Told
 
+    include Hiding
+
+    def self.hides = %i[value]
+
     def self.from(h)
       return nil if h.nil?
 

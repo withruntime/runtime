@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
@@ -43,7 +43,7 @@ class Invitation:
     #: Whether it was emailed: false when the address asked for no email from Runtime, or the mail did not go. Its link then is the way to send it. A create's answer.
     emailed: Optional[bool] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("link")
     __eq__ = record_eq
 
     def __init__(self, id: str, object: Literal["invitation", "unknown"], email: str, created_at: str, expires_at: str, state: Literal["pending", "accepted", "deleted", "unknown"], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, invited_by: Optional[str] = None, link: Optional[str] = None, emailed: Optional[bool] = None) -> None:

@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
@@ -188,7 +188,7 @@ class Members:
         return page(self._transport.request("GET", f"/v2/members", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Member.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
     def update(self, id: str, *, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Member:
-        """Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after."""
+        """Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after."""
         return Member.from_dict(self._transport.request("POST", f"/v2/members/{quoted(id)}:update", body=compact({"role": role, "roleId": role_id, "projectId": project_id}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> MemberRemoved:
@@ -208,7 +208,7 @@ class AsyncMembers:
         return async_page(self._transport.request("GET", f"/v2/members", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Member.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
     async def update(self, id: str, *, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Member:
-        """Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after."""
+        """Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after."""
         return Member.from_dict(await self._transport.request("POST", f"/v2/members/{quoted(id)}:update", body=compact({"role": role, "roleId": role_id, "projectId": project_id}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> MemberRemoved:

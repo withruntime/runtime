@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -31,7 +31,7 @@ class FunctionMachine(Machine):
     """One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> FunctionMachineItem:
-        """Deletes a function, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "FunctionMachine":
@@ -71,7 +71,7 @@ class Functions(Machines["FunctionMachine"]):
         return page(self._transport.request("GET", f"/v2/functions", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (FunctionMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> FunctionMachineItem:
-        """Deletes a function, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/functions/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (FunctionMachine, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FunctionMachineItem:
@@ -108,7 +108,7 @@ class AsyncFunctionMachine(AsyncMachine):
     """One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncFunctionMachineItem:
-        """Deletes a function, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncFunctionMachine":
@@ -148,7 +148,7 @@ class AsyncFunctions(AsyncMachines["AsyncFunctionMachine"]):
         return async_page(self._transport.request("GET", f"/v2/functions", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncFunctionMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncFunctionMachineItem:
-        """Deletes a function, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/functions/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncFunctionMachine, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncFunctionMachineItem:

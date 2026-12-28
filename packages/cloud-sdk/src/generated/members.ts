@@ -77,7 +77,7 @@ export class Members {
     return new Paginated<Member>((cursor) => this.transport.request<Page<Member>>("GET", `/v2/members`, { query: { ...query, cursor }, options, idempotent: true }));
   }
 
-  /** Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after. */
+  /** Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after. */
   update(id: string, input: MemberUpdate = {}, options?: RequestOptions): Promise<Member> {
     return this.transport.request<Member>("POST", `/v2/members/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }

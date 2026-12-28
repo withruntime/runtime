@@ -70,11 +70,11 @@ export class Functions extends Machines {
   /** Creates a function, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<FunctionMachine>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/functions`, { body: input, options, idempotent: true }), (it) => new FunctionMachine(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/functions`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new FunctionMachine(this, it));
   }
 
   /** Returns a function. */
   async get(id: string, query: FunctionGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<FunctionMachine> {
-    return new FunctionMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/functions/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new FunctionMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/functions/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 }

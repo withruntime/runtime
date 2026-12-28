@@ -402,7 +402,7 @@ module Withruntime
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by.
   # - +count+: How many alike to make at once, all or none: over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100.
-  # - +get_or_create+: With a name: the one of that name when there is one, else a new one. One it finds answers no `password`.
+  # - +get_or_create+: With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner.
   # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
   # - +from+: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
@@ -636,6 +636,7 @@ module Withruntime
   # - +start+: The command it starts, where it came from, and how it went in this life, when it has one.
   # - +ready+: An update's answer alone, for one with `files` and a start with a ready check: how its wait went.
   # - +only_answers+: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
+  # - +previous_image+: After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image.
   # - +refused+: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
   # - +password+: For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
   # - +connection_string+: Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
@@ -647,8 +648,12 @@ module Withruntime
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +network+: Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
   # - +v1_limit+: Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :copies, :make_password, :id, :schedule, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :only_answers, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :timeout_seconds, :pauses_at, :delete_protection, :network, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :user, :doors, :copies, :make_password, :id, :schedule, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :only_answers, :previous_image, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :timeout_seconds, :pauses_at, :delete_protection, :network, :v1_limit, keyword_init: true) do
     include Told
+
+    include Hiding
+
+    def self.hides = %i[password connection_string url cdp_url]
 
     def self.from(h)
       return nil if h.nil?
@@ -687,6 +692,7 @@ module Withruntime
         start: MachineStartState.from(h["start"]),
         ready: MachineReady.from(h["ready"]),
         only_answers: h["onlyAnswers"],
+        previous_image: h["previousImage"],
         refused: h["refused"],
         password: h["password"],
         connection_string: h["connectionString"],
@@ -736,6 +742,7 @@ module Withruntime
         "start" => self.start,
         "ready" => self.ready,
         "onlyAnswers" => self.only_answers,
+        "previousImage" => self.previous_image,
         "refused" => self.refused,
         "password" => self.password,
         "connectionString" => self.connection_string,
@@ -1174,6 +1181,10 @@ module Withruntime
   # - +url+: The link that opens its port, when it serves one, while it is kept.
   RunMachine = Struct.new(:id, :object, :state, :url, keyword_init: true) do
     include Told
+
+    include Hiding
+
+    def self.hides = %i[url]
 
     def self.from(h)
       return nil if h.nil?
@@ -2388,6 +2399,10 @@ module Withruntime
   FileLink = Struct.new(:url, :method, :path, :sandbox_id, :expires_at, :filename, :max_bytes, :archive, keyword_init: true) do
     include Told
 
+    include Hiding
+
+    def self.hides = %i[url]
+
     def self.from(h)
       return nil if h.nil?
 
@@ -2868,7 +2883,7 @@ module Withruntime
   # - +restore_history_days+: Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
   # - +schedule+: Its schedule: the times it names (`cron`, in the `timezone` it has unless another is named, or `at`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
   # - +run+: A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
-  # - +image+: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. A cron job's: what each of its runs boots from then on. Refused on anything else.
+  # - +image+: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. A cron job's: what each of its runs boots from then on. Refused on anything else.
   # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +volumes+: Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
   MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :timeout_seconds, :extend_seconds, :files, :restart, :delete_protection, :start, :secrets, :doors, :restore_history_days, :schedule, :run, :image, :pull_secret, :volumes, keyword_init: true) do
@@ -3353,6 +3368,11 @@ module Withruntime
       @info.only_answers
     end
 
+    # After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image.
+    def previous_image
+      @info.previous_image
+    end
+
     # What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
     def refused
       @info.refused
@@ -3413,7 +3433,7 @@ module Withruntime
       self
     end
 
-    # Deletes a machine, its memory and its disk, and answers it as it was, with `deletedAt`.
+    # Deletes a machine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
@@ -3536,7 +3556,7 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/#{self.class::AT}", query: Withruntime.fields({ "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(state: state, name: name, label: label, cursor: c, limit: limit, **given) }) { |i| SandboxInfo.from(i) }
     end
 
-    # Deletes a machine, its memory and its disk, and answers it as it was, with `deletedAt`.
+    # Deletes a machine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
     def delete(id, idempotency_key: nil)
       SandboxInfo.from(@transport.request("DELETE", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

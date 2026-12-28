@@ -70,11 +70,11 @@ export class Auth extends Machines {
   /** Creates an auth server, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<AuthMachine>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/auth`, { body: input, options, idempotent: true }), (it) => new AuthMachine(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/auth`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new AuthMachine(this, it));
   }
 
   /** Returns an auth server. */
   async get(id: string, query: AuthGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<AuthMachine> {
-    return new AuthMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/auth/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new AuthMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/auth/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 }

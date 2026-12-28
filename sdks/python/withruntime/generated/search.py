@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -32,7 +32,7 @@ class SearchMachine(Machine):
     """One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> SearchMachineItem:
-        """Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a search engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "SearchMachine":
@@ -76,7 +76,7 @@ class Search(Machines["SearchMachine"]):
         return page(self._transport.request("GET", f"/v2/search", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (SearchMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SearchMachineItem:
-        """Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a search engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/search/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (SearchMachine, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SearchMachineItem:
@@ -117,7 +117,7 @@ class AsyncSearchMachine(AsyncMachine):
     """One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncSearchMachineItem:
-        """Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a search engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSearchMachine":
@@ -161,7 +161,7 @@ class AsyncSearch(AsyncMachines["AsyncSearchMachine"]):
         return async_page(self._transport.request("GET", f"/v2/search", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncSearchMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSearchMachineItem:
-        """Deletes a search engine, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a search engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/search/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSearchMachine, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSearchMachineItem:

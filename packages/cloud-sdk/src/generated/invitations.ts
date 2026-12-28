@@ -118,12 +118,12 @@ export class Invitations {
 
   /** Lists the invitations still pending, newest first. A link is shown only in its create's answer. */
   list(query: InvitationListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Invitation> {
-    return new Paginated<Invitation>((cursor) => this.transport.request<Page<Invitation>>("GET", `/v2/invitations`, { query: { ...query, cursor }, options, idempotent: true }));
+    return new Paginated<Invitation>((cursor) => this.transport.request<Page<Invitation>>("GET", `/v2/invitations`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"link":true}} }));
   }
 
   /** Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again, in the role this call gives: a new link and 7 more days, and the links sent before open the same invitation. An address already a member returns 409 `already_member`; with single sign-on required, an address off the organization's domain returns 400 `sso_domain`. Each invitation is one audit log entry, `invitations:create`. */
   create(input: InvitationCreate, options?: RequestOptions): Promise<InvitationsSent> {
-    return this.transport.request<InvitationsSent>("POST", `/v2/invitations`, { body: input, options, idempotent: true });
+    return this.transport.request<InvitationsSent>("POST", `/v2/invitations`, { body: input, options, idempotent: true, hides: {"items":{"link":true}} });
   }
 
   /** Cancels a pending invitation: every link sent for it opens nothing from now. One audit log entry, `invitations:delete`. */

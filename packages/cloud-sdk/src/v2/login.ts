@@ -160,14 +160,13 @@ export function seesBrowser(env: NodeJS.ProcessEnv = process.env, platform: stri
 }
 
 /** How long a command waits for the card that `message` asks for, whose page is opened as a login's is: for a person at a terminal, 15 minutes; in an agent's
- * shell, which shows nothing until the command ends, as long as one lets it where the page opened here, else not at all, so the agent has the link to
- * pass on (December: of 7 newcomers asked for a card as a command waited, 1 added it). */
+ * shell, which shows nothing until the command ends, as long as one lets it, since the start page its person has open shows the card by itself; then the
+ * agent has the link to pass on (December: of 7 newcomers asked for a card as a command waited, 1 added it). */
 export function waitsForCard(message: string, baseUrl: string, o: Pick<LoginOptions, "open" | "env"> & { terminal?: boolean } = {}): number {
   const env = o.env ?? process.env, link = /https:\/\/[^\s"'<>]*[^\s"'<>.,;:)]/.exec(message)?.[0], page = link && sitePage(link, baseUrl);
   if (env["CI"]) return 0;
-  const sees = Boolean(page) && seesBrowser(env);
-  if (page && sees) (o.open ?? openBrowser)(page);
-  return (o.terminal ?? process.stderr.isTTY) ? 15 * 60_000 : sees ? SHELL_MS : 0;
+  if (page && seesBrowser(env)) (o.open ?? openBrowser)(page);
+  return (o.terminal ?? process.stderr.isTTY) ? 15 * 60_000 : SHELL_MS;
 }
 
 export async function login(baseUrl: string, o: LoginOptions = {}): Promise<number> {

@@ -75,12 +75,12 @@ export class CronJobs extends Machines {
 
   /** Creates a cron job, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input: SandboxCreate = {}, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs`, { body: input, options, idempotent: true });
+    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /** Returns a cron job. */
   get(id: string, query: CronJobGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true });
+    return this.transport.request<SandboxInfo>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /** Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more. */

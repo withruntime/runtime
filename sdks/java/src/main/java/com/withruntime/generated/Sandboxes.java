@@ -815,7 +815,7 @@ public final class Sandboxes {
     /** How many alike to make at once, all or none: over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100. */
     public Long count;
 
-    /** With a name: the one of that name when there is one, else a new one. One it finds answers no `password`. */
+    /** With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner. */
     public Boolean getOrCreate;
 
     /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
@@ -1420,6 +1420,9 @@ public final class Sandboxes {
     /** `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each. */
     public Boolean onlyAnswers;
 
+    /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image. */
+    public String previousImage;
+
     /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
     public Map<String, String> refused;
 
@@ -1618,6 +1621,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Sandbox previousImage(String v) {
+      this.previousImage = v;
+      return this;
+    }
+
     public Sandbox refused(Map<String, String> v) {
       this.refused = v;
       return this;
@@ -1709,6 +1717,7 @@ public final class Sandboxes {
       o.start = (m.get("start") == null ? null : MachineStartState.of(m.get("start")));
       o.ready = (m.get("ready") == null ? null : MachineReady.of(m.get("ready")));
       o.onlyAnswers = (m.get("onlyAnswers") instanceof Boolean b ? b : null);
+      o.previousImage = KitJson.asString(m.get("previousImage"));
       o.refused = KitJson.asStringMap(m.get("refused"));
       o.password = KitJson.asString(m.get("password"));
       o.connectionString = KitJson.asString(m.get("connectionString"));
@@ -1758,6 +1767,7 @@ public final class Sandboxes {
       if (start != null) m.put("start", start.toMap());
       if (ready != null) m.put("ready", ready.toMap());
       if (onlyAnswers != null) m.put("onlyAnswers", onlyAnswers);
+      if (previousImage != null) m.put("previousImage", previousImage);
       if (refused != null) m.put("refused", refused);
       if (password != null) m.put("password", password);
       if (connectionString != null) m.put("connectionString", connectionString);
@@ -6254,7 +6264,7 @@ public final class Sandboxes {
     /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job. */
     public SandboxRun run;
 
-    /** A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. A cron job's: what each of its runs boots from then on. Refused on anything else. */
+    /** A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. A cron job's: what each of its runs boots from then on. Refused on anything else. */
     public String image;
 
     /** The secret holding a private `image`'s registry login, as an images create takes it. */
@@ -7147,7 +7157,7 @@ public final class Sandboxes {
     return Page.of(t.request("GET", "/v2/sandboxes", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`. */
+  /** Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/sandboxes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

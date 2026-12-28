@@ -78,16 +78,16 @@ export class Workflows extends Machines {
   /** Creates a workflow engine, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<WorkflowsMachine>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/workflows`, { body: input, options, idempotent: true }), (it) => new WorkflowsMachine(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/workflows`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new WorkflowsMachine(this, it));
   }
 
   /** Returns a workflow engine. */
   async get(id: string, query: WorkflowsGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<WorkflowsMachine> {
-    return new WorkflowsMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/workflows/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new WorkflowsMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/workflows/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 
   /** Returns how to connect to a workflow engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
-    return this.transport.request<Connection>("GET", `/v2/workflows/${encodeURIComponent(id)}/connection`, { options, idempotent: true });
+    return this.transport.request<Connection>("GET", `/v2/workflows/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
 }

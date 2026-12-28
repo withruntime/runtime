@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -32,7 +32,7 @@ class WorkflowsMachine(Machine):
     """One of workflows: A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> WorkflowsMachineItem:
-        """Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a workflow engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "WorkflowsMachine":
@@ -76,7 +76,7 @@ class Workflows(Machines["WorkflowsMachine"]):
         return page(self._transport.request("GET", f"/v2/workflows", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (WorkflowsMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> WorkflowsMachineItem:
-        """Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a workflow engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/workflows/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (WorkflowsMachine, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> WorkflowsMachineItem:
@@ -117,7 +117,7 @@ class AsyncWorkflowsMachine(AsyncMachine):
     """One of workflows: A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncWorkflowsMachineItem:
-        """Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a workflow engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncWorkflowsMachine":
@@ -161,7 +161,7 @@ class AsyncWorkflows(AsyncMachines["AsyncWorkflowsMachine"]):
         return async_page(self._transport.request("GET", f"/v2/workflows", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncWorkflowsMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncWorkflowsMachineItem:
-        """Deletes a workflow engine, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a workflow engine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/workflows/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncWorkflowsMachine, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncWorkflowsMachineItem:

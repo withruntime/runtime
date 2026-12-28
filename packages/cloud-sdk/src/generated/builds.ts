@@ -70,11 +70,11 @@ export class Builds extends Machines {
   /** Creates a build, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<Build>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/builds`, { body: input, options, idempotent: true }), (it) => new Build(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/builds`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Build(this, it));
   }
 
   /** Returns a build. */
   async get(id: string, query: BuildGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Build> {
-    return new Build(this, await this.transport.request<SandboxInfo>("GET", `/v2/builds/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new Build(this, await this.transport.request<SandboxInfo>("GET", `/v2/builds/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 }

@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -32,7 +32,7 @@ class MySQL(Machine):
     """One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> MySQLItem:
-        """Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a MySQL database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "MySQL":
@@ -76,7 +76,7 @@ class Mysql(Machines["MySQL"]):
         return page(self._transport.request("GET", f"/v2/mysql", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (MySQL, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> MySQLItem:
-        """Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a MySQL database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/mysql/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (MySQL, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> MySQLItem:
@@ -117,7 +117,7 @@ class AsyncMySQL(AsyncMachine):
     """One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncMySQLItem:
-        """Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a MySQL database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncMySQL":
@@ -161,7 +161,7 @@ class AsyncMysql(AsyncMachines["AsyncMySQL"]):
         return async_page(self._transport.request("GET", f"/v2/mysql", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncMySQL, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncMySQLItem:
-        """Deletes a MySQL database, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a MySQL database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/mysql/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncMySQL, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncMySQLItem:

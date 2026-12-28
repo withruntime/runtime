@@ -92,6 +92,10 @@ module Withruntime
   Connection = Struct.new(:id, :connection_string, :address, :password, keyword_init: true) do
     include Told
 
+    include Hiding
+
+    def self.hides = %i[connection_string password]
+
     def self.from(h)
       return nil if h.nil?
 

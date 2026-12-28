@@ -40,6 +40,10 @@ module Withruntime
   Webhook = Struct.new(:id, :object, :url, :events, :state, :created_at, :secret, :deleted_at, keyword_init: true) do
     include Told
 
+    include Hiding
+
+    def self.hides = %i[secret]
+
     def self.from(h)
       return nil if h.nil?
 

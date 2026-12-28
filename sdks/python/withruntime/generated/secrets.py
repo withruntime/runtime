@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
@@ -375,7 +375,7 @@ class SecretSet:
     #: Replaced only from this version; 409 otherwise.
     expected_version: Optional[int] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("value")
     __eq__ = record_eq
 
     def __init__(self, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None) -> None:

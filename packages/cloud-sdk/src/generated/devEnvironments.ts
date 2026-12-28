@@ -607,6 +607,11 @@ export class DevEnvironment {
     return this.info.onlyAnswers;
   }
 
+  /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image. */
+  get previousImage(): string | undefined {
+    return this.info.previousImage;
+  }
+
   /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
   get refused(): Record<string, string> | undefined {
     return this.info.refused;
@@ -813,7 +818,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   async create(options?: RequestOptions): Promise<DevEnvironment> {
-    return new DevEnvironment(this, await this.transport.request<SandboxInfo>("POST", `/v2/dev-environments`, { options, idempotent: true }));
+    return new DevEnvironment(this, await this.transport.request<SandboxInfo>("POST", `/v2/dev-environments`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 
   /**
@@ -821,13 +826,13 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   run(options?: RequestOptions): Promise<Run> {
-    return this.transport.request<Run>("POST", `/v2/dev-environments:run`, { options, idempotent: true });
+    return this.transport.request<Run>("POST", `/v2/dev-environments:run`, { options, idempotent: true, hides: {"machine":{"url":true}} });
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
   runStream(options?: RequestOptions): EventStream<RunEvent, Run> {
     return new EventStream<RunEvent, Run>(
-      (o) => this.transport.request<unknown>("POST", `/v2/dev-environments:run`, { options: o, idempotent: true, events: true }),
+      (o) => this.transport.request<unknown>("POST", `/v2/dev-environments:run`, { options: o, idempotent: true, events: true, hides: {"machine":{"url":true}} }),
       {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}},
       options,
     );
@@ -838,7 +843,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   getRun(id: string, query: DevEnvironmentGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
-    return this.transport.request<Run>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/run`, { query: { ...query }, options, idempotent: true });
+    return this.transport.request<Run>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/run`, { query: { ...query }, options, idempotent: true, hides: {"machine":{"url":true}} });
   }
 
   /**
@@ -846,7 +851,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   async get(id: string, query: DevEnvironmentGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<DevEnvironment> {
-    return new DevEnvironment(this, await this.transport.request<SandboxInfo>("GET", `/v2/dev-environments/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new DevEnvironment(this, await this.transport.request<SandboxInfo>("GET", `/v2/dev-environments/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 
   /**
@@ -854,7 +859,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns an empty page.
    */
   list(query: DevEnvironmentListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<SandboxInfo, DevEnvironment>> {
-    return new Paginated<Listed<SandboxInfo, DevEnvironment>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, DevEnvironment>>>("GET", `/v2/dev-environments`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new DevEnvironment(this, it));
+    return new Paginated<Listed<SandboxInfo, DevEnvironment>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, DevEnvironment>>>("GET", `/v2/dev-environments`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new DevEnvironment(this, it));
   }
 
   /**
@@ -862,7 +867,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("DELETE", `/v2/dev-environments/${encodeURIComponent(id)}`, { options, idempotent: true });
+    return this.transport.request<SandboxInfo>("DELETE", `/v2/dev-environments/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -870,7 +875,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:pause`, { options, idempotent: true });
+    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -878,7 +883,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:resume`, { options, idempotent: true });
+    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -1047,7 +1052,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   link(id: string, options?: RequestOptions): Promise<FileLink> {
-    return this.transport.request<FileLink>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:link`, { options, idempotent: true });
+    return this.transport.request<FileLink>("POST", `/v2/dev-environments/${encodeURIComponent(id)}/files:link`, { options, idempotent: true, hides: {"url":true} });
   }
 
   /**
@@ -1087,7 +1092,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   fork(id: string, options?: RequestOptions): Promise<Forked> {
-    return this.transport.request<Forked>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:fork`, { options, idempotent: true });
+    return this.transport.request<Forked>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:fork`, { options, idempotent: true, hides: {"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
   }
 
   /**
@@ -1095,7 +1100,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   restore(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:restore`, { options, idempotent: true });
+    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:restore`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -1111,7 +1116,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   update(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:update`, { options, idempotent: true });
+    return this.transport.request<SandboxInfo>("POST", `/v2/dev-environments/${encodeURIComponent(id)}:update`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**

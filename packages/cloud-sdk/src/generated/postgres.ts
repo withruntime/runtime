@@ -124,12 +124,12 @@ export class Postgres extends Machines {
   /** Creates a Postgres database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<PostgresMachine>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/postgres`, { body: input, options, idempotent: true }), (it) => new PostgresMachine(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/postgres`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new PostgresMachine(this, it));
   }
 
   /** Returns a Postgres database. */
   async get(id: string, query: PostgresGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<PostgresMachine> {
-    return new PostgresMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/postgres/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new PostgresMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/postgres/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 
   /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission. */
@@ -143,6 +143,6 @@ export class Postgres extends Machines {
 
   /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
-    return this.transport.request<Connection>("GET", `/v2/postgres/${encodeURIComponent(id)}/connection`, { options, idempotent: true });
+    return this.transport.request<Connection>("GET", `/v2/postgres/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
 }

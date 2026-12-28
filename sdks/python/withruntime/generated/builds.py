@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -31,7 +31,7 @@ class Build(Machine):
     """One of builds: An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> BuildItem:
-        """Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a build, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Build":
@@ -71,7 +71,7 @@ class Builds(Machines["Build"]):
         return page(self._transport.request("GET", f"/v2/builds", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (Build, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> BuildItem:
-        """Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a build, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/builds/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Build, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> BuildItem:
@@ -108,7 +108,7 @@ class AsyncBuild(AsyncMachine):
     """One of builds: An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncBuildItem:
-        """Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a build, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncBuild":
@@ -148,7 +148,7 @@ class AsyncBuilds(AsyncMachines["AsyncBuild"]):
         return async_page(self._transport.request("GET", f"/v2/builds", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncBuild, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncBuildItem:
-        """Deletes a build, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a build, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/builds/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncBuild, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncBuildItem:

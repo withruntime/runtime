@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
@@ -598,7 +598,7 @@ class SandboxCreate:
     labels: Optional[Dict[str, str]] = None
     #: How many alike to make at once, all or none: over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100.
     count: Optional[int] = None
-    #: With a name: the one of that name when there is one, else a new one. One it finds answers no `password`.
+    #: With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner.
     get_or_create: Optional[bool] = None
     #: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
     max_cost: Optional[str] = None
@@ -963,6 +963,8 @@ class SandboxInfo(Answer):
     ready: Optional["MachineReady"] = None
     #: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
     only_answers: Optional[bool] = None
+    #: After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image.
+    previous_image: Optional[str] = None
     #: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
     refused: Optional[Dict[str, str]] = None
     #: For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
@@ -986,10 +988,10 @@ class SandboxInfo(Answer):
     #: Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
     v1_limit: Optional["V1Limit"] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("password", "connection_string", "url", "cdp_url")
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, only_answers: Optional[bool] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, timeout_seconds: Optional[int] = None, pauses_at: Optional[str] = None, delete_protection: Optional[bool] = None, network: Optional["NetworkRules"] = None, v1_limit: Optional["V1Limit"] = None) -> None:
+    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, only_answers: Optional[bool] = None, previous_image: Optional[str] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, timeout_seconds: Optional[int] = None, pauses_at: Optional[str] = None, delete_protection: Optional[bool] = None, network: Optional["NetworkRules"] = None, v1_limit: Optional["V1Limit"] = None) -> None:
         self.id = id
         self.object = object
         self.state = state
@@ -1023,6 +1025,7 @@ class SandboxInfo(Answer):
         self.start = start
         self.ready = ready
         self.only_answers = only_answers
+        self.previous_image = previous_image
         self.refused = refused
         self.password = password
         self.connection_string = connection_string
@@ -1071,6 +1074,7 @@ class SandboxInfo(Answer):
             start=MachineStartState.from_dict(d["start"]) if d.get("start") is not None else None,
             ready=MachineReady.from_dict(d["ready"]) if d.get("ready") is not None else None,
             only_answers=d.get("onlyAnswers"),
+            previous_image=d.get("previousImage"),
             refused=d.get("refused"),
             password=d.get("password"),
             connection_string=d.get("connectionString"),
@@ -1119,6 +1123,7 @@ class SandboxInfo(Answer):
             "start": self.start,
             "ready": self.ready,
             "onlyAnswers": self.only_answers,
+            "previousImage": self.previous_image,
             "refused": self.refused,
             "password": self.password,
             "connectionString": self.connection_string,
@@ -1767,7 +1772,7 @@ class RunMachine:
     #: The link that opens its port, when it serves one, while it is kept.
     url: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("url")
     __eq__ = record_eq
 
     def __init__(self, id: Optional[str] = None, object: Optional[str] = None, state: Optional[str] = None, url: Optional[str] = None) -> None:
@@ -3508,7 +3513,7 @@ class FileLink:
     #: It downloads a folder as a `.tar.gz`.
     archive: Optional[bool] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("url")
     __eq__ = record_eq
 
     def __init__(self, url: str, method: Literal["GET", "PUT", "unknown"], path: str, sandbox_id: str, expires_at: str, filename: Optional[str] = None, max_bytes: Optional[int] = None, archive: Optional[bool] = None) -> None:
@@ -4229,7 +4234,7 @@ class MachineUpdate:
     schedule: Optional["Schedule"] = None
     #: A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
     run: Optional[Union["SandboxRun", str]] = None
-    #: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. A cron job's: what each of its runs boots from then on. Refused on anything else.
+    #: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. A cron job's: what each of its runs boots from then on. Refused on anything else.
     image: Optional[str] = None
     #: The secret holding a private `image`'s registry login, as an images create takes it.
     pull_secret: Optional[str] = None
@@ -4767,6 +4772,11 @@ class Machine:
         return read(self, "only_answers")
 
     @property
+    def previous_image(self) -> Optional[str]:
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image."""
+        return read(self, "previous_image")
+
+    @property
     def refused(self) -> Optional[Dict[str, str]]:
         """What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it."""
         return read(self, "refused")
@@ -5105,7 +5115,7 @@ class Sandbox(Machine):
         from .previews import Previews
         self.previews = SandboxPreviews(Previews(client._transport), info.id)
     def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxItem:
-        """Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Sandbox":
@@ -5175,7 +5185,7 @@ class Sandboxes(Machines["Sandbox"]):
         return page(self._transport.request("GET", f"/v2/sandboxes", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (Sandbox, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
-        """Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/sandboxes/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
@@ -5519,6 +5529,11 @@ class AsyncMachine:
         return read(self, "only_answers")
 
     @property
+    def previous_image(self) -> Optional[str]:
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image."""
+        return read(self, "previous_image")
+
+    @property
     def refused(self) -> Optional[Dict[str, str]]:
         """What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it."""
         return read(self, "refused")
@@ -5857,7 +5872,7 @@ class AsyncSandbox(AsyncMachine):
         from .previews import AsyncPreviews
         self.previews = AsyncSandboxPreviews(AsyncPreviews(client._transport), info.id)
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
-        """Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSandbox":
@@ -5927,7 +5942,7 @@ class AsyncSandboxes(AsyncMachines["AsyncSandbox"]):
         return async_page(self._transport.request("GET", f"/v2/sandboxes", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncSandbox, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
-        """Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/sandboxes/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:

@@ -156,14 +156,14 @@ export class CiRunners extends Machines {
   /** Creates a CI runner, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<CiRunner>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    const made = await this.transport.request<SandboxInfo>("POST", `/v2/ci-runners`, { body: input, options, idempotent: true });
+    const made = await this.transport.request<SandboxInfo>("POST", `/v2/ci-runners`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
     if ((made.object as string) === "ci_connection") return made as never;
     return alike(input, made, (it) => new CiRunner(this, it));
   }
 
   /** Returns a CI runner. */
   async get(id: string, query: CiRunnerGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<CiRunner> {
-    return new CiRunner(this, await this.transport.request<SandboxInfo>("GET", `/v2/ci-runners/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new CiRunner(this, await this.transport.request<SandboxInfo>("GET", `/v2/ci-runners/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 
   /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on Runtime CI runners of this organization, billed to it, made with a key the connect makes here that reaches CI runners and the volumes and snapshots that hold each repository's Docker build cache (no spend cap of its own: the organization's caps hold, and a cap set on the key holds too; revoking it disconnects). An installation already on GitHub connects with nothing changed there. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`): in each repository it reaches, the App opens one pull request from the branch `runtime/run-ci-on-runtime`, titled with the repository's own saving, that changes the `runs-on` line of every Linux x64 job and nothing else; merging it moves those jobs, closing it leaves them on GitHub and it is not opened again. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization with no card connects too: its jobs wait on GitHub, where Runtime's check run on the commit says to add the card with the page that adds it, and start within 3 minutes of it. */

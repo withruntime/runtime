@@ -67,7 +67,25 @@ jobs:
         run: |
           node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)' "$(npm --version)" ||
             { echo "npm $(npm --version) is older than 11.5.1, which trusted publishing needs." >&2; exit 1; }
+          version=$(node -p 'require("./package.json").version') was=$(npm view withruntime dist-tags.latest)
+          # npx reads which version is `latest` anew and looks for it in the list it kept for 5 minutes: a version listed as it becomes `latest`
+          # ends every npx of whoever ran one just before (ETARGET, 28 Dec: 45 releases in a day). So it is listed first and is `latest` once every
+          # kept list holds it. Where npm lets this job move no tag (the package's own setting; `before` is asked, for a tag that is
+          # right already is not written), it is published at once.
+          if npm dist-tag add "withruntime@$was" before; then
+            npm publish --tag next --provenance --access public --ignore-scripts
+            sleep "${LISTED_S:-330}"
+            for try in 1 2 3 4 5; do npm dist-tag add "withruntime@$version" latest && exit 0; sleep $((try * ${RETRY_S:-10})); done
+            echo "withruntime@$version is listed, and is not latest: npm moved no tag in five tries." >&2; exit 1
+          fi
           npm publish --provenance --access public --ignore-scripts
+      # A run cut between the two: its version is listed already, so nothing above ran.
+      - name: Latest
+        if: steps.decide.outputs.do == 'skip' && steps.decide.outputs.version != ''
+        env:
+          VERSION: ${{ steps.decide.outputs.version }}
+        run: |
+          [ "$(npm view withruntime dist-tags.next)" != "$VERSION" ] || [ "$(npm view withruntime dist-tags.latest)" = "$VERSION" ] || npm dist-tag add "withruntime@$VERSION" latest
 
   mcp:
     name: MCP registry com.withruntime/runtime

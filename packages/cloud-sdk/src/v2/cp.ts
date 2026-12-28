@@ -5,9 +5,9 @@ import { writeFile } from "node:fs/promises";
 import { basename, dirname, posix, resolve } from "node:path";
 import { type Live, type Route, type Transport, callRoute, chunks } from "../generated/runtime.js";
 
-/** `dir`'s `names` as a tar, gzipped; all it holds when none are given. */
-export function tarOf(dir: string, names: string[] = ["."]): Uint8Array {
-  return execFileSync("tar", ["-czf", "-", "-C", dir, "--null", "-T", "-"], { input: names.join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
+/** `dir`'s files `names` as a tar, gzipped, and nothing beneath one that is a folder; all `dir` holds when none are given. */
+export function tarOf(dir: string, names?: string[]): Uint8Array {
+  return execFileSync("tar", ["-czf", "-", "-C", dir, ...(names ? ["--no-recursion"] : []), "--null", "-T", "-"], { input: (names ?? ["."]).join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
 }
 
 /** Whether `path` is a folder on this computer. */

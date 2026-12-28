@@ -211,12 +211,12 @@ export class Keys {
 
   /** Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret. */
   create(input: KeyCreate, options?: RequestOptions): Promise<KeyCreated> {
-    return this.transport.request<KeyCreated>("POST", `/v2/keys`, { body: input, options, idempotent: true });
+    return this.transport.request<KeyCreated>("POST", `/v2/keys`, { body: input, options, idempotent: true, hides: {"secret":true} });
   }
 
   /** Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap. */
   assume(id: string, options?: RequestOptions): Promise<KeyCreated> {
-    return this.transport.request<KeyCreated>("POST", `/v2/keys/${encodeURIComponent(id)}:assume`, { options, idempotent: true });
+    return this.transport.request<KeyCreated>("POST", `/v2/keys/${encodeURIComponent(id)}:assume`, { options, idempotent: true, hides: {"secret":true} });
   }
 
   /** Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own. */

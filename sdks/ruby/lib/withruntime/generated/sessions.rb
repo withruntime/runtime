@@ -93,6 +93,10 @@ module Withruntime
   SessionCreated = Struct.new(:id, :object, :machine_id, :name, :account_id, :agent_id, :state, :created_at, :expires_at, :deleted_at, :token, keyword_init: true) do
     include Told
 
+    include Hiding
+
+    def self.hides = %i[token]
+
     def self.from(h)
       return nil if h.nil?
 

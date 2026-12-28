@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
@@ -93,7 +93,7 @@ class PreviewInfo(Answer):
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("token")
     __eq__ = record_eq
 
     def __init__(self, id: str, name: str, object: Literal["preview", "unknown"], sandbox_id: str, port: int, visibility: Literal["private", "public", "unknown"], url: str, state: Literal["making", "ready", "deleted", "unknown"], created_at: str, token: Optional[str] = None, token_expires_at: Optional[str] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, deleted_at: Optional[str] = None) -> None:

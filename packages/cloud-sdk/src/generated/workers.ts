@@ -70,11 +70,11 @@ export class Workers extends Machines {
   /** Creates a worker, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<Worker>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/workers`, { body: input, options, idempotent: true }), (it) => new Worker(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/workers`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Worker(this, it));
   }
 
   /** Returns a worker. */
   async get(id: string, query: WorkerGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Worker> {
-    return new Worker(this, await this.transport.request<SandboxInfo>("GET", `/v2/workers/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new Worker(this, await this.transport.request<SandboxInfo>("GET", `/v2/workers/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 }

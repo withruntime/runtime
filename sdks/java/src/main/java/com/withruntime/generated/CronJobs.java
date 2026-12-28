@@ -711,7 +711,7 @@ public final class CronJobs {
     return Page.of(t.request("GET", "/v2/cron-jobs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a cron job, its memory and its disk, and answers it as it was, with `deletedAt`. */
+  /** Deletes a cron job, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/cron-jobs/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

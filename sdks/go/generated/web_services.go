@@ -376,7 +376,7 @@ func (c *WebServices) ListAll(ctx context.Context, q WebServiceListQuery, opts *
 	})
 }
 
-// Delete Deletes a web service, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a web service, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (c *WebServices) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/web-services/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -996,7 +996,7 @@ func (s *WebService) Refresh(ctx context.Context, q *WebServiceGetQuery, opts *R
 	return nil
 }
 
-// Delete Deletes a web service, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a web service, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (s *WebService) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

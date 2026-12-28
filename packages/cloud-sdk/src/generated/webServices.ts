@@ -70,11 +70,11 @@ export class WebServices extends Machines {
   /** Creates a web service, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<WebService>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/web-services`, { body: input, options, idempotent: true }), (it) => new WebService(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/web-services`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new WebService(this, it));
   }
 
   /** Returns a web service. */
   async get(id: string, query: WebServiceGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<WebService> {
-    return new WebService(this, await this.transport.request<SandboxInfo>("GET", `/v2/web-services/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new WebService(this, await this.transport.request<SandboxInfo>("GET", `/v2/web-services/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 }

@@ -50,16 +50,16 @@ export class Webhooks {
 
   /** Makes a webhook, returning its signing secret this once. */
   create(input: WebhookCreate, options?: RequestOptions): Promise<Webhook> {
-    return this.transport.request<Webhook>("POST", `/v2/webhooks`, { body: input, options, idempotent: true });
+    return this.transport.request<Webhook>("POST", `/v2/webhooks`, { body: input, options, idempotent: true, hides: {"secret":true} });
   }
 
   /** Lists the org's, oldest first. */
   list(query: WebhookListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Webhook> {
-    return new Paginated<Webhook>((cursor) => this.transport.request<Page<Webhook>>("GET", `/v2/webhooks`, { query: { ...query, cursor }, options, idempotent: true }));
+    return new Paginated<Webhook>((cursor) => this.transport.request<Page<Webhook>>("GET", `/v2/webhooks`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"secret":true}} }));
   }
 
   /** Deletes it: nothing more is sent to it. */
   delete(id: string, options?: RequestOptions): Promise<Webhook> {
-    return this.transport.request<Webhook>("DELETE", `/v2/webhooks/${encodeURIComponent(id)}`, { options, idempotent: true });
+    return this.transport.request<Webhook>("DELETE", `/v2/webhooks/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"secret":true} });
   }
 }

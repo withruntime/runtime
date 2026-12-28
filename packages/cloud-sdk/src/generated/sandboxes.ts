@@ -186,7 +186,7 @@ export interface SandboxCreate extends SandboxSettings {
   labels?: Record<string, string>;
   /** How many alike to make at once, all or none: over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100. */
   count?: number;
-  /** With a name: the one of that name when there is one, else a new one. One it finds answers no `password`. */
+  /** With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner. */
   getOrCreate?: boolean;
   /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
   maxCost?: string;
@@ -302,6 +302,8 @@ export interface SandboxInfo extends SandboxSettings {
   ready?: MachineReady;
   /** `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each. */
   onlyAnswers?: boolean;
+  /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image. */
+  previousImage?: string;
   /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
   refused?: Record<string, string>;
   /** For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`. */
@@ -1209,7 +1211,7 @@ export interface MachineUpdate {
   schedule?: Schedule;
   /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job. */
   run?: SandboxRun | string;
-  /** A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. A cron job's: what each of its runs boots from then on. Refused on anything else. */
+  /** A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. A cron job's: what each of its runs boots from then on. Refused on anything else. */
   image?: string;
   /** The secret holding a private `image`'s registry login, as an images create takes it. */
   pullSecret?: string;
@@ -1330,11 +1332,11 @@ export class Sandboxes extends Machines {
   /** Creates a sandbox, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<Sandbox>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/sandboxes`, { body: input, options, idempotent: true }), (it) => new Sandbox(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/sandboxes`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Sandbox(this, it));
   }
 
   /** Returns a sandbox. */
   async get(id: string, query: SandboxGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Sandbox> {
-    return new Sandbox(this, await this.transport.request<SandboxInfo>("GET", `/v2/sandboxes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new Sandbox(this, await this.transport.request<SandboxInfo>("GET", `/v2/sandboxes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 }

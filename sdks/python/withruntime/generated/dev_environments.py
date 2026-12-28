@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import Door
@@ -431,6 +431,11 @@ class DevEnvironment:
     def only_answers(self) -> Optional[bool]:
         """`true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each."""
         return read(self, "only_answers")
+
+    @property
+    def previous_image(self) -> Optional[str]:
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image."""
+        return read(self, "previous_image")
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
@@ -1343,6 +1348,11 @@ class AsyncDevEnvironment:
     def only_answers(self) -> Optional[bool]:
         """`true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each."""
         return read(self, "only_answers")
+
+    @property
+    def previous_image(self) -> Optional[str]:
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image."""
+        return read(self, "previous_image")
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:

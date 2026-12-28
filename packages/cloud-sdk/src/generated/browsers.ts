@@ -70,11 +70,11 @@ export class Browsers extends Machines {
   /** Creates a browser, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreate, options?: RequestOptions): Promise<Browser>;
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/browsers`, { body: input, options, idempotent: true }), (it) => new Browser(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/browsers`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Browser(this, it));
   }
 
   /** Returns a browser. */
   async get(id: string, query: BrowserGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<Browser> {
-    return new Browser(this, await this.transport.request<SandboxInfo>("GET", `/v2/browsers/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    return new Browser(this, await this.transport.request<SandboxInfo>("GET", `/v2/browsers/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 }

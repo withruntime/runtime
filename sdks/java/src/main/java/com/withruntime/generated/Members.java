@@ -288,7 +288,7 @@ public final class Members {
     return Page.of(t.request("GET", "/v2/members", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Member::of);
   }
 
-  /** Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after. */
+  /** Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after. */
   public Member update(String id, MemberUpdate input, Transport.RequestOptions opts) {
     return Member.of(t.request("POST", "/v2/members/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

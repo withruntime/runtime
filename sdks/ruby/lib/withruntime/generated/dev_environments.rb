@@ -402,6 +402,11 @@ module Withruntime
       @info.only_answers
     end
 
+    # After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image.
+    def previous_image
+      @info.previous_image
+    end
+
     # What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
     def refused
       @info.refused

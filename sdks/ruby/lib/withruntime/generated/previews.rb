@@ -55,6 +55,10 @@ module Withruntime
   PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :host, :created_at, :deleted_at, keyword_init: true) do
     include Told
 
+    include Hiding
+
+    def self.hides = %i[token]
+
     def self.from(h)
       return nil if h.nil?
 

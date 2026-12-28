@@ -103,7 +103,7 @@ func (c *Members) ListAll(ctx context.Context, q MemberListQuery, opts *RequestO
 	})
 }
 
-// Update Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after.
+// Update Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after.
 func (c *Members) Update(ctx context.Context, id string, in MemberUpdate, opts *RequestOptions) (*Member, error) {
 	out := new(Member)
 	if err := c.t.Do(ctx, "POST", "/v2/members/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {

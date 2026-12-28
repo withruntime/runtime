@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
@@ -31,7 +31,7 @@ class Site(Machine):
     """One of sites: A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it sleeps, and the next visit is answered."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> SiteItem:
-        """Deletes a site, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a site, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Site":
@@ -71,7 +71,7 @@ class Sites(Machines["Site"]):
         return page(self._transport.request("GET", f"/v2/sites", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (Site, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SiteItem:
-        """Deletes a site, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a site, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/sites/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Site, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SiteItem:
@@ -108,7 +108,7 @@ class AsyncSite(AsyncMachine):
     """One of sites: A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it sleeps, and the next visit is answered."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncSiteItem:
-        """Deletes a site, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a site, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSite":
@@ -148,7 +148,7 @@ class AsyncSites(AsyncMachines["AsyncSite"]):
         return async_page(self._transport.request("GET", f"/v2/sites", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncSite, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSiteItem:
-        """Deletes a site, its memory and its disk, and answers it as it was, with `deletedAt`."""
+        """Deletes a site, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/sites/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSite, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSiteItem:

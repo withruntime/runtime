@@ -6,6 +6,7 @@ package generated
 import (
 	"context"
 	"errors"
+	"fmt"
 	"iter"
 	"net/url"
 	"strconv"
@@ -192,7 +193,7 @@ type SandboxCreate struct {
 	Labels map[string]string `json:"labels,omitzero"`
 	// Count How many alike to make at once, all or none: over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100.
 	Count *int64 `json:"count,omitzero"`
-	// GetOrCreate With a name: the one of that name when there is one, else a new one. One it finds answers no `password`.
+	// GetOrCreate With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner.
 	GetOrCreate *bool `json:"getOrCreate,omitzero"`
 	// MaxCost The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
 	MaxCost *string `json:"maxCost,omitzero"`
@@ -310,6 +311,8 @@ type SandboxInfo struct {
 	Ready *MachineReady `json:"ready,omitzero"`
 	// OnlyAnswers `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
 	OnlyAnswers *bool `json:"onlyAnswers,omitzero"`
+	// PreviousImage After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image.
+	PreviousImage *string `json:"previousImage,omitzero"`
 	// Refused What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
 	Refused map[string]string `json:"refused,omitzero"`
 	// Password For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
@@ -993,6 +996,13 @@ type FileLink struct {
 	Archive *bool `json:"archive,omitzero"`
 }
 
+// Format is how every verb of fmt prints it: its credential is hidden.
+func (v FileLink) Format(f fmt.State, verb rune) {
+	type plain FileLink
+	v.Url = hidden(v.Url)
+	fmt.Fprintf(f, fmt.FormatString(f, verb), plain(v))
+}
+
 // FileLinksRevoked Its file links ended.
 type FileLinksRevoked struct {
 	// SandboxID The ID of what it belongs to.
@@ -1221,7 +1231,7 @@ type MachineUpdate struct {
 	Schedule *Schedule `json:"schedule,omitzero"`
 	// Run A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
 	Run *SandboxRun `json:"run,omitzero"`
-	// Image A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. A cron job's: what each of its runs boots from then on. Refused on anything else.
+	// Image A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. A cron job's: what each of its runs boots from then on. Refused on anything else.
 	Image *string `json:"image,omitzero"`
 	// PullSecret The secret holding a private `image`'s registry login, as an images create takes it.
 	PullSecret *string `json:"pullSecret,omitzero"`
@@ -1623,7 +1633,7 @@ func (c *Sandboxes) ListAll(ctx context.Context, q SandboxListQuery, opts *Reque
 	})
 }
 
-// Delete Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (c *Sandboxes) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/sandboxes/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -2260,7 +2270,7 @@ func (s *Sandbox) Refresh(ctx context.Context, q *SandboxGetQuery, opts *Request
 	return nil
 }
 
-// Delete Deletes a sandbox, its memory and its disk, and answers it as it was, with `deletedAt`.
+// Delete Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
 func (s *Sandbox) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
