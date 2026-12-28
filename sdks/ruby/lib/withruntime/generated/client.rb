@@ -3,120 +3,595 @@
 
 require_relative "runtime"
 require_relative "routes"
-require_relative "sandboxes"
-require_relative "functions"
-require_relative "secrets"
-require_relative "web_services"
-require_relative "workers"
-require_relative "sites"
-require_relative "ci_runners"
-require_relative "browsers"
-require_relative "desktops"
-require_relative "notebooks"
-require_relative "dev_environments"
-require_relative "containers"
-require_relative "builds"
-require_relative "jobs"
-require_relative "job_runs"
-require_relative "agents"
-require_relative "agent_sessions"
-require_relative "messages"
-require_relative "cron_jobs"
-require_relative "postgres"
-require_relative "mysql"
-require_relative "key_value_stores"
-require_relative "document_databases"
-require_relative "search"
-require_relative "queues"
-require_relative "streams"
-require_relative "analytics_databases"
-require_relative "workflows"
-require_relative "auth"
-require_relative "snapshots"
-require_relative "images"
-require_relative "volumes"
-require_relative "sessions"
-require_relative "keys"
-require_relative "projects"
-require_relative "identities"
-require_relative "roles"
-require_relative "audit"
-require_relative "me"
-require_relative "members"
-require_relative "invitations"
-require_relative "usage"
-require_relative "previews"
-require_relative "domains"
-require_relative "ports"
-require_relative "egress_ips"
-require_relative "tunnels"
-require_relative "networks"
-require_relative "webhooks"
-require_relative "events"
-require_relative "otel"
-require_relative "feedback"
 
 module Withruntime
+  # Each product loads at the first use of a name of its own.
+  autoload :MachineStart, File.expand_path("sandboxes", __dir__)
+  autoload :Door, File.expand_path("sandboxes", __dir__)
+  autoload :JobRetry, File.expand_path("sandboxes", __dir__)
+  autoload :VolumeMount, File.expand_path("sandboxes", __dir__)
+  autoload :JobError, File.expand_path("sandboxes", __dir__)
+  autoload :Schedule, File.expand_path("sandboxes", __dir__)
+  autoload :RepoSource, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxRun, File.expand_path("sandboxes", __dir__)
+  autoload :HostHeaders, File.expand_path("sandboxes", __dir__)
+  autoload :NetworkRules, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxSettings, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxCreate, File.expand_path("sandboxes", __dir__)
+  autoload :MachineStartState, File.expand_path("sandboxes", __dir__)
+  autoload :MachineReady, File.expand_path("sandboxes", __dir__)
+  autoload :V1Limit, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxInfo, File.expand_path("sandboxes", __dir__)
+  autoload :Terminal, File.expand_path("sandboxes", __dir__)
+  autoload :ExecRequest, File.expand_path("sandboxes", __dir__)
+  autoload :RunCode, File.expand_path("sandboxes", __dir__)
+  autoload :RunRead, File.expand_path("sandboxes", __dir__)
+  autoload :RunWrite, File.expand_path("sandboxes", __dir__)
+  autoload :RunScreenshot, File.expand_path("sandboxes", __dir__)
+  autoload :Action, File.expand_path("sandboxes", __dir__)
+  autoload :ActRequest, File.expand_path("sandboxes", __dir__)
+  autoload :RunStep, File.expand_path("sandboxes", __dir__)
+  autoload :RunRequest, File.expand_path("sandboxes", __dir__)
+  autoload :RunMachine, File.expand_path("sandboxes", __dir__)
+  autoload :Process, File.expand_path("sandboxes", __dir__)
+  autoload :CodeForms, File.expand_path("sandboxes", __dir__)
+  autoload :CodeResult, File.expand_path("sandboxes", __dir__)
+  autoload :CodeError, File.expand_path("sandboxes", __dir__)
+  autoload :CodeRun, File.expand_path("sandboxes", __dir__)
+  autoload :RunBytes, File.expand_path("sandboxes", __dir__)
+  autoload :FileWritten, File.expand_path("sandboxes", __dir__)
+  autoload :Point, File.expand_path("sandboxes", __dir__)
+  autoload :ScreenSize, File.expand_path("sandboxes", __dir__)
+  autoload :Acted, File.expand_path("sandboxes", __dir__)
+  autoload :RunAnswer, File.expand_path("sandboxes", __dir__)
+  autoload :RunError, File.expand_path("sandboxes", __dir__)
+  autoload :Run, File.expand_path("sandboxes", __dir__)
+  autoload :RunEvent, File.expand_path("sandboxes", __dir__)
+  autoload :ExecEventError, File.expand_path("sandboxes", __dir__)
+  autoload :ExecEvent, File.expand_path("sandboxes", __dir__)
+  autoload :OutputChunk, File.expand_path("sandboxes", __dir__)
+  autoload :ProcessOutput, File.expand_path("sandboxes", __dir__)
+  autoload :ProcessInput, File.expand_path("sandboxes", __dir__)
+  autoload :ProcessWritten, File.expand_path("sandboxes", __dir__)
+  autoload :ProcessSignal, File.expand_path("sandboxes", __dir__)
+  autoload :ProcessList, File.expand_path("sandboxes", __dir__)
+  autoload :FileRemove, File.expand_path("sandboxes", __dir__)
+  autoload :FileRemoved, File.expand_path("sandboxes", __dir__)
+  autoload :FileInfo, File.expand_path("sandboxes", __dir__)
+  autoload :FileList, File.expand_path("sandboxes", __dir__)
+  autoload :FileEvent, File.expand_path("sandboxes", __dir__)
+  autoload :FolderUnpacked, File.expand_path("sandboxes", __dir__)
+  autoload :FolderUploadBegin, File.expand_path("sandboxes", __dir__)
+  autoload :FolderUpload, File.expand_path("sandboxes", __dir__)
+  autoload :FolderUploadReceived, File.expand_path("sandboxes", __dir__)
+  autoload :FolderUploadAborted, File.expand_path("sandboxes", __dir__)
+  autoload :FileMkdir, File.expand_path("sandboxes", __dir__)
+  autoload :FileMade, File.expand_path("sandboxes", __dir__)
+  autoload :FileRename, File.expand_path("sandboxes", __dir__)
+  autoload :FileRenamed, File.expand_path("sandboxes", __dir__)
+  autoload :FileLinkCreate, File.expand_path("sandboxes", __dir__)
+  autoload :FileLink, File.expand_path("sandboxes", __dir__)
+  autoload :FileLinksRevoked, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxNetwork, File.expand_path("sandboxes", __dir__)
+  autoload :MetricPoint, File.expand_path("sandboxes", __dir__)
+  autoload :MetricsBase, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxMetrics, File.expand_path("sandboxes", __dir__)
+  autoload :ForkRequest, File.expand_path("sandboxes", __dir__)
+  autoload :Forked, File.expand_path("sandboxes", __dir__)
+  autoload :RestoreRequest, File.expand_path("sandboxes", __dir__)
+  autoload :SnapshotRequest, File.expand_path("sandboxes", __dir__)
+  autoload :SnapshotSchedule, File.expand_path("sandboxes", __dir__)
+  autoload :Stored, File.expand_path("sandboxes", __dir__)
+  autoload :MachineUpdate, File.expand_path("sandboxes", __dir__)
+  autoload :CodeEvent, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxRunCalls, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxFiles, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxProcesses, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxNetworkCalls, File.expand_path("sandboxes", __dir__)
+  autoload :SandboxPreviews, File.expand_path("sandboxes", __dir__)
+  autoload :Sandbox, File.expand_path("sandboxes", __dir__)
+  autoload :Sandboxes, File.expand_path("sandboxes", __dir__)
+  autoload :FunctionMachineRun, File.expand_path("functions", __dir__)
+  autoload :FunctionMachineFiles, File.expand_path("functions", __dir__)
+  autoload :FunctionMachineProcesses, File.expand_path("functions", __dir__)
+  autoload :FunctionMachineNetwork, File.expand_path("functions", __dir__)
+  autoload :FunctionMachine, File.expand_path("functions", __dir__)
+  autoload :Functions, File.expand_path("functions", __dir__)
+  autoload :SecretScope, File.expand_path("secrets", __dir__)
+  autoload :SecretRule, File.expand_path("secrets", __dir__)
+  autoload :SecretGit, File.expand_path("secrets", __dir__)
+  autoload :SecretGraphql, File.expand_path("secrets", __dir__)
+  autoload :SecretApi, File.expand_path("secrets", __dir__)
+  autoload :SecretPolicies, File.expand_path("secrets", __dir__)
+  autoload :SecretSettings, File.expand_path("secrets", __dir__)
+  autoload :SecretInfo, File.expand_path("secrets", __dir__)
+  autoload :SecretSet, File.expand_path("secrets", __dir__)
+  autoload :Secret, File.expand_path("secrets", __dir__)
+  autoload :Secrets, File.expand_path("secrets", __dir__)
+  autoload :WebServiceRun, File.expand_path("web_services", __dir__)
+  autoload :WebServiceFiles, File.expand_path("web_services", __dir__)
+  autoload :WebServiceProcesses, File.expand_path("web_services", __dir__)
+  autoload :WebServiceNetwork, File.expand_path("web_services", __dir__)
+  autoload :WebService, File.expand_path("web_services", __dir__)
+  autoload :WebServices, File.expand_path("web_services", __dir__)
+  autoload :WorkerRun, File.expand_path("workers", __dir__)
+  autoload :WorkerFiles, File.expand_path("workers", __dir__)
+  autoload :WorkerProcesses, File.expand_path("workers", __dir__)
+  autoload :WorkerNetwork, File.expand_path("workers", __dir__)
+  autoload :Worker, File.expand_path("workers", __dir__)
+  autoload :Workers, File.expand_path("workers", __dir__)
+  autoload :SiteRun, File.expand_path("sites", __dir__)
+  autoload :SiteFiles, File.expand_path("sites", __dir__)
+  autoload :SiteProcesses, File.expand_path("sites", __dir__)
+  autoload :SiteNetwork, File.expand_path("sites", __dir__)
+  autoload :Site, File.expand_path("sites", __dir__)
+  autoload :Sites, File.expand_path("sites", __dir__)
+  autoload :CiConnect, File.expand_path("ci_runners", __dir__)
+  autoload :CiNextStep, File.expand_path("ci_runners", __dir__)
+  autoload :CiConnection, File.expand_path("ci_runners", __dir__)
+  autoload :CiLastJob, File.expand_path("ci_runners", __dir__)
+  autoload :CiPullRequest, File.expand_path("ci_runners", __dir__)
+  autoload :CiInstallation, File.expand_path("ci_runners", __dir__)
+  autoload :CiInstallationList, File.expand_path("ci_runners", __dir__)
+  autoload :CiRunnerRun, File.expand_path("ci_runners", __dir__)
+  autoload :CiRunnerFiles, File.expand_path("ci_runners", __dir__)
+  autoload :CiRunnerProcesses, File.expand_path("ci_runners", __dir__)
+  autoload :CiRunnerNetwork, File.expand_path("ci_runners", __dir__)
+  autoload :CiRunner, File.expand_path("ci_runners", __dir__)
+  autoload :CiRunners, File.expand_path("ci_runners", __dir__)
+  autoload :BrowserRun, File.expand_path("browsers", __dir__)
+  autoload :BrowserFiles, File.expand_path("browsers", __dir__)
+  autoload :BrowserProcesses, File.expand_path("browsers", __dir__)
+  autoload :BrowserNetwork, File.expand_path("browsers", __dir__)
+  autoload :Browser, File.expand_path("browsers", __dir__)
+  autoload :Browsers, File.expand_path("browsers", __dir__)
+  autoload :DesktopRun, File.expand_path("desktops", __dir__)
+  autoload :DesktopFiles, File.expand_path("desktops", __dir__)
+  autoload :DesktopProcesses, File.expand_path("desktops", __dir__)
+  autoload :DesktopNetwork, File.expand_path("desktops", __dir__)
+  autoload :Desktop, File.expand_path("desktops", __dir__)
+  autoload :Desktops, File.expand_path("desktops", __dir__)
+  autoload :NotebookRun, File.expand_path("notebooks", __dir__)
+  autoload :NotebookFiles, File.expand_path("notebooks", __dir__)
+  autoload :NotebookProcesses, File.expand_path("notebooks", __dir__)
+  autoload :NotebookWatch, File.expand_path("notebooks", __dir__)
+  autoload :NotebookNetwork, File.expand_path("notebooks", __dir__)
+  autoload :Notebook, File.expand_path("notebooks", __dir__)
+  autoload :Notebooks, File.expand_path("notebooks", __dir__)
+  autoload :DevEnvironmentRun, File.expand_path("dev_environments", __dir__)
+  autoload :DevEnvironmentFiles, File.expand_path("dev_environments", __dir__)
+  autoload :DevEnvironmentProcesses, File.expand_path("dev_environments", __dir__)
+  autoload :DevEnvironmentWatch, File.expand_path("dev_environments", __dir__)
+  autoload :DevEnvironmentNetwork, File.expand_path("dev_environments", __dir__)
+  autoload :DevEnvironment, File.expand_path("dev_environments", __dir__)
+  autoload :DevEnvironments, File.expand_path("dev_environments", __dir__)
+  autoload :ContainerRun, File.expand_path("containers", __dir__)
+  autoload :ContainerFiles, File.expand_path("containers", __dir__)
+  autoload :ContainerProcesses, File.expand_path("containers", __dir__)
+  autoload :ContainerNetwork, File.expand_path("containers", __dir__)
+  autoload :Container, File.expand_path("containers", __dir__)
+  autoload :Containers, File.expand_path("containers", __dir__)
+  autoload :BuildRun, File.expand_path("builds", __dir__)
+  autoload :BuildFiles, File.expand_path("builds", __dir__)
+  autoload :BuildProcesses, File.expand_path("builds", __dir__)
+  autoload :BuildNetwork, File.expand_path("builds", __dir__)
+  autoload :Build, File.expand_path("builds", __dir__)
+  autoload :Builds, File.expand_path("builds", __dir__)
+  autoload :JobSecrets, File.expand_path("jobs", __dir__)
+  autoload :JobSchedule, File.expand_path("jobs", __dir__)
+  autoload :JobSettings, File.expand_path("jobs", __dir__)
+  autoload :JobCreate, File.expand_path("jobs", __dir__)
+  autoload :JobInfo, File.expand_path("jobs", __dir__)
+  autoload :Job, File.expand_path("jobs", __dir__)
+  autoload :Jobs, File.expand_path("jobs", __dir__)
+  autoload :JobRunInfo, File.expand_path("job_runs", __dir__)
+  autoload :JobRunOutput, File.expand_path("job_runs", __dir__)
+  autoload :JobRun, File.expand_path("job_runs", __dir__)
+  autoload :JobRuns, File.expand_path("job_runs", __dir__)
+  autoload :AgentTool, File.expand_path("agents", __dir__)
+  autoload :McpServer, File.expand_path("agents", __dir__)
+  autoload :AgentSettings, File.expand_path("agents", __dir__)
+  autoload :AgentInfo, File.expand_path("agents", __dir__)
+  autoload :Agent, File.expand_path("agents", __dir__)
+  autoload :Agents, File.expand_path("agents", __dir__)
+  autoload :AgentSessions, File.expand_path("agent_sessions", __dir__)
+  autoload :Message, File.expand_path("messages", __dir__)
+  autoload :SessionMessages, File.expand_path("messages", __dir__)
+  autoload :Messages, File.expand_path("messages", __dir__)
+  autoload :JobRunPage, File.expand_path("cron_jobs", __dir__)
+  autoload :CronJobs, File.expand_path("cron_jobs", __dir__)
+  autoload :PostgresMachineRun, File.expand_path("postgres", __dir__)
+  autoload :PostgresMachineFiles, File.expand_path("postgres", __dir__)
+  autoload :PostgresMachineProcesses, File.expand_path("postgres", __dir__)
+  autoload :PostgresMachineNetwork, File.expand_path("postgres", __dir__)
+  autoload :PostgresMachine, File.expand_path("postgres", __dir__)
+  autoload :Postgres, File.expand_path("postgres", __dir__)
+  autoload :MySQLRun, File.expand_path("mysql", __dir__)
+  autoload :MySQLFiles, File.expand_path("mysql", __dir__)
+  autoload :MySQLProcesses, File.expand_path("mysql", __dir__)
+  autoload :MySQLNetwork, File.expand_path("mysql", __dir__)
+  autoload :MySQL, File.expand_path("mysql", __dir__)
+  autoload :Mysql, File.expand_path("mysql", __dir__)
+  autoload :KeyValueStoreRun, File.expand_path("key_value_stores", __dir__)
+  autoload :KeyValueStoreFiles, File.expand_path("key_value_stores", __dir__)
+  autoload :KeyValueStoreProcesses, File.expand_path("key_value_stores", __dir__)
+  autoload :KeyValueStoreNetwork, File.expand_path("key_value_stores", __dir__)
+  autoload :KeyValueStore, File.expand_path("key_value_stores", __dir__)
+  autoload :KeyValueStores, File.expand_path("key_value_stores", __dir__)
+  autoload :DocumentDatabaseRun, File.expand_path("document_databases", __dir__)
+  autoload :DocumentDatabaseFiles, File.expand_path("document_databases", __dir__)
+  autoload :DocumentDatabaseProcesses, File.expand_path("document_databases", __dir__)
+  autoload :DocumentDatabaseNetwork, File.expand_path("document_databases", __dir__)
+  autoload :DocumentDatabase, File.expand_path("document_databases", __dir__)
+  autoload :DocumentDatabases, File.expand_path("document_databases", __dir__)
+  autoload :SearchMachineRun, File.expand_path("search", __dir__)
+  autoload :SearchMachineFiles, File.expand_path("search", __dir__)
+  autoload :SearchMachineProcesses, File.expand_path("search", __dir__)
+  autoload :SearchMachineNetwork, File.expand_path("search", __dir__)
+  autoload :SearchMachine, File.expand_path("search", __dir__)
+  autoload :Search, File.expand_path("search", __dir__)
+  autoload :QueueRun, File.expand_path("queues", __dir__)
+  autoload :QueueFiles, File.expand_path("queues", __dir__)
+  autoload :QueueProcesses, File.expand_path("queues", __dir__)
+  autoload :QueueNetwork, File.expand_path("queues", __dir__)
+  autoload :Queue, File.expand_path("queues", __dir__)
+  autoload :Queues, File.expand_path("queues", __dir__)
+  autoload :StreamMachineRun, File.expand_path("streams", __dir__)
+  autoload :StreamMachineFiles, File.expand_path("streams", __dir__)
+  autoload :StreamMachineProcesses, File.expand_path("streams", __dir__)
+  autoload :StreamMachineNetwork, File.expand_path("streams", __dir__)
+  autoload :StreamMachine, File.expand_path("streams", __dir__)
+  autoload :Streams, File.expand_path("streams", __dir__)
+  autoload :AnalyticsDatabaseRun, File.expand_path("analytics_databases", __dir__)
+  autoload :AnalyticsDatabaseFiles, File.expand_path("analytics_databases", __dir__)
+  autoload :AnalyticsDatabaseProcesses, File.expand_path("analytics_databases", __dir__)
+  autoload :AnalyticsDatabaseNetwork, File.expand_path("analytics_databases", __dir__)
+  autoload :AnalyticsDatabase, File.expand_path("analytics_databases", __dir__)
+  autoload :AnalyticsDatabases, File.expand_path("analytics_databases", __dir__)
+  autoload :WorkflowsMachineRun, File.expand_path("workflows", __dir__)
+  autoload :WorkflowsMachineFiles, File.expand_path("workflows", __dir__)
+  autoload :WorkflowsMachineProcesses, File.expand_path("workflows", __dir__)
+  autoload :WorkflowsMachineNetwork, File.expand_path("workflows", __dir__)
+  autoload :WorkflowsMachine, File.expand_path("workflows", __dir__)
+  autoload :Workflows, File.expand_path("workflows", __dir__)
+  autoload :AuthMachineRun, File.expand_path("auth", __dir__)
+  autoload :AuthMachineFiles, File.expand_path("auth", __dir__)
+  autoload :AuthMachineProcesses, File.expand_path("auth", __dir__)
+  autoload :AuthMachineNetwork, File.expand_path("auth", __dir__)
+  autoload :AuthMachine, File.expand_path("auth", __dir__)
+  autoload :Auth, File.expand_path("auth", __dir__)
+  autoload :StoredUpdate, File.expand_path("snapshots", __dir__)
+  autoload :Snapshot, File.expand_path("snapshots", __dir__)
+  autoload :Snapshots, File.expand_path("snapshots", __dir__)
+  autoload :ImageFile, File.expand_path("images", __dir__)
+  autoload :ImageRecipe, File.expand_path("images", __dir__)
+  autoload :ImageBuild, File.expand_path("images", __dir__)
+  autoload :ImageCreate, File.expand_path("images", __dir__)
+  autoload :ImageLogLine, File.expand_path("images", __dir__)
+  autoload :ImageLogs, File.expand_path("images", __dir__)
+  autoload :Image, File.expand_path("images", __dir__)
+  autoload :Images, File.expand_path("images", __dir__)
+  autoload :VolumeSettings, File.expand_path("volumes", __dir__)
+  autoload :VolumeCreate, File.expand_path("volumes", __dir__)
+  autoload :VolumeSnapshot, File.expand_path("volumes", __dir__)
+  autoload :VolumeUpdate, File.expand_path("volumes", __dir__)
+  autoload :Volume, File.expand_path("volumes", __dir__)
+  autoload :Volumes, File.expand_path("volumes", __dir__)
+  autoload :SessionCreate, File.expand_path("sessions", __dir__)
+  autoload :Session, File.expand_path("sessions", __dir__)
+  autoload :SessionCreated, File.expand_path("sessions", __dir__)
+  autoload :Sessions, File.expand_path("sessions", __dir__)
+  autoload :KeysStillWorking, File.expand_path("keys", __dir__)
+  autoload :KeysMembersJoined, File.expand_path("keys", __dir__)
+  autoload :KeysMade, File.expand_path("keys", __dir__)
+  autoload :KeysStillStanding, File.expand_path("keys", __dir__)
+  autoload :KeyGitHubTrust, File.expand_path("keys", __dir__)
+  autoload :Key, File.expand_path("keys", __dir__)
+  autoload :KeyAuthorization, File.expand_path("keys", __dir__)
+  autoload :KeyGitHub, File.expand_path("keys", __dir__)
+  autoload :KeyCreate, File.expand_path("keys", __dir__)
+  autoload :KeyCreated, File.expand_path("keys", __dir__)
+  autoload :KeyUpdate, File.expand_path("keys", __dir__)
+  autoload :Keys, File.expand_path("keys", __dir__)
+  autoload :ProjectLimits, File.expand_path("projects", __dir__)
+  autoload :ProjectInfo, File.expand_path("projects", __dir__)
+  autoload :ProjectCreate, File.expand_path("projects", __dir__)
+  autoload :ProjectLimitsSet, File.expand_path("projects", __dir__)
+  autoload :Rename, File.expand_path("projects", __dir__)
+  autoload :Project, File.expand_path("projects", __dir__)
+  autoload :Projects, File.expand_path("projects", __dir__)
+  autoload :IdentityInfo, File.expand_path("identities", __dir__)
+  autoload :Identity, File.expand_path("identities", __dir__)
+  autoload :Identities, File.expand_path("identities", __dir__)
+  autoload :RoleInfo, File.expand_path("roles", __dir__)
+  autoload :RoleActionsChange, File.expand_path("roles", __dir__)
+  autoload :Role, File.expand_path("roles", __dir__)
+  autoload :Roles, File.expand_path("roles", __dir__)
+  autoload :AuditLine, File.expand_path("audit", __dir__)
+  autoload :Audit, File.expand_path("audit", __dir__)
+  autoload :Start, File.expand_path("me", __dir__)
+  autoload :Me, File.expand_path("me", __dir__)
+  autoload :MeClient, File.expand_path("me", __dir__)
+  autoload :Member, File.expand_path("members", __dir__)
+  autoload :MemberUpdate, File.expand_path("members", __dir__)
+  autoload :MemberRemoved, File.expand_path("members", __dir__)
+  autoload :Members, File.expand_path("members", __dir__)
+  autoload :Invitation, File.expand_path("invitations", __dir__)
+  autoload :InvitationCreate, File.expand_path("invitations", __dir__)
+  autoload :InvitationsSent, File.expand_path("invitations", __dir__)
+  autoload :InvitationCancelled, File.expand_path("invitations", __dir__)
+  autoload :InvitationToken, File.expand_path("invitations", __dir__)
+  autoload :InvitationShown, File.expand_path("invitations", __dir__)
+  autoload :InvitationAccepted, File.expand_path("invitations", __dir__)
+  autoload :Invitations, File.expand_path("invitations", __dir__)
+  autoload :MeterUse, File.expand_path("usage", __dir__)
+  autoload :Limit, File.expand_path("usage", __dir__)
+  autoload :KeyUsage, File.expand_path("usage", __dir__)
+  autoload :KeySpendCap, File.expand_path("usage", __dir__)
+  autoload :UsageHour, File.expand_path("usage", __dir__)
+  autoload :ProductLine, File.expand_path("usage", __dir__)
+  autoload :KeySpend, File.expand_path("usage", __dir__)
+  autoload :Usage, File.expand_path("usage", __dir__)
+  autoload :UsageLine, File.expand_path("usage", __dir__)
+  autoload :UsageExport, File.expand_path("usage", __dir__)
+  autoload :UsageFollow, File.expand_path("usage", __dir__)
+  autoload :UsageIncrease, File.expand_path("usage", __dir__)
+  autoload :UsageFollowed, File.expand_path("usage", __dir__)
+  autoload :UsageClient, File.expand_path("usage", __dir__)
+  autoload :PreviewCreate, File.expand_path("previews", __dir__)
+  autoload :PreviewInfo, File.expand_path("previews", __dir__)
+  autoload :Preview, File.expand_path("previews", __dir__)
+  autoload :Previews, File.expand_path("previews", __dir__)
+  autoload :DomainCreate, File.expand_path("domains", __dir__)
+  autoload :DomainSettings, File.expand_path("domains", __dir__)
+  autoload :DomainInfo, File.expand_path("domains", __dir__)
+  autoload :Domain, File.expand_path("domains", __dir__)
+  autoload :Domains, File.expand_path("domains", __dir__)
+  autoload :PortCreate, File.expand_path("ports", __dir__)
+  autoload :PortSettings, File.expand_path("ports", __dir__)
+  autoload :Port, File.expand_path("ports", __dir__)
+  autoload :Ports, File.expand_path("ports", __dir__)
+  autoload :EgressIpSettings, File.expand_path("egress_ips", __dir__)
+  autoload :EgressIp, File.expand_path("egress_ips", __dir__)
+  autoload :EgressIps, File.expand_path("egress_ips", __dir__)
+  autoload :TunnelPeer, File.expand_path("tunnels", __dir__)
+  autoload :TunnelMember, File.expand_path("tunnels", __dir__)
+  autoload :TunnelSettings, File.expand_path("tunnels", __dir__)
+  autoload :Tunnel, File.expand_path("tunnels", __dir__)
+  autoload :Tunnels, File.expand_path("tunnels", __dir__)
+  autoload :NetworkCreate, File.expand_path("networks", __dir__)
+  autoload :NetworkSettings, File.expand_path("networks", __dir__)
+  autoload :Network, File.expand_path("networks", __dir__)
+  autoload :NetworkUpdate, File.expand_path("networks", __dir__)
+  autoload :Networks, File.expand_path("networks", __dir__)
+  autoload :WebhookCreate, File.expand_path("webhooks", __dir__)
+  autoload :Webhook, File.expand_path("webhooks", __dir__)
+  autoload :Webhooks, File.expand_path("webhooks", __dir__)
+  autoload :Event, File.expand_path("events", __dir__)
+  autoload :Events, File.expand_path("events", __dir__)
+  autoload :ExportCreate, File.expand_path("otel", __dir__)
+  autoload :Export, File.expand_path("otel", __dir__)
+  autoload :Otel, File.expand_path("otel", __dir__)
+  autoload :FeedbackCreate, File.expand_path("feedback", __dir__)
+  autoload :Feedback, File.expand_path("feedback", __dir__)
+  autoload :FeedbackClient, File.expand_path("feedback", __dir__)
+
   # Runtime: every product's client over one transport. +Runtime.new+ reads
   # RUNTIME_API_KEY; +runtime.sandboxes.create+ is a sandbox to work in.
   class Runtime
-    attr_reader :transport, :sandboxes, :functions, :secrets, :web_services, :workers, :sites, :ci_runners, :browsers, :desktops, :notebooks, :dev_environments, :containers, :builds, :jobs, :job_runs, :agents, :agent_sessions, :messages, :cron_jobs, :postgres, :mysql, :key_value_stores, :document_databases, :search, :queues, :streams, :analytics_databases, :workflows, :auth, :snapshots, :images, :volumes, :sessions, :keys, :projects, :identities, :roles, :audit, :me, :members, :invitations, :usage, :previews, :domains, :ports, :egress_ips, :tunnels, :networks, :webhooks, :events, :otel, :feedback
+    attr_reader :transport
 
     def initialize(**options)
       @transport = Transport.new(**options)
-      @sandboxes = Sandboxes.new(@transport)
-      @functions = Functions.new(@transport)
-      @secrets = Secrets.new(@transport)
-      @web_services = WebServices.new(@transport)
-      @workers = Workers.new(@transport)
-      @sites = Sites.new(@transport)
-      @ci_runners = CiRunners.new(@transport)
-      @browsers = Browsers.new(@transport)
-      @desktops = Desktops.new(@transport)
-      @notebooks = Notebooks.new(@transport)
-      @dev_environments = DevEnvironments.new(@transport)
-      @containers = Containers.new(@transport)
-      @builds = Builds.new(@transport)
-      @jobs = Jobs.new(@transport)
-      @job_runs = JobRuns.new(@transport)
-      @agents = Agents.new(@transport)
-      @agent_sessions = AgentSessions.new(@transport)
-      @messages = Messages.new(@transport)
-      @cron_jobs = CronJobs.new(@transport)
-      @postgres = Postgres.new(@transport)
-      @mysql = Mysql.new(@transport)
-      @key_value_stores = KeyValueStores.new(@transport)
-      @document_databases = DocumentDatabases.new(@transport)
-      @search = Search.new(@transport)
-      @queues = Queues.new(@transport)
-      @streams = Streams.new(@transport)
-      @analytics_databases = AnalyticsDatabases.new(@transport)
-      @workflows = Workflows.new(@transport)
-      @auth = Auth.new(@transport)
-      @snapshots = Snapshots.new(@transport)
-      @images = Images.new(@transport)
-      @volumes = Volumes.new(@transport)
-      @sessions = Sessions.new(@transport)
-      @keys = Keys.new(@transport)
-      @projects = Projects.new(@transport)
-      @identities = Identities.new(@transport)
-      @roles = Roles.new(@transport)
-      @audit = Audit.new(@transport)
-      @me = MeClient.new(@transport)
-      @members = Members.new(@transport)
-      @invitations = Invitations.new(@transport)
-      @usage = UsageClient.new(@transport)
-      @previews = Previews.new(@transport)
-      @domains = Domains.new(@transport)
-      @ports = Ports.new(@transport)
-      @egress_ips = EgressIps.new(@transport)
-      @tunnels = Tunnels.new(@transport)
-      @networks = Networks.new(@transport)
-      @webhooks = Webhooks.new(@transport)
-      @events = Events.new(@transport)
-      @otel = Otel.new(@transport)
-      @feedback = FeedbackClient.new(@transport)
       @served = nil
+    end
+
+    def sandboxes
+      @sandboxes ||= Sandboxes.new(@transport)
+    end
+
+    def functions
+      @functions ||= Functions.new(@transport)
+    end
+
+    def secrets
+      @secrets ||= Secrets.new(@transport)
+    end
+
+    def web_services
+      @web_services ||= WebServices.new(@transport)
+    end
+
+    def workers
+      @workers ||= Workers.new(@transport)
+    end
+
+    def sites
+      @sites ||= Sites.new(@transport)
+    end
+
+    def ci_runners
+      @ci_runners ||= CiRunners.new(@transport)
+    end
+
+    def browsers
+      @browsers ||= Browsers.new(@transport)
+    end
+
+    def desktops
+      @desktops ||= Desktops.new(@transport)
+    end
+
+    def notebooks
+      @notebooks ||= Notebooks.new(@transport)
+    end
+
+    def dev_environments
+      @dev_environments ||= DevEnvironments.new(@transport)
+    end
+
+    def containers
+      @containers ||= Containers.new(@transport)
+    end
+
+    def builds
+      @builds ||= Builds.new(@transport)
+    end
+
+    def jobs
+      @jobs ||= Jobs.new(@transport)
+    end
+
+    def job_runs
+      @job_runs ||= JobRuns.new(@transport)
+    end
+
+    def agents
+      @agents ||= Agents.new(@transport)
+    end
+
+    def agent_sessions
+      @agent_sessions ||= AgentSessions.new(@transport)
+    end
+
+    def messages
+      @messages ||= Messages.new(@transport)
+    end
+
+    def cron_jobs
+      @cron_jobs ||= CronJobs.new(@transport)
+    end
+
+    def postgres
+      @postgres ||= Postgres.new(@transport)
+    end
+
+    def mysql
+      @mysql ||= Mysql.new(@transport)
+    end
+
+    def key_value_stores
+      @key_value_stores ||= KeyValueStores.new(@transport)
+    end
+
+    def document_databases
+      @document_databases ||= DocumentDatabases.new(@transport)
+    end
+
+    def search
+      @search ||= Search.new(@transport)
+    end
+
+    def queues
+      @queues ||= Queues.new(@transport)
+    end
+
+    def streams
+      @streams ||= Streams.new(@transport)
+    end
+
+    def analytics_databases
+      @analytics_databases ||= AnalyticsDatabases.new(@transport)
+    end
+
+    def workflows
+      @workflows ||= Workflows.new(@transport)
+    end
+
+    def auth
+      @auth ||= Auth.new(@transport)
+    end
+
+    def snapshots
+      @snapshots ||= Snapshots.new(@transport)
+    end
+
+    def images
+      @images ||= Images.new(@transport)
+    end
+
+    def volumes
+      @volumes ||= Volumes.new(@transport)
+    end
+
+    def sessions
+      @sessions ||= Sessions.new(@transport)
+    end
+
+    def keys
+      @keys ||= Keys.new(@transport)
+    end
+
+    def projects
+      @projects ||= Projects.new(@transport)
+    end
+
+    def identities
+      @identities ||= Identities.new(@transport)
+    end
+
+    def roles
+      @roles ||= Roles.new(@transport)
+    end
+
+    def audit
+      @audit ||= Audit.new(@transport)
+    end
+
+    def me
+      @me ||= MeClient.new(@transport)
+    end
+
+    def members
+      @members ||= Members.new(@transport)
+    end
+
+    def invitations
+      @invitations ||= Invitations.new(@transport)
+    end
+
+    def usage
+      @usage ||= UsageClient.new(@transport)
+    end
+
+    def previews
+      @previews ||= Previews.new(@transport)
+    end
+
+    def domains
+      @domains ||= Domains.new(@transport)
+    end
+
+    def ports
+      @ports ||= Ports.new(@transport)
+    end
+
+    def egress_ips
+      @egress_ips ||= EgressIps.new(@transport)
+    end
+
+    def tunnels
+      @tunnels ||= Tunnels.new(@transport)
+    end
+
+    def networks
+      @networks ||= Networks.new(@transport)
+    end
+
+    def webhooks
+      @webhooks ||= Webhooks.new(@transport)
+    end
+
+    def events
+      @events ||= Events.new(@transport)
+    end
+
+    def otel
+      @otel ||= Otel.new(@transport)
+    end
+
+    def feedback
+      @feedback ||= FeedbackClient.new(@transport)
     end
 
     # Calls any verb by its name, "product.verb" ("sandboxes.create"), with

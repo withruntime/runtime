@@ -5,11 +5,9 @@ from __future__ import annotations
 
 import base64
 import collections
-import concurrent.futures
 import contextlib
 import dataclasses
 import datetime
-import difflib
 import functools
 import importlib
 import inspect
@@ -22,7 +20,6 @@ import sys
 import threading
 import time
 import urllib.parse
-import urllib.request
 import uuid
 import warnings
 from dataclasses import dataclass, field
@@ -235,6 +232,7 @@ def _meant(name: str, known: Sequence[str]) -> str:
     word = _plain(name)
     near = next((ours + also for its, ours, also in _ELSEWHERE if its == word and ours in known), None)
     near = near or next((k for k in known if _plain(k.rpartition(".")[2]) == word), None)
+    import difflib  # at a wrong name alone, not at every import (6 ms)
     near = near or next(iter(difflib.get_close_matches(name, known, 1, 0.75)), None)
     return f"did you mean {near}" if near else "it has " + ", ".join(known)
 
@@ -980,6 +978,7 @@ def _mapped() -> Iterator[None]:
 
 
 def _proxied() -> bool:
+    import urllib.request
     return any(k in urllib.request.getproxies() for k in ("https", "http", "all"))
 
 
@@ -1104,6 +1103,7 @@ class _Kept(httpx.BaseTransport):
             connection = self.lent.lend(origin, over)
             if connection is not None:
                 return connection
+            import concurrent.futures  # where a call waits its turn for a connection alone
             turn: Any = concurrent.futures.Future()
             self.lent.waiting.append((origin, turn))
         # It waits as long as the calls before it go on, and fails once none of them has ended for its timeout.
