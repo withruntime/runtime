@@ -6,6 +6,8 @@ method Runtime does not serve raises, and the few helpers a rival's table may na
 written once for each client, the blocking one and the async one."""
 
 import base64
+import contextlib
+import contextvars
 import os
 import math  # noqa: F401  (the drop-ins' conversions use it)
 import types
@@ -25,14 +27,72 @@ def _client(made: Any) -> Any:
     return _clients[at]
 
 
+class _Using:
+    """A Runtime key a rival's client was given, one of a platform's customers', and that client's own two clients of it."""
+
+    def __init__(self, key: str) -> None:
+        self._key, self._made = key, {}  # type: Tuple[str, Dict[Any, Any]]
+
+    def client(self, made: Any) -> Any:
+        if made not in self._made:
+            self._made[made] = made(api_key=self._key)
+        return self._made[made]
+
+
+_now: "contextvars.ContextVar[Optional[_Using]]" = contextvars.ContextVar("withruntime_dropin", default=None)
+"""Whose call this is: the key of the object it was called on (`aio`), none for the environment's."""
+
+
+class _Held:
+    """An object of a rival's: it goes by the key its client was given, as what made it does, or by the environment's."""
+
+    _using: Optional[_Using] = None
+
+    def __new__(cls, *_: Any, **__: Any) -> Any:
+        o = object.__new__(cls)
+        if _now.get() is not None:
+            o._using = _now.get()
+        return o
+
+
+@contextlib.contextmanager
+def _as(o: Any) -> Any:
+    """The call within is `o`'s: by its key, a group's by its owner's (`sandbox.process`)."""
+    while hasattr(o, "_owner"):
+        o = o._owner
+    was = _now.set(getattr(o, "_using", None))
+    try:
+        yield
+    finally:
+        _now.reset(was)
+
+
+def _given(*given: Any, deep: int = 0) -> Optional[_Using]:
+    """The Runtime key in what a rival's client is `given`, a few objects deep; none, the environment's. A rival's own key
+    is never read."""
+    for v in given:
+        if isinstance(v, str):
+            found = _Using(v) if v.startswith("rtkey_") else None
+        elif deep < 4:
+            held = v if isinstance(v, dict) else dict(enumerate(v)) if isinstance(v, (list, tuple)) else getattr(v, "__dict__", {})
+            found = _given(*(x for k, x in held.items() if k != "_using"), deep=deep + 1)
+        else:
+            found = None
+        if found:
+            return found
+    return None
+
+
 def rt() -> Runtime:
-    """The blocking client, from RUNTIME_API_KEY and RUNTIME_API_URL."""
-    return _client(Runtime)
+    """The blocking client: by the key its call's object goes by, else from RUNTIME_API_KEY and RUNTIME_API_URL."""
+    using = _now.get()
+    return using.client(Runtime) if using else _client(Runtime)
 
 
 def art() -> AsyncRuntime:
-    """The async client, from RUNTIME_API_KEY and RUNTIME_API_URL."""
-    return _client(AsyncRuntime)
+    """The async client, as `rt`."""
+    using = _now.get()
+    return using.client(AsyncRuntime) if using else _client(AsyncRuntime)
 
 
 class Refused(Exception):
@@ -43,26 +103,11 @@ class Refused(Exception):
         self.rival, self.method, self.why = rival, method, why
 
 
-def _one_key(rival: str, client: str, *given: Any) -> None:
-    """Refuses a Runtime key in what a rival's client is `given` that is not RUNTIME_API_KEY's, by which every call here
-    goes: one customer's key there, and its calls would be made as another. A rival's own key is never read."""
-    for v in given:
-        if isinstance(v, str):
-            if v.startswith("rtkey_") and v != os.environ.get("RUNTIME_API_KEY"):
-                why = ("every call of this drop-in goes by RUNTIME_API_KEY, which is another key. For a key of each "
-                       "customer's, use Runtime(api_key=...) of withruntime: https://withruntime.com/docs/sdks")
-                raise Refused(rival, f"{client} with a Runtime key of its own", why)
-        elif isinstance(v, (list, tuple)):
-            _one_key(rival, client, *v)
-        elif v is not None:
-            _one_key(rival, client, *(v if isinstance(v, dict) else getattr(v, "__dict__", {})).values())
-
-
 def refuse_others(rival: str, method: str, bag: Any, known: List[str]) -> None:
     """Refuses, by name, an option of `bag` (keywords, a dict, or an object of the rival's by its attributes) that
     `known` does not hold: a rival's option is mapped or refused, never dropped."""
     for key, value in (bag if isinstance(bag, dict) else getattr(bag, "__dict__", {})).items():
-        if value is not None and key not in known:
+        if value is not None and key not in known and key != "_using":
             ours = [field + also for its, field, also in _ELSEWHERE if its == key.replace("_", "").lower()]
             says = "says " + ", or ".join(ours) if ours else "may have it"
             why = f"it is not on this drop-in. Runtime's own SDK {says}: https://withruntime.com/docs/sdks"
@@ -83,10 +128,12 @@ class aio:
 
         class Bound:
             def __call__(self, *a: Any, **k: Any) -> Any:
-                return sync(to, *a, **k)
+                with _as(to):
+                    return sync(to, *a, **k)
 
             async def aio(self, *a: Any, **k: Any) -> Any:
-                return await asy(to, *a, **k)
+                with _as(to):
+                    return await asy(to, *a, **k)
 
         return Bound()
 
@@ -118,7 +165,7 @@ async def port_url_async(sandbox: str, port: int) -> str:
 LABEL = "dropin-command"
 
 
-class Process:
+class Process(_Held):
     """A process in a sandbox, as a rival's process object reads it, blocking or awaited: its output in full once it
     ends, its input, and its exit. A sandbox's own command is the process its label `dropin-command` names; None when
     it has none."""
@@ -129,10 +176,12 @@ class Process:
 
     def _m(self) -> Any:
         """The verbs it is read, written and signalled through: its sandbox's."""
-        return rt().sandboxes
+        with _as(self):
+            return rt().sandboxes
 
     def _am(self) -> Any:
-        return art().sandboxes
+        with _as(self):
+            return art().sandboxes
 
     @staticmethod
     def start(sandbox: Any, cmd: Any) -> str:
@@ -221,7 +270,9 @@ class Process:
         stream = "stderr" if c.stream == "stderr" else "stdout"
         seen[stream] += c.text
         if self.feed.get(stream) is not None:
-            self.feed[stream](c.text)
+            # The caller's own code: what it calls or makes is no part of this call, nor by its key.
+            with _as(None):
+                self.feed[stream](c.text)
 
     def _exit(self) -> int:
         return self.code if self.code is not None else -1

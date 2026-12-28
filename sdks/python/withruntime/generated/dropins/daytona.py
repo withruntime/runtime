@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, _one_key, image_ref, port_url, port_url_async, refuse_others, rt,
+    Process, Refused, _given, _Held, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 class _Enum(str):
@@ -32,13 +32,13 @@ class ExecResult:
         self.output = str(getattr(a, "stdout", None) or "")
 
 
-class PreviewLink:
+class PreviewLink(_Held):
     def __init__(self, url: Any = "", token: Any = "", **_: Any) -> None:
         self.url = url
         self.token = token
 
 
-class FileInfo:
+class FileInfo(_Held):
     def __init__(self, name: Any = "", size: Any = 0, mod_time: Any = "", is_dir: Any = False, **_: Any) -> None:
         self.name = name
         self.size = size
@@ -46,13 +46,13 @@ class FileInfo:
         self.is_dir = is_dir
 
 
-class DaytonaConfig:
+class DaytonaConfig(_Held):
     def __init__(self, api_key: Any = "", api_url: Any = "", **_: Any) -> None:
         self.api_key = api_key
         self.api_url = api_url
 
 
-class Sandbox:
+class Sandbox(_Held):
     def __init__(self, id: Any = "", state: Any = "", **_: Any) -> None:
         self.id = id
         self.state = _Enum(state)
@@ -154,9 +154,9 @@ class Sandbox:
     get_preview_link = aio(_get_preview_link, _get_preview_link_async)
 
 
-class Daytona:
+class Daytona(_Held):
     def __init__(self, *_: Any, **__: Any) -> None:
-        _one_key("daytona", "Daytona", *_, __)
+        self._using = _given(_, __)
 
     def __enter__(self) -> Any:
         return self
@@ -303,9 +303,9 @@ class Daytona:
     stop = aio(_stop, _stop_async)
 
 
-class AsyncDaytona:
+class AsyncDaytona(_Held):
     def __init__(self, *_: Any, **__: Any) -> None:
-        _one_key("daytona", "AsyncDaytona", *_, __)
+        self._using = _given(_, __)
 
     def __enter__(self) -> Any:
         return self

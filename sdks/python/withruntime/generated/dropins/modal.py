@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, _one_key, image_ref, port_url, port_url_async, refuse_others, rt,
+    Process, Refused, _given, _Held, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 from withruntime.generated import AlreadyExistsError as AlreadyExistsError  # noqa: F401
 from withruntime.generated import NotFoundError as NotFoundError  # noqa: F401
@@ -28,7 +28,7 @@ exception = types.SimpleNamespace(AlreadyExistsError=AlreadyExistsError, NotFoun
 
 io_streams = types.SimpleNamespace(StreamReader=Any, StreamWriter=Any)
 
-class App:
+class App(_Held):
     def __init__(self, name: Any = "", **_: Any) -> None:
         self.name = name
 
@@ -53,13 +53,13 @@ class App:
     lookup = aio(_lookup, _lookup_async, on_class=True)
 
 
-class Tunnel:
+class Tunnel(_Held):
     def __init__(self, url: Any = "", port: Any = 0, **_: Any) -> None:
         self.url = url
         self.port = port
 
 
-class FileInfo:
+class FileInfo(_Held):
     def __init__(self, path: Any = "", name: Any = "", type: Any = "", size: Any = 0, **_: Any) -> None:
         self.path = path
         self.name = name
@@ -67,7 +67,7 @@ class FileInfo:
         self.size = size
 
 
-class Image:
+class Image(_Held):
     def __init__(self, tag: Any = "", image_id: Any = "", object_id: Any = "", **_: Any) -> None:
         self.tag = tag
         self.image_id = image_id
@@ -242,7 +242,7 @@ class Image:
     build = aio(_build, _build_async)
 
 
-class ContainerProcess:
+class ContainerProcess(_Held):
     def __init__(self, p: Process) -> None:
         self._p = p
 
@@ -279,7 +279,7 @@ class ContainerProcess:
         return self._p.poll()
 
 
-class Sandbox:
+class Sandbox(_Held):
     def __init__(self, object_id: str, command: Any = None) -> None:
         self.object_id = object_id
         self._command = Process(object_id, command)
@@ -621,7 +621,7 @@ class Sandbox:
     mount_image = aio(_mount_image, _mount_image_async)
 
 
-class StreamType:
+class StreamType(_Held):
     def __init__(self, **_: Any) -> None:
         pass
 
@@ -656,7 +656,7 @@ class StreamType:
     DEVNULL = aio(_DEVNULL, _DEVNULL_async, on_class=True)
 
 
-class SandboxSnapshot:
+class SandboxSnapshot(_Held):
     def __init__(self, **_: Any) -> None:
         pass
 
@@ -669,7 +669,7 @@ class SandboxSnapshot:
     from_id = aio(_from_id, _from_id_async, on_class=True)
 
 
-class Secret:
+class Secret(_Held):
     def __init__(self, name: Any = "", **_: Any) -> None:
         self.name = name
 
@@ -690,7 +690,7 @@ class Secret:
     from_dict = aio(_from_dict, _from_dict_async, on_class=True)
 
 
-class Volume:
+class Volume(_Held):
     def __init__(self, name: Any = "", **_: Any) -> None:
         self.name = name
 
@@ -703,7 +703,7 @@ class Volume:
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
 
-class Server:
+class Server(_Held):
     def __init__(self, **_: Any) -> None:
         pass
 
@@ -716,7 +716,7 @@ class Server:
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
 
-class Dict:
+class Dict(_Held):
     def __init__(self, **_: Any) -> None:
         pass
 
@@ -729,7 +729,7 @@ class Dict:
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
 
-class Probe:
+class Probe(_Held):
     def __init__(self, **_: Any) -> None:
         pass
 

@@ -8,11 +8,11 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, _one_key, image_ref, port_url, port_url_async, refuse_others, rt,
+    Process, Refused, _given, _Held, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 
-class ProcessResponse:
+class ProcessResponse(_Held):
     def __init__(self, p: Process) -> None:
         self._p = p
 
@@ -53,7 +53,7 @@ class Preview:
         self.name = str(getattr(a, "name", None) or "")
 
 
-class SandboxInstance:
+class SandboxInstance(_Held):
     def __init__(self, **_: Any) -> None:
         pass
 
@@ -90,7 +90,7 @@ class SandboxInstance:
     delete = aio(_delete, _delete_async, on_class=True)
 
 
-class SyncSandboxInstance:
+class SyncSandboxInstance(_Held):
     def __init__(self, id: str) -> None:
         self.id = id
 

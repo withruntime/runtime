@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, _one_key, image_ref, port_url, port_url_async, refuse_others, rt,
+    Process, Refused, _given, _Held, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 class _Enum(str):
@@ -42,7 +42,7 @@ class Execution:
         self.error = (lambda o: None if o is None else types.SimpleNamespace(name=str(getattr(o, "name", None) or ""), value=str(getattr(o, "value", None) or ""), traceback=str(getattr(o, "traceback", None) or "")))(getattr(a, "error", None))
 
 
-class CommandHandle:
+class CommandHandle(_Held):
     def __init__(self, p: Process) -> None:
         self._p = p
 
@@ -77,7 +77,7 @@ class CommandHandle:
     kill = aio(_kill, _kill_async)
 
 
-class EntryInfo:
+class EntryInfo(_Held):
     def __init__(self, name: Any = "", type: Any = "", path: Any = "", size: Any = 0, **_: Any) -> None:
         self.name = name
         self.type = _Enum(type)
@@ -85,13 +85,13 @@ class EntryInfo:
         self.size = size
 
 
-class WriteInfo:
+class WriteInfo(_Held):
     def __init__(self, path: Any = "", size: Any = 0, **_: Any) -> None:
         self.path = path
         self.size = size
 
 
-class SandboxInfo:
+class SandboxInfo(_Held):
     def __init__(self, sandbox_id: Any = "", template_id: Any = "", name: Any = "", state: Any = "", started_at: Any = "", **_: Any) -> None:
         self.sandbox_id = sandbox_id
         self.template_id = template_id
@@ -100,9 +100,9 @@ class SandboxInfo:
         self.started_at = started_at
 
 
-class E2B:
+class E2B(_Held):
     def __init__(self, *_: Any, **__: Any) -> None:
-        _one_key("e2b_desktop", "E2B", *_, __)
+        self._using = _given(_, __)
 
     def __enter__(self) -> Any:
         return self
@@ -137,7 +137,7 @@ class E2B:
         return _E2BSecret(self)
 
 
-class Sandbox:
+class Sandbox(_Held):
     def __init__(self, sandbox_id: str) -> None:
         self.sandbox_id = sandbox_id
 

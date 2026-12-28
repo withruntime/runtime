@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, _one_key, image_ref, port_url, port_url_async, refuse_others, rt,
+    Process, Refused, _given, _Held, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 
@@ -20,13 +20,13 @@ class InstanceExecResponse:
         self.stderr = str(getattr(a, "stderr", None) or "")
 
 
-class Image:
+class Image(_Held):
     def __init__(self, id: Any = "", name: Any = "", **_: Any) -> None:
         self.id = id
         self.name = name
 
 
-class Snapshot:
+class Snapshot(_Held):
     def __init__(self, id: Any = "", **_: Any) -> None:
         self.id = id
 
@@ -59,7 +59,7 @@ class Snapshot:
         raise Refused("morph", "Snapshot.ttl", "a snapshot is kept until it is deleted; its deleteAfterSeconds is set with the core's snapshots.update (withruntime)")
 
 
-class Instance:
+class Instance(_Held):
     def __init__(self, id: str) -> None:
         self.id = id
 
@@ -206,9 +206,9 @@ class Instance:
     astop = aio(_astop, _astop_async)
 
 
-class MorphCloudClient:
+class MorphCloudClient(_Held):
     def __init__(self, *_: Any, **__: Any) -> None:
-        _one_key("morph", "MorphCloudClient", *_, __)
+        self._using = _given(_, __)
 
     def __enter__(self) -> Any:
         return self

@@ -8,7 +8,7 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, aio, art, _one_key, image_ref, port_url, port_url_async, refuse_others, rt,
+    Process, Refused, _given, _Held, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
 )
 
 class _Enum(str):
@@ -38,19 +38,19 @@ class RunCodeResult:
         raise Refused("fly", "RunCodeResult.exit_code", "a code run answers its error, not an exit code")
 
 
-class ListOptions:
+class ListOptions(_Held):
     def __init__(self, prefix: Any = "", bulk_load: Any = False, **_: Any) -> None:
         self.prefix = prefix
         self.bulk_load = bulk_load
 
 
-class URLSettings:
+class URLSettings(_Held):
     def __init__(self, auth: Any = "", private_access: Any = "", **_: Any) -> None:
         self.auth = auth
         self.private_access = private_access
 
 
-class Sprite:
+class Sprite(_Held):
     def __init__(self, id: Any = "", name: Any = "", status: Any = "", **_: Any) -> None:
         self.id = id
         self.name = name
@@ -217,9 +217,9 @@ class Sprite:
     attach_session = aio(_attach_session, _attach_session_async)
 
 
-class SpritesClient:
+class SpritesClient(_Held):
     def __init__(self, *_: Any, **__: Any) -> None:
-        _one_key("fly", "SpritesClient", *_, __)
+        self._using = _given(_, __)
 
     def __enter__(self) -> Any:
         return self
@@ -370,9 +370,9 @@ class SpritesClient:
     destroy_sprite = aio(_destroy_sprite, _destroy_sprite_async)
 
 
-class AsyncSpritesClient:
+class AsyncSpritesClient(_Held):
     def __init__(self, *_: Any, **__: Any) -> None:
-        _one_key("fly", "AsyncSpritesClient", *_, __)
+        self._using = _given(_, __)
 
     def __enter__(self) -> Any:
         return self
