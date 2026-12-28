@@ -146776,7 +146776,7 @@
     "/v2/keys/{id}:deleteWithMade": {
       "post": {
         "operationId": "keys.deleteWithMade",
-        "summary": "Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.",
+        "summary": "Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.",
         "tags": [
           "keys"
         ],
@@ -159850,7 +159850,7 @@
       },
       "KeysMembersJoined": {
         "type": "object",
-        "description": "The people who joined by invitations sent with a deleted key, or with a key made with it.",
+        "description": "The people who joined by invitations sent with a deleted key, or with a key made with it; or the members whose role was changed with one.",
         "properties": {
           "count": {
             "type": "integer",
@@ -159871,7 +159871,7 @@
       },
       "KeysMade": {
         "type": "object",
-        "description": "One kind of thing a deleted key, or a key made with it, made or last set.",
+        "description": "One kind of thing a deleted key, or a key made with it, made, last set or changed.",
         "properties": {
           "count": {
             "type": "integer",
@@ -159892,7 +159892,7 @@
       },
       "KeysStillStanding": {
         "type": "object",
-        "description": "What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none.",
+        "description": "What a deleted key, or a key made with it, made, last set or changed that is still there: each kind omitted when it has none. Commands run, files written and terminals opened inside a machine are not in the list.",
         "properties": {
           "webhooks": {
             "$ref": "#/components/schemas/KeysMade"
@@ -159907,6 +159907,27 @@
             "$ref": "#/components/schemas/KeysMade"
           },
           "secrets": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "roles": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "networks": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "machines": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "changed": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "snapshots": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "volumes": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "images": {
             "$ref": "#/components/schemas/KeysMade"
           }
         }
@@ -160044,6 +160065,9 @@
             "$ref": "#/components/schemas/KeysStillWorking"
           },
           "membersJoined": {
+            "$ref": "#/components/schemas/KeysMembersJoined"
+          },
+          "membersChanged": {
             "$ref": "#/components/schemas/KeysMembersJoined"
           },
           "stillStanding": {
@@ -160276,6 +160300,9 @@
             "$ref": "#/components/schemas/KeysStillWorking"
           },
           "membersJoined": {
+            "$ref": "#/components/schemas/KeysMembersJoined"
+          },
+          "membersChanged": {
             "$ref": "#/components/schemas/KeysMembersJoined"
           },
           "stillStanding": {

@@ -26,7 +26,7 @@ module Withruntime
     end
   end
 
-  # The people who joined by invitations sent with a deleted key, or with a key made with it.
+  # The people who joined by invitations sent with a deleted key, or with a key made with it; or the members whose role was changed with one.
   # - +count+: How many.
   # - +ids+: Their member IDs, newest first, at most 100.
   KeysMembersJoined = Struct.new(:count, :ids, keyword_init: true) do
@@ -47,7 +47,7 @@ module Withruntime
     end
   end
 
-  # One kind of thing a deleted key, or a key made with it, made or last set.
+  # One kind of thing a deleted key, or a key made with it, made, last set or changed.
   # - +count+: How many.
   # - +ids+: Their IDs (a secret's name), newest first, at most 100.
   KeysMade = Struct.new(:count, :ids, keyword_init: true) do
@@ -68,13 +68,20 @@ module Withruntime
     end
   end
 
-  # What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none.
+  # What a deleted key, or a key made with it, made, last set or changed that is still there: each kind omitted when it has none. Commands run, files written and terminals opened inside a machine are not in the list.
   # - +webhooks+: The webhooks made with them.
   # - +exports+: The event exports made with them.
   # - +domains+: The custom domains last pointed with them.
   # - +ports+: The public ports opened or last set with them.
   # - +secrets+: The secrets whose value was last set with them, by name.
-  KeysStillStanding = Struct.new(:webhooks, :exports, :domains, :ports, :secrets, keyword_init: true) do
+  # - +roles+: The roles whose actions were changed with them.
+  # - +networks+: The private networks made with them, or whose members were set with them.
+  # - +machines+: The sandboxes, apps, jobs and every other machine made with them.
+  # - +changed+: The machines made by someone else that were changed with them: their settings, environment, start, run, schedule, network rules, a new version, or a preview opened on one. A changed machine stays listed after its next release, and so does each fork of it.
+  # - +snapshots+: The snapshots made with them.
+  # - +volumes+: The volumes made with them.
+  # - +images+: The images made with them.
+  KeysStillStanding = Struct.new(:webhooks, :exports, :domains, :ports, :secrets, :roles, :networks, :machines, :changed, :snapshots, :volumes, :images, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -84,6 +91,13 @@ module Withruntime
         domains: KeysMade.from(h["domains"]),
         ports: KeysMade.from(h["ports"]),
         secrets: KeysMade.from(h["secrets"]),
+        roles: KeysMade.from(h["roles"]),
+        networks: KeysMade.from(h["networks"]),
+        machines: KeysMade.from(h["machines"]),
+        changed: KeysMade.from(h["changed"]),
+        snapshots: KeysMade.from(h["snapshots"]),
+        volumes: KeysMade.from(h["volumes"]),
+        images: KeysMade.from(h["images"]),
       )
     end
 
@@ -94,6 +108,13 @@ module Withruntime
         "domains" => self.domains,
         "ports" => self.ports,
         "secrets" => self.secrets,
+        "roles" => self.roles,
+        "networks" => self.networks,
+        "machines" => self.machines,
+        "changed" => self.changed,
+        "snapshots" => self.snapshots,
+        "volumes" => self.volumes,
+        "images" => self.images,
       }.compact
     end
   end
@@ -149,9 +170,10 @@ module Withruntime
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
   # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
   # - +members_joined+: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
-  # - +still_standing+: What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up.
+  # - +members_changed+: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
+  # - +still_standing+: What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
-  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :still_standing, :github, keyword_init: true) do
+  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -176,6 +198,7 @@ module Withruntime
         deleted_at: h["deletedAt"],
         still_working: KeysStillWorking.from(h["stillWorking"]),
         members_joined: KeysMembersJoined.from(h["membersJoined"]),
+        members_changed: KeysMembersJoined.from(h["membersChanged"]),
         still_standing: KeysStillStanding.from(h["stillStanding"]),
         github: KeyGitHubTrust.from(h["github"]),
       )
@@ -203,6 +226,7 @@ module Withruntime
         "deletedAt" => self.deleted_at,
         "stillWorking" => self.still_working,
         "membersJoined" => self.members_joined,
+        "membersChanged" => self.members_changed,
         "stillStanding" => self.still_standing,
         "github" => self.github,
       }.compact
@@ -329,11 +353,12 @@ module Withruntime
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
   # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
   # - +members_joined+: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
-  # - +still_standing+: What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up.
+  # - +members_changed+: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
+  # - +still_standing+: What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   # - +secret+: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
   # - +redirect_to+: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
-  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :still_standing, :github, :secret, :redirect_to, keyword_init: true) do
+  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, :secret, :redirect_to, keyword_init: true) do
     def self.from(h)
       return nil if h.nil?
 
@@ -358,6 +383,7 @@ module Withruntime
         deleted_at: h["deletedAt"],
         still_working: KeysStillWorking.from(h["stillWorking"]),
         members_joined: KeysMembersJoined.from(h["membersJoined"]),
+        members_changed: KeysMembersJoined.from(h["membersChanged"]),
         still_standing: KeysStillStanding.from(h["stillStanding"]),
         github: KeyGitHubTrust.from(h["github"]),
         secret: h["secret"],
@@ -387,6 +413,7 @@ module Withruntime
         "deletedAt" => self.deleted_at,
         "stillWorking" => self.still_working,
         "membersJoined" => self.members_joined,
+        "membersChanged" => self.members_changed,
         "stillStanding" => self.still_standing,
         "github" => self.github,
         "secret" => self.secret,
@@ -458,7 +485,7 @@ module Withruntime
       Key.from(@transport.request("DELETE", "/v2/keys/#{URI.encode_www_form_component(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+    # Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
     def delete_with_made(id, idempotency_key: nil)
       Key.from(@transport.request("POST", "/v2/keys/#{URI.encode_www_form_component(id)}:deleteWithMade", idempotency_key: idempotency_key, idempotent: true))
     end

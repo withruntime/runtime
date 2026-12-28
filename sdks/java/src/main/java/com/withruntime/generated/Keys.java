@@ -49,7 +49,7 @@ public final class Keys {
     }
   }
 
-  /** The people who joined by invitations sent with a deleted key, or with a key made with it. */
+  /** The people who joined by invitations sent with a deleted key, or with a key made with it; or the members whose role was changed with one. */
   public static final class KeysMembersJoined {
     /** How many. */
     public Long count;
@@ -83,7 +83,7 @@ public final class Keys {
     }
   }
 
-  /** One kind of thing a deleted key, or a key made with it, made or last set. */
+  /** One kind of thing a deleted key, or a key made with it, made, last set or changed. */
   public static final class KeysMade {
     /** How many. */
     public Long count;
@@ -117,7 +117,7 @@ public final class Keys {
     }
   }
 
-  /** What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none. */
+  /** What a deleted key, or a key made with it, made, last set or changed that is still there: each kind omitted when it has none. Commands run, files written and terminals opened inside a machine are not in the list. */
   public static final class KeysStillStanding {
     /** The webhooks made with them. */
     public KeysMade webhooks;
@@ -133,6 +133,27 @@ public final class Keys {
 
     /** The secrets whose value was last set with them, by name. */
     public KeysMade secrets;
+
+    /** The roles whose actions were changed with them. */
+    public KeysMade roles;
+
+    /** The private networks made with them, or whose members were set with them. */
+    public KeysMade networks;
+
+    /** The sandboxes, apps, jobs and every other machine made with them. */
+    public KeysMade machines;
+
+    /** The machines made by someone else that were changed with them: their settings, environment, start, run, schedule, network rules, a new version, or a preview opened on one. A changed machine stays listed after its next release, and so does each fork of it. */
+    public KeysMade changed;
+
+    /** The snapshots made with them. */
+    public KeysMade snapshots;
+
+    /** The volumes made with them. */
+    public KeysMade volumes;
+
+    /** The images made with them. */
+    public KeysMade images;
 
     public KeysStillStanding webhooks(KeysMade v) {
       this.webhooks = v;
@@ -159,6 +180,41 @@ public final class Keys {
       return this;
     }
 
+    public KeysStillStanding roles(KeysMade v) {
+      this.roles = v;
+      return this;
+    }
+
+    public KeysStillStanding networks(KeysMade v) {
+      this.networks = v;
+      return this;
+    }
+
+    public KeysStillStanding machines(KeysMade v) {
+      this.machines = v;
+      return this;
+    }
+
+    public KeysStillStanding changed(KeysMade v) {
+      this.changed = v;
+      return this;
+    }
+
+    public KeysStillStanding snapshots(KeysMade v) {
+      this.snapshots = v;
+      return this;
+    }
+
+    public KeysStillStanding volumes(KeysMade v) {
+      this.volumes = v;
+      return this;
+    }
+
+    public KeysStillStanding images(KeysMade v) {
+      this.images = v;
+      return this;
+    }
+
     static KeysStillStanding of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       KeysStillStanding o = new KeysStillStanding();
@@ -167,6 +223,13 @@ public final class Keys {
       o.domains = (m.get("domains") == null ? null : KeysMade.of(m.get("domains")));
       o.ports = (m.get("ports") == null ? null : KeysMade.of(m.get("ports")));
       o.secrets = (m.get("secrets") == null ? null : KeysMade.of(m.get("secrets")));
+      o.roles = (m.get("roles") == null ? null : KeysMade.of(m.get("roles")));
+      o.networks = (m.get("networks") == null ? null : KeysMade.of(m.get("networks")));
+      o.machines = (m.get("machines") == null ? null : KeysMade.of(m.get("machines")));
+      o.changed = (m.get("changed") == null ? null : KeysMade.of(m.get("changed")));
+      o.snapshots = (m.get("snapshots") == null ? null : KeysMade.of(m.get("snapshots")));
+      o.volumes = (m.get("volumes") == null ? null : KeysMade.of(m.get("volumes")));
+      o.images = (m.get("images") == null ? null : KeysMade.of(m.get("images")));
       return o;
     }
 
@@ -177,6 +240,13 @@ public final class Keys {
       if (domains != null) m.put("domains", domains.toMap());
       if (ports != null) m.put("ports", ports.toMap());
       if (secrets != null) m.put("secrets", secrets.toMap());
+      if (roles != null) m.put("roles", roles.toMap());
+      if (networks != null) m.put("networks", networks.toMap());
+      if (machines != null) m.put("machines", machines.toMap());
+      if (changed != null) m.put("changed", changed.toMap());
+      if (snapshots != null) m.put("snapshots", snapshots.toMap());
+      if (volumes != null) m.put("volumes", volumes.toMap());
+      if (images != null) m.put("images", images.toMap());
       return m;
     }
   }
@@ -307,7 +377,10 @@ public final class Keys {
     /** The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`. */
     public KeysMembersJoined membersJoined;
 
-    /** What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up. */
+    /** The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role. */
+    public KeysMembersJoined membersChanged;
+
+    /** What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list. */
     public KeysStillStanding stillStanding;
 
     /** The GitHub Actions jobs that may assume it: such a key has no secret. */
@@ -413,6 +486,11 @@ public final class Keys {
       return this;
     }
 
+    public Key membersChanged(KeysMembersJoined v) {
+      this.membersChanged = v;
+      return this;
+    }
+
     public Key stillStanding(KeysStillStanding v) {
       this.stillStanding = v;
       return this;
@@ -446,6 +524,7 @@ public final class Keys {
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       o.stillWorking = (m.get("stillWorking") == null ? null : KeysStillWorking.of(m.get("stillWorking")));
       o.membersJoined = (m.get("membersJoined") == null ? null : KeysMembersJoined.of(m.get("membersJoined")));
+      o.membersChanged = (m.get("membersChanged") == null ? null : KeysMembersJoined.of(m.get("membersChanged")));
       o.stillStanding = (m.get("stillStanding") == null ? null : KeysStillStanding.of(m.get("stillStanding")));
       o.github = (m.get("github") == null ? null : KeyGitHubTrust.of(m.get("github")));
       return o;
@@ -473,6 +552,7 @@ public final class Keys {
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       if (stillWorking != null) m.put("stillWorking", stillWorking.toMap());
       if (membersJoined != null) m.put("membersJoined", membersJoined.toMap());
+      if (membersChanged != null) m.put("membersChanged", membersChanged.toMap());
       if (stillStanding != null) m.put("stillStanding", stillStanding.toMap());
       if (github != null) m.put("github", github.toMap());
       return m;
@@ -763,7 +843,10 @@ public final class Keys {
     /** The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`. */
     public KeysMembersJoined membersJoined;
 
-    /** What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up. */
+    /** The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role. */
+    public KeysMembersJoined membersChanged;
+
+    /** What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list. */
     public KeysStillStanding stillStanding;
 
     /** The GitHub Actions jobs that may assume it: such a key has no secret. */
@@ -875,6 +958,11 @@ public final class Keys {
       return this;
     }
 
+    public KeyCreated membersChanged(KeysMembersJoined v) {
+      this.membersChanged = v;
+      return this;
+    }
+
     public KeyCreated stillStanding(KeysStillStanding v) {
       this.stillStanding = v;
       return this;
@@ -918,6 +1006,7 @@ public final class Keys {
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       o.stillWorking = (m.get("stillWorking") == null ? null : KeysStillWorking.of(m.get("stillWorking")));
       o.membersJoined = (m.get("membersJoined") == null ? null : KeysMembersJoined.of(m.get("membersJoined")));
+      o.membersChanged = (m.get("membersChanged") == null ? null : KeysMembersJoined.of(m.get("membersChanged")));
       o.stillStanding = (m.get("stillStanding") == null ? null : KeysStillStanding.of(m.get("stillStanding")));
       o.github = (m.get("github") == null ? null : KeyGitHubTrust.of(m.get("github")));
       o.secret = KitJson.asString(m.get("secret"));
@@ -947,6 +1036,7 @@ public final class Keys {
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       if (stillWorking != null) m.put("stillWorking", stillWorking.toMap());
       if (membersJoined != null) m.put("membersJoined", membersJoined.toMap());
+      if (membersChanged != null) m.put("membersChanged", membersChanged.toMap());
       if (stillStanding != null) m.put("stillStanding", stillStanding.toMap());
       if (github != null) m.put("github", github.toMap());
       if (secret != null) m.put("secret", secret);
@@ -1070,7 +1160,7 @@ public final class Keys {
     return Key.of(t.request("DELETE", "/v2/keys/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
+  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
   public Key deleteWithMade(String id, Transport.RequestOptions opts) {
     return Key.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":deleteWithMade", null, null, new Transport.Call(true, null), opts));
   }

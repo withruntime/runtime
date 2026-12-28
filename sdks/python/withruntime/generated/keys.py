@@ -48,7 +48,7 @@ class KeysStillWorking:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class KeysMembersJoined:
-    """The people who joined by invitations sent with a deleted key, or with a key made with it."""
+    """The people who joined by invitations sent with a deleted key, or with a key made with it; or the members whose role was changed with one."""
 
     #: How many.
     count: int
@@ -79,7 +79,7 @@ class KeysMembersJoined:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class KeysMade:
-    """One kind of thing a deleted key, or a key made with it, made or last set."""
+    """One kind of thing a deleted key, or a key made with it, made, last set or changed."""
 
     #: How many.
     count: int
@@ -110,7 +110,7 @@ class KeysMade:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class KeysStillStanding:
-    """What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none."""
+    """What a deleted key, or a key made with it, made, last set or changed that is still there: each kind omitted when it has none. Commands run, files written and terminals opened inside a machine are not in the list."""
 
     #: The webhooks made with them.
     webhooks: Optional["KeysMade"] = None
@@ -122,16 +122,37 @@ class KeysStillStanding:
     ports: Optional["KeysMade"] = None
     #: The secrets whose value was last set with them, by name.
     secrets: Optional["KeysMade"] = None
+    #: The roles whose actions were changed with them.
+    roles: Optional["KeysMade"] = None
+    #: The private networks made with them, or whose members were set with them.
+    networks: Optional["KeysMade"] = None
+    #: The sandboxes, apps, jobs and every other machine made with them.
+    machines: Optional["KeysMade"] = None
+    #: The machines made by someone else that were changed with them: their settings, environment, start, run, schedule, network rules, a new version, or a preview opened on one. A changed machine stays listed after its next release, and so does each fork of it.
+    changed: Optional["KeysMade"] = None
+    #: The snapshots made with them.
+    snapshots: Optional["KeysMade"] = None
+    #: The volumes made with them.
+    volumes: Optional["KeysMade"] = None
+    #: The images made with them.
+    images: Optional["KeysMade"] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, webhooks: Optional["KeysMade"] = None, exports: Optional["KeysMade"] = None, domains: Optional["KeysMade"] = None, ports: Optional["KeysMade"] = None, secrets: Optional["KeysMade"] = None) -> None:
+    def __init__(self, webhooks: Optional["KeysMade"] = None, exports: Optional["KeysMade"] = None, domains: Optional["KeysMade"] = None, ports: Optional["KeysMade"] = None, secrets: Optional["KeysMade"] = None, roles: Optional["KeysMade"] = None, networks: Optional["KeysMade"] = None, machines: Optional["KeysMade"] = None, changed: Optional["KeysMade"] = None, snapshots: Optional["KeysMade"] = None, volumes: Optional["KeysMade"] = None, images: Optional["KeysMade"] = None) -> None:
         self.webhooks = webhooks
         self.exports = exports
         self.domains = domains
         self.ports = ports
         self.secrets = secrets
+        self.roles = roles
+        self.networks = networks
+        self.machines = machines
+        self.changed = changed
+        self.snapshots = snapshots
+        self.volumes = volumes
+        self.images = images
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeysStillStanding":
@@ -141,6 +162,13 @@ class KeysStillStanding:
             domains=KeysMade.from_dict(d["domains"]) if d.get("domains") is not None else None,
             ports=KeysMade.from_dict(d["ports"]) if d.get("ports") is not None else None,
             secrets=KeysMade.from_dict(d["secrets"]) if d.get("secrets") is not None else None,
+            roles=KeysMade.from_dict(d["roles"]) if d.get("roles") is not None else None,
+            networks=KeysMade.from_dict(d["networks"]) if d.get("networks") is not None else None,
+            machines=KeysMade.from_dict(d["machines"]) if d.get("machines") is not None else None,
+            changed=KeysMade.from_dict(d["changed"]) if d.get("changed") is not None else None,
+            snapshots=KeysMade.from_dict(d["snapshots"]) if d.get("snapshots") is not None else None,
+            volumes=KeysMade.from_dict(d["volumes"]) if d.get("volumes") is not None else None,
+            images=KeysMade.from_dict(d["images"]) if d.get("images") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -150,6 +178,13 @@ class KeysStillStanding:
             "domains": self.domains,
             "ports": self.ports,
             "secrets": self.secrets,
+            "roles": self.roles,
+            "networks": self.networks,
+            "machines": self.machines,
+            "changed": self.changed,
+            "snapshots": self.snapshots,
+            "volumes": self.volumes,
+            "images": self.images,
         })
 
 
@@ -244,7 +279,9 @@ class Key:
     still_working: Optional["KeysStillWorking"] = None
     #: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
     members_joined: Optional["KeysMembersJoined"] = None
-    #: What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up.
+    #: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
+    members_changed: Optional["KeysMembersJoined"] = None
+    #: What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list.
     still_standing: Optional["KeysStillStanding"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None
@@ -252,7 +289,7 @@ class Key:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None) -> None:
+    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, members_changed: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None) -> None:
         self.id = id
         self.object = object
         self.name = name
@@ -273,6 +310,7 @@ class Key:
         self.deleted_at = deleted_at
         self.still_working = still_working
         self.members_joined = members_joined
+        self.members_changed = members_changed
         self.still_standing = still_standing
         self.github = github
 
@@ -299,6 +337,7 @@ class Key:
             deleted_at=d.get("deletedAt"),
             still_working=KeysStillWorking.from_dict(d["stillWorking"]) if d.get("stillWorking") is not None else None,
             members_joined=KeysMembersJoined.from_dict(d["membersJoined"]) if d.get("membersJoined") is not None else None,
+            members_changed=KeysMembersJoined.from_dict(d["membersChanged"]) if d.get("membersChanged") is not None else None,
             still_standing=KeysStillStanding.from_dict(d["stillStanding"]) if d.get("stillStanding") is not None else None,
             github=KeyGitHubTrust.from_dict(d["github"]) if d.get("github") is not None else None,
         )
@@ -325,6 +364,7 @@ class Key:
             "deletedAt": self.deleted_at,
             "stillWorking": self.still_working,
             "membersJoined": self.members_joined,
+            "membersChanged": self.members_changed,
             "stillStanding": self.still_standing,
             "github": self.github,
         })
@@ -528,7 +568,9 @@ class KeyCreated:
     still_working: Optional["KeysStillWorking"] = None
     #: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
     members_joined: Optional["KeysMembersJoined"] = None
-    #: What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up.
+    #: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
+    members_changed: Optional["KeysMembersJoined"] = None
+    #: What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list.
     still_standing: Optional["KeysStillStanding"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None
@@ -540,7 +582,7 @@ class KeyCreated:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None, secret: Optional[str] = None, redirect_to: Optional[str] = None) -> None:
+    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, members_changed: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None, secret: Optional[str] = None, redirect_to: Optional[str] = None) -> None:
         self.id = id
         self.object = object
         self.name = name
@@ -561,6 +603,7 @@ class KeyCreated:
         self.deleted_at = deleted_at
         self.still_working = still_working
         self.members_joined = members_joined
+        self.members_changed = members_changed
         self.still_standing = still_standing
         self.github = github
         self.secret = secret
@@ -589,6 +632,7 @@ class KeyCreated:
             deleted_at=d.get("deletedAt"),
             still_working=KeysStillWorking.from_dict(d["stillWorking"]) if d.get("stillWorking") is not None else None,
             members_joined=KeysMembersJoined.from_dict(d["membersJoined"]) if d.get("membersJoined") is not None else None,
+            members_changed=KeysMembersJoined.from_dict(d["membersChanged"]) if d.get("membersChanged") is not None else None,
             still_standing=KeysStillStanding.from_dict(d["stillStanding"]) if d.get("stillStanding") is not None else None,
             github=KeyGitHubTrust.from_dict(d["github"]) if d.get("github") is not None else None,
             secret=d.get("secret"),
@@ -617,6 +661,7 @@ class KeyCreated:
             "deletedAt": self.deleted_at,
             "stillWorking": self.still_working,
             "membersJoined": self.members_joined,
+            "membersChanged": self.members_changed,
             "stillStanding": self.still_standing,
             "github": self.github,
             "secret": self.secret,
@@ -698,7 +743,7 @@ class Keys:
         return Key.from_dict(self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
-        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
         return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
 
 
@@ -730,7 +775,7 @@ class AsyncKeys:
         return Key.from_dict(await self._transport.request("DELETE", f"/v2/keys/{quote(id, safe='')}", idempotency_key=idempotency_key, idempotent=True))
 
     async def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
-        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
         return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quote(id, safe='')}:deleteWithMade", idempotency_key=idempotency_key, idempotent=True))
 
 

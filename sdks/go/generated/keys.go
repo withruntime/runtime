@@ -18,7 +18,7 @@ type KeysStillWorking struct {
 	Ids []string `json:"ids"`
 }
 
-// KeysMembersJoined The people who joined by invitations sent with a deleted key, or with a key made with it.
+// KeysMembersJoined The people who joined by invitations sent with a deleted key, or with a key made with it; or the members whose role was changed with one.
 type KeysMembersJoined struct {
 	// Count How many.
 	Count int64 `json:"count"`
@@ -26,7 +26,7 @@ type KeysMembersJoined struct {
 	Ids []string `json:"ids"`
 }
 
-// KeysMade One kind of thing a deleted key, or a key made with it, made or last set.
+// KeysMade One kind of thing a deleted key, or a key made with it, made, last set or changed.
 type KeysMade struct {
 	// Count How many.
 	Count int64 `json:"count"`
@@ -34,7 +34,7 @@ type KeysMade struct {
 	Ids []string `json:"ids"`
 }
 
-// KeysStillStanding What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none.
+// KeysStillStanding What a deleted key, or a key made with it, made, last set or changed that is still there: each kind omitted when it has none. Commands run, files written and terminals opened inside a machine are not in the list.
 type KeysStillStanding struct {
 	// Webhooks The webhooks made with them.
 	Webhooks *KeysMade `json:"webhooks,omitzero"`
@@ -46,6 +46,20 @@ type KeysStillStanding struct {
 	Ports *KeysMade `json:"ports,omitzero"`
 	// Secrets The secrets whose value was last set with them, by name.
 	Secrets *KeysMade `json:"secrets,omitzero"`
+	// Roles The roles whose actions were changed with them.
+	Roles *KeysMade `json:"roles,omitzero"`
+	// Networks The private networks made with them, or whose members were set with them.
+	Networks *KeysMade `json:"networks,omitzero"`
+	// Machines The sandboxes, apps, jobs and every other machine made with them.
+	Machines *KeysMade `json:"machines,omitzero"`
+	// Changed The machines made by someone else that were changed with them: their settings, environment, start, run, schedule, network rules, a new version, or a preview opened on one. A changed machine stays listed after its next release, and so does each fork of it.
+	Changed *KeysMade `json:"changed,omitzero"`
+	// Snapshots The snapshots made with them.
+	Snapshots *KeysMade `json:"snapshots,omitzero"`
+	// Volumes The volumes made with them.
+	Volumes *KeysMade `json:"volumes,omitzero"`
+	// Images The images made with them.
+	Images *KeysMade `json:"images,omitzero"`
 }
 
 // KeyGitHubTrust The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
@@ -104,7 +118,9 @@ type Key struct {
 	StillWorking *KeysStillWorking `json:"stillWorking,omitzero"`
 	// MembersJoined The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
 	MembersJoined *KeysMembersJoined `json:"membersJoined,omitzero"`
-	// StillStanding What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up.
+	// MembersChanged The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
+	MembersChanged *KeysMembersJoined `json:"membersChanged,omitzero"`
+	// StillStanding What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list.
 	StillStanding *KeysStillStanding `json:"stillStanding,omitzero"`
 	// Github The GitHub Actions jobs that may assume it: such a key has no secret.
 	Github *KeyGitHubTrust `json:"github,omitzero"`
@@ -258,7 +274,7 @@ func (c *Keys) Delete(ctx context.Context, id string, opts *RequestOptions) (*Ke
 	return out, nil
 }
 
-// DeleteWithMade Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+// DeleteWithMade Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and commands run, files written and terminals opened inside a machine are not in the list. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.
 func (c *Keys) DeleteWithMade(ctx context.Context, id string, opts *RequestOptions) (*Key, error) {
 	out := new(Key)
 	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":deleteWithMade", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
