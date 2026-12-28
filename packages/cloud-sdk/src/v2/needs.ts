@@ -229,7 +229,7 @@ export function storesFor(files: string[], read: (file: string) => string, given
   const elsewhere = (k: string) => given.includes(k) || own.has(k) && !LOCAL.test(own.get(k)!) && !HERE.test(own.get(k)!);
 
   const sql = mysql || CLIENT.test(packages) || /provider\s*=\s*"(mysql|postgres)/.test(code);
-  const urls = names.filter((k) => (/MONGO/.test(k) && /(UR[LI]|DSN|CONN(ECTION)?(_STR(ING)?)?)$/.test(k)) || (!sql && /^(DB|DATABASE)_(UR[LI]|CONNECTION(_STRING)?|CONN_STR)$/.test(k)));
+  const urls = [...new Set([...names, ...[...example].filter(([, v]) => local("mongodb", v)).map(([k]) => k)])].filter((k) => (local("mongodb", example.get(k) ?? "") && /_UR[LI]$/.test(k)) || (/MONGO/.test(k) && /(UR[LI]|DSN|CONN(ECTION)?(_STR(ING)?)?)$/.test(k)) || (!sql && /^(DB|DATABASE)_(UR[LI]|CONNECTION(_STRING)?|CONN_STR)$/.test(k)));
   if (mongo && !urls.some(elsewhere)) {
     const at = urls.map((k) => local("mongodb", said(k))).find(Boolean) ?? local("mongodb", code), [, user, password, port = "27017", path] = at ?? [];
     if (at || urls.length) add("mongo", "MongoDB", Object.fromEntries(urls.map((k) => [k, `mongodb://${user ? `${user}:${password}@` : ""}127.0.0.1:${port}${path && path !== "/" ? path : `/app${user ? "?authSource=admin" : ""}`}`]).filter(([, v]) => plain(v!))),

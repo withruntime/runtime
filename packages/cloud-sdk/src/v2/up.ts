@@ -214,7 +214,7 @@ export function portsOf(said: string): Record<"shared" | "kept", { service: stri
  * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more) or `starts`; `works`, its CPUs were busy for over 1 s of the look. Given none, as where Docker's
  * start failed: each service that ended with a failure or is unhealthy. Each port that answers is asked its page as a preview's
  * visitor asks it; `local`, those that refuse that name at any path and not `localhost`, the one they were written under. */
-const LOOK = String.raw`import http.client, json, os, socket, subprocess, sys, threading, time
+const LOOK = String.raw`import http.client, json, os, re, socket, subprocess, sys, threading, time
 def used(): return sum(int(x) for i, x in enumerate(open("/proc/stat").readline().split()) if i in (1, 2, 3, 6, 7)) / os.sysconf("SC_CLK_TCK")
 want, end, cpu = {}, time.monotonic() + 5, used()
 for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
@@ -257,9 +257,17 @@ def why(s, cs):
     if not want: return ["starts", "its container is unhealthy", logs]
     behind = [fronts[p] for p in want[s] if p in fronts]
     if behind: return ["starts", f"it answers {behind[0]}, as a proxy does whose program behind it is not there", logs]
-    at = [l.split()[3] for l in run("nsenter", "-t", str(is_["Pid"]), "-n", "ss", "-Hltn").splitlines() if "127.0.0.11:" not in l]
-    to = ", ".join("0.0.0.0:" + p.split("/")[0] for p, b in c["NetworkSettings"]["Ports"].items() if b)
-    return ["starts", f"its container listens on {', '.join(at) or 'nothing'}, not on {to}, which it publishes", logs]
+    # One on its machine's own network has every service's listeners in sight: its own are those of its programs.
+    hosted = c["HostConfig"]["NetworkMode"] == "host"
+    def mine(l):
+        for pid in re.findall(r"pid=(\d+)", l):
+            try:
+                if c["Id"] in open(f"/proc/{pid}/cgroup").read(): return True
+            except OSError: pass
+        return False
+    at = [l.split()[3] for l in run("nsenter", "-t", str(is_["Pid"]), "-n", "ss", "-Hltnp").splitlines() if "127.0.0.11:" not in l and (not hosted or mine(l))]
+    to = ", ".join(f"0.0.0.0:{p}" for p in want[s]) if hosted else ", ".join("0.0.0.0:" + p.split("/")[0] for p, b in c["NetworkSettings"]["Ports"].items() if b)
+    return ["starts", f"its container listens on {', '.join(at) or 'nothing'}, not on {to}, which it {'is told' if hosted else 'publishes'}", logs]
 while True:
     quiet = {s: [p for p in ps if not takes(p)] for s, ps in want.items()}
     left = {s: held(s) for s, q in quiet.items() if len(q) == len(want[s])}
@@ -802,10 +810,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       if (!waits.length) break;
       left -= 5;
       // A program that never read the port it is told listens at its own: where `up` wrote its service, that one is published instead, as a web
-      // service's is found (28 Dec: "listens on *:3000, not on 0.0.0.0:8080").
-      const own = project.text && Object.values(look.left).length === 1 ? /listens on (?:\*|0\.0\.0\.0|\[::\]):(\d+), not on/.exec(Object.values(look.left)[0]![1])?.[1] : undefined;
+      // service's is found (28 Dec: "listens on *:3000, not on 0.0.0.0:8080"). Beside its databases it is on its machine's own network, where the port is open as it is.
+      const on = (project.text || (project.beside && !both)) && Object.values(look.left).length === 1 ? /listens on (.*), not on/.exec(Object.values(look.left)[0]![1])?.[1] ?? "" : "";
+      const its_ = [...new Set([...on.matchAll(/(?:^|, )(?:\*|0\.0\.0\.0|\[::\]):(\d+)/g)].map(([, at]) => at!))], own = its_.length === 1 ? its_[0] : undefined;
       if (own && own === heard) {
-        const code = ((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", `sed -i -E 's/^    ports: .*$/    ports: ["${own}:${own}"]/' compose.yaml && python3 -I ${srv}.up >&2`] })) as Thing)["exitCode"];
+        const code = project.beside ? 0 : ((await call("exec", { id, ...user, cwd: srv, cmd: ["bash", "-c", `sed -i -E 's/^    ports: .*$/    ports: ["${own}:${own}"]/' compose.yaml && python3 -I ${srv}.up >&2`] })) as Thing)["exitCode"];
         if (code !== 0) break;
         say(`${ports[0]!.service} listens on port ${own}, not on the ${ports[0]!.port} it is told: its address goes there.`);
         pages = ports = [{ service: ports[0]!.service, port: Number(own) }];

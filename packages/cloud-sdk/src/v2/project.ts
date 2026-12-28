@@ -325,7 +325,7 @@ export function programOf(files: string[], read: (file: string) => string, behin
   if (its?.kind === "compose") return its.text ? besides(its.text) : undefined;
   if (its?.kind !== "app" || (its.django && !behind)) return undefined;
   const node = files.includes("package.json"), start = (its.django ? `python manage.py migrate --noinput && ${its.web!.replace(/^export [^;]*; /, "")}` : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
-  const lines = node ? ["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`] : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), "RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then uv pip install --python .venv/bin/python -r requirements.txt; fi", "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin"];
+  const lines = node ? ["FROM node:22", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`] : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), "RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then uv pip install --python .venv/bin/python -r requirements.txt; fi", "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin"];
   return { ...besides((image([...lines, `CMD ${its.migrate ? `${its.migrate} && ` : ""}${start}`]) as { text: string }).text), ...(its.worker && { worker: true as const }) };
 }
 
@@ -416,7 +416,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   // bun puts a yarn.lock's packages where some do not find each other (24 Dec: Create React App's ajv).
   const newer = first("bun.lock", "bun.lockb", "yarn.lock") ? undefined : upgraded(text("pnpm-lock.yaml") || text("package-lock.json"));
   const lacks = first("bun.lock", "bun.lockb", "yarn.lock", "pnpm-lock.yaml") ? [] : lacking(text("package-lock.json"));
-  const install = /^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : newer ? `${newer} && bun install` : lacks.length ? `bun add ${lacks.join(" ")}` : "bun install";
+  // A package in a folder of it that its scripts run (`npm --prefix web run build`) has packages of its own, which no script of its installs.
+  const ran = ["prebuild", "build", "prestart", "start"].map((k) => p.scripts?.[k] ?? "").join(" ; "), nested = p.workspaces || files.includes("pnpm-workspace.yaml") || /\b(install|ci)\b/.test(ran) ? []
+    : [...new Set([...ran.matchAll(/(?:--prefix[ =]|\bcd )(?:\.\/)?([\w-]+(?:\/[\w-]+)*)(?=[\s;&\/]|$)/g)].map(([, d]) => d!))].filter((d) => files.includes(`${d}/package.json`));
+  const install = [/^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : newer ? `${newer} && bun install` : lacks.length ? `bun add ${lacks.join(" ")}` : "bun install", ...nested.map((d) => `(cd ${d} && bun install)`)].join(" && ");
   const svelte = uses("@sveltejs/adapter-auto");
   // SvelteKit's automatic adapter makes a Node server where it is told this, as Google's builder tells it.
   // A site made for a folder of another address (GitHub Pages') has one of its own here.
@@ -428,7 +431,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const swap = kit
     ? `bun add -d @sveltejs/adapter-node@${{ 1: "1", 2: "5" }[major("@sveltejs/kit")] ?? "latest"} && sed -i -E 's#@sveltejs/adapter-(vercel|netlify|cloudflare(-workers)?)#@sveltejs/adapter-node#' $(ls svelte.config.* vite.config.* 2> /dev/null) && `
     : astro ? `bun add @astrojs/node@${{ 3: "6", 4: "8", 5: "9" }[major("astro")] ?? "latest"} && echo 'import node from "@astrojs/node"; export default () => node({ mode: "standalone" });' > runtime-adapter.mjs && sed -i -E 's#@astrojs/${astro}(/[a-z]+)?(["'"'"'])#./runtime-adapter.mjs\\2#' $(ls astro.config.*) && ` : "";
-  const start = p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "", opennext = uses("@opennextjs/cloudflare");
+  // Node.js runs a TypeScript file whose imports are types alone by no flag of its own: the `tsx` it is written with does (Google AI Studio's
+  // `node server.ts`; 28 Dec: "Named export 'NextFunction' not found").
+  const typed = uses("tsx") && /^((?:\w+=\S+ )*)node ((?:--\S+ )*[\w./-]+\.[cm]?ts(?:\s.*)?)$/.exec(p.scripts?.["start"] ?? ""), begins = typed ? `${typed[1]}node_modules/.bin/tsx ${typed[2]}` : undefined;
+  const start = begins ?? p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "", opennext = uses("@opennextjs/cloudflare");
   const worker = web === undefined ? workerOf(files, read, runs, opennext) : undefined;
   // A tool its start runs (`tsx`, `dotenv/config`) that it names for its author alone: its machine installs what a program runs on, so it is
   // named so there, in the machine's copy (28 Dec: "tsx: not found").
@@ -446,7 +452,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const migrate = applies && `npm run ${applies[0]}`;
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   const run = main && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
-  if (shares && (web || (start ? !dev : run))) return image(["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`, `CMD ${web ?? (start ? "npm start" : run)}`], shares);
+  if (shares && (web || (start ? !dev : run))) return image(["FROM node:22", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`, `CMD ${web ?? begins ?? (start ? "npm start" : run)}`], shares);
   // A top that is a site or a program itself runs as it is, whatever packages are beside it: many keep pnpm's settings in a workspace file.
   const itself = SITES.some(uses) || files.includes("index.html") || /^(NODE_ENV=\w+ )?(node|bun|tsx|ts-node) [\w./-]+\.[cm]?[jt]s\b/.test(runs);
   const member = web === undefined && !itself && (!start || dev || files.includes("pnpm-workspace.yaml")) ? memberOf(files, read, p, install) : undefined;
@@ -455,10 +461,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const reads = works && !SITES.some(uses) && !uses("next") && !uses("nuxt") ? files.filter((f) => /^([\w-]+\/){0,3}[\w.-]+\.[cm]?[jt]s$/.test(f) && !ASIDE.test(f) && !/\.d\.ts$|(^|\/)(dist|build|node_modules)\//.test(f)).sort((a, b) => Number(b === main) - Number(a === main) || a.split("/").length - b.split("/").length)
     .find((f) => READS_JS.some(([name, starts]) => new RegExp(`["'](${name})["']`).test(read(f)) && starts.test(read(f)))) : undefined;
   if (reads || typeof works === "string") {
-    const its = typeof works === "string" ? works : start && !dev && !/\b(nodemon|ts-node-dev)\b/.test(runs) ? "npm start" : reads && `${/\.[cm]?ts$/.test(reads) ? "bun" : "node"} ${reads}`;
+    const its = typeof works === "string" ? works : start && !dev && !/\b(nodemon|ts-node-dev)\b/.test(runs) ? begins ?? "npm start" : reads && `${/\.[cm]?ts$/.test(reads) ? "bun" : "node"} ${reads}`;
     if (its) return { kind: "app", worker: true, ...(build && { build }), web: its, ...(migrate && { migrate }) };
   }
-  if (web || (start && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(migrate && { migrate }) };
+  if (web || (start && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(!web && begins && { web: begins }), ...(migrate && { migrate }) };
   const app = (web: string): Project => ({ kind: "app", build, web, ...(migrate && { migrate }) });
   if (uses("next") && !/output:\s*["']export/.test(text("next.config.js", "next.config.mjs", "next.config.ts"))) return app("node_modules/.bin/next start");
   if (uses("nuxt")) return app("node .output/server/index.mjs");

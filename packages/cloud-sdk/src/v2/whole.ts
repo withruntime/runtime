@@ -140,7 +140,7 @@ export function wholeOf(ways: Way[], files: string[], read: (file: string) => st
   // What its example says of its author's computer is so here: a page built without it would not know the program's address.
   const own = new Set(pages.filter((f) => /^\.env(\.(local|production))?$/.test(f)).flatMap((f) => [...pageOf(f).matchAll(/^(\w+)=/gm)].map(([, k]) => k!)));
   const says = pages.filter((f) => !f.includes("/") && exampleOf(f)).flatMap((f) => [...pageOf(f).matchAll(/^(\w+)=\s*["']?((?:https?|wss?):\/\/(?:localhost|127\.0\.0\.1):\d+[\w/.-]*)["']?\s*$/gm)]).filter(([, k]) => (server || OPEN.test(k!)) && !own.has(k!) && !args.includes(k!)).map(([, k, v]) => `ENV ${k}=${v}`);
-  const lines = ["FROM node:22 AS build", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `WORKDIR /app/${front.at}`, ...args.flatMap((k) => [`ARG ${k}`, `ENV ${k}=$${k}`]), ...says, `RUN touch /began && ${(front.project as { build: string }).build}`,
+  const lines = ["FROM node:22 AS build", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `WORKDIR /app/${front.at}`, ...args.flatMap((k) => [`ARG ${k}`, `ENV ${k}=$${k}`]), ...says, `RUN touch /began && ${(front.project as { build: string }).build}`,
     ...(server ? [`CMD ${front.project.kind === "app" && front.project.web ? front.project.web : "npm start"}`, "FROM build AS said"] : []),
     "COPY <<'PAGE' /page.mjs", ...(server ? NEXT : PAGE).split("\n"), "PAGE", server ? `RUN node /page.mjs ${port} ${at} ${serves}` : `RUN node /page.mjs ${port} ${at} ${BUILT.filter((d) => d !== "public" || !pages.includes("public/index.html")).join(" ")}`,
     "FROM nginx:1-alpine", `COPY --from=${server ? "said" : "build"} /page.conf /etc/nginx/conf.d/default.conf`, `COPY --from=${server ? "said" : "build"} /page /page`];
