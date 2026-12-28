@@ -15,7 +15,7 @@ import tarfile
 import threading
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Set, Tuple
 from urllib.parse import parse_qs, urlsplit
 
 from withruntime import ImageFile, NotFoundError, RuntimeApiError
@@ -212,8 +212,19 @@ def folder_held(folder: Path) -> bytes:
     return held.digest()
 
 
-def packed(paths: Dict[str, Any]) -> bytes:
-    """A .tar.gz of files and folders by their path in it, each a ``Path`` or a file's own bytes."""
+def _of(path: Path) -> Path:
+    """What to read for ``path``: where Hugging Face's cache keeps a file it downloaded, or ``path`` itself. No other link
+    is followed: one a dataset brings may lead to a key on this computer."""
+    if path.is_symlink():
+        kept = path.resolve()
+        if kept.parent.name == "blobs" and kept.parent.parent / "snapshots" in path.parent.resolve().parents:
+            return kept
+    return path
+
+
+def packed(paths: Dict[str, Any], bare: Iterable[str] = ()) -> bytes:
+    """A .tar.gz of files and folders by their path in it, each a ``Path`` or a file's own bytes; a folder whose path is
+    in ``bare`` holds nothing."""
     out = BytesIO()
     with tarfile.open(fileobj=out, mode="w:gz", compresslevel=1) as tar:
         for name, what in paths.items():
@@ -221,9 +232,26 @@ def packed(paths: Dict[str, Any]) -> bytes:
                 entry = tarfile.TarInfo(name)
                 entry.size, entry.mode = len(what), 0o644
                 tar.addfile(entry, BytesIO(what))
+            elif what.is_dir():
+                root = what.resolve()
+                for path in [root, *sorted(root.rglob("*"))]:
+                    under = path.relative_to(root)
+                    if not any(under.is_relative_to(empty) and under != Path(empty) for empty in bare):
+                        tar.add(_of(path), arcname=f"{name}/{under.as_posix()}" if under.name else name, recursive=False)
             else:
-                tar.add(what, arcname=name)
+                tar.add(_of(what), arcname=name)
     return out.getvalue()
+
+
+def unpacked(archive: bytes, folder: Path) -> None:
+    """A sandbox's .tar.gz laid in ``folder``. What a program there may have written to reach outside it is left out."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(fileobj=BytesIO(archive), mode="r:gz") as tar:
+        for member in tar:
+            try:
+                tar.extract(member, folder, filter="data")
+            except tarfile.FilterError:
+                pass
 
 
 def built_from(folder: Path, dockerfile: Optional[Path] = None) -> Dict[str, Any]:
@@ -232,7 +260,7 @@ def built_from(folder: Path, dockerfile: Optional[Path] = None) -> Dict[str, Any
     dockerfile = dockerfile or folder / "Dockerfile"
     held = sorted(folder.rglob("*"))
     files = [f for f in held if f.is_file() and f != folder / "Dockerfile"]
-    whole = not any(f.is_symlink() or f.name.endswith(".dockerignore") or f.is_dir() and not any(f.iterdir()) for f in held)
+    whole = not any(_of(f).is_symlink() or f.name.endswith(".dockerignore") or f.is_dir() and not any(f.iterdir()) for f in held)
     if not whole or len(files) > INLINE_FILES or sum(f.stat().st_size for f in files) > INLINE_BYTES:
         given: Dict[str, Any] = {".": folder}
         if dockerfile != folder / "Dockerfile":

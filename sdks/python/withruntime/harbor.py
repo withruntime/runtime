@@ -14,11 +14,10 @@ import hashlib
 import math
 import re
 import shlex
-import shutil
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, Iterable, List, Optional, Union
 
 from harbor.environments.base import BaseEnvironment, ExecResult
 from harbor.environments.capabilities import EnvironmentCapabilities, EnvironmentResourceCapabilities
@@ -28,20 +27,19 @@ from harbor.environments.dind_compose import DinDComposeOps
 from harbor.environments.docker import (
     COMPOSE_BUILD_PATH,
     COMPOSE_PREBUILT_PATH,
-    ENV_COMPOSE_NAME,
     RESOURCES_COMPOSE_NAME,
     self_bind_mount,
     write_mounts_compose_file,
     write_resources_compose_file,
 )
 from harbor.environments.docker.compose_env import ComposeInfraEnvVars, legacy_log_mount_env_vars, merge_compose_env
-from harbor.environments.tar_transfer import (
-    extract_dir_from_bytes,
-    pack_dir_to_bytes,
-    remote_pack_command,
-    remote_unpack_command,
-)
 from harbor.models.task.config import NetworkMode, NetworkPolicy
+
+try:
+    from harbor.environments.docker import ENV_COMPOSE_NAME
+except ImportError:
+    # Before 0.22 (SkyRL's is 0.14) a service starts with what its compose file says, and each command carries the task's own.
+    ENV_COMPOSE_NAME = ""
 
 from withruntime import AsyncRuntime, NetworkRules
 from withruntime.adapters import (
@@ -56,6 +54,8 @@ from withruntime.adapters import (
     kept_disk,
     kept_image,
     once,
+    packed,
+    unpacked,
 )
 
 COPY_SECONDS = 600
@@ -99,11 +99,10 @@ class _Host:
     async def upload_file(self, source_path: Union[Path, str], target_path: str) -> None:
         await self._sandbox.files.write(target_path, Path(source_path).read_bytes())
 
-    async def upload_dir(self, source_dir: Union[Path, str], target_dir: str) -> None:
-        there = f"/tmp/.up-{uuid.uuid4().hex}.tar.gz"
-        packed = await asyncio.to_thread(pack_dir_to_bytes, source_dir, compress=True)
-        await self._sandbox.files.write(there, packed.getvalue())
-        await self.must(f"{remote_unpack_command(there, target_dir, no_same_owner=True)} && rm -f {shlex.quote(there)}")
+    async def upload_dir(self, source_dir: Union[Path, str], target_dir: str, bare: Iterable[str] = ()) -> None:
+        there, target = f"/tmp/.up-{uuid.uuid4().hex}.tar.gz", shlex.quote(target_dir)
+        await self._sandbox.files.write(there, await asyncio.to_thread(packed, {".": Path(source_dir)}, bare))
+        await self.must(f"mkdir -p {target} && tar -xozf {there} -C {target} && rm -f {there}")
 
     async def download_file(self, source_path: str, target_path: Union[Path, str]) -> None:
         Path(target_path).parent.mkdir(parents=True, exist_ok=True)
@@ -111,9 +110,10 @@ class _Host:
 
     async def download_dir(self, source_dir: str, target_dir: Union[Path, str]) -> None:
         there = f"/tmp/.down-{uuid.uuid4().hex}.tar.gz"
-        await self.must(remote_pack_command(source_dir, there))
-        await asyncio.to_thread(extract_dir_from_bytes, await self._sandbox.files.read(there), target_dir)
-        await self.must(f"rm -f {shlex.quote(there)}")
+        # 1 is tar's word for a file written to as it was read, a log's; an archive cut short does not unpack.
+        await self.must(f"cd {shlex.quote(source_dir)} && {{ tar -czf {there} .; [ $? -le 1 ]; }}")
+        await asyncio.to_thread(unpacked, await self._sandbox.files.read(there), Path(target_dir))
+        await self.must(f"rm -f {there}")
 
 
 class _Services(DinDComposeOps):
@@ -139,12 +139,12 @@ class _Services(DinDComposeOps):
             memory=f"{asked.memory_mb}M" if asked.memory_mb else None,
         ).to_env_dict()
         infra.update(legacy_log_mount_env_vars(self._mounts, host_value="target"))
-        self._vars = merge_compose_env(user_env=env._startup_env(), infra_env=infra, logger=env.logger)
+        self._vars = merge_compose_env(user_env=env.starts_with(), infra_env=infra, logger=env.logger)
         files = [RESOURCES_COMPOSE_NAME, (COMPOSE_PREBUILT_PATH if self._pulls else COMPOSE_BUILD_PATH).name]
         if (env.environment_dir / COMPOSE).exists():
             files.append(f"../task/{env.environment_dir.name}/{COMPOSE}")
         # In Harbor's own order: a later file wins.
-        files += [f"extra-{n}.yaml" for n in range(len(env.extra_docker_compose_paths))] + ["mounts.json", ENV_COMPOSE_NAME]
+        files += [f"extra-{n}.yaml" for n in range(len(env.extra_docker_compose_paths))] + ["mounts.json"] + [ENV_COMPOSE_NAME] * bool(ENV_COMPOSE_NAME)
         self._command = ["docker", "compose", "-p", "harbor", "--project-directory", self._context]
         for file in files:
             self._command += ["-f", f"{SERVICES_AT}/compose/{file}"]
@@ -168,15 +168,12 @@ class _Services(DinDComposeOps):
             write_mounts_compose_file(here / "mounts.json", self._mounts)
             await self._host.must(f"sudo enable-docker && rm -rf {SERVICES_AT}")
             await self._host.upload_dir(here, f"{SERVICES_AT}/compose")
-        await self._stage_env_compose_file(f"{SERVICES_AT}/compose")
+        if ENV_COMPOSE_NAME:
+            await self._stage_env_compose_file(f"{SERVICES_AT}/compose")
         environment = self._env.environment_dir
         if _above(environment):
-            with tempfile.TemporaryDirectory() as held:
-                # The task's folder as Docker finds it beside Harbor, its answers and its checks empty: no agent may read them.
-                hidden = [str(environment.parent / name) for name in ("solution", "tests")]
-                bare = lambda folder, names: names if folder in hidden else []  # noqa: E731
-                await asyncio.to_thread(shutil.copytree, environment.parent, f"{held}/task", symlinks=True, ignore=bare)
-                await self._host.upload_dir(Path(held, "task"), f"{SERVICES_AT}/task")
+            # The task's folder as Docker finds it beside Harbor, its answers and its checks empty: no agent may read them.
+            await self._host.upload_dir(environment.parent, f"{SERVICES_AT}/task", bare=("solution", "tests"))
         else:
             await self._host.upload_dir(environment, self._context)
         logs = shlex.join(m["source"] for m in self._mounts if m["type"] == "bind")
@@ -221,6 +218,10 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
         """A task's CPUs and memory are the most its sandbox has; ``--cpus guarantee`` is refused before a trial starts."""
         return EnvironmentResourceCapabilities(cpu_limit=True, memory_limit=True)
 
+    def starts_with(self) -> Dict[str, str]:
+        """The variables of the task and the trial."""
+        return self._startup_env() if hasattr(self, "_startup_env") else dict(self._persistent_env)
+
     @property
     def _uses_compose(self) -> bool:
         return bool(self.extra_docker_compose_paths) or (self.environment_dir / COMPOSE).exists()
@@ -239,7 +240,7 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
         folder, pulls = self.environment_dir, self.task_env_config.docker_image
         if self._uses_compose:
             # Its environment too: a docker-compose.yaml may give it to what it builds.
-            held = hashlib.sha256(f"services {force_build} {pulls} {sorted(self._startup_env().items())}\n".encode())
+            held = hashlib.sha256(f"services {force_build} {pulls} {sorted(self.starts_with().items())}\n".encode())
             for path in self.extra_docker_compose_paths:
                 held.update(Path(path).read_bytes())
             source = {}
