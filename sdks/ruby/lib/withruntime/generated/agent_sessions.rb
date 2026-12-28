@@ -115,10 +115,10 @@ module Withruntime
     # Deprecated: agents are not offered. Returns an ended conversation with no messages.
     #
     # @deprecated Agents are not offered. Returns an ended conversation with no messages.
-    def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+    def process_output(id, process, cursor: nil, tail: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns an ended conversation with no messages.")
       raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
-      ProcessOutput.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.

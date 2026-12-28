@@ -121,6 +121,8 @@ func (q AgentSessionWriteQuery) values() url.Values {
 type AgentSessionProcessOutputQuery struct {
 	// Cursor Output after this byte. At least 0. Default: 0.
 	Cursor *int64
+	// Tail Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0.
+	Tail *int64
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
@@ -133,6 +135,9 @@ func (q AgentSessionProcessOutputQuery) values() url.Values {
 	v := url.Values{}
 	if q.Cursor != nil {
 		v.Set("cursor", strconv.FormatInt(*q.Cursor, 10))
+	}
+	if q.Tail != nil {
+		v.Set("tail", strconv.FormatInt(*q.Tail, 10))
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))

@@ -76,9 +76,9 @@ class CronJobRuns:
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""
         return self._c.get_job_run(self._id, run, **given)
 
-    def get_job_output(self, run: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
+    def get_job_output(self, run: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them."""
-        return self._c.get_job_run_output(self._id, run, cursor=cursor, max_bytes=max_bytes, **given)
+        return self._c.get_job_run_output(self._id, run, cursor=cursor, tail=tail, max_bytes=max_bytes, **given)
 
 
 @told
@@ -185,9 +185,9 @@ class CronJobs(Machines["CronJob"]):
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""
         return made(JobRunInfo.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs/{quoted(run)}", query=compact({}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "JobRuns", "JobRun")}))
 
-    def get_job_run_output(self, id: str, run: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
+    def get_job_run_output(self, id: str, run: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them."""
-        return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs/{quoted(run)}/output", query=compact({"cursor": cursor, "maxBytes": max_bytes}, given), idempotent=True))
+        return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs/{quoted(run)}/output", query=compact({"cursor": cursor, "tail": tail, "maxBytes": max_bytes}, given), idempotent=True))
 
 
 CronJob._client = CronJobs
@@ -214,9 +214,9 @@ class AsyncCronJobRuns:
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""
         return await self._c.get_job_run(self._id, run, **given)
 
-    async def get_job_output(self, run: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
+    async def get_job_output(self, run: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them."""
-        return await self._c.get_job_run_output(self._id, run, cursor=cursor, max_bytes=max_bytes, **given)
+        return await self._c.get_job_run_output(self._id, run, cursor=cursor, tail=tail, max_bytes=max_bytes, **given)
 
 
 @told
@@ -323,9 +323,9 @@ class AsyncCronJobs(AsyncMachines["AsyncCronJob"]):
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""
         return made(JobRunInfo.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs/{quoted(run)}", query=compact({}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "AsyncJobRuns", "AsyncJobRun")}))
 
-    async def get_job_run_output(self, id: str, run: str, *, cursor: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
+    async def get_job_run_output(self, id: str, run: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them."""
-        return JobRunOutput.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs/{quoted(run)}/output", query=compact({"cursor": cursor, "maxBytes": max_bytes}, given), idempotent=True))
+        return JobRunOutput.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs/{quoted(run)}/output", query=compact({"cursor": cursor, "tail": tail, "maxBytes": max_bytes}, given), idempotent=True))
 
 
 AsyncCronJob._client = AsyncCronJobs

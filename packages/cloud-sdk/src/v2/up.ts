@@ -13,7 +13,7 @@ import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { KEPT } from "./kept.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
-import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
+import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { commandsOf, document } from "./table.js";
 import { wholeOf } from "./whole.js";
 
@@ -561,7 +561,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const labels = { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder, [PRODUCT]: product };
   if (!made) {
     const says = kind === "compose" && !project.text && !project.stores ? machineOf(sent.filter((f) => COMPOSE.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n")) : {};
-    const its: Thing = { ...alone, ...(product === "workers" ? { vcpu: 1, memoryGB: 1 } : kind !== "compose" ? BUILDS : project.text || project.stores ? { ...STACK, ...BUILDS, ...(!worker && { idlePauseSeconds: 300 }) } : STACK), ...says, ...settings };
+    const its: Thing = { ...alone, ...(product === "workers" ? { vcpu: 1, memoryGB: 1 } : kind !== "compose" ? BUILDS : project.text || project.stores ? { ...STACK, ...BUILDS, ...(!worker && !(kind === "compose" && project.works) && { idlePauseSeconds: 300 }) } : STACK), ...says, ...settings };
     // A smaller machine than `up`'s own holds a smaller disk: 8 GB for each GB of its memory.
     if (kind === "compose" && says["diskGB"] === undefined && settings["diskGB"] === undefined) its["diskGB"] = Math.min(Number(its["diskGB"] ?? 8 * Number(its["memoryGB"])), 8 * Number(its["memoryGB"]));
     const rests = its["idlePauseSeconds"] === undefined && !worker ? "sleeps while nobody uses it" : its["idlePauseSeconds"] ? `sleeps after ${its["idlePauseSeconds"]} quiet seconds` : worker ? "never sleeps, as it answers no visitor" : "never sleeps (--idle-pause-seconds 300 lets it)";
@@ -589,6 +589,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // What `up` itself writes of its program.
   const ownText = project.kind !== "compose" ? undefined : project.beside?.text ?? project.text;
   if (kind === "compose") for (const [of, names] of Object.entries(project.needs ?? {})) say(`It needs ${of}, and nothing in it runs one: one runs beside it on its machine, for it alone, its data kept there.${names[0] ? ` For another: --env ${names[0]}=...` : ""}`);
+  const [workers, works] = [workersOf(own, read).map(([k]) => k).join(", "), kind === "compose" && project.works === true];
+  if (works) say(`Its Procfile's workers run beside its web, on the same machine and databases.${made["idlePauseSeconds"] ? ` It sleeps after ${String(made["idlePauseSeconds"])} quiet seconds, and their jobs wait then. To keep it awake: npx withruntime ${product} update ${name} --idle-pause-seconds 0` : ""}`);
+  // Its own Compose file says itself what runs.
+  else if (workers && (kind === "app" || ownText)) say(`Not run: ${workers}, of its Procfile. Only its web is. To run them too, say each as a service in a compose.yaml, with the database they share.`);
   const { asks, env, given, inside: held } = kind === "app" || ownText ? await wants() : NONE;
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
    * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */

@@ -151,8 +151,8 @@ module Withruntime
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     #
     # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
-    def output(process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
-      @c.process_output(@id, process, cursor: cursor, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
+    def output(process, cursor: nil, tail: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+      @c.process_output(@id, process, cursor: cursor, tail: tail, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -652,10 +652,10 @@ module Withruntime
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
     #
     # @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
-    def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+    def process_output(id, process, cursor: nil, tail: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
       Withruntime.deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
       raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
-      ProcessOutput.from(@transport.request("GET", "/v2/dev-environments/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/dev-environments/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
     end
 
     # Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.

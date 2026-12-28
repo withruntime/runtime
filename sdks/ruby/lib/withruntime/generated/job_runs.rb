@@ -200,8 +200,8 @@ module Withruntime
     # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def output(cursor: nil, max_bytes: nil, **given)
-      @c.output(@info.id, cursor: cursor, max_bytes: max_bytes, **given)
+    def output(cursor: nil, tail: nil, max_bytes: nil, **given)
+      @c.output(@info.id, cursor: cursor, tail: tail, max_bytes: max_bytes, **given)
     end
   end
 
@@ -235,9 +235,9 @@ module Withruntime
     # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def output(id, cursor: nil, max_bytes: nil, **given)
+    def output(id, cursor: nil, tail: nil, max_bytes: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobRunOutput.from(@transport.request("GET", "/v2/job-runs/#{Withruntime.quoted(id)}/output", query: Withruntime.fields({ "cursor" => cursor, "maxBytes" => max_bytes }, given), idempotent: true))
+      JobRunOutput.from(@transport.request("GET", "/v2/job-runs/#{Withruntime.quoted(id)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "maxBytes" => max_bytes }, given), idempotent: true))
     end
   end
 end

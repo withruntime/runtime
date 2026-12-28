@@ -3015,8 +3015,8 @@ module Withruntime
     end
 
     # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
-    def output(process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
-      @c.process_output(@id, process, cursor: cursor, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
+    def output(process, cursor: nil, tail: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+      @c.process_output(@id, process, cursor: cursor, tail: tail, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
@@ -3039,9 +3039,9 @@ module Withruntime
       @c.list_processes(@id, **given)
     end
 
-    # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
-    def follow(process, cursor: 0)
-      @c.follow_process(@id, process, cursor: cursor)
+    # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+    def follow(process, cursor: 0, tail: nil)
+      @c.follow_process(@id, process, cursor: cursor, tail: tail)
     end
   end
 
@@ -3444,9 +3444,9 @@ module Withruntime
     end
 
     # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
-    def process_output(id, process, cursor: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+    def process_output(id, process, cursor: nil, tail: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
       raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
-      ProcessOutput.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
@@ -3614,17 +3614,20 @@ module Withruntime
       followed(id, -> { exec(id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, stdin_text: stdin_text, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, wait: false, **given) }, 0)
     end
 
-    # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
-    def follow_process(id, process, cursor: 0)
+    # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+    def follow_process(id, process, cursor: 0, tail: nil)
       start = lambda do
         process_output(id, process, cursor: cursor, max_bytes: 4096).process || raise("The answer names no process, so #{process} can't be followed.")
       end
-      followed(id, start, cursor)
+      followed(id, start, cursor, tail)
     end
 
-    def followed(id, start, from)
+    def followed(id, start, from, tail = nil)
+      # Said once: what is read next goes on from there.
+      last = tail.nil? ? {} : { tail: tail }
       read = lambda do |t, cursor|
-        a = process_output(id, t.id, cursor: cursor, wait_seconds: 8, max_bytes: 196608)
+        a = process_output(id, t.id, cursor: cursor, wait_seconds: 8, max_bytes: 196608, **last)
+        last = {}
         [a.chunks, a.next_cursor, a.process, a.truncated, a.dropped_bytes]
       end
       Stream.new(start, read, ->(t, cursor) { t.state != "running" && cursor >= t.output_bytes }, from)

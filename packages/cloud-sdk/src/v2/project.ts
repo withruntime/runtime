@@ -1,7 +1,7 @@
 /* What a folder is, read from its own files ([`projectOf`]). Its packages and the start it names are runtime-app's, in
    the machine; only a start it does not name is told here, as the `web:` line its author would write. */
 
-import { ASIDE, configOf, storesFor } from "./needs.js";
+import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
 
 /** A folder as `up` runs it. `compose`: Docker's Compose (`text` for one that has none, only a Dockerfile). `site`: its
  * files served as they are, or the folder its `build` (its packages, dev ones too, then its own script) writes, `from` where a
@@ -11,7 +11,7 @@ import { ASIDE, configOf, storesFor } from "./needs.js";
  * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`wholeOf`]), it at
  * `port`, `serves` the pages' own server's. `app`:
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
-export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true };
+export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true };
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides. Before
@@ -315,10 +315,25 @@ export function projectOf(files: string[], read: (file: string) => string, share
   return has("index.html") ? { kind: "site" } : undefined;
 }
 
-/** The program of `files` beside the databases its Compose file runs: an image that builds from the top, else what its files say, in an
+/** What a Procfile runs beside its `web:`: each worker's name and command. Never a build's watcher or a console of its author's own. */
+export const workersOf = (files: string[], read: (file: string) => string): [name: string, command: string][] => {
+  const said = files.includes("Procfile") ? [...read("Procfile").replace(/\r/g, "").matchAll(/^([\w-]+):[ \t]*(\S.*)$/gm)].map(([, k, v]) => [k!.toLowerCase(), v!.trim()] as [string, string]) : [];
+  return said.some(([k]) => k === "web") ? said.filter(([k]) => /worker|sidekiq|celery|consumer|^(clock|scheduler|beat|cron|queues?|jobs?|bot)$/.test(k)) : [];
+};
+
+/** A program beside its databases ([`besides`]) with its `workers`: each its own image, settings and databases again, told a port of its own, as one
+ * that answers a health check would take its `web:`'s. Before (28 Dec), `up` ran `web:` alone and said it served: its jobs waited for ever. */
+const working = (its: Project, workers: [string, string][]): Project => (its.kind !== "compose" || !its.beside || !workers.length ? its : { ...its, works: true, beside: { ...its.beside, text: its.beside.text
+  + workers.map(([name, run], i) => `  runtime-${name}:\n    extends: {service: runtime-app}\n    command: ${JSON.stringify(["sh", "-c", run.replaceAll("$", "$$$$")])}\n    environment: {PORT: "${8090 + i}"}\n`).join("") } });
+
+/** The program of `files` beside the databases its Compose file runs, its Procfile's workers with it: an image that builds from the top, else what its files say, in an
  * image of its own. None for a Django project, whose hosts its machine's address goes to, unless it is `behind` its own pages, asked as `localhost`;
  * nor for pages alone. */
 export function programOf(files: string[], read: (file: string) => string, behind = false): Project | undefined {
+  const its = webOf(files, read, behind);
+  return its && working(its, workersOf(files, read));
+}
+function webOf(files: string[], read: (file: string) => string, behind: boolean): Project | undefined {
   const rooted = files.includes("Dockerfile") ? undefined : rootedOf(files, read)[0];
   if (rooted) return besides((rootedService(rooted, read) as { text: string }).text);
   const its = projectOf(files, read);
@@ -334,13 +349,16 @@ export function programOf(files: string[], read: (file: string) => string, behin
  * one's rows behind. */
 export function storedOf(project: Project, files: string[], read: (file: string) => string, given: string[] = [], there?: [stores: string, program: string], behind = false): { stored?: Project } {
   if (project.kind === "site" || (project.kind === "compose" && !project.text)) return {};
-  const needs = storesFor(files, read, given), its = (needs || there) && programOf(files, read, behind);
+  const needs = storesFor(files, read, given);
+  // Its workers share its `web:`'s databases and none of its files, so beside one whose database is a file they run nowhere, and `up` says so.
+  const works = workersOf(files, read).length > 0 && !files.some((f) => /^(artisan|config\.ru)$/.test(f)) && (given.some((k) => /_(UR[IL]|DSN|HOST)$/.test(k)) || Object.keys(needsOf(files, read).database).length > 0);
+  const its = needs || there || works ? programOf(files, read, behind) : undefined;
   if (its?.kind !== "compose" || !its.beside) return {};
   const was = Object.fromEntries([...(there?.[0] ?? "").matchAll(/^  (\w+):\n((?:    .*\n)+)/gm)].filter(([, name]) => name !== "page" && name !== "front").map(([, name, text]) => [name!, text!]));
   const services = { ...needs?.services, ...was }, held = new Map([...Object.entries(needs?.env ?? {}).map(([k, v]) => [k, JSON.stringify(`\${${k}:-${v}}`)] as const), ...[...(there?.[1] ?? "").matchAll(/^      (\w+): ("\$\{\1:-.*\}")$/gm)].map(([, k, v]) => [k!, v!] as const)]);
-  const after = Object.keys(services), lines = [`    depends_on: {${after.map((s) => `${s}: {condition: service_healthy}`).join(", ")}}\n    environment:\n`, ...[...held].map(([k, v]) => `      ${k}: ${v}\n`)].join("");
-  return { stored: { kind: "compose", ...(its.worker && { worker: true as const }), beside: { text: its.beside.text.replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs!.names,
-    stores: `services:\n${after.map((s) => `  ${s}:\n${services[s]}`).join("")}volumes: {${after.map((s) => `${s}: {}`).join(", ")}}\n` } };
+  const after = Object.keys(services), lines = [`${after.length ? `    depends_on: {${after.map((s) => `${s}: {condition: service_healthy}`).join(", ")}}\n` : ""}    environment:\n`, ...[...held].map(([k, v]) => `      ${k}: ${v}\n`)].join("");
+  return { stored: { kind: "compose", ...(its.worker && { worker: true as const }), ...(its.works && { works: true as const }), beside: { text: its.beside.text.replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs?.names ?? {},
+    stores: `services:${after.length ? "" : " {}"}\n${after.map((s) => `  ${s}:\n${services[s]}`).join("")}${after.length ? `volumes: {${after.map((s) => `${s}: {}`).join(", ")}}\n` : ""}` } };
 }
 
 /** The image of `dockerfile`, built from the top of its folder. */

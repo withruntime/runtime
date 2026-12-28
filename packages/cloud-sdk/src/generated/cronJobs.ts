@@ -61,6 +61,8 @@ export type CronJobListAllRunsQuery = {
 export type CronJobGetJobRunOutputQuery = {
   /** Output after this byte. At least 0. Default: 0. */
   cursor?: number;
+  /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
+  tail?: number;
   /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
   maxBytes?: number;
 };

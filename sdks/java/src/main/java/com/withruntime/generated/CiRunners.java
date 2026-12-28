@@ -642,6 +642,9 @@ public final class CiRunners {
     /** Output after this byte. At least 0. Default: 0. */
     public Long cursor;
 
+    /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
+    public Long tail;
+
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
@@ -653,6 +656,11 @@ public final class CiRunners {
 
     public CiRunnerProcessOutputQuery cursor(Long v) {
       this.cursor = v;
+      return this;
+    }
+
+    public CiRunnerProcessOutputQuery tail(Long v) {
+      this.tail = v;
       return this;
     }
 
@@ -674,6 +682,7 @@ public final class CiRunners {
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
+      if (tail != null) q.put("tail", String.valueOf(tail));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));

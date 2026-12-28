@@ -183,12 +183,12 @@ class DevEnvironmentProcesses:
         self._c = client
         self._id = id
 
-    def output(self, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        return self._c.process_output(self._id, process, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     def write(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -701,7 +701,7 @@ class DevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/dev-environments/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -709,7 +709,7 @@ class DevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
+        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
     def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1080,12 +1080,12 @@ class AsyncDevEnvironmentProcesses:
         self._c = client
         self._id = id
 
-    async def output(self, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        return await self._c.process_output(self._id, process, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     async def write(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1598,7 +1598,7 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/dev-environments/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1606,7 +1606,7 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
+        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
     async def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.

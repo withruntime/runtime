@@ -103,6 +103,8 @@ export type MachineWriteQuery = {
 export type MachineProcessOutputQuery = {
   /** Output after this byte. At least 0. Default: 0. */
   cursor?: number;
+  /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
+  tail?: number;
   /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
@@ -340,8 +342,8 @@ export class MachineProcesses {
     return this.#c.listProcesses(this.#id, options);
   }
 
-  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
-  follow(process: string, query: { cursor?: number } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
+  follow(process: string, query: { cursor?: number; tail?: number } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
     return this.#c.followProcess(this.#id, process, query, options);
   }
 }
@@ -949,21 +951,24 @@ export class Machines {
     return this.#followed(id, () => this.exec(id, { ...input, wait: false }, options), 0, options);
   }
 
-  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
-  followProcess(id: string, process: string, query: { cursor?: number } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
+  followProcess(id: string, process: string, query: { cursor?: number; tail?: number } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
     const start = async () => {
-      const now = (await this.processOutput(id, process, { ...query, maxBytes: 4096 }, options)).process;
+      const now = (await this.processOutput(id, process, { cursor: query.cursor, maxBytes: 4096 }, options)).process;
       if (!now) throw new Error(`The answer names no process, so ${process} can't be followed.`);
       return now;
     };
-    return this.#followed(id, start, query.cursor ?? 0, options);
+    return this.#followed(id, start, query.cursor ?? 0, options, query.tail);
   }
 
-  #followed(id: string, start: () => Promise<Process>, from: number, options?: RequestOptions): Stream<OutputChunk, Process> {
+  #followed(id: string, start: () => Promise<Process>, from: number, options?: RequestOptions, tail?: number): Stream<OutputChunk, Process> {
+    // Said once: what is read next goes on from there.
+    let last: { tail?: number } = tail === undefined ? {} : { tail };
     return new Stream<OutputChunk, Process>(
       start,
       async (t, cursor) => {
-        const a = await this.processOutput(id, t.id, { cursor, waitSeconds: 8, maxBytes: 196608 }, options);
+        const a = await this.processOutput(id, t.id, { cursor, waitSeconds: 8, maxBytes: 196608, ...last }, options);
+        last = {};
         return { items: a.chunks, next: a.nextCursor, thing: a.process, truncated: a.truncated, dropped: a.droppedBytes };
       },
       (t, cursor) => t.state !== "running" && cursor >= t.outputBytes,

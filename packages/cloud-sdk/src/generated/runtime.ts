@@ -143,9 +143,8 @@ function processDoes(client: Handles, id: string, word: string): Call | undefine
   const asked = (process: unknown): string => (typeof process === "string" ? process : (process as { id: string }).id);
   if (INPUT.includes(word) || word === "write") return (process, data, options) => c["writeProcess"]!(id, asked(process), text(data), options);
   if (word === "log" || word === "logs" || word === "readOutput" || word === "getOutput") return (process, query, options) => {
-    const { tail, lines, ...rest } = (query ?? {}) as { tail?: number; lines?: number }, most = tail ?? lines;
-    const read = (at: object) => c["processOutput"]!(id, asked(process), { ...rest, ...at }, options) as Promise<Output>;
-    return most === undefined ? read({}) : last(read, most);
+    const { lines, ...rest } = (query ?? {}) as { lines?: number };
+    return c["processOutput"]!(id, asked(process), { ...(lines === undefined ? {} : { tail: lines }), ...rest }, options);
   };
   if (word === "kill" || word === "stop" || word === "terminate") return (process, input = {}, options) => c["signalProcess"]!(id, asked(process), typeof input === "string" ? { signal: input } : input, options);
   if (word === "wait") return (process, options) => (c["followProcess"]!(id, asked(process), {}, options) as Stream<unknown, unknown>).wait();
@@ -160,28 +159,7 @@ function processDoes(client: Handles, id: string, word: string): Call | undefine
   return undefined;
 }
 
-type Output = { chunks: { stream?: string; text: string }[]; nextCursor: number };
-
-/** What `read` answers of a process's output, whole, with its last `lines` alone. */
-async function last(read: (at: object) => Promise<Output>, lines: number): Promise<Output> {
-  const chunks: Output["chunks"] = [];
-  let said: Output, at = 0, on = true;
-  for (said = await read({}); on; ) {
-    chunks.push(...said.chunks);
-    on = said.chunks.length > 0 && said.nextCursor > at;
-    at = said.nextCursor;
-    if (on) said = await read({ cursor: at });
-  }
-  const all = chunks.map((c) => c.text).join("");
-  const kept = lines > 0 ? (all.match(/[^\n]*\n|[^\n]+$/g) ?? []).slice(-lines).join("") : "";
-  let over = all.length - kept.length;
-  const cut = chunks.flatMap((c) => {
-    const text = c.text.slice(over);
-    over = Math.max(0, over - c.text.length);
-    return text ? [{ ...c, text }] : [];
-  });
-  return answered({ ...said, chunks: cut });
-}
+type Output = { chunks: { stream?: string; text: string }[] };
 
 /** `it`, with each of `all` beside its fields: none is one of them, so it prints, compares and is sent as it came. */
 function beside<T extends object>(it: T, all: Record<string, PropertyDescriptor>): T {
@@ -441,7 +419,7 @@ const UNKNOWN: object = new Proxy({}, {
     if (!WORDS.has(name)) return Reflect.get(none, name, o) as unknown;
     // What a machine printed is the output of the process its start runs in, which goes by that name.
     const follows = (query: unknown) => (query as { follow?: unknown } | undefined)?.follow === true;
-    const rest = (query: unknown) => ({ ...(query as object), follow: undefined });
+    const rest = (query: unknown) => { const { lines, ...q } = query as { lines?: number }; return { ...(lines === undefined ? {} : { tail: lines }), ...q, follow: undefined }; };
     if (name === "logs" && calls(o, "processOutput"))
       return (id: unknown, query?: unknown, ...args: unknown[]) => follows(query) ? on["followProcess"]!(id, "start", rest(query), ...args) : processDoes(o as Handles, id as string, "logs")!("start", query, ...args);
     if (name === "logs" && calls(o, "processes"))

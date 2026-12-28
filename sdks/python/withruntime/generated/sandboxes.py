@@ -4376,9 +4376,9 @@ class MachineProcesses:
         self._c = client
         self._id = id
 
-    def output(self, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._c.process_output(self._id, process, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     def write(self, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -4396,9 +4396,9 @@ class MachineProcesses:
         """Lists a machine's processes, newest first: those running and those that ended lately."""
         return self._c.list_processes(self._id, **given)
 
-    def follow(self, process: str, *, cursor: int = 0) -> Stream["OutputChunk", ProcessItem]:
-        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
-        return self._c.follow_process(self._id, process, cursor=cursor)
+    def follow(self, process: str, *, cursor: int = 0, tail: Optional[int] = None) -> Stream["OutputChunk", ProcessItem]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        return self._c.follow_process(self._id, process, cursor=cursor, tail=tail)
 
 
 @told
@@ -4752,11 +4752,11 @@ class Machines(Generic[M_]):
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
-    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return made(ProcessOutput.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (ProcessCalls, self, id), "process")
+        return made(ProcessOutput.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (ProcessCalls, self, id), "process")
 
     def write_process(self, id: str, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -4868,19 +4868,23 @@ class Machines(Generic[M_]):
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
         return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False, **given), 0)
 
-    def follow_process(self, id: str, process: str, *, cursor: int = 0) -> Stream["OutputChunk", ProcessItem]:
-        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+    def follow_process(self, id: str, process: str, *, cursor: int = 0, tail: Optional[int] = None) -> Stream["OutputChunk", ProcessItem]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         def start() -> ProcessItem:
             a = self.process_output(id, process, cursor=cursor, max_bytes=4096)
             if a.process is None:
                 raise RuntimeError(f"The answer names no process, so {process} can't be followed.")
             return a.process
 
-        return self._followed(id, start, cursor)
+        return self._followed(id, start, cursor, tail)
 
-    def _followed(self, id: str, start: Any, cursor: int) -> Stream["OutputChunk", ProcessItem]:
+    def _followed(self, id: str, start: Any, cursor: int, tail: Optional[int] = None) -> Stream["OutputChunk", ProcessItem]:
+        # Said once: what is read next goes on from there.
+        last: Dict[str, Any] = {} if tail is None else {"tail": tail}
+
         def read(t: ProcessItem, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[ProcessItem], Tuple[bool, int]]:
-            a = self.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
+            a = self.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608, **last)
+            last.clear()
             return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
 
         return Stream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes, cursor)
@@ -4945,9 +4949,9 @@ class Sandbox(Machine):
 class ProcessCalls(OfProcess):
     """What a process that a call answered does."""
 
-    def output(self, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._now(self._c.process_output(self._id, self.info.id, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
+        return self._now(self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
 
     def write(self, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -4962,7 +4966,7 @@ class ProcessCalls(OfProcess):
         return self._now(self._c.resize_process(self._id, self.info.id, cols=cols, rows=rows, idempotency_key=idempotency_key, **given))
 
     def follow(self, *, cursor: int = 0) -> Stream["OutputChunk", ProcessItem]:
-        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         return self._c.follow_process(self._id, self.info.id, cursor=cursor)
 
     def wait(self) -> "ProcessItem":
@@ -5108,9 +5112,9 @@ class AsyncMachineProcesses:
         self._c = client
         self._id = id
 
-    async def output(self, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return await self._c.process_output(self._id, process, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     async def write(self, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5128,9 +5132,9 @@ class AsyncMachineProcesses:
         """Lists a machine's processes, newest first: those running and those that ended lately."""
         return await self._c.list_processes(self._id, **given)
 
-    def follow(self, process: str, *, cursor: int = 0) -> AsyncStream["OutputChunk", AsyncProcessItem]:
-        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
-        return self._c.follow_process(self._id, process, cursor=cursor)
+    def follow(self, process: str, *, cursor: int = 0, tail: Optional[int] = None) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        return self._c.follow_process(self._id, process, cursor=cursor, tail=tail)
 
 
 @told
@@ -5484,11 +5488,11 @@ class AsyncMachines(Generic[AsyncM_]):
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
-    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return made(ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (AsyncProcessCalls, self, id), "process")
+        return made(ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (AsyncProcessCalls, self, id), "process")
 
     async def write_process(self, id: str, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5600,19 +5604,23 @@ class AsyncMachines(Generic[AsyncM_]):
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
         return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False, **given), 0)
 
-    def follow_process(self, id: str, process: str, *, cursor: int = 0) -> AsyncStream["OutputChunk", AsyncProcessItem]:
-        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+    def follow_process(self, id: str, process: str, *, cursor: int = 0, tail: Optional[int] = None) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         async def start() -> AsyncProcessItem:
             a = await self.process_output(id, process, cursor=cursor, max_bytes=4096)
             if a.process is None:
                 raise RuntimeError(f"The answer names no process, so {process} can't be followed.")
             return a.process
 
-        return self._followed(id, start, cursor)
+        return self._followed(id, start, cursor, tail)
 
-    def _followed(self, id: str, start: Any, cursor: int) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def _followed(self, id: str, start: Any, cursor: int, tail: Optional[int] = None) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+        # Said once: what is read next goes on from there.
+        last: Dict[str, Any] = {} if tail is None else {"tail": tail}
+
         async def read(t: AsyncProcessItem, cursor: int) -> Tuple[List["OutputChunk"], int, Optional[AsyncProcessItem], Tuple[bool, int]]:
-            a = await self.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608)
+            a = await self.process_output(id, t.id, cursor=cursor, wait_seconds=8, max_bytes=196608, **last)
+            last.clear()
             return a.chunks, a.next_cursor, a.process, (a.truncated, a.dropped_bytes)
 
         return AsyncStream(start, read, lambda t, cursor: t.state != "running" and cursor >= t.output_bytes, cursor)
@@ -5677,9 +5685,9 @@ class AsyncSandbox(AsyncMachine):
 class AsyncProcessCalls(OfProcess):
     """What a process that a call answered does."""
 
-    async def output(self, *, cursor: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._now(await self._c.process_output(self._id, self.info.id, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
+        return self._now(await self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
 
     async def write(self, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5694,7 +5702,7 @@ class AsyncProcessCalls(OfProcess):
         return self._now(await self._c.resize_process(self._id, self.info.id, cols=cols, rows=rows, idempotency_key=idempotency_key, **given))
 
     def follow(self, *, cursor: int = 0) -> AsyncStream["OutputChunk", AsyncProcessItem]:
-        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
+        """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         return self._c.follow_process(self._id, self.info.id, cursor=cursor)
 
     async def wait(self) -> "AsyncProcessItem":

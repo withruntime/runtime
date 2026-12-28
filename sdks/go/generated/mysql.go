@@ -121,6 +121,8 @@ func (q MySQLWriteQuery) values() url.Values {
 type MySQLProcessOutputQuery struct {
 	// Cursor Output after this byte. At least 0. Default: 0.
 	Cursor *int64
+	// Tail Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0.
+	Tail *int64
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
@@ -133,6 +135,9 @@ func (q MySQLProcessOutputQuery) values() url.Values {
 	v := url.Values{}
 	if q.Cursor != nil {
 		v.Set("cursor", strconv.FormatInt(*q.Cursor, 10))
+	}
+	if q.Tail != nil {
+		v.Set("tail", strconv.FormatInt(*q.Tail, 10))
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))
@@ -714,7 +719,7 @@ func (c *Mysql) ExecStream(id string, in ExecRequest, opts *RequestOptions) *Str
 	return c.followed(id, func(ctx context.Context) (*Process, error) { return c.Exec(ctx, id, in, opts) }, 0, opts)
 }
 
-// FollowProcess Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+// FollowProcess Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
 func (c *Mysql) FollowProcess(id string, process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	return c.followed(id, func(ctx context.Context) (*Process, error) {
 		a, err := c.ProcessOutput(ctx, id, process, MySQLProcessOutputQuery{Cursor: Ptr(cursor), MaxBytes: Ptr(int64(4096))}, opts)
@@ -943,7 +948,7 @@ func (g *MySQLProcesses) List(ctx context.Context, opts *RequestOptions) (*Proce
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
 
-// Follow Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+// Follow Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
 func (g *MySQLProcesses) Follow(process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	return g.c.FollowProcess(g.id, process, cursor, opts)
 }

@@ -264,7 +264,7 @@ function guess(raw: string): unknown {
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
  * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; whether a list is
  * printed there as a `table`, as its `ids` alone or as their `count`; the file here its bytes go `out` to; and `each` thing a delete of several names. */
-type Here = { out?: string; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; tail?: number; each?: string[]; stops?: boolean; halt?: Halt };
+type Here = { out?: string; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; each?: string[]; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -395,7 +395,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     if (tail) {
       const lines = tail[1] ?? argv[++i];
       if (lines !== "all" && !/^\d+$/.test(lines ?? "")) throw new Error(`${a.split("=")[0]} takes a number of lines.`);
-      if (lines !== "all") args[GIVEN] = { ...(args[GIVEN] as Here | undefined), tail: Number(lines) };
+      if (lines !== "all") args["tail"] = Number(lines);
       continue;
     }
     if (answersBytes(c) && /^(-o|--out|--output|--output-file)(=|$)/.test(a)) {
@@ -822,44 +822,29 @@ async function written(run: Stream<Chunk, Thing>, halt?: Halt): Promise<Thing> {
 
 /** A machine's logs as they were written: all that is kept, its last `tail` lines, or on as they come (`follow`) until
  * the process ends. Its start begun again is read on from its first byte. */
-export async function logs(t: Transport, read: Route, given: Record<string, unknown>, tail?: number): Promise<void> {
+export async function logs(t: Transport, read: Route, given: Record<string, unknown>): Promise<void> {
   const { follow: on, ...args } = given;
+  let tail = args["tail"];
+  delete args["tail"];
   const write = (c: Chunk) => (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
-  let [cursor, of, held] = [Number(args["cursor"] ?? 0), undefined as unknown, tail === undefined ? undefined : ([] as Chunk[])];
+  let [cursor, of] = [Number(args["cursor"] ?? 0), undefined as unknown];
   for (;;) {
-    const a = (await callRoute(t, read, { maxBytes: 196_608, ...args, cursor, ...(on && !held ? { waitSeconds: 8 } : {}) })) as Thing;
+    const a = (await callRoute(t, read, { maxBytes: 196_608, ...args, ...(tail === undefined ? {} : { tail }), cursor, ...(on ? { waitSeconds: 8 } : {}) })) as Thing;
+    // Said once: what is read next goes on from there.
+    tail = undefined;
     const its = a["process"] as Thing | undefined;
     if (of !== undefined && its && its["id"] !== of) {
       [cursor, of] = [0, its["id"]];
       continue;
     }
     of = its?.["id"];
-    const chunks = (a["chunks"] as Chunk[] | undefined) ?? [];
-    if (held) held.push(...chunks);
-    else chunks.forEach(write);
+    ((a["chunks"] as Chunk[] | undefined) ?? []).forEach(write);
     const next = Number(a["nextCursor"]);
     const more = next > cursor;
     cursor = next;
     if (more) continue;
-    if (held) last(held, tail!).forEach(write);
-    held = undefined;
     if (!on || its?.["state"] !== "running") return;
   }
-}
-
-/** The last `n` lines of `chunks`, each part still of its own stream. */
-function last(chunks: Chunk[], n: number): Chunk[] {
-  if (n === 0) return [];
-  // The newline that ends the last line begins no line after it.
-  let [ends, end] = [0, true];
-  for (let i = chunks.length - 1; i >= 0; i--) {
-    const bytes = chunks[i]!.base64 ? Buffer.from(chunks[i]!.base64!, "base64") : Buffer.from(chunks[i]!.text ?? "");
-    for (let at = bytes.length - 1; at >= 0; at--) {
-      if (bytes[at] === 10 && !end && ++ends === n) return [{ ...chunks[i], base64: bytes.subarray(at + 1).toString("base64") }, ...chunks.slice(i + 1)];
-      end = false;
-    }
-  }
-  return chunks;
 }
 
 /** A list's answer as lines: what names each thing, its state, its size and when it was made. */
@@ -1216,7 +1201,7 @@ export async function main(argv: string[]): Promise<number> {
       }
       return code;
     }
-    if (isLogs(c)) return logs(t, routes[c.name]!, args, here.tail).then(() => 0);
+    if (isLogs(c)) return logs(t, routes[c.name]!, args).then(() => 0);
     if (here.ids || here.count) {
       let n = 0;
       for (let cursor: unknown = args["cursor"]; ; ) {

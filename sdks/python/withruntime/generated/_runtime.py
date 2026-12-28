@@ -540,23 +540,6 @@ def _process(of: Any, word: str) -> Any:
     return None
 
 
-def _last(read: Any, lines: int) -> Any:
-    """What ``read`` answers of a process's output, whole, with its last ``lines`` alone."""
-    chunks: List[Any] = []
-
-    def more(said: Any, at: int = 0) -> Any:
-        chunks.extend(said.chunks)
-        if said.chunks and said.next_cursor > at:
-            return _then(read(cursor=said.next_cursor), lambda next: more(next, said.next_cursor))
-        text = "".join(c.text for c in chunks)
-        over = len(text) - sum(map(len, text.splitlines(True)[-lines:] if lines > 0 else []))
-        for c in chunks:
-            c.text, over = c.text[over:], max(0, over - len(c.text))
-        said.chunks = [c for c in chunks if c.text]
-        return said
-    return _then(read(), more)
-
-
 def _upload(files: Any, here: Any, there: str, **given: Any) -> Any:
     """The file or the folder at ``here``, on this computer, written at ``there``."""
     import tarfile, tempfile  # at an upload alone, not at every import
@@ -781,10 +764,9 @@ def _known(self: Any, name: str, said: str) -> Any:
         if isinstance(self, OfProcess):
             return self.output
 
-        def logs(id: str, *, follow: bool = False, tail: Optional[int] = None, lines: Optional[int] = None, **given: Any) -> Any:
-            most = lines if tail is None else tail
-            if most is not None and not follow:
-                return _last(lambda **at: client.process_output(id, "start", **{**given, **at}), int(most))
+        def logs(id: str, *, follow: bool = False, lines: Optional[int] = None, **given: Any) -> Any:
+            if lines is not None:
+                given.setdefault("tail", lines)
             return client.follow_process(id, "start", **given) if follow else client.process_output(id, "start", **given)
         return logs if client is self else functools.partial(logs, self.id)
     # A file's bytes, or the path of one here and where it goes; never a path written as a file's text.
