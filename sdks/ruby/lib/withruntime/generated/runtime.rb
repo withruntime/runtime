@@ -133,6 +133,7 @@ module Withruntime
     ["ports", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"],
     ["snapshotid", "from", ""],
     ["snapshotid", "snapshot", ""],
+    ["fromsnapshot", "from", ""],
     ["imageid", "image", ""],
     ["template", "from", ""],
     ["templateid", "from", ""],

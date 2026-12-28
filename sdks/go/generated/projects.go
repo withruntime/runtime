@@ -32,7 +32,7 @@ type ProjectInfo struct {
 	Object string `json:"object"`
 	// Name Its name, unique in the organization.
 	Name string `json:"name"`
-	// Default Whether it is the organization's default project, where a call that names none acts.
+	// Default Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone.
 	Default bool `json:"default"`
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
@@ -102,7 +102,7 @@ func (q ProjectGetQuery) values() url.Values {
 	return v
 }
 
-// Projects A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+// Projects A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone.
 type Projects struct {
 	t *Transport
 }
@@ -169,7 +169,7 @@ func (c *Projects) Delete(ctx context.Context, id string, opts *RequestOptions) 
 	return out, nil
 }
 
-// Project is one of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+// Project is one of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone.
 type Project struct {
 	c *Projects
 	// Info is what it was when last read.

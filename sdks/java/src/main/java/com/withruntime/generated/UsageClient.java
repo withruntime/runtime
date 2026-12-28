@@ -6,6 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.withruntime.generated.MeClient.KeySpendCap;
 
 /** What the organization has used and has left at the price card's rates, and its plan's limits. */
 public final class UsageClient {
@@ -213,60 +214,6 @@ public final class UsageClient {
       if (periodSpent != null) m.put("periodSpent", periodSpent);
       if (running != null) m.put("running", running);
       if (machines != null) m.put("machines", machines);
-      return m;
-    }
-  }
-
-  /** The spend cap a key's creates are held to, and what is left under it. */
-  public static final class KeySpendCap {
-    /** The most everything its holder runs may spend over windowSeconds, in US dollars. */
-    public String cap;
-
-    /** What they spent over the window, in US dollars, as the cap counts it. */
-    public String spent;
-
-    /** What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it. */
-    public String remaining;
-
-    /** The rolling window the cap counts over, in seconds. */
-    public Long windowSeconds;
-
-    public KeySpendCap cap(String v) {
-      this.cap = v;
-      return this;
-    }
-
-    public KeySpendCap spent(String v) {
-      this.spent = v;
-      return this;
-    }
-
-    public KeySpendCap remaining(String v) {
-      this.remaining = v;
-      return this;
-    }
-
-    public KeySpendCap windowSeconds(Long v) {
-      this.windowSeconds = v;
-      return this;
-    }
-
-    static KeySpendCap of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      KeySpendCap o = new KeySpendCap();
-      o.cap = KitJson.asString(m.get("cap"));
-      o.spent = KitJson.asString(m.get("spent"));
-      o.remaining = KitJson.asString(m.get("remaining"));
-      o.windowSeconds = KitJson.asLong(m.get("windowSeconds"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (cap != null) m.put("cap", cap);
-      if (spent != null) m.put("spent", spent);
-      if (remaining != null) m.put("remaining", remaining);
-      if (windowSeconds != null) m.put("windowSeconds", windowSeconds);
       return m;
     }
   }

@@ -28,6 +28,20 @@ with Sandbox.create() as sbx:
     print(result.exit_code, result.stdout)
 ```
 
+## Put an app online
+
+Run one command in your project's folder, with nothing installed:
+
+```bash
+npx withruntime up
+```
+
+It runs a Next.js, Express, FastAPI, Django, Flask, Ruby, Go or PHP app, a static site, a Dockerfile or a whole Docker
+Compose file, makes the Postgres the app needs, and prints its HTTPS address. A coding agent can run it as it is: no
+config file, no dashboard. [How it works](https://withruntime.com/docs/up).
+
+## Sign in
+
 The client reads `RUNTIME_API_KEY`, or the connection `npx withruntime login`
 saved on this machine. Running anything needs a card:
 where the trial is given it is $0 that day, and elsewhere it starts a plan, charged that day. The [quickstart](https://withruntime.com/docs/start) takes it from there.
@@ -71,16 +85,26 @@ instead. The server is in the official MCP Registry as
 
 ## How Runtime compares
 
-Pages that answer what people ask when choosing a sandbox, each with the
+Pages that answer what people ask when choosing a cloud, each with the
 providers' published rates and the date they were read:
 
+- [Where should your coding agent deploy an app?](https://withruntime.com/compare/best-host-for-coding-agents)
+- Alternatives to [Railway](https://withruntime.com/compare/railway-alternatives),
+  [Render](https://withruntime.com/compare/render-alternatives),
+  [Heroku](https://withruntime.com/compare/heroku-alternatives) and
+  [Vercel](https://withruntime.com/compare/vercel-alternatives)
+- How to deploy [a Docker Compose app](https://withruntime.com/how-to/deploy-docker-compose),
+  [Next.js](https://withruntime.com/how-to/deploy-nextjs),
+  [FastAPI with Postgres](https://withruntime.com/how-to/deploy-fastapi-postgres) and
+  [Express with Postgres](https://withruntime.com/how-to/deploy-express-postgres)
+- [A Postgres that sleeps when nobody uses it](https://withruntime.com/how-to/run-a-postgres-that-sleeps), and
+  [a cron job without a server](https://withruntime.com/how-to/run-a-cron-job-without-a-server)
 - [Best sandbox for AI agents](https://withruntime.com/compare/best-sandbox-for-ai-agents)
 - Alternatives to [E2B](https://withruntime.com/compare/e2b-alternatives),
   [Daytona](https://withruntime.com/compare/daytona-alternatives),
   [Modal](https://withruntime.com/compare/modal-alternatives) and
   [Vercel Sandbox](https://withruntime.com/compare/vercel-sandbox-alternatives)
-- [E2B alternatives](https://withruntime.com/compare/e2b-alternatives), and
-  [every comparison](https://withruntime.com/compare)
+- [Every comparison](https://withruntime.com/compare)
 - [The agent sandbox price index](https://withruntime.com/pricing/agent-sandbox-price-index):
   every provider's rates, also as CSV and JSON
 - [Sandbox cost calculator](https://withruntime.com/calculators/sandbox-cost-calculator)

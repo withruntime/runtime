@@ -508,7 +508,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   let began = (made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2];
   if (kind === "compose" && project.text) {
     // There before its folder changes, so whatever ends this up, its machine's next boot keeps the app's files too.
-    await call("write", { id: name, path: `${srv}.up`, ...user, data: Buffer.from(KEPT) });
+    await call("write", { id: name, path: `${srv}.up`, data: Buffer.from(KEPT) });
     if (began && began !== begins) {
       await call("exec", { id, ...user, cwd: "/", cmd: ["touch", "/run/up"] });
       await call("update", { id, start: { cmd: ["bash", "-c", (began = begins)], cwd: srv, user: "root" } });

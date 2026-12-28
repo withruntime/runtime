@@ -41,7 +41,7 @@ module Withruntime
   # - +id+: Its ID.
   # - +object+: Always `project`.
   # - +name+: Its name, unique in the organization.
-  # - +default+: Whether it is the organization's default project, where a call that names none acts.
+  # - +default+: Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone.
   # - +created_at+: When it was made.
   # - +state+: `active`; `deleted` once deleted: a delete's answer.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
@@ -142,7 +142,7 @@ module Withruntime
   end
 
 
-  # One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+  # One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone.
   class Project
     include Told
 
@@ -169,7 +169,7 @@ module Withruntime
       @info.name
     end
 
-    # Whether it is the organization's default project, where a call that names none acts.
+    # Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone.
     def default
       @info.default
     end
@@ -217,7 +217,7 @@ module Withruntime
     end
   end
 
-  # A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts.
+  # A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone.
   class Projects
     include Told
 

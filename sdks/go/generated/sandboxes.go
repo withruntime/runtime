@@ -168,7 +168,7 @@ type SandboxSettings struct {
 // SandboxCreate What to create.
 type SandboxCreate struct {
 	SandboxSettings
-	// Networks The private networks it joins, by ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
+	// Networks The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items.
 	Networks []string `json:"networks,omitzero"`
 	// Volumes Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitzero"`

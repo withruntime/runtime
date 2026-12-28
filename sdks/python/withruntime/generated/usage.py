@@ -11,6 +11,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
+from .me import KeySpendCap
 
 
 @told
@@ -153,47 +154,6 @@ class KeyUsage:
             "machines": self.machines,
             "agentId": self.agent_id,
             "accountId": self.account_id,
-        })
-
-
-@told
-@dataclass(init=False, repr=False, eq=False)
-class KeySpendCap:
-    """The spend cap a key's creates are held to, and what is left under it."""
-
-    #: The most everything its holder runs may spend over windowSeconds, in US dollars.
-    cap: str
-    #: What they spent over the window, in US dollars, as the cap counts it.
-    spent: str
-    #: What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
-    remaining: str
-    #: The rolling window the cap counts over, in seconds.
-    window_seconds: int
-    __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
-    __eq__ = record_eq
-
-    def __init__(self, cap: str, spent: str, remaining: str, window_seconds: int) -> None:
-        self.cap = cap
-        self.spent = spent
-        self.remaining = remaining
-        self.window_seconds = window_seconds
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "KeySpendCap":
-        return cls(
-            cap=d["cap"] if "cap" in d else unsaid(),
-            spent=d["spent"] if "spent" in d else unsaid(),
-            remaining=d["remaining"] if "remaining" in d else unsaid(),
-            window_seconds=d["windowSeconds"] if "windowSeconds" in d else unsaid(),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return compact({
-            "cap": self.cap,
-            "spent": self.spent,
-            "remaining": self.remaining,
-            "windowSeconds": self.window_seconds,
         })
 
 
@@ -756,4 +716,4 @@ class AsyncUsageClient:
         return UsageFollowed.from_dict(await self._transport.request("POST", f"/v2/usage:follow", body=compact({"state": state, "since": since, "limit": limit}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
-__all__ = ["MeterUse", "Limit", "KeyUsage", "KeySpendCap", "UsageHour", "ProductLine", "KeySpend", "Usage", "UsageLine", "UsageExport", "UsageFollow", "UsageIncrease", "UsageFollowed", "UsageClient", "AsyncUsageClient"]
+__all__ = ["MeterUse", "Limit", "KeyUsage", "UsageHour", "ProductLine", "KeySpend", "Usage", "UsageLine", "UsageExport", "UsageFollow", "UsageIncrease", "UsageFollowed", "UsageClient", "AsyncUsageClient"]

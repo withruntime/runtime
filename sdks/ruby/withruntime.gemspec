@@ -3,7 +3,7 @@ require_relative "lib/withruntime/version"
 Gem::Specification.new do |spec|
   spec.name = "withruntime"
   spec.version = Withruntime::VERSION
-  spec.summary = "Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: AI agent sandboxes, code interpreters, headless browsers, desktops, GitHub Actions runners, containers and functions."
+  spec.summary = "Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: app and Postgres hosting, AI agent sandboxes, code interpreters, browsers, desktops and GitHub Actions runners."
   spec.authors = ["Runtime"]
   spec.homepage = "https://withruntime.com"
   spec.license = "Apache-2.0"

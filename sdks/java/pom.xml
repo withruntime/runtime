@@ -15,11 +15,11 @@
 
   <groupId>com.withruntime</groupId>
   <artifactId>withruntime</artifactId>
-  <version>1.52.0</version>
+  <version>1.53.0</version>
   <packaging>jar</packaging>
 
   <name>Runtime Cloud</name>
-  <description>Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: AI agent sandboxes, code interpreters, headless browsers, desktops, GitHub Actions runners, containers and functions. No dependencies beyond the JDK.</description>
+  <description>Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: app and Postgres hosting, AI agent sandboxes, code interpreters, browsers, desktops and GitHub Actions runners. No dependencies beyond the JDK.</description>
   <url>https://withruntime.com/docs/java</url>
 
   <licenses>

@@ -14,7 +14,7 @@ import (
 type NetworkCreate struct {
 	// Name Its name, unique among the org's networks. At most 256 characters.
 	Name string `json:"name"`
-	// Members What is in it, by ID; none when omitted.
+	// Members What is in it, by name or ID, a name being one in the project it acts in; none when omitted.
 	Members []string `json:"members,omitzero"`
 }
 
@@ -45,7 +45,7 @@ type Network struct {
 type NetworkUpdate struct {
 	// Name Its name, unique among the org's networks. At most 256 characters.
 	Name *string `json:"name,omitzero"`
-	// Members What is in it, by ID, in place of what was.
+	// Members What is in it, by name or ID, a name being one in the project it acts in, in place of what was.
 	Members []string `json:"members,omitzero"`
 }
 

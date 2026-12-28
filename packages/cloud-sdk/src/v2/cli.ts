@@ -468,7 +468,10 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   const secret = c.flags.find((f) => f.secret);
   if (secret && (positional.length > c.args.length || positional.some((p) => p.includes("=")))) {
     const name = (positional[0] ?? "").split("=")[0];
-    throw new Error(`${c.name} takes its ${secret.field} from standard input, never on its line, where shell history and ps keep it: printf %s "$VALUE" | runtime ${kebab(c.product)} ${c.verb} ${name}`);
+    // The line it is told is one that works: a secret says where it may go.
+    const [hosts] = [args["hosts"]].flat();
+    const reaches = args["visible"] === true ? " --visible" : c.flags.some((f) => f.field === "hosts") ? ` --hosts ${hosts ?? "api.example.com"}` : "";
+    throw new Error(`${c.name} takes its ${secret.field} from standard input, never on its line, where shell history and ps keep it: printf %s "$VALUE" | runtime ${kebab(c.product)} ${c.verb} ${name}${reaches}`);
   }
   if (isLogs(c) && positional.length === 1) positional.push("start");
   // An empty word is an unset variable's: nothing of its line is deleted.
@@ -1005,7 +1008,7 @@ export async function main(argv: string[]): Promise<number> {
         } catch (e) {
           if ((e as { status?: unknown }).status === 401) throw e;
           process.stderr.write(`${String(one)}: `);
-          code = failed(e);
+          code = failed(e, c);
         }
       }
       return code;
@@ -1024,29 +1027,40 @@ export async function main(argv: string[]): Promise<number> {
       process.stderr.write(`runtime: made with ${vcpu} vCPU and ${memoryGB} GB of memory, more than asked: the rest of what was asked needs it.\n`);
     }
     return print(answer);
-  });
+  }, c);
 }
 
 /** Runs `command`, which calls the API: refused for having no key on this computer, it logs in as `runtime login` does
  * and begins again. Before (24 Dec 2026), `runtime up` and `runtime ssh` with no key ended there. */
-async function keyed(baseUrl: string, command: () => Promise<number>): Promise<number> {
+async function keyed(baseUrl: string, command: () => Promise<number>, c?: Command): Promise<number> {
   const held = Boolean(process.env["RUNTIME_API_KEY"]);
   try {
     return await command();
   } catch (e) {
-    if (held || (e as { status?: unknown }).status !== 401) return failed(e);
+    if (held || (e as { status?: unknown }).status !== 401) return failed(e, c);
   }
   const code = await login(baseUrl, { again: "the same command again: it goes on from there" });
   if (code !== 0) return code;
   const key = savedKey(baseUrl);
   if (!key) return 1;
   process.env["RUNTIME_API_KEY"] = key;
-  return command().catch(failed);
+  return command().catch((e) => failed(e, c));
+}
+
+/** The API's words `said`, each field they give with its value (`hosts: ["api.example.com"]`, `visible: true`) as `c`'s flag
+ * of it, ready to type (`--hosts api.example.com`, `--visible`). */
+export function flagged(c: Command, said: string): string {
+  return said?.replace(/`?\b([a-z]\w*): (true|-?\d+(?:\.\d+)?|"[^"]*"|\["[^"]*"\])(?![\w"])`?/g, (all, field: string, raw: string) => {
+    const f = c.flags.find((x) => x.field === field && !x.secret);
+    let v: unknown = f && JSON.parse(raw);
+    return f ? `--${f.flag}${v === true ? "" : ` ${typeof (v = Array.isArray(v) ? v[0] : v) === "string" && /[^\w./:@-]/.test(v) ? JSON.stringify(v) : String(v)}`}` : all;
+  });
 }
 
 /** A command that threw: why and what cures it, on standard error, and its exit code. */
-function failed(e: unknown): number {
-  const err = e as { code?: string; message?: string; requestId?: string; hint?: string };
+function failed(e: unknown, c?: Command): number {
+  const err = { ...(e as { code?: string; requestId?: string; hint?: string }), message: (e as Error).message };
+  if (c) [err.message, err.hint] = [flagged(c, err.message), err.hint && flagged(c, err.hint)];
   process.stderr.write(`runtime: ${err.code ? `${err.code}: ` : ""}${err.message ?? String(e)}${err.requestId ? ` (${err.requestId})` : ""}\n${err.hint ? `${err.hint}\n` : ""}`);
   return 1;
 }

@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
+/** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone. */
 public final class Projects {
   private final Transport t;
 
@@ -90,7 +90,7 @@ public final class Projects {
     /** Its name, unique in the organization. */
     public String name;
 
-    /** Whether it is the organization's default project, where a call that names none acts. */
+    /** Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone. */
     public Boolean default_;
 
     /** When it was made. */

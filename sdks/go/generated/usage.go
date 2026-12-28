@@ -53,18 +53,6 @@ type KeyUsage struct {
 	Machines int64 `json:"machines"`
 }
 
-// KeySpendCap The spend cap a key's creates are held to, and what is left under it.
-type KeySpendCap struct {
-	// Cap The most everything its holder runs may spend over windowSeconds, in US dollars.
-	Cap string `json:"cap"`
-	// Spent What they spent over the window, in US dollars, as the cap counts it.
-	Spent string `json:"spent"`
-	// Remaining What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
-	Remaining string `json:"remaining"`
-	// WindowSeconds The rolling window the cap counts over, in seconds.
-	WindowSeconds int64 `json:"windowSeconds"`
-}
-
 // UsageHour One product's use in one hour, at the card's prices.
 type UsageHour struct {
 	// At The hour's first moment (UTC).

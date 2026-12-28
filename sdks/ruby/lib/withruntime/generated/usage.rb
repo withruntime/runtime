@@ -3,6 +3,7 @@
 
 require "uri"
 require_relative "runtime"
+require_relative "me"
 
 module Withruntime
   # One meter's use and charges this month.
@@ -100,35 +101,6 @@ module Withruntime
         "periodSpent" => self.period_spent,
         "running" => self.running,
         "machines" => self.machines,
-      }.compact
-    end
-  end
-
-  # The spend cap a key's creates are held to, and what is left under it.
-  # - +cap+: The most everything its holder runs may spend over windowSeconds, in US dollars.
-  # - +spent+: What they spent over the window, in US dollars, as the cap counts it.
-  # - +remaining+: What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
-  # - +window_seconds+: The rolling window the cap counts over, in seconds.
-  KeySpendCap = Struct.new(:cap, :spent, :remaining, :window_seconds, keyword_init: true) do
-    include Told
-
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        cap: h["cap"],
-        spent: h["spent"],
-        remaining: h["remaining"],
-        window_seconds: h["windowSeconds"],
-      )
-    end
-
-    def to_wire
-      {
-        "cap" => self.cap,
-        "spent" => self.spent,
-        "remaining" => self.remaining,
-        "windowSeconds" => self.window_seconds,
       }.compact
     end
   end

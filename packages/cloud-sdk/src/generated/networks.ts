@@ -8,7 +8,7 @@ import { Paginated, told } from "./runtime.js";
 export interface NetworkCreate {
   /** Its name, unique among the org's networks. At most 256 characters. */
   name: string;
-  /** What is in it, by ID; none when omitted. */
+  /** What is in it, by name or ID, a name being one in the project it acts in; none when omitted. */
   members?: string[];
 }
 
@@ -38,7 +38,7 @@ export interface Network extends NetworkSettings {
 export interface NetworkUpdate {
   /** Its name, unique among the org's networks. At most 256 characters. */
   name?: string;
-  /** What is in it, by ID, in place of what was. */
+  /** What is in it, by name or ID, a name being one in the project it acts in, in place of what was. */
   members?: string[];
 }
 

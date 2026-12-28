@@ -20,7 +20,7 @@ public final class Networks {
     /** Its name, unique among the org's networks. At most 256 characters. */
     public String name;
 
-    /** What is in it, by ID; none when omitted. */
+    /** What is in it, by name or ID, a name being one in the project it acts in; none when omitted. */
     public List<String> members;
 
     public NetworkCreate name(String v) {
@@ -162,7 +162,7 @@ public final class Networks {
     /** Its name, unique among the org's networks. At most 256 characters. */
     public String name;
 
-    /** What is in it, by ID, in place of what was. */
+    /** What is in it, by name or ID, a name being one in the project it acts in, in place of what was. */
     public List<String> members;
 
     public NetworkUpdate name(String v) {

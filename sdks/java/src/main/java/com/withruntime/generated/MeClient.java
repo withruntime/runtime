@@ -15,6 +15,60 @@ public final class MeClient {
     this.t = t;
   }
 
+  /** The spend cap a key's creates are held to, and what is left under it. */
+  public static final class KeySpendCap {
+    /** The most everything its holder runs may spend over windowSeconds, in US dollars. */
+    public String cap;
+
+    /** What they spent over the window, in US dollars, as the cap counts it. */
+    public String spent;
+
+    /** What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it. */
+    public String remaining;
+
+    /** The rolling window the cap counts over, in seconds. */
+    public Long windowSeconds;
+
+    public KeySpendCap cap(String v) {
+      this.cap = v;
+      return this;
+    }
+
+    public KeySpendCap spent(String v) {
+      this.spent = v;
+      return this;
+    }
+
+    public KeySpendCap remaining(String v) {
+      this.remaining = v;
+      return this;
+    }
+
+    public KeySpendCap windowSeconds(Long v) {
+      this.windowSeconds = v;
+      return this;
+    }
+
+    static KeySpendCap of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      KeySpendCap o = new KeySpendCap();
+      o.cap = KitJson.asString(m.get("cap"));
+      o.spent = KitJson.asString(m.get("spent"));
+      o.remaining = KitJson.asString(m.get("remaining"));
+      o.windowSeconds = KitJson.asLong(m.get("windowSeconds"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (cap != null) m.put("cap", cap);
+      if (spent != null) m.put("spent", spent);
+      if (remaining != null) m.put("remaining", remaining);
+      if (windowSeconds != null) m.put("windowSeconds", windowSeconds);
+      return m;
+    }
+  }
+
   /** How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card. */
   public static final class Start {
     /** The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none. */
@@ -101,7 +155,7 @@ public final class MeClient {
     /** The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow. */
     public String roleId;
 
-    /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. */
+    /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. For a person signed in to the console, every action they may do there. */
     public List<String> actions;
 
     /** What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone). */
@@ -109,6 +163,9 @@ public final class MeClient {
 
     /** How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end). */
     public String billing;
+
+    /** The spend cap this key's creates are held to, the tightest of its own and those of the keys it was made with, and what is left under it: the figures `GET /v2/usage` answers, read here by a key that may not read the usage. Omitted when none holds it. */
+    public KeySpendCap keySpendCap;
 
     /** How far its start has come. */
     public Start start;
@@ -178,6 +235,11 @@ public final class MeClient {
       return this;
     }
 
+    public Me keySpendCap(KeySpendCap v) {
+      this.keySpendCap = v;
+      return this;
+    }
+
     public Me start(Start v) {
       this.start = v;
       return this;
@@ -199,6 +261,7 @@ public final class MeClient {
       o.actions = KitJson.asStringList(m.get("actions"));
       o.scope = KitJson.asString(m.get("scope"));
       o.billing = KitJson.asString(m.get("billing"));
+      o.keySpendCap = (m.get("keySpendCap") == null ? null : KeySpendCap.of(m.get("keySpendCap")));
       o.start = (m.get("start") == null ? null : Start.of(m.get("start")));
       return o;
     }
@@ -218,12 +281,13 @@ public final class MeClient {
       if (actions != null) m.put("actions", actions);
       if (scope != null) m.put("scope", scope);
       if (billing != null) m.put("billing", billing);
+      if (keySpendCap != null) m.put("keySpendCap", keySpendCap.toMap());
       if (start != null) m.put("start", start.toMap());
       return m;
     }
   }
 
-  /** Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it. */
+  /** Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it. */
   public Me get(Transport.RequestOptions opts) {
     return Me.of(t.request("GET", "/v2/me", null, null, new Transport.Call(true, null), opts));
   }

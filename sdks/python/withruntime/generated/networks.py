@@ -20,7 +20,7 @@ class NetworkCreate:
 
     #: Its name, unique among the org's networks. At most 256 characters.
     name: str
-    #: What is in it, by ID; none when omitted.
+    #: What is in it, by name or ID, a name being one in the project it acts in; none when omitted.
     members: Optional[List[str]] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -133,7 +133,7 @@ class NetworkUpdate:
 
     #: Its name, unique among the org's networks. At most 256 characters.
     name: Optional[str] = None
-    #: What is in it, by ID, in place of what was.
+    #: What is in it, by name or ID, a name being one in the project it acts in, in place of what was.
     members: Optional[List[str]] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr

@@ -5,6 +5,35 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
+  # The spend cap a key's creates are held to, and what is left under it.
+  # - +cap+: The most everything its holder runs may spend over windowSeconds, in US dollars.
+  # - +spent+: What they spent over the window, in US dollars, as the cap counts it.
+  # - +remaining+: What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
+  # - +window_seconds+: The rolling window the cap counts over, in seconds.
+  KeySpendCap = Struct.new(:cap, :spent, :remaining, :window_seconds, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        cap: h["cap"],
+        spent: h["spent"],
+        remaining: h["remaining"],
+        window_seconds: h["windowSeconds"],
+      )
+    end
+
+    def to_wire
+      {
+        "cap" => self.cap,
+        "spent" => self.spent,
+        "remaining" => self.remaining,
+        "windowSeconds" => self.window_seconds,
+      }.compact
+    end
+  end
+
   # How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card.
   # - +agent+: The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
   # - +connected+: An agent signed in: a key its sign-in made is live.
@@ -45,11 +74,12 @@ module Withruntime
   # - +project_name+: The project's name.
   # - +role+: The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role.
   # - +role_id+: The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow.
-  # - +actions+: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+  # - +actions+: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. For a person signed in to the console, every action they may do there.
   # - +scope+: What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
   # - +billing+: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end).
+  # - +key_spend_cap+: The spend cap this key's creates are held to, the tightest of its own and those of the keys it was made with, and what is left under it: the figures `GET /v2/usage` answers, read here by a key that may not read the usage. Omitted when none holds it.
   # - +start+: How far its start has come.
-  Me = Struct.new(:object, :org_id, :org_name, :plan, :key_id, :agent_id, :project_id, :project_name, :role, :role_id, :actions, :scope, :billing, :start, keyword_init: true) do
+  Me = Struct.new(:object, :org_id, :org_name, :plan, :key_id, :agent_id, :project_id, :project_name, :role, :role_id, :actions, :scope, :billing, :key_spend_cap, :start, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -69,6 +99,7 @@ module Withruntime
         actions: h["actions"],
         scope: h["scope"],
         billing: h["billing"],
+        key_spend_cap: KeySpendCap.from(h["keySpendCap"]),
         start: Start.from(h["start"]),
       )
     end
@@ -88,6 +119,7 @@ module Withruntime
         "actions" => self.actions,
         "scope" => self.scope,
         "billing" => self.billing,
+        "keySpendCap" => self.key_spend_cap,
         "start" => self.start,
       }.compact
     end
@@ -103,7 +135,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it.
+    # Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it.
     def get(**given)
       Me.from(@transport.request("GET", "/v2/me", query: Withruntime.fields({  }, given), idempotent: true))
     end

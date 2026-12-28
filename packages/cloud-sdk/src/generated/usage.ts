@@ -3,6 +3,7 @@
 
 import type { RequestOptions, Transport } from "./runtime.js";
 import { told } from "./runtime.js";
+import type { KeySpendCap } from "./me.js";
 
 /** One meter's use and charges this month. */
 export interface MeterUse {
@@ -46,18 +47,6 @@ export interface KeyUsage {
   running: number;
   /** Everything its holder runs, not deleted. */
   machines: number;
-}
-
-/** The spend cap a key's creates are held to, and what is left under it. */
-export interface KeySpendCap {
-  /** The most everything its holder runs may spend over windowSeconds, in US dollars. */
-  cap: string;
-  /** What they spent over the window, in US dollars, as the cap counts it. */
-  spent: string;
-  /** What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it. */
-  remaining: string;
-  /** The rolling window the cap counts over, in seconds. */
-  windowSeconds: number;
 }
 
 /** One product's use in one hour, at the card's prices. */

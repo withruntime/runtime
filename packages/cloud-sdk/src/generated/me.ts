@@ -4,6 +4,18 @@
 import type { RequestOptions, Transport } from "./runtime.js";
 import { told } from "./runtime.js";
 
+/** The spend cap a key's creates are held to, and what is left under it. */
+export interface KeySpendCap {
+  /** The most everything its holder runs may spend over windowSeconds, in US dollars. */
+  cap: string;
+  /** What they spent over the window, in US dollars, as the cap counts it. */
+  spent: string;
+  /** What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it. */
+  remaining: string;
+  /** The rolling window the cap counts over, in seconds. */
+  windowSeconds: number;
+}
+
 /** How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card. */
 export interface Start {
   /** The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none. */
@@ -38,12 +50,14 @@ export interface Me {
   role?: string;
   /** The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow. */
   roleId?: string;
-  /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. */
+  /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. For a person signed in to the console, every action they may do there. */
   actions?: string[];
   /** What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone). */
   scope: "org" | "project" | (string & {});
   /** How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end). */
   billing?: "test" | "trial" | "live" | "grace" | "paused" | (string & {});
+  /** The spend cap this key's creates are held to, the tightest of its own and those of the keys it was made with, and what is left under it: the figures `GET /v2/usage` answers, read here by a key that may not read the usage. Omitted when none holds it. */
+  keySpendCap?: KeySpendCap;
   /** How far its start has come. */
   start?: Start;
 }
@@ -58,7 +72,7 @@ export class MeClient {
     this.transport = transport;
   }
 
-  /** Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it. */
+  /** Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it. */
   get(options?: RequestOptions): Promise<Me> {
     return this.transport.request<Me>("GET", `/v2/me`, { options, idempotent: true });
   }

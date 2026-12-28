@@ -26,7 +26,7 @@ export interface ProjectInfo {
   object: "project" | (string & {});
   /** Its name, unique in the organization. */
   name: string;
-  /** Whether it is the organization's default project, where a call that names none acts. */
+  /** Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone. */
   default: boolean;
   /** When it was made. */
   createdAt: string;
@@ -72,7 +72,7 @@ export type ProjectGetQuery = {
   ifState?: string;
 };
 
-/** One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
+/** One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone. */
 export class Project {
   static {
     told(this);
@@ -101,7 +101,7 @@ export class Project {
     return this.info.name;
   }
 
-  /** Whether it is the organization's default project, where a call that names none acts. */
+  /** Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone. */
   get default(): boolean {
     return this.info.default;
   }
@@ -155,7 +155,7 @@ export class Project {
   }
 }
 
-/** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts. */
+/** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone. */
 export class Projects {
   static {
     told(this);

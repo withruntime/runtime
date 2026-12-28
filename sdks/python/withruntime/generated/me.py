@@ -15,6 +15,47 @@ from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, Async
 
 @told
 @dataclass(init=False, repr=False, eq=False)
+class KeySpendCap:
+    """The spend cap a key's creates are held to, and what is left under it."""
+
+    #: The most everything its holder runs may spend over windowSeconds, in US dollars.
+    cap: str
+    #: What they spent over the window, in US dollars, as the cap counts it.
+    spent: str
+    #: What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
+    remaining: str
+    #: The rolling window the cap counts over, in seconds.
+    window_seconds: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cap: str, spent: str, remaining: str, window_seconds: int) -> None:
+        self.cap = cap
+        self.spent = spent
+        self.remaining = remaining
+        self.window_seconds = window_seconds
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "KeySpendCap":
+        return cls(
+            cap=d["cap"] if "cap" in d else unsaid(),
+            spent=d["spent"] if "spent" in d else unsaid(),
+            remaining=d["remaining"] if "remaining" in d else unsaid(),
+            window_seconds=d["windowSeconds"] if "windowSeconds" in d else unsaid(),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "cap": self.cap,
+            "spent": self.spent,
+            "remaining": self.remaining,
+            "windowSeconds": self.window_seconds,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
 class Start:
     """How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card."""
 
@@ -81,17 +122,19 @@ class Me:
     role: Optional[str] = None
     #: The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow.
     role_id: Optional[str] = None
-    #: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+    #: That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. For a person signed in to the console, every action they may do there.
     actions: Optional[List[str]] = None
     #: How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end).
     billing: Optional[Literal["test", "trial", "live", "grace", "paused", "unknown"]] = None
+    #: The spend cap this key's creates are held to, the tightest of its own and those of the keys it was made with, and what is left under it: the figures `GET /v2/usage` answers, read here by a key that may not read the usage. Omitted when none holds it.
+    key_spend_cap: Optional["KeySpendCap"] = None
     #: How far its start has come.
     start: Optional["Start"] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, object: Literal["me", "unknown"], org_id: str, org_name: str, plan: str, key_id: str, project_id: str, scope: Literal["org", "project", "unknown"], agent_id: Optional[str] = None, project_name: Optional[str] = None, role: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, billing: Optional[Literal["test", "trial", "live", "grace", "paused", "unknown"]] = None, start: Optional["Start"] = None) -> None:
+    def __init__(self, object: Literal["me", "unknown"], org_id: str, org_name: str, plan: str, key_id: str, project_id: str, scope: Literal["org", "project", "unknown"], agent_id: Optional[str] = None, project_name: Optional[str] = None, role: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, billing: Optional[Literal["test", "trial", "live", "grace", "paused", "unknown"]] = None, key_spend_cap: Optional["KeySpendCap"] = None, start: Optional["Start"] = None) -> None:
         self.object = object
         self.org_id = org_id
         self.org_name = org_name
@@ -105,6 +148,7 @@ class Me:
         self.role_id = role_id
         self.actions = actions
         self.billing = billing
+        self.key_spend_cap = key_spend_cap
         self.start = start
 
     @classmethod
@@ -123,6 +167,7 @@ class Me:
             role_id=d.get("roleId"),
             actions=d["actions"] if d.get("actions") is not None else None,
             billing=open_enum(d["billing"], ("test", "trial", "live", "grace", "paused",)) if d.get("billing") is not None else None,
+            key_spend_cap=KeySpendCap.from_dict(d["keySpendCap"]) if d.get("keySpendCap") is not None else None,
             start=Start.from_dict(d["start"]) if d.get("start") is not None else None,
         )
 
@@ -141,6 +186,7 @@ class Me:
             "roleId": self.role_id,
             "actions": self.actions,
             "billing": self.billing,
+            "keySpendCap": self.key_spend_cap,
             "start": self.start,
         })
 
@@ -153,7 +199,7 @@ class MeClient:
         self._transport = transport
 
     def get(self, **given: NoReturn) -> Me:
-        """Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it."""
+        """Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it."""
         return Me.from_dict(self._transport.request("GET", f"/v2/me", query=compact({}, given), idempotent=True))
 
 
@@ -165,8 +211,8 @@ class AsyncMeClient:
         self._transport = transport
 
     async def get(self, **given: NoReturn) -> Me:
-        """Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it."""
+        """Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it."""
         return Me.from_dict(await self._transport.request("GET", f"/v2/me", query=compact({}, given), idempotent=True))
 
 
-__all__ = ["Start", "Me", "MeClient", "AsyncMeClient"]
+__all__ = ["KeySpendCap", "Start", "Me", "MeClient", "AsyncMeClient"]

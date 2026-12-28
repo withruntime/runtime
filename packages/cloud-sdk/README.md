@@ -5,6 +5,22 @@ The official client for [Runtime Cloud](https://withruntime.com). Runtime Cloud 
 The client is generated from the API's OpenAPI description, so every product and every operation of
 `https://api.withruntime.com/v2` is here, typed.
 
+## Put an app online
+
+Run one command in your project's folder. It needs Node.js, whatever language the app is in, and nothing installed:
+
+```bash no-run
+npx withruntime up
+```
+
+It runs a Next.js, Express, FastAPI, Django, Flask, Ruby, Go or PHP app, a static site, a Dockerfile or a whole Docker
+Compose file, makes the Postgres the app needs, and prints its HTTPS address. A coding agent can run it as it is: no
+config file, no dashboard. [How it works](https://withruntime.com/docs/up), and what it costs beside
+[Railway](https://withruntime.com/compare/railway-alternatives),
+[Render](https://withruntime.com/compare/render-alternatives),
+[Heroku](https://withruntime.com/compare/heroku-alternatives) and
+[Vercel](https://withruntime.com/compare/vercel-alternatives).
+
 ## Install
 
 ```bash
@@ -12,9 +28,6 @@ npm install withruntime
 ```
 
 Node.js 22.12 or later, or Bun. The package has no runtime dependencies.
-
-To put a project online there is nothing to install: run `npx withruntime up` in its folder
-([the command line](#command-line-and-mcp)).
 
 ## Authentication
 

@@ -7,6 +7,18 @@ import (
 	"context"
 )
 
+// KeySpendCap The spend cap a key's creates are held to, and what is left under it.
+type KeySpendCap struct {
+	// Cap The most everything its holder runs may spend over windowSeconds, in US dollars.
+	Cap string `json:"cap"`
+	// Spent What they spent over the window, in US dollars, as the cap counts it.
+	Spent string `json:"spent"`
+	// Remaining What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
+	Remaining string `json:"remaining"`
+	// WindowSeconds The rolling window the cap counts over, in seconds.
+	WindowSeconds int64 `json:"windowSeconds"`
+}
+
 // Start How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card.
 type Start struct {
 	// Agent The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
@@ -41,12 +53,14 @@ type Me struct {
 	Role *string `json:"role,omitzero"`
 	// RoleID The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow.
 	RoleID *string `json:"roleId,omitzero"`
-	// Actions That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+	// Actions That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. For a person signed in to the console, every action they may do there.
 	Actions []string `json:"actions,omitzero"`
 	// Scope What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
 	Scope string `json:"scope"`
 	// Billing How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end).
 	Billing *string `json:"billing,omitzero"`
+	// KeySpendCap The spend cap this key's creates are held to, the tightest of its own and those of the keys it was made with, and what is left under it: the figures `GET /v2/usage` answers, read here by a key that may not read the usage. Omitted when none holds it.
+	KeySpendCap *KeySpendCap `json:"keySpendCap,omitzero"`
 	// Start How far its start has come.
 	Start *Start `json:"start,omitzero"`
 }
@@ -56,7 +70,7 @@ type MeClient struct {
 	t *Transport
 }
 
-// Get Returns who the key is: the agent it acts as, its organization, plan, project and the role that admits it.
+// Get Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it.
 func (c *MeClient) Get(ctx context.Context, opts *RequestOptions) (*Me, error) {
 	out := new(Me)
 	if err := c.t.Do(ctx, "GET", "/v2/me", nil, nil, Call{Idempotent: true}, opts, out); err != nil {

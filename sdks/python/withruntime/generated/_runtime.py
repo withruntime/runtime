@@ -210,6 +210,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("ports", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"),
     ("snapshotid", "from_", ""),
     ("snapshotid", "snapshot", ""),
+    ("fromsnapshot", "from_", ""),
     ("imageid", "image", ""),
     ("template", "from_", ""),
     ("templateid", "from_", ""),
@@ -370,10 +371,20 @@ def _lacks(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Tuple[str, Dic
     return other, lacks
 
 
+def _creates(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
+    """The ``create`` that ``jobs.run(image=, command=)`` asks for, naming no job and saying what to run: a job with no
+    schedule runs once, now. None for any other call."""
+    ours = f.__name__ == "run" and _own(f)[1:2] == ("id",) and len(args) == 1 and "id" not in given
+    return getattr(args[0], "create", None) if ours and not {"command", "cmd", "run"}.isdisjoint(given) else None
+
+
 def _worded(f: Any) -> Any:
     # Asked only of a call that failed: a call that works pays nothing for it, nor does the import.
     if f.__code__.co_flags & inspect.CO_COROUTINE:
         async def call(*args: Any, **given: Any) -> Any:
+            create = _creates(f, args, given)
+            if create:
+                return await create(**given)
             try:
                 return await f(*args, **given)
             except TypeError:
@@ -384,6 +395,9 @@ def _worded(f: Any) -> Any:
                 raise _refused(f, args, other) from e
     else:
         def call(*args: Any, **given: Any) -> Any:
+            create = _creates(f, args, given)
+            if create:
+                return create(**given)
             try:
                 return f(*args, **given)
             except TypeError:
@@ -411,13 +425,23 @@ def quoted(part: Any) -> str:
 
 
 def read(handle: Any, name: str) -> Any:
-    """A handle's field as it was last read. One that is called is told it is a value: Python's own words for
-    ``db.connection_string()``, 'NoneType' object is not callable, name neither."""
+    """A handle's field as it was last read. One that is called with nothing is the field too (``db.connection_string()``),
+    but for a name that reads as an act (``sandbox.start()``), which would do nothing and say so to no one: that, and one
+    called with something, is told it is a value."""
     at = sys._getframe(1).f_back
     op, arg = at.f_code.co_code[at.f_lasti:at.f_lasti + 2] if at else (-1, 0)
     # The caller's own read of it says whether it is to be called: a word of its own before 3.12, since then its low bit.
     if op == _METHOD or op == _ATTRIBUTE and arg & 1:
-        raise TypeError(f"{type(handle).__name__}.{name} is a value, not a call: write .{name}, without the ()")
+        def called(*args: Any, **given: Any) -> Any:
+            if args or given or name in ("start", "run", "schedule", "ready"):
+                other = "; resume() wakes it, and exec(command, wait=False) starts a command in it" if name == "start" else ""
+                raise TypeError(f"{type(handle).__name__}.{name} is a value, not a call: write .{name}, without the (){other}")
+            return _field(handle, name)
+        return called
+    return _field(handle, name)
+
+
+def _field(handle: Any, name: str) -> Any:
     value = getattr(handle.info, name)
     # A database's credential is in no get's answer: None there would be the wrong one, so its `connection` is asked. Not
     # kept: a handle printed shows no password its create did not. asyncio's is `await db.connection()`.

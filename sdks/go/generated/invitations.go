@@ -40,7 +40,7 @@ type Invitation struct {
 
 // InvitationCreate People to invite, each into the same role.
 type InvitationCreate struct {
-	// Emails Their addresses, 1 to 50. One already invited is sent again: a new link and 7 more days, the old link dead. At least 1 item. At most 50 items.
+	// Emails Their addresses, 1 to 50. One already invited is sent again: a new link and 7 more days, and the links sent before open the same invitation. At least 1 item. At most 50 items.
 	Emails []string `json:"emails"`
 	// Role The built-in role they join in.
 	Role *string `json:"role,omitzero"`
@@ -147,7 +147,7 @@ func (c *Invitations) ListAll(ctx context.Context, q InvitationListQuery, opts *
 	})
 }
 
-// Create Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again: a new link and 7 more days, the old link dead. An address already a member returns 409 `already_member`; with single sign-on required, an address off the organization's domain returns 400 `sso_domain`. Each invitation is one audit log entry, `invitations:create`.
+// Create Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again, in the role this call gives: a new link and 7 more days, and the links sent before open the same invitation. An address already a member returns 409 `already_member`; with single sign-on required, an address off the organization's domain returns 400 `sso_domain`. Each invitation is one audit log entry, `invitations:create`.
 func (c *Invitations) Create(ctx context.Context, in InvitationCreate, opts *RequestOptions) (*InvitationsSent, error) {
 	out := new(InvitationsSent)
 	if err := c.t.Do(ctx, "POST", "/v2/invitations", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -156,7 +156,7 @@ func (c *Invitations) Create(ctx context.Context, in InvitationCreate, opts *Req
 	return out, nil
 }
 
-// Delete Cancels a pending invitation: its link opens nothing from now. One audit log entry, `invitations:delete`.
+// Delete Cancels a pending invitation: every link sent for it opens nothing from now. One audit log entry, `invitations:delete`.
 func (c *Invitations) Delete(ctx context.Context, id string, opts *RequestOptions) (*InvitationCancelled, error) {
 	out := new(InvitationCancelled)
 	if err := c.t.Do(ctx, "DELETE", "/v2/invitations/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -165,7 +165,7 @@ func (c *Invitations) Delete(ctx context.Context, id string, opts *RequestOption
 	return out, nil
 }
 
-// Show Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404.
+// Show Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One sent again is shown as it is now, by any of its links. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404.
 func (c *Invitations) Show(ctx context.Context, in InvitationToken, opts *RequestOptions) (*InvitationShown, error) {
 	out := new(InvitationShown)
 	if err := c.t.Do(ctx, "POST", "/v2/invitations:show", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -174,7 +174,7 @@ func (c *Invitations) Show(ctx context.Context, in InvitationToken, opts *Reques
 	return out, nil
 }
 
-// Accept Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled, sent again or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`.
+// Accept Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`.
 func (c *Invitations) Accept(ctx context.Context, in InvitationToken, opts *RequestOptions) (*InvitationAccepted, error) {
 	out := new(InvitationAccepted)
 	if err := c.t.Do(ctx, "POST", "/v2/invitations:accept", nil, in, Call{}, opts, out); err != nil {
