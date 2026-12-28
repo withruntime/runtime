@@ -322,12 +322,19 @@ print(json.dumps({"ports": [{"service": s, "port": p} for s, p in [x for x in fo
 export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl try-reload-or-restart docker; fi; true`;
 
 /**
- * Java's old official image is gone: Docker Hub holds no released version of `openjdk` (28 Dec), so a Dockerfile that begins from one builds nowhere.
- * The same Java by the project that makes it now stands in under the old name, on the stack's machine alone; one still to be had is used itself.
+ * Public images that are gone, whose files start nowhere now: each released version of Docker Hub's `openjdk`, and MinIO's (28 Dec: 14 of 1587 strangers'
+ * projects keep files in it). The same program, by those who make it now, stands in under the old name on the stack's machine alone: the same Java, and
+ * MinIO's community fork, of the same commands, folder and health checks. Only where the registry says there is none (Quay's word for a repository taken
+ * away is that one may not see it): one still to be had is used itself.
  */
-export const JAVA = String.raw`for t in $(grep -rhoE --include='*ockerfile*' --include='*compose*.y*ml' "(^FROM .*|image: *[\"']?)openjdk:[0-9][A-Za-z0-9._-]*" . 2> /dev/null | sed 's/.*openjdk://' | sort -u); do
-  k=jdk; case $t in *jre*) k=jre;; esac; case $t in *alpine*) k=$k-alpine;; esac; of=eclipse-temurin:$(grep -oE '^[0-9]+' <<< "$t")-$k
-  docker image inspect "openjdk:$t" > /dev/null 2>&1 || docker pull -q "openjdk:$t" > /dev/null 2>&1 || { docker pull -q $of > /dev/null && docker tag $of "openjdk:$t" && echo "openjdk:$t is gone from Docker Hub: $of, the same Java, stands in for it."; }
+export const GONE = String.raw`for i in $(grep -rhoE --include='*ockerfile*' --include='*compose*.y*ml' "(^FROM .*|image: *[\"']?)(openjdk:[0-9]|((docker|quay)\.io/)?minio/(minio|mc)\b)[A-Za-z0-9._:-]*" . 2> /dev/null | sed -E "s/^FROM +(--[^ ]+ +)*//; s/.*image: *[\"']?//" | sort -u); do
+  case $i in
+    openjdk:*) t=$(cut -d: -f2 <<< "$i"); k=jdk; case $t in *jre*) k=jre;; esac; case $t in *alpine*) k=$k-alpine;; esac; of=eclipse-temurin:$(grep -oE '^[0-9]+' <<< "$t")-$k; is="the same Java";;
+    *minio/minio*) of=pgsty/minio; is="MinIO's community fork";;
+    *) of=pgsty/mc; is="MinIO's community fork";;
+  esac
+  docker image inspect "$i" > /dev/null 2>&1 && continue
+  said=$(docker pull -q "$i" 2>&1) || { grep -qiE 'not found|does not exist|manifest unknown|unauthorized' <<< "$said" && docker pull -q $of > /dev/null && docker tag $of "$i" && echo "$i is gone from its registry: $of, $is, stands in for it."; }
 done; true`;
 
 /** A stack's start at each boot of its machine, which begins at once when it is first given: that one begin, in the boot whose
@@ -342,10 +349,13 @@ const KEEPS = (srv: string) => `rm /run/up 2> /dev/null || exec python3 -I ${srv
  * empty folder there, which a container keeps for good once the file is sent. A folder that is there and is mounted to be written in, and that anyone may
  * read, any of them writes in too, as on its author's Mac (28 Dec: 13 of 1286 strangers' projects run a service as a user of its own over such a one). No
  * private one, no file, and nothing past a link is touched.
+ * A network or a volume its file takes from outside it, which the machine cannot hold yet, is made (28 Dec: a proxy's network).
  * Then an image that several services build under one name is built by the first alone, once: built by all at once, each but one ended at
  * "already exists" (28 Dec). */
 const MOUNTS = String.raw`import json, os, re, subprocess, sys
-try: named = json.load(sys.stdin)["services"]
+try:
+    whole = json.load(sys.stdin)
+    named = whole["services"]
 except (ValueError, KeyError): sys.exit()
 its = named.values()
 lacks, writes = 0, {v["source"] for s in its for v in s.get("volumes") or [] if v.get("type") == "bind" and not v.get("read_only")}
@@ -360,6 +370,11 @@ for at in sorted({v["source"] for s in its for v in s.get("volumes") or [] if v.
     if re.search(r"(\.(json|ya?ml|toml|conf|cfg|ini|xml|txt|pem|key|crt|sh|sql|js|py|db|sqlite3?)|/\.env[\w.]*)$", at): lacks = print(f"Its Compose file mounts the file {os.path.relpath(at)}, which is not in your folder: write it, and run this again.") or 1
     else: os.makedirs(at); os.chmod(at, 0o777)
 if lacks: sys.exit(1)
+for kind in ("network", "volume"):
+    for key, v in (whole.get(kind + "s") or {}).items():
+        at = (v or {}).get("name") or key
+        if (v or {}).get("external") and subprocess.run(["docker", kind, "inspect", at], capture_output=True).returncode and not subprocess.run(["docker", kind, "create", at], stdout=subprocess.DEVNULL).returncode:
+            print(f"Its Compose file takes the {kind} {at} from outside it, which is not here: made, " + ("with nothing else on it." if kind == "network" else "empty."))
 by = {}
 for name, s in named.items():
     if s.get("build") and s.get("image"): by.setdefault(s["image"], []).append(name)
@@ -810,7 +825,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
   // A repository there already is its owner's, never touched.
   const repository = commit && `[ -e ${srv}/.git ] || { trap 'rm -rf ${srv}/.git ${at}.git' EXIT; (cd ${srv} && git init -q && ${commit.said(`${at}.git`)}) || true; }; `;
-  const compose = `{ ${HUB}; } && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ${JAVA}; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const compose = `{ ${HUB}; } && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ${GONE}; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const of = kind === "site" && project.from ? `${project.from}/` : "";
