@@ -23,6 +23,114 @@ from .sandboxes import AsyncMachine, Machine, AsyncMachines, Machines, AsyncMach
 
 @told
 @dataclass(init=False, repr=False, eq=False)
+class Query:
+    """A statement to run."""
+
+    #: The SQL, its values written `$1`, `$2` and so on. Without `params` it may be several statements, which commit together; the last one's rows are answered. At least 1 character. At most 1048576 characters.
+    sql: str
+    #: The values of `$1`, `$2` and so on, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex.
+    params: Optional[List[Any]] = None
+    #: Seconds it may take before it is canceled, 1 to 50; 45 when omitted. At least 1. At most 50.
+    timeout_seconds: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, sql: str, params: Optional[List[Any]] = None, timeout_seconds: Optional[int] = None) -> None:
+        self.sql = sql
+        self.params = params
+        self.timeout_seconds = timeout_seconds
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Query":
+        return cls(
+            sql=d["sql"] if "sql" in d else unsaid(),
+            params=d["params"] if d.get("params") is not None else None,
+            timeout_seconds=d.get("timeoutSeconds"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "sql": self.sql,
+            "params": self.params,
+            "timeoutSeconds": self.timeout_seconds,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
+class QueryColumn:
+    """A column of a query's rows."""
+
+    #: Its key in each result: its name, with `_2` and so on after one already used.
+    name: str
+    #: Its Postgres type (`int4`, `text`, `timestamptz`); its number where it is one of your own.
+    type: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, type: str) -> None:
+        self.name = name
+        self.type = type
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "QueryColumn":
+        return cls(
+            name=d["name"] if "name" in d else unsaid(),
+            type=d["type"] if "type" in d else unsaid(),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "name": self.name,
+            "type": self.type,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
+class QueryResult:
+    """What a query answered."""
+
+    #: Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; `numeric`, and an `int8` past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as Postgres writes it.
+    rows: List[Any]
+    #: Its columns, in order.
+    columns: List["QueryColumn"]
+    #: Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole.
+    truncated: bool
+    #: How many rows it answered or changed; left out when `truncated`.
+    row_count: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, rows: List[Any], columns: List["QueryColumn"], truncated: bool, row_count: Optional[int] = None) -> None:
+        self.rows = rows
+        self.columns = columns
+        self.truncated = truncated
+        self.row_count = row_count
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "QueryResult":
+        return cls(
+            rows=d["rows"] if "rows" in d else unsaid(),
+            columns=[QueryColumn.from_dict(i) for i in d["columns"]] if "columns" in d else unsaid(),
+            truncated=d["truncated"] if "truncated" in d else unsaid(),
+            row_count=d.get("rowCount"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "rows": self.rows,
+            "columns": self.columns,
+            "truncated": self.truncated,
+            "rowCount": self.row_count,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
 class Connection:
     """How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password."""
 
@@ -99,6 +207,10 @@ class PostgresMachine(Machine):
         keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, restart=restart, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
+    def query(self, sql: str, params: Optional[List[Any]] = None, *, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
+        """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission."""
+        return self._c.query(self.id, params=params, timeout_seconds=timeout_seconds, sql=sql, idempotency_key=idempotency_key, **given)
+
     def connection(self, **given: NoReturn) -> Connection:
         """Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing."""
         return self._c.connection(self.id, **given)
@@ -138,6 +250,10 @@ class Postgres(Machines["PostgresMachine"]):
     def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> PostgresMachineItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/postgres/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "restart": restart, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (PostgresMachine, self))
+
+    def query(self, id: str, *, sql: str, params: Optional[List[Any]] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
+        """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission."""
+        return QueryResult.from_dict(self._transport.request("POST", f"/v2/postgres/{quoted(id)}:query", body=compact({"sql": sql, "params": params, "timeoutSeconds": timeout_seconds}, given), idempotency_key=idempotency_key))
 
     def connection(self, id: str, **given: NoReturn) -> Connection:
         """Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing."""
@@ -184,6 +300,10 @@ class AsyncPostgresMachine(AsyncMachine):
         keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, files=files, restart=restart, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
+    async def query(self, sql: str, params: Optional[List[Any]] = None, *, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
+        """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission."""
+        return await self._c.query(self.id, params=params, timeout_seconds=timeout_seconds, sql=sql, idempotency_key=idempotency_key, **given)
+
     async def connection(self, **given: NoReturn) -> Connection:
         """Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing."""
         return await self._c.connection(self.id, **given)
@@ -224,6 +344,10 @@ class AsyncPostgres(AsyncMachines["AsyncPostgresMachine"]):
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/postgres/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "files": files, "restart": restart, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncPostgresMachine, self))
 
+    async def query(self, id: str, *, sql: str, params: Optional[List[Any]] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
+        """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission."""
+        return QueryResult.from_dict(await self._transport.request("POST", f"/v2/postgres/{quoted(id)}:query", body=compact({"sql": sql, "params": params, "timeoutSeconds": timeout_seconds}, given), idempotency_key=idempotency_key))
+
     async def connection(self, id: str, **given: NoReturn) -> Connection:
         """Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing."""
         return Connection.from_dict(await self._transport.request("GET", f"/v2/postgres/{quoted(id)}/connection", query=compact({}, given), idempotent=True))
@@ -245,4 +369,4 @@ else:
     AsyncPostgresMachineItem = SandboxInfo
     AsyncForkedItem = Forked
 
-__all__ = ["Connection", "Postgres", "PostgresMachine", "PostgresMachineRun", "PostgresMachineFiles", "PostgresMachineProcesses", "PostgresMachineNetwork", "AsyncPostgres", "AsyncPostgresMachine", "AsyncPostgresMachineRun", "AsyncPostgresMachineFiles", "AsyncPostgresMachineProcesses", "AsyncPostgresMachineNetwork"]
+__all__ = ["Query", "QueryColumn", "QueryResult", "Connection", "Postgres", "PostgresMachine", "PostgresMachineRun", "PostgresMachineFiles", "PostgresMachineProcesses", "PostgresMachineNetwork", "AsyncPostgres", "AsyncPostgresMachine", "AsyncPostgresMachineRun", "AsyncPostgresMachineFiles", "AsyncPostgresMachineProcesses", "AsyncPostgresMachineNetwork"]

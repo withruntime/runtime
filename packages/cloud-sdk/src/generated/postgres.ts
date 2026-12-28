@@ -10,6 +10,36 @@ import type { RunRequest } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
+/** A statement to run. */
+export interface Query {
+  /** The SQL, its values written `$1`, `$2` and so on. Without `params` it may be several statements, which commit together; the last one's rows are answered. At least 1 character. At most 1048576 characters. */
+  sql: string;
+  /** The values of `$1`, `$2` and so on, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex. */
+  params?: any[];
+  /** Seconds it may take before it is canceled, 1 to 50; 45 when omitted. At least 1. At most 50. */
+  timeoutSeconds?: number;
+}
+
+/** A column of a query's rows. */
+export interface QueryColumn {
+  /** Its key in each result: its name, with `_2` and so on after one already used. */
+  name: string;
+  /** Its Postgres type (`int4`, `text`, `timestamptz`); its number where it is one of your own. */
+  type: string;
+}
+
+/** What a query answered. */
+export interface QueryResult {
+  /** Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; `numeric`, and an `int8` past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as Postgres writes it. */
+  rows: any[];
+  /** How many rows it answered or changed; left out when `truncated`. */
+  rowCount?: number;
+  /** Its columns, in order. */
+  columns: QueryColumn[];
+  /** Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole. */
+  truncated: boolean;
+}
+
 /** How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password. */
 export interface Connection {
   /** Its ID. */
@@ -72,6 +102,11 @@ export class PostgresMachine extends Machine {
     return new Postgres(new Transport(options)).runStream(input, options);
   }
 
+  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission. */
+  query(sql: string, input: Omit<Query, "sql"> | any[] = {}, options?: RequestOptions): Promise<QueryResult> {
+    return this.#c.query(this.id, { ...(Array.isArray(input) ? { params: input } : input), sql: sql } as Query, options);
+  }
+
   /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
   connection(options?: RequestOptions): Promise<Connection> {
     return this.#c.connection(this.id, options);
@@ -92,6 +127,15 @@ export class Postgres extends Machines {
   /** Returns a Postgres database. */
   async get(id: string, query: PostgresGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<PostgresMachine> {
     return new PostgresMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/postgres/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+  }
+
+  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission. */
+  query(id: string, input: Query, options?: RequestOptions): Promise<QueryResult> {
+    if (typeof input === "string") {
+      const [, , more, over] = arguments as unknown as [string, string, object?, RequestOptions?];
+      return this.query(id, { ...(Array.isArray(more) ? { params: more } : more), sql: input }, over);
+    }
+    return this.transport.request<QueryResult>("POST", `/v2/postgres/${encodeURIComponent(id)}:query`, { body: input, options });
   }
 
   /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */

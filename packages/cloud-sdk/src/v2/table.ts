@@ -101,7 +101,7 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
           ? "map"
           : one["$ref"]
             ? "object"
-            : (str(one["type"]) ?? "string"),
+            : (str(one["type"]) ?? (Object.keys(one).some((k) => k !== "description") ? "string" : "json")),
         // A command's schema is text or a list (oneOf): given as its program and arguments, after `--`.
         list: s["type"] === "array" || Array.isArray(s["oneOf"]),
         command: Array.isArray(s["oneOf"]),

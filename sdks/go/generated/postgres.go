@@ -11,6 +11,36 @@ import (
 	"strconv"
 )
 
+// Query A statement to run.
+type Query struct {
+	// Sql The SQL, its values written `$1`, `$2` and so on. Without `params` it may be several statements, which commit together; the last one's rows are answered. At least 1 character. At most 1048576 characters.
+	Sql string `json:"sql"`
+	// Params The values of `$1`, `$2` and so on, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex.
+	Params []any `json:"params,omitzero"`
+	// TimeoutSeconds Seconds it may take before it is canceled, 1 to 50; 45 when omitted. At least 1. At most 50.
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
+}
+
+// QueryColumn A column of a query's rows.
+type QueryColumn struct {
+	// Name Its key in each result: its name, with `_2` and so on after one already used.
+	Name string `json:"name"`
+	// Type Its Postgres type (`int4`, `text`, `timestamptz`); its number where it is one of your own.
+	Type string `json:"type"`
+}
+
+// QueryResult What a query answered.
+type QueryResult struct {
+	// Rows Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; `numeric`, and an `int8` past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as Postgres writes it.
+	Rows []any `json:"rows"`
+	// RowCount How many rows it answered or changed; left out when `truncated`.
+	RowCount *int64 `json:"rowCount,omitzero"`
+	// Columns Its columns, in order.
+	Columns []QueryColumn `json:"columns"`
+	// Truncated Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole.
+	Truncated bool `json:"truncated"`
+}
+
 // Connection How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password.
 type Connection struct {
 	// ID Its ID.
@@ -711,6 +741,15 @@ func (c *Postgres) RunCodeStream(id string, in RunCode, opts *RequestOptions) *E
 	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
 }
 
+// Query Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission.
+func (c *Postgres) Query(ctx context.Context, id string, in Query, opts *RequestOptions) (*QueryResult, error) {
+	out := new(QueryResult)
+	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":query", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Connection Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
 func (c *Postgres) Connection(ctx context.Context, id string, opts *RequestOptions) (*Connection, error) {
 	out := new(Connection)
@@ -1152,6 +1191,16 @@ func (s *PostgresMachine) RunCode(ctx context.Context, code string, in *RunCode,
 	}
 	b.Code = code
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
+}
+
+// Query Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission.
+func (s *PostgresMachine) Query(ctx context.Context, sql string, in *Query, opts *RequestOptions) (*QueryResult, error) {
+	var b Query
+	if in != nil {
+		b = *in
+	}
+	b.Sql = sql
+	return s.c.Query(ctx, s.Info.ID, b, opts)
 }
 
 // Connection Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.

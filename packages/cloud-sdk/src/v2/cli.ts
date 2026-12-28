@@ -145,6 +145,11 @@ export function value(f: Flag, raw: string): unknown {
       if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error(`--${f.flag} takes JSON, as '${f.list ? '[{"key": "value"}]' : '{"key": "value"}'}'.`);
       return o;
     }
+    // Any value: text as it is, whose type is its reader's to say, or an object, a list or null.
+    case "json": {
+      const v = json(raw);
+      return typeof v === "object" ? v : raw;
+    }
     case "string":
       if (f.choices && !f.choices.includes(raw))
         throw new Error(
@@ -181,7 +186,7 @@ function given(f: Flag, raw: string, was?: unknown): unknown {
   if (!f.list) return value(f, raw);
   const all = json(raw);
   // A JSON list's text is an item's own text; any other item its JSON, read as the flag's text would be.
-  const items = Array.isArray(all) ? all.map((v) => {
+  const items = Array.isArray(all) && f.type === "json" ? all : Array.isArray(all) ? all.map((v) => {
     if ((typeof v === "string") !== (f.type === "string")) throw new Error(`--${f.flag} takes a list of ${f.type}s, not one with ${JSON.stringify(v)}.`);
     return value(f, typeof v === "string" ? v : JSON.stringify(v));
   }) : [value(f, raw)];
@@ -994,6 +999,9 @@ function worded(commands: Command[], argv: string[]): string[] {
   const of = /^process(es)?$/.test(first) ? processed("sandboxes", verb, rest) : /^process(es)?$/.test(verb) ? processed(first, kebab(rest[0] ?? ""), rest.slice(1)) : undefined;
   if (of) return of;
   if (first === "deploy") return ["up", ...argv.slice(1)];
+  // SQL run in a database: its own client's words, and those of a cloud with one kind of database.
+  if (first === "psql" && second && !second.startsWith("-")) return ["postgres", "query", second, ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
+  if (/^(db|databases?|postgres|postgresql|pg)$/.test(first) && /^(query|sql|psql)$/.test(verb)) return ["postgres", "query", ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
   if (first === "code" && verb === "run") return ["sandboxes", "run-code", ...rest.flatMap((a, i) => (a === "--" && i === rest.length - 2 ? ["--code"] : [a.replace(/^--lang(?==|$)/, "--language")]))];
   // The runners of its CI.
   if (first === "ci" && /^runners?$/.test(second)) return worded(commands, ["ci-runners", ...rest]);

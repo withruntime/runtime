@@ -92,6 +92,138 @@ public final class Postgres {
     this.t = t;
   }
 
+  /** A statement to run. */
+  public static final class Query {
+    /** The SQL, its values written `$1`, `$2` and so on. Without `params` it may be several statements, which commit together; the last one's rows are answered. At least 1 character. At most 1048576 characters. */
+    public String sql;
+
+    /** The values of `$1`, `$2` and so on, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex. */
+    public List<Object> params;
+
+    /** Seconds it may take before it is canceled, 1 to 50; 45 when omitted. At least 1. At most 50. */
+    public Long timeoutSeconds;
+
+    public Query sql(String v) {
+      this.sql = v;
+      return this;
+    }
+
+    public Query params(List<Object> v) {
+      this.params = v;
+      return this;
+    }
+
+    public Query timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
+    static Query of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Query o = new Query();
+      o.sql = KitJson.asString(m.get("sql"));
+      o.params = (m.get("params") == null ? null : KitJson.array(m.get("params")).stream().map(i0 -> i0).toList());
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (sql != null) m.put("sql", sql);
+      if (params != null) m.put("params", params);
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      return m;
+    }
+  }
+
+  /** A column of a query's rows. */
+  public static final class QueryColumn {
+    /** Its key in each result: its name, with `_2` and so on after one already used. */
+    public String name;
+
+    /** Its Postgres type (`int4`, `text`, `timestamptz`); its number where it is one of your own. */
+    public String type;
+
+    public QueryColumn name(String v) {
+      this.name = v;
+      return this;
+    }
+
+    public QueryColumn type(String v) {
+      this.type = v;
+      return this;
+    }
+
+    static QueryColumn of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      QueryColumn o = new QueryColumn();
+      o.name = KitJson.asString(m.get("name"));
+      o.type = KitJson.asString(m.get("type"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (name != null) m.put("name", name);
+      if (type != null) m.put("type", type);
+      return m;
+    }
+  }
+
+  /** What a query answered. */
+  public static final class QueryResult {
+    /** Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; `numeric`, and an `int8` past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as Postgres writes it. */
+    public List<Object> rows;
+
+    /** How many rows it answered or changed; left out when `truncated`. */
+    public Long rowCount;
+
+    /** Its columns, in order. */
+    public List<QueryColumn> columns;
+
+    /** Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole. */
+    public Boolean truncated;
+
+    public QueryResult rows(List<Object> v) {
+      this.rows = v;
+      return this;
+    }
+
+    public QueryResult rowCount(Long v) {
+      this.rowCount = v;
+      return this;
+    }
+
+    public QueryResult columns(List<QueryColumn> v) {
+      this.columns = v;
+      return this;
+    }
+
+    public QueryResult truncated(Boolean v) {
+      this.truncated = v;
+      return this;
+    }
+
+    static QueryResult of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      QueryResult o = new QueryResult();
+      o.rows = (m.get("rows") == null ? null : KitJson.array(m.get("rows")).stream().map(i0 -> i0).toList());
+      o.rowCount = KitJson.asLong(m.get("rowCount"));
+      o.columns = (m.get("columns") == null ? null : KitJson.array(m.get("columns")).stream().map(QueryColumn::of).toList());
+      o.truncated = (m.get("truncated") instanceof Boolean b ? b : null);
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (rows != null) m.put("rows", rows);
+      if (rowCount != null) m.put("rowCount", rowCount);
+      if (columns != null) m.put("columns", columns.stream().map(i -> i.toMap()).toList());
+      if (truncated != null) m.put("truncated", truncated);
+      return m;
+    }
+  }
+
   /** How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password. */
   public static final class Connection {
     /** Its ID. */
@@ -795,6 +927,11 @@ public final class Postgres {
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/postgres/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), new Transport.RequestOptions().idempotencyKey(key), input != null ? input.timeoutSeconds : null),
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
+  }
+
+  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission. */
+  public QueryResult query(String id, Query input, Transport.RequestOptions opts) {
+    return QueryResult.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */

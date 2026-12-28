@@ -6,6 +6,84 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
+  # A statement to run.
+  # - +sql+: The SQL, its values written `$1`, `$2` and so on. Without `params` it may be several statements, which commit together; the last one's rows are answered. At least 1 character. At most 1048576 characters.
+  # - +params+: The values of `$1`, `$2` and so on, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex.
+  # - +timeout_seconds+: Seconds it may take before it is canceled, 1 to 50; 45 when omitted. At least 1. At most 50.
+  Query = Struct.new(:sql, :params, :timeout_seconds, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        sql: h["sql"],
+        params: h["params"],
+        timeout_seconds: h["timeoutSeconds"],
+      )
+    end
+
+    def to_wire
+      {
+        "sql" => self.sql,
+        "params" => self.params,
+        "timeoutSeconds" => self.timeout_seconds,
+      }.compact
+    end
+  end
+
+  # A column of a query's rows.
+  # - +name+: Its key in each result: its name, with `_2` and so on after one already used.
+  # - +type+: Its Postgres type (`int4`, `text`, `timestamptz`); its number where it is one of your own.
+  QueryColumn = Struct.new(:name, :type, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        name: h["name"],
+        type: h["type"],
+      )
+    end
+
+    def to_wire
+      {
+        "name" => self.name,
+        "type" => self.type,
+      }.compact
+    end
+  end
+
+  # What a query answered.
+  # - +rows+: Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; `numeric`, and an `int8` past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as Postgres writes it.
+  # - +row_count+: How many rows it answered or changed; left out when `truncated`.
+  # - +columns+: Its columns, in order.
+  # - +truncated+: Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole.
+  QueryResult = Struct.new(:rows, :row_count, :columns, :truncated, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        rows: h["rows"],
+        row_count: h["rowCount"],
+        columns: h["columns"]&.map { |i| QueryColumn.from(i) },
+        truncated: h["truncated"],
+      )
+    end
+
+    def to_wire
+      {
+        "rows" => self.rows,
+        "rowCount" => self.row_count,
+        "columns" => self.columns,
+        "truncated" => self.truncated,
+      }.compact
+    end
+  end
+
   # How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password.
   # - +id+: Its ID.
   # - +connection_string+: The one string its clients connect with, its password in it: for a Postgres or a document database with its door open.
@@ -42,6 +120,11 @@ module Withruntime
 
   # One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
   class PostgresMachine < Machine
+    # Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission.
+    def query(sql = nil, params: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      @c.query(@info.id, sql: sql, params: params, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
+    end
+
     # Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(**given)
       @c.connection(@info.id, **given)
@@ -52,6 +135,12 @@ module Withruntime
   class Postgres < Machines
     AT = "postgres"
     ONE = PostgresMachine
+
+    # Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission.
+    def query(id, sql: nil, params: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, sql: sql)
+      QueryResult.from(@transport.request("POST", "/v2/postgres/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "sql" => sql, "params" => params, "timeoutSeconds" => timeout_seconds }, given), idempotency_key: idempotency_key))
+    end
 
     # Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(id, **given)
