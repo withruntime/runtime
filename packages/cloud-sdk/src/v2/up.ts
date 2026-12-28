@@ -579,7 +579,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     say(`Its Compose file starts only what its program needs, and keeps the program in its profile ${profile}: that one runs too. For another: --env COMPOSE_PROFILES=...`);
   }
   // What `up` itself writes of its program.
-  const ownText = project.kind !== "compose" ? undefined : project.stores ? project.beside!.text : project.text;
+  const ownText = project.kind !== "compose" ? undefined : project.beside?.text ?? project.text;
   if (kind === "compose") for (const [of, names] of Object.entries(project.needs ?? {})) say(`It needs ${of}, and nothing in it runs one: one runs beside it on its machine, for it alone, its data kept there.${names[0] ? ` For another: --env ${names[0]}=...` : ""}`);
   const { asks, env, given, inside: held } = kind === "app" || ownText ? await wants() : NONE;
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
@@ -590,7 +590,14 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const all = needsOf(under, readIts);
     if (kind === "app" && ![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
     const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
-    const needs = needsOf(under, readIts, said), env: Record<string, string> = {}, names = Object.keys(needs.database);
+    const needs = needsOf(under, readIts, said), env: Record<string, string> = {};
+    // Its own Compose file runs its databases. A secret that its .env there holds, made of the example, stays as it is; so does
+    // one that a program online already does without, but its framework's own.
+    if (project.kind === "compose" && project.beside && !project.stores) {
+      const made = new Set(under.includes(".env") ? [] : under.filter((f) => exampleOf(f) === ".env").flatMap((f) => [...readIts(f).matchAll(/^(\w+)=/gm)].map(([, k]) => k!)));
+      [needs.database, needs.secrets] = [{}, needs.secrets.filter((k) => !made.has(k) && (mine.length || /^(APP_KEY|APP_SECRET|SECRET_KEY_BASE)$/.test(k)))];
+    }
+    const names = Object.keys(needs.database);
     if (names.length) {
       const db = (verb: string, args: Thing) => callRoute(t, routes[`postgres.${verb}`]!, args) as Promise<Thing>;
       const there = await db("get", { id: database }).catch((e: { status?: number }) => {
@@ -636,7 +643,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const before = project.kind === "compose" && project.text && !mine.length ? String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/compose.yaml`] }))["stdout"]) : "";
   const toldAt = /^      PORT: "(\d+)"$/m, moved = toldAt.exec(before)?.[1] === toldAt.exec(ownText ?? "")?.[1] ? /^    ports: \["(\d+):\1"\]$/m.exec(before)?.[0] : undefined;
   const inIts = (moved ? ownText?.replace(/^    ports: .*$/m, moved) : ownText)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`);
-  const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": project.beside.text } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
+  const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": inIts! } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
   // Settings its Compose file reads and its folder leaves out of git, with an example beside them: made there of the example,
   // as its README says to. Before (28 Dec), up named the copy for its owner to do, and ended: 3 of 64 strangers' projects.
   const lacked = stack === undefined ? [] : insistsOf(stack).filter((k) => !(k in ((asked["env"] as Thing | undefined) ?? {})));

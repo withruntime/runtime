@@ -172,8 +172,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   // And each value it has Render make for it.
   const makes = [...its(/^render\.yaml$/).matchAll(/-\s*key:\s*["']?(\w+)["']?\s*\n\s*generateValue:\s*true/g)].map(([, k]) => k!);
   for (const k of makes) reads.add(k);
-  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
-  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
+  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, symfony = files.includes("bin/console") && files.includes("composer.json"), postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
+  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], ["APP_SECRET", symfony], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
   // Its own .env counts, but for an address on its author's computer.
   const held = new Set([...set, ...ownOf(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
   // A settings class says no name in its code, and its example does.
@@ -181,7 +181,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   // cable) reads one of its own, and is a database beside the first, on the same Postgres. None where that one is its owner's.
   const besides = reads.has("DATABASE_URL") && rails && (!held.has("DATABASE_URL") || set.includes("=DATABASE_URL")) ? railsOf(its(/^config\/database\.yml$/)) : [];
   const wants = [...new Set([...reads, ...besides.map((d) => `${d.toUpperCase()}_DATABASE_URL`), ...example.keys()])].filter((k) => !held.has(k));
-  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || (laravel && k === "APP_KEY")), addresses: {}, others: [] };
+  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || (laravel && k === "APP_KEY") || (symfony && k === "APP_SECRET")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   // A Postgres on a private network speaks no TLS: code that insists on it is told what it lacks.
   const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);

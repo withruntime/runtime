@@ -162,6 +162,10 @@ const CARGO = `RUN ${KEEPS_FOR("/usr/local/cargo/registry", "/usr/local/cargo/gi
 /** A Laravel or Symfony program's mode: its visitors', whatever the `.env` of its author's computer says. Laravel's error page shows a stranger
  * its settings and queries, and Symfony's asks for packages that are its author's alone. A mode of another name (`staging`) is its own. */
 const ONLINE = 'case "${APP_ENV:-$(sed -n "s/^APP_ENV=//p" .env 2> /dev/null | tail -1)}" in ""|local|dev*|test*) if [ -f artisan ]; then export APP_ENV=production APP_DEBUG=false; elif [ -f bin/console ]; then export APP_ENV=prod APP_DEBUG=0; fi;; esac; ';
+/** The same mode for every command run beside it (`bin/console`), which a build without dev packages needs: Symfony reads this file last. */
+const MODE = 'if [ -f bin/console ] && [ -n "$APP_ENV" ]; then printf "\\nAPP_ENV=%s\\nAPP_DEBUG=%s\\n" "$APP_ENV" "${APP_DEBUG:-0}" >> .env.local; fi; ';
+/** Symfony's tables, made once its database answers. */
+const TABLES = 'if [ -f bin/console ] && grep -q doctrine/doctrine-migrations composer.json; then n=0; until php bin/console dbal:run-sql -q "select 1" > /dev/null 2>&1 || [ $n = 30 ]; do n=$((n+1)); sleep 1; done; php bin/console doctrine:migrations:migrate -n --allow-no-migration; fi; ';
 const PHP = "composer install --no-dev --ignore-platform-reqs";
 const PAGES_OF_PHP = (then: string) => `if grep -q '"build"' package.json 2> /dev/null; then { command -v npm > /dev/null || apk add --no-cache nodejs npm; } && { ${then}; }; fi`;
 
@@ -174,7 +178,7 @@ const OTHERS: [string, string[], string | undefined, string][] = [
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", CARGO], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile; fi"], "if [ -f bin/rails ] && [ -n \"$DATABASE_URL\" ]; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
   // What it installs comes before its code, so that a change installs nothing again; asked again after, for what its own files add.
-  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install || true")}`, "COPY . .", `RUN ${ONLINE}${PHP}`, `RUN ${PAGES_OF_PHP("npm install && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; php -d auto_prepend_file=/https.php -S 0.0.0.0:\$PORT -t \$(for d in public web .; do [ ! -f \$d/index.php ] || break; done; echo \$d) /router.php`],
+  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${PHP} && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}PHP_CLI_SERVER_WORKERS=8 php -d auto_prepend_file=/https.php -S 0.0.0.0:\$PORT -t \$(for d in public web .; do [ ! -f \$d/index.php ] || break; done; echo \$d) /router.php`],
   ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/root/.m2")}` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
   ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}` + "if [ -f gradlew ]; then sh gradlew assemble -x test; else gradle assemble -x test; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
@@ -198,14 +202,14 @@ const SERVES: Record<string, (files: string[], read: (file: string) => string) =
   "pom.xml": () => true, "build.gradle": () => true, "build.gradle.kts": () => true,
 };
 
-/** What PHP is built with beside its own: the databases its code opens, Laravel's both, and each extension it or a package of it names. */
+/** What PHP is built with beside its own: the databases its code opens, Laravel's and Doctrine's both, and each extension it or a package of it names. */
 export function phpOf(files: string[], read: (file: string) => string): string[] {
   type Package = { require?: Record<string, string>; packages?: Package[] };
   const said = (f: string): Package => { try { return files.includes(f) ? JSON.parse(read(f)) as Package : {}; } catch { return {}; } };
   const asks = [said("composer.json"), ...(said("composer.lock").packages ?? [])].flatMap((p) => Object.keys(p.require ?? {}));
-  const code = files.filter((f) => f.endsWith(".php") && !ASIDE.test(f)).map(read).join("\n"), laravel = files.includes("artisan");
+  const code = files.filter((f) => f.endsWith(".php") && !ASIDE.test(f)).map(read).join("\n"), both = files.includes("artisan") || asks.some((k) => /^doctrine\/(dbal|orm|doctrine-bundle)$/.test(k));
   const named = asks.flatMap((k) => /^ext-(amqp|apcu|bcmath|calendar|exif|gd|gettext|gmp|igbinary|imagick|imap|intl|ldap|memcached|mongodb|mysqli|pcntl|pdo_mysql|pdo_pgsql|pgsql|redis|soap|sockets|xsl|zip)$/i.exec(k)?.[1]?.toLowerCase() ?? []);
-  return [...new Set([...(laravel || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(laravel || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...named])].sort();
+  return [...new Set([...(both || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(both || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...named])].sort();
 }
 
 /** The Ruby a folder names, as its official image's tag: exactly that one, or the newest its `~>` or `>=` takes; 3 when none can be read. */
@@ -240,7 +244,13 @@ export function renderOf(text: string): { dockerfile?: string; context?: string;
 export function projectOf(files: string[], read: (file: string) => string, shares?: string, visited = false): Project | undefined {
   const has = (f: string) => files.includes(f);
   const stacks = files.filter((f) => /^(docker-)?compose(\.override)?\.ya?ml$/.test(f));
-  if (stacks.length) return (stacks.length === 1 && !stacks[0]!.includes("override") && storesOf(read(stacks[0]!)) && programOf(files.filter((f) => f !== stacks[0]), read)) || { kind: "compose" };
+  const [own, over] = [stacks.filter((f) => !f.includes("override")), stacks.find((f) => f.includes("override"))];
+  if (stacks.length) {
+    const program = own.length === 1 && (!over || over === "compose.override.yaml") && storesOf(stacks.map(read).join("\n")) ? programOf(files.filter((f) => !stacks.includes(f)), read) : undefined;
+    // The file of its author's own computer beside it (Symfony's: a mail catcher, its database's port) goes on, each port its own there too.
+    const more = over && read(over).replace(/\r/g, "").replace(/^(\s+-\s*)["']?(\d+)["']?[ \t]*$/gm, '$1"$2:$2"');
+    return program?.kind === "compose" && program.beside && more ? { ...program, beside: { ...program.beside, text: more.replace(/^services:[ \t]*\n/m, () => program.beside!.text) } } : program || { kind: "compose" };
+  }
   // What reads a queue or a chat and answers no visitor. `visited`: it is online as a web service already, and goes on as one.
   const code = files.filter((f) => !ASIDE.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f) && /\.([cm]?[jt]s|py)$/.test(f)), works = !visited && !shares && !files.includes("index.html") && !answers(code.map(read).join("\n"));
   const reader = /^worker:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1];
@@ -276,7 +286,11 @@ export function projectOf(files: string[], read: (file: string) => string, share
   const scripts = other && has("package.json") ? ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {}) : {};
   // Its pages' assets are built before it, by a Node beside its own language.
   const assets = !other || !has("package.json") || other[0] === "composer.json" ? [] : [other[1][0]!.includes("alpine") ? "RUN apk add --no-cache nodejs npm" : "COPY --from=node:22-slim /usr/local/ /usr/local/", `RUN npm install -g yarn --force && npm install${scripts["build"] && other[0] !== "Gemfile" ? " && npm run build" : ""}`];
-  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) return image([...other[1].flatMap((l) => (l === "PHP_EXTENSIONS" ? (phpOf(files, read).length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${phpOf(files, read).join(" ")}`] : []) : l === "COPY . ." ? [l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : other[3]}`]);
+  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) {
+    const its = image([...other[1].flatMap((l) => (l === "PHP_EXTENSIONS" ? (phpOf(files, read).length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${phpOf(files, read).join(" ")}`] : []) : l === "COPY . ." ? [l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : other[3]}`]);
+    // Symfony reads its settings files itself, a mode's own last (`.env.prod`): handed `.env` as well, that one would win.
+    return has("bin/console") && its.kind === "compose" ? { ...its, text: its.text!.replace(/^    env_file: .*\n/m, "") } : its;
+  }
   if (has("package.json")) {
     const node = nodeOf(files, read, web, shares, works && web === undefined ? reader ?? true : undefined);
     return node?.kind === "app" && web && !told ? { ...node, web } : node;
