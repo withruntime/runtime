@@ -12,7 +12,7 @@ import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { KEPT } from "./kept.js";
-import { configOf, drawnOf, envOf, exampleOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
+import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
 import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, WRANGLER, type Project, type Way } from "./project.js";
 import { commandsOf, document } from "./table.js";
 import { wholeOf } from "./whole.js";
@@ -631,6 +631,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[`${pre}compose.override.yaml`] = `services:\n  ${unbuilt.service}:\n    build: .\n`;
     say(`Its Compose file leaves the image of ${unbuilt.service} to you: built of its own Dockerfile. To run another: npx withruntime up ${as} --name ${name} --env ${unbuilt.name}=...`);
   }
+  const gpus = stack === undefined || own.some((f) => /compose\.override\.ya?ml$/.test(f)) ? {} : gpusOf(stack), asking = Object.keys(gpus);
+  if (asking.length) {
+    const built = unbuilt && aside[`${pre}compose.override.yaml`] ? unbuilt.service : undefined;
+    aside[`${pre}compose.override.yaml`] = `services:\n${[...new Set([...(built ? [built] : []), ...asking])].map((s) => `  ${s}:\n${s === built ? "    build: .\n" : ""}${gpus[s] ?? ""}`).join("")}`;
+    say(`${asking.join(", ")} ask${asking.length > 1 ? "" : "s"} for an NVIDIA GPU, which its machine does not have: begun without one, on its CPUs.`);
+  }
   /** The plain values of those that `was`, the settings made before, does not hold. */
   const plain = async (was: string): Promise<Record<string, string>> => {
     const left = Object.entries(fits).filter(([k]) => !new RegExp(`^${k}=`, "m").test(was)), page = left.some(([, is]) => is !== "admin") ? pageOf(stack!) : undefined;
@@ -641,7 +647,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`].includes(exampleOf(f)!) || stack.includes(exampleOf(f)!)))) {
     const [to, top] = [exampleOf(example)!, exampleOf(example) === `${pre}.env`];
     const was = mine.length ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]);
-    const values = top ? await plain(was) : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), stack, values), up = madeUp(given, told, values);
+    const values = top ? { ...foldersOf(read(example), stack ?? ""), ...(await plain(was)) } : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), stack, values), up = madeUp(given, told, values);
     aside[to] = text;
     say(`${to} is not in your folder: made there of ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }

@@ -41,6 +41,20 @@ export function unbuiltOf(text: string): { service: string; name: string } | und
   return its.length === 1 ? its[0] : undefined;
 }
 
+/** The services of a Compose file, `text`, that ask for an NVIDIA GPU, each with what takes its asking back: Docker begins none of the stack on a
+ * machine that has none, though a model's server runs on CPUs too (28 Dec: 10 of 979 strangers' projects ask for one). */
+export function gpusOf(text: string): Record<string, string> {
+  const services = /^services:[ \t]*\n((?:[ \t]+.*\n?|\n)*)/m.exec(text.replace(/^\s*#.*\n/gm, ""))?.[1] ?? "";
+  return Object.fromEntries([...services.matchAll(/^  ([\w.-]+):[ \t]*\n((?:    .*\n?|\n)*)/gm)].flatMap(([, service, of]) => {
+    const takes = [
+      /^    deploy:[^]*?^ {6,}devices:[^]*?\b(nvidia|gpu)\b/m.test(of!) && "    deploy: {resources: {reservations: !reset null}}\n",
+      /^    gpus:/m.test(of!) && "    gpus: !reset null\n",
+      /^    runtime:\s*["']?nvidia\b/m.test(of!) && "    runtime: !reset null\n",
+    ].filter(Boolean).join("");
+    return takes ? [[service!, takes]] : [];
+  }));
+}
+
 /** The names and values an environment's file holds. */
 const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/gm)].map(([, k, v]) => [k!, v!.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2")] as const);
 
@@ -52,6 +66,13 @@ const BLANK = /^$|change|your|replace|example|secret|password|xxx|todo|<.*>|\*\*
 /** A name whose value only has to be the same wherever the project reads it: a password between its own services, a key it seals with.
  * Never another server's password, nor half of a pair of keys (28 Dec: a random one in place of none hid that it was never set). */
 const SEALS = /^(?!.*(MAIL|SMTP|LDAP|KEYCHAIN|PROXY|PEM$|PUBLIC_KEY|PRIVATE_KEY|_PATH$|_FILE$|_URL$|EXPIR|_TTL|ALGORITHM|ISSUER|AUDIENCE|_NAME$)).*(PASSWORD|PASSWD|_KEK|SALT|ENCRYPTION_KEY|JWT|SESSION|COOKIE)/;
+
+/** What an example's own words say of the names under them that whoever runs it draws: never of a key another company gives, whose page they name. */
+const DRAWN = /\bgenerates? (this|these|them|with|using|via|a (random|strong|secure|long))\b|\brandom (string|value|key|secret|token|hex|bytes)|openssl rand|token_(hex|urlsafe)/i;
+
+/** Where on their computer the example of a Windows author keeps what the Compose file, `stack`, mounts (`MUSIC=B:\\Music`): each name to a folder beside
+ * the file instead, as no path of theirs is one here. */
+export const foldersOf = (example: string, stack: string) => Object.fromEntries(pairs(example).filter(([k, v]) => /^[A-Za-z]:[\\/]/.test(v) && new RegExp(`^\\s*(-|source:)\\s*["']?\\$\\{?${k}\\b`, "m").test(stack)).map(([k]) => [k, `./${k.toLowerCase()}`]));
 
 /** What says only that an address is a project's own, before or after what it is called by. */
 const OWN = /^(PUBLIC|APP|SITE|BASE|WEB|WEBSITE|ROOT|SERVER|EXTERNAL)$/;
@@ -90,12 +111,15 @@ export function envOf(example: string, insists: string[], held: string, random: 
     return its;
   };
   const told: string[] = [], put = (k: string) => (told.push(k), `${k}=${plain[k]}`), fits = (k: string) => Object.hasOwn(plain, k);
+  // What is said above a name, back to the last empty line.
+  let above = "";
   const lines = example.replace(/\n+$/, "").split("\n").map((line) => {
+    above = line.trim() ? (/^\s*#/.test(line) ? `${above}\n${line}` : above) : "";
     const [, k, v = ""] = /^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/.exec(line) ?? [];
     if (!k) return line;
     seen.add(k);
     const value = v.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
-    return was.has(k) ? `${k}=${was.get(k)}` : fits(k) && BLANK.test(value) ? put(k) : (SIGNS.test(k) || SEALS.test(k) || must.has(k)) && BLANK.test(value) && !(value && new RegExp(`[:=-]\\s*["']?${value.replace(/[^\w]/g, "\\$&")}["'}]*\\s*$`, "m").test(stack)) ? `${k}=${make(k, value)}` : line;
+    return was.has(k) ? `${k}=${was.get(k)}` : fits(k) && (BLANK.test(value) || /^[A-Za-z]:[\\/]/.test(value)) ? put(k) : (SIGNS.test(k) || SEALS.test(k) || must.has(k) || (/(KEY|SECRET|TOKEN)$/.test(k) && DRAWN.test(above) && !/https?:/.test(above))) && BLANK.test(value) && !(value && new RegExp(`[:=-]\\s*["']?${value.replace(/[^\w]/g, "\\$&")}["'}]*\\s*$`, "m").test(stack)) ? `${k}=${make(k, value)}` : line;
   }).map((line) => [...same].reduce((l, [old, its]) => l.replace(`:${old}@`, `:${its}@`).replace(new RegExp(`(?<==)${old.length < 16 ? "(?!)" : old.replace(/[^\w]/g, "\\$&")}$`), its), line));
   const more = insists.filter((k) => !seen.has(k) && (was.has(k) || must.has(k) || fits(k))).map((k) => (!was.has(k) && fits(k) ? put(k) : `${k}=${was.get(k) ?? make(k)}`));
   return { text: `${[...lines, ...more].join("\n").replace(/\n+$/, "")}\n`, given, ...(told.length && { told }) };
