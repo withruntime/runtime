@@ -7,13 +7,18 @@ paused, and a paused one keeps its disk, billed, until someone deletes it.
 """
 # No `from __future__ import annotations`: frameworks build each tool's argument schema from its annotations.
 import asyncio
+import base64
+import hashlib
 import logging
 import posixpath
+import tarfile
 import threading
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from io import BytesIO
+from pathlib import Path
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Set, Tuple
 from urllib.parse import parse_qs, urlsplit
 
-from withruntime import NotFoundError, RuntimeApiError
+from withruntime import ImageFile, NotFoundError, RuntimeApiError
 
 WORKSPACE = "/workspace"
 DEFAULT_TIMEOUT_SECONDS = 300
@@ -28,6 +33,24 @@ GB_PER_GIB = 1.073741824
 MEMORY_GB_PER_VCPU = 8
 """The most memory a sandbox may have for each of its vCPUs."""
 IMAGE_SECONDS = 7 * 24 * 3600
+AT_ONCE = ("runningVcpu", "runningMemoryGib")
+"""The limits on what an account runs at once: one of its sandboxes ending makes room for the next."""
+INLINE_FILES, INLINE_BYTES = 256, 1 << 20
+"""The most files, and bytes of them, an image's create takes in the call itself."""
+BUILDER = {"vcpu": 4, "memory_gb": 16, "disk_gb": 120}
+"""The sandbox that builds a task's services. One started from its disk has as large a one."""
+UNPACKED = """python3 - <<'X'
+import json
+path = "/etc/docker/daemon.json"
+said = json.load(open(path))
+said["features"] = {**said.get("features", {}), "containerd-snapshotter": False}
+json.dump(said, open(path, "w"), indent=2)
+X"""
+"""Docker's classic store, which holds a layer once: its other packs each layer as it is built and keeps both. One build of
+PyTorch took 145 s and 14 GB of disk against 381 s and 32 GB (4 vCPUs, 28 December 2026)."""
+_ours: Set[str] = set()
+_waiting: List["asyncio.Future[None]"] = []
+_making: Dict[str, "asyncio.Task[str]"] = {}
 
 logger = logging.getLogger("withruntime.adapters")
 
@@ -97,6 +120,38 @@ class AsyncLease:
         self._task.cancel()
 
 
+def _next() -> None:
+    """Lets one waiting create ask again: it lets the next do so once it has its answer."""
+    for freed in _waiting:
+        if not freed.done():
+            freed.get_loop().call_soon_threadsafe(lambda: freed.done() or freed.set_result(None))
+            return
+
+
+async def acreate(runtime: Any, **fields: Any) -> Any:
+    """``sandboxes.create``, which waits while the account runs all it may at once and this process holds some of it: a
+    wide run then starts its next sandbox as one of its own ends, and none of its tasks fails for the limit."""
+    woken = False
+    try:
+        while True:
+            freed = asyncio.get_running_loop().create_future()
+            _waiting.append(freed)
+            try:
+                sandbox = await runtime.sandboxes.create(**fields)
+                _ours.add(sandbox.id)
+                return sandbox
+            except RuntimeApiError as error:
+                if not _ours or (getattr(error, "details", None) or {}).get("limit") not in AT_ONCE:
+                    raise
+                await freed
+            finally:
+                _waiting.remove(freed)
+                woken = woken or freed.done()
+    finally:
+        if woken:
+            _next()
+
+
 def delete(sandbox: Any) -> None:
     """Deletes a sandbox; one already gone is fine."""
     try:
@@ -114,6 +169,8 @@ async def adelete(sandbox: Any) -> None:
             await sandbox.delete()
         except NotFoundError:
             pass
+        _ours.discard(sandbox.id)
+        _next()
 
     task = asyncio.ensure_future(run())
     try:
@@ -145,6 +202,89 @@ async def kept_image(
     if image.state != "ready":
         raise RuntimeError(f"The image was not made: {image.error}")
     return image.id
+
+
+def folder_held(folder: Path) -> bytes:
+    """What names a build of ``folder``: each file's path, size, bytes and whether it runs."""
+    held = hashlib.sha256()
+    for file in sorted(f for f in folder.rglob("*") if f.is_file()):
+        held.update(f"{file.relative_to(folder)} {file.stat().st_mode & 0o111} {file.stat().st_size}\n".encode() + file.read_bytes())
+    return held.digest()
+
+
+def packed(paths: Dict[str, Any]) -> bytes:
+    """A .tar.gz of files and folders by their path in it, each a ``Path`` or a file's own bytes."""
+    out = BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz", compresslevel=1) as tar:
+        for name, what in paths.items():
+            if isinstance(what, bytes):
+                entry = tarfile.TarInfo(name)
+                entry.size, entry.mode = len(what), 0o644
+                tar.addfile(entry, BytesIO(what))
+            else:
+                tar.add(what, arcname=name)
+    return out.getvalue()
+
+
+def built_from(folder: Path, dockerfile: Optional[Path] = None) -> Dict[str, Any]:
+    """What ``kept_image`` builds a Dockerfile (``folder``'s own when none is named) from: its folder's files in the call
+    itself where they fit it, else the folder uploaded."""
+    dockerfile = dockerfile or folder / "Dockerfile"
+    held = sorted(folder.rglob("*"))
+    files = [f for f in held if f.is_file() and f != folder / "Dockerfile"]
+    whole = not any(f.is_symlink() or f.name.endswith(".dockerignore") or f.is_dir() and not any(f.iterdir()) for f in held)
+    if not whole or len(files) > INLINE_FILES or sum(f.stat().st_size for f in files) > INLINE_BYTES:
+        given: Dict[str, Any] = {".": folder}
+        if dockerfile != folder / "Dockerfile":
+            given["./Dockerfile"] = dockerfile.read_bytes()  # the last of a name is the one a tar unpacks
+        return {"pack": lambda: packed(given)}
+    inline = [
+        ImageFile(path=f.relative_to(folder).as_posix(), content=base64.b64encode(f.read_bytes()).decode(), encoding="base64", mode=f.stat().st_mode & 0o777)
+        for f in files
+    ]
+    return {"dockerfile": dockerfile.read_text(encoding="utf-8"), **({"files": inline} if inline else {})}
+
+
+async def once(name: str, make: Callable[[], Awaitable[str]]) -> str:
+    """The image ``make`` makes or finds under ``name``: a run's tasks start together and share one build of it."""
+    making = _making.get(name)
+    lost = making is not None and not making.done() and making.get_loop() is not asyncio.get_running_loop()
+    if making is None or lost or making.done() and (making.cancelled() or making.exception()):  # a failed one is made again
+        making = _making[name] = asyncio.ensure_future(make())
+    return await asyncio.shield(making)
+
+
+async def kept_disk(
+    runtime: Any, name: str, created_by: str, build: Callable[[Any], Awaitable[None]], again: bool = False, pull_secret: Optional[str] = None
+) -> str:
+    """The id of the image kept under ``name``, else of the disk of a sandbox whose Docker ``build`` had build and pull
+    what a task's services run, kept a week: each task's sandbox starts from it. A login scoped to the label
+    ``<created_by>-builder`` is that sandbox's alone: none that runs a task carries it."""
+    if not again:
+        try:
+            return (await runtime.images.get(name)).id
+        except NotFoundError:
+            pass
+    login = {"secrets": [pull_secret]} if pull_secret else {}
+    fields, _ = create_fields({"user": "root", **BUILDER, **login}, f"{created_by}-builder")
+    sandbox = await acreate(runtime, **fields)
+    lease = AsyncLease(sandbox)
+    try:
+        await must(sandbox, f"{UNPACKED}\nsudo enable-docker")
+        await build(sandbox)
+        await must(sandbox, "docker builder prune -af && systemctl stop docker.socket docker containerd && sync")
+        return (await sandbox.snapshot(image=name, delete_after_seconds=IMAGE_SECONDS, labels={"created_by": created_by})).id
+    finally:
+        lease.end()
+        await adelete(sandbox)
+
+
+async def must(sandbox: Any, command: str, seconds: Optional[float] = 600) -> str:
+    """What ``command`` said, run as root in ``sandbox``; one that failed is raised, with the end of what it said."""
+    ran = await sandbox.exec(["bash", "-c", command], user="root", timeout_seconds=seconds)
+    if ran.exit_code:
+        raise RuntimeError(f"{command[:200]} ended {ran.exit_code}: {(ran.stderr or ran.stdout or '')[-4000:]}")
+    return ran.stdout or ""
 
 
 EXEC_DOC = """Run a shell command (bash) in the sandbox and return its exit code, stdout and stderr.

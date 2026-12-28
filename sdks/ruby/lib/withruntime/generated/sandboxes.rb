@@ -302,13 +302,39 @@ module Withruntime
     end
   end
 
+  # Packages to install, by who installs them.
+  # - +apt+: By apt, as root: `ffmpeg`. At most 64 items.
+  # - +pip+: By pip: `pandas==2.2.3`. At most 64 items.
+  # - +npm+: By npm, in the folder commands run in: `express@5`. At most 64 items.
+  Packages = Struct.new(:apt, :pip, :npm, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        apt: h["apt"],
+        pip: h["pip"],
+        npm: h["npm"],
+      )
+    end
+
+    def to_wire
+      {
+        "apt" => self.apt,
+        "pip" => self.pip,
+        "npm" => self.npm,
+      }.compact
+    end
+  end
+
   # Its settings: what a create sets on it.
   # - +vcpu+: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
   # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
   # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
@@ -361,34 +387,38 @@ module Withruntime
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
   # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
   # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
-  # - +networks+: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. In an organization made from 29 December 2026, what starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
+  # - +networks+: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +run+: A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again.
   # - +port+: The port it serves, on a product whose answer has a `url`: that opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535.
   # - +public+: Whether anyone who has its `url` opens it, with no token, from its first moment: an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by.
+  # - +count+: How many alike to make at once, all or none: over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100.
   # - +get_or_create+: With a name: the one of that name when there is one, else a new one. One it finds answers no `password`.
-  # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
+  # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
   # - +from+: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+  # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +snapshot+: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
   # - +network+: Where it may connect out from its first start; every public host when omitted.
   # - +env+: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not.
-  # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
-  # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
-  # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
-  # - +git+: A sandbox's or a dev environment's: a public Git repository it begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in, so the next command runs in it. The create answers once it is there, within 50 seconds. One that can't be brought is refused, and nothing is made. One `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`: they would begin before it is there.
+  # - +auto_wake+: Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
+  # - +delete_after_seconds+: Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+  # - +files+: Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+  # - +git+: A public Git repository a sandbox or a dev environment begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`.
+  # - +packages+: Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
+  # - +setup+: Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
-  SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :make_password, :networks, :volumes, :run, :port, :public, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :git, :delete_protection, :restore_history_days, keyword_init: true) do
+  SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :make_password, :networks, :volumes, :run, :port, :public, :name, :labels, :count, :get_or_create, :max_cost, :idle_pause_seconds, :from, :pull_secret, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :git, :packages, :setup, :delete_protection, :restore_history_days, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -414,10 +444,12 @@ module Withruntime
         public: h["public"],
         name: h["name"],
         labels: h["labels"],
+        count: h["count"],
         get_or_create: h["getOrCreate"],
         max_cost: h["maxCost"],
         idle_pause_seconds: h["idlePauseSeconds"],
         from: h["from"],
+        pull_secret: h["pullSecret"],
         snapshot: h["snapshot"],
         network: NetworkRules.from(h["network"]),
         env: h["env"],
@@ -425,6 +457,8 @@ module Withruntime
         delete_after_seconds: h["deleteAfterSeconds"],
         files: h["files"],
         git: GitClone.from(h["git"]),
+        packages: Packages.from(h["packages"]),
+        setup: h["setup"],
         delete_protection: h["deleteProtection"],
         restore_history_days: h["restoreHistoryDays"],
       )
@@ -451,10 +485,12 @@ module Withruntime
         "public" => self.public,
         "name" => self.name,
         "labels" => self.labels,
+        "count" => self.count,
         "getOrCreate" => self.get_or_create,
         "maxCost" => self.max_cost,
         "idlePauseSeconds" => self.idle_pause_seconds,
         "from" => self.from,
+        "pullSecret" => self.pull_secret,
         "snapshot" => self.snapshot,
         "network" => self.network,
         "env" => self.env,
@@ -462,6 +498,8 @@ module Withruntime
         "deleteAfterSeconds" => self.delete_after_seconds,
         "files" => self.files,
         "git" => self.git,
+        "packages" => self.packages,
+        "setup" => self.setup,
         "deleteProtection" => self.delete_protection,
         "restoreHistoryDays" => self.restore_history_days,
       }.compact
@@ -567,7 +605,7 @@ module Withruntime
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
@@ -998,35 +1036,38 @@ module Withruntime
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+  # - +secrets+: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
   # - +start+: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
   # - +user+: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
   # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
   # - +schedule+: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
   # - +copies+: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
   # - +make_password+: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
-  # - +networks+: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. In an organization made from 29 December 2026, what starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
+  # - +networks+: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
   # - +volumes+: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
   # - +port+: The port it serves, on a product whose answer has a `url`: that opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535.
   # - +public+: Whether anyone who has its `url` opens it, with no token, from its first moment: an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by.
-  # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
+  # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
   # - +from+: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+  # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +snapshot+: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
   # - +network+: Where it may connect out from its first start; every public host when omitted.
   # - +env+: Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not.
-  # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
-  # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
-  # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
-  # - +git+: A sandbox's or a dev environment's: a public Git repository it begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in, so the next command runs in it. The create answers once it is there, within 50 seconds. One that can't be brought is refused, and nothing is made. One `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`: they would begin before it is there.
+  # - +auto_wake+: Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
+  # - +delete_after_seconds+: Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+  # - +files+: Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+  # - +git+: A public Git repository a sandbox or a dev environment begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`.
+  # - +packages+: Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
+  # - +setup+: Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
   # - +steps+: The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
   # - +keep+: Keep it once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
   # - +preview+: Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false.
-  RunRequest = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :make_password, :networks, :volumes, :port, :public, :name, :labels, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :git, :delete_protection, :restore_history_days, :steps, :keep, :preview, keyword_init: true) do
+  RunRequest = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :make_password, :networks, :volumes, :port, :public, :name, :labels, :max_cost, :idle_pause_seconds, :from, :pull_secret, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :git, :packages, :setup, :delete_protection, :restore_history_days, :steps, :keep, :preview, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -1054,6 +1095,7 @@ module Withruntime
         max_cost: h["maxCost"],
         idle_pause_seconds: h["idlePauseSeconds"],
         from: h["from"],
+        pull_secret: h["pullSecret"],
         snapshot: h["snapshot"],
         network: NetworkRules.from(h["network"]),
         env: h["env"],
@@ -1061,6 +1103,8 @@ module Withruntime
         delete_after_seconds: h["deleteAfterSeconds"],
         files: h["files"],
         git: GitClone.from(h["git"]),
+        packages: Packages.from(h["packages"]),
+        setup: h["setup"],
         delete_protection: h["deleteProtection"],
         restore_history_days: h["restoreHistoryDays"],
         steps: h["steps"]&.map { |i| RunStep.from(i) },
@@ -1092,6 +1136,7 @@ module Withruntime
         "maxCost" => self.max_cost,
         "idlePauseSeconds" => self.idle_pause_seconds,
         "from" => self.from,
+        "pullSecret" => self.pull_secret,
         "snapshot" => self.snapshot,
         "network" => self.network,
         "env" => self.env,
@@ -1099,6 +1144,8 @@ module Withruntime
         "deleteAfterSeconds" => self.delete_after_seconds,
         "files" => self.files,
         "git" => self.git,
+        "packages" => self.packages,
+        "setup" => self.setup,
         "deleteProtection" => self.delete_protection,
         "restoreHistoryDays" => self.restore_history_days,
         "steps" => self.steps,
@@ -2573,7 +2620,7 @@ module Withruntime
   # - +vcpu+: The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's, and a number naming one with under 1 or over 8 GB of it per vCPU is refused, naming the numbers that fit. A copy naming none is its source as it is. At least 1. At most 32.
   # - +delete_after_seconds+: Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000.
   # - +delete_protection+: Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's.
-  # - +at+: A past second: each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now.
+  # - +at+: A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now.
   ForkRequest = Struct.new(:count, :name, :labels, :secrets, :max_cost, :idle_pause_seconds, :vcpu, :delete_after_seconds, :delete_protection, :at, keyword_init: true) do
     include Told
 
@@ -2631,7 +2678,7 @@ module Withruntime
   end
 
   # The second to restore it to.
-  # - +at+: A past second, any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise.
+  # - +at+: A past second, or how long ago (`1h`), any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise.
   RestoreRequest = Struct.new(:at, keyword_init: true) do
     include Told
 
@@ -2802,8 +2849,9 @@ module Withruntime
   # - +schedule+: Its schedule: the times it names (`cron`, in the `timezone` it has unless another is named, or `at`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
   # - +run+: A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
   # - +image+: The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused on anything but a cron job.
+  # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +volumes+: Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
-  MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :files, :restart, :delete_protection, :start, :secrets, :doors, :restore_history_days, :schedule, :run, :image, :volumes, keyword_init: true) do
+  MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :files, :restart, :delete_protection, :start, :secrets, :doors, :restore_history_days, :schedule, :run, :image, :pull_secret, :volumes, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -2832,6 +2880,7 @@ module Withruntime
         schedule: Schedule.from(h["schedule"]),
         run: SandboxRun.from(h["run"]),
         image: h["image"],
+        pull_secret: h["pullSecret"],
         volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
       )
     end
@@ -2860,6 +2909,7 @@ module Withruntime
         "schedule" => self.schedule,
         "run" => self.run,
         "image" => self.image,
+        "pullSecret" => self.pull_secret,
         "volumes" => self.volumes,
       }.compact
     end
@@ -3149,7 +3199,7 @@ module Withruntime
       @info.image
     end
 
-    # The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it.
+    # The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it.
     def secrets
       @info.secrets
     end
@@ -3378,8 +3428,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, restart: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, volumes: nil, idempotency_key: nil, **given)
-      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, files: files, restart: restart, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, restore_history_days: restore_history_days, schedule: schedule, run: run, image: image, volumes: volumes, idempotency_key: idempotency_key, **given)
+    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, restart: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, volumes: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, files: files, restart: restart, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, restore_history_days: restore_history_days, schedule: schedule, run: run, image: image, pull_secret: pull_secret, volumes: volumes, idempotency_key: idempotency_key, **given)
       self
     end
 
@@ -3420,20 +3470,20 @@ module Withruntime
     end
 
     # Creates a machine, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, run: nil, port: nil, public: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil, **given)
-      self.class::ONE.new(self, SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "port" => port, "public" => public, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }, given), idempotency_key: idempotency_key, idempotent: true)))
+    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, run: nil, port: nil, public: nil, name: nil, labels: nil, count: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, pull_secret: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, packages: nil, setup: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil, **given)
+      self.class::ONE.new(self, SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "port" => port, "public" => public, "name" => name, "labels" => labels, "count" => count, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "pullSecret" => pull_secret, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "packages" => packages, "setup" => setup, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
-    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
+    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, pull_secret: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, packages: nil, setup: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, steps: steps)
-      Run.from(@transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: idempotency_key, idempotent: true, runs: true))
+      Run.from(@transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "pullSecret" => pull_secret, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "packages" => packages, "setup" => setup, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: idempotency_key, idempotent: true, runs: true))
     end
 
     # Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
-    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
+    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, pull_secret: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, packages: nil, setup: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, steps: steps)
-      sent = ->(key, events) { @transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: key, idempotent: true, events: events) }
+      sent = ->(key, events) { @transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "pullSecret" => pull_secret, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "packages" => packages, "setup" => setup, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: key, idempotent: true, events: events) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
     end
 
@@ -3624,8 +3674,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, restart: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, volumes: nil, idempotency_key: nil, **given)
-      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "restart" => restart, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "volumes" => volumes }, given), idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, restart: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, volumes: nil, idempotency_key: nil, **given)
+      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "restart" => restart, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "pullSecret" => pull_secret, "volumes" => volumes }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.

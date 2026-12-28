@@ -16,6 +16,7 @@ module Withruntime
   autoload :HostHeaders, File.expand_path("sandboxes", __dir__)
   autoload :NetworkRules, File.expand_path("sandboxes", __dir__)
   autoload :GitClone, File.expand_path("sandboxes", __dir__)
+  autoload :Packages, File.expand_path("sandboxes", __dir__)
   autoload :SandboxSettings, File.expand_path("sandboxes", __dir__)
   autoload :SandboxCreate, File.expand_path("sandboxes", __dir__)
   autoload :MachineStartState, File.expand_path("sandboxes", __dir__)

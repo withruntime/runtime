@@ -335,10 +335,11 @@ module Withruntime
   # - +since+: The range's first moment, inclusive (UTC).
   # - +until+: The range's end, exclusive (UTC).
   # - +final_through+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
+  # - +charged+: Beside `resourceId`, on the first page: what those resources cost in the whole range, every page of it, in US dollars at the card's prices, before any credit. The hour still open is in it as far as it is measured. Left out past 20,000 resource-hours: ask by `since` and `until`.
   # - +items+: Each meter of each resource's hour.
   # - +next+: Pass as cursor, with the same range, for the next page; none on the last.
   # - +cursor+: The cursor this page was asked from; none on the first page.
-  UsageExport = Struct.new(:since, :until, :final_through, :items, :next, :cursor, keyword_init: true) do
+  UsageExport = Struct.new(:since, :until, :final_through, :charged, :items, :next, :cursor, keyword_init: true) do
     include Told
     include Listed
 
@@ -349,6 +350,7 @@ module Withruntime
         since: h["since"],
         until: h["until"],
         final_through: h["finalThrough"],
+        charged: h["charged"],
         items: h["items"]&.map { |i| UsageLine.from(i) },
         next: h["next"],
         cursor: h["cursor"],
@@ -360,6 +362,7 @@ module Withruntime
         "since" => self.since,
         "until" => self.until,
         "finalThrough" => self.final_through,
+        "charged" => self.charged,
         "items" => self.items,
         "next" => self.next,
         "cursor" => self.cursor,
@@ -475,7 +478,6 @@ module Withruntime
 
     # Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`.
     def export(since: nil, until: nil, by: nil, resource_id: nil, cursor: nil, limit: nil, **given)
-      Withruntime.needs(given, since: since, until: binding.local_variable_get(:until))
       UsageExport.from(@transport.request("GET", "/v2/usage/export", query: Withruntime.fields({ "since" => since, "until" => binding.local_variable_get(:until), "by" => by, "resourceId" => resource_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
     end
 

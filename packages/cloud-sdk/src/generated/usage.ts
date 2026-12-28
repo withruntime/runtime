@@ -171,6 +171,8 @@ export interface UsageExport {
   until: string;
   /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet. */
   finalThrough?: string;
+  /** Beside `resourceId`, on the first page: what those resources cost in the whole range, every page of it, in US dollars at the card's prices, before any credit. The hour still open is in it as far as it is measured. Left out past 20,000 resource-hours: ask by `since` and `until`. */
+  charged?: string;
   /** Each meter of each resource's hour. */
   items: UsageLine[];
   /** Pass as cursor, with the same range, for the next page; none on the last. */
@@ -231,13 +233,13 @@ export type UsageGetQuery = {
 
 /** What export takes in its query. */
 export type UsageExportQuery = {
-  /** The range's first moment, inclusive (UTC, RFC 3339). */
-  since: string;
-  /** The range's end, exclusive (UTC, RFC 3339). */
-  until: string;
+  /** The range's first moment, inclusive (UTC, RFC 3339). Needed but beside `resourceId`, whose first use it is when omitted. */
+  since?: string;
+  /** The range's end, exclusive (UTC, RFC 3339). Needed but beside `resourceId`: now when omitted. */
+  until?: string;
   /** What the range selects lines by: `hour`, each line's hour's start, or `settled`, its settledAt (its hour's end), of hours that have ended. Ranges by `settled`, each from the last one's end to no later than `finalThrough`, read every line once, final. Default: "hour". */
   by?: string;
-  /** Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID. */
+  /** Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID, or a machine's name. */
   resourceId?: string[];
   /** Where the page starts: a page's `next`. */
   cursor?: string;
@@ -261,7 +263,7 @@ export class UsageClient {
   }
 
   /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`. */
-  export(query: UsageExportQuery & RequestOptions, options?: RequestOptions): Promise<UsageExport> {
+  export(query: UsageExportQuery & RequestOptions = {}, options?: RequestOptions): Promise<UsageExport> {
     return this.transport.request<UsageExport>("GET", `/v2/usage/export`, { query: { ...query }, options, idempotent: true });
   }
 

@@ -1,6 +1,7 @@
 /* What `runtime up` does where a project did not come online and its owner has a coding agent on this computer: with their yes, that agent writes the
    one file `up` asks for and runs it again (28 Dec: of 42 projects strangers made that have something to serve, the command alone served 25, and one
-   round of an agent 13 more). The agent is theirs, in their terminal, with the permissions it always has; nothing is asked where nobody can answer. */
+   round of an agent 13 more). The agent is theirs, in their terminal, with the permissions it always has; where they have none here, the one they choose is
+   run by npx, on their own account with its maker. Nothing is asked where nobody can answer. */
 
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -8,12 +9,12 @@ import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, relative, sep } from "node:path";
 import { createInterface } from "node:readline";
 
-/** The agents that take a first message and go on in the terminal: each one's command, its name, and how it is told that message. */
-const AGENTS: [command: string, name: string, told: (message: string) => string[]][] = [
-  ["claude", "Claude Code", (m) => [m]],
-  ["codex", "Codex", (m) => [m]],
-  ["gemini", "Gemini CLI", (m) => ["--prompt-interactive", m]],
-  ["opencode", "OpenCode", (m) => ["--prompt", m]],
+/** The agents that take a first message and go on in the terminal: each one's command, its name, its maker's package, and how it is told that message. */
+const AGENTS: [command: string, name: string, from: string, told: (message: string) => string[]][] = [
+  ["claude", "Claude Code", "@anthropic-ai/claude-code", (m) => [m]],
+  ["codex", "Codex", "@openai/codex", (m) => [m]],
+  ["gemini", "Gemini CLI", "@google/gemini-cli", (m) => ["--prompt-interactive", m]],
+  ["opencode", "OpenCode", "opencode-ai", (m) => ["--prompt", m]],
 ];
 /** What each of them, and Cursor, sets for the commands it runs: such an `up` has an agent already. */
 const INSIDE = ["CLAUDECODE", "CODEX_CI", "GEMINI_CLI", "CURSOR_AGENT", "OPENCODE"];
@@ -47,13 +48,24 @@ export const messageOf = (said: string) =>
   + `Read it and the project, then write the one file its last lines ask for at the project's top (compose.yaml, Dockerfile or Procfile), and a .env for settings that can be made up, with values drawn at random. `
   + `Leave the project's own code as it is. Run \`${AGAIN}\` again, which keeps the flags I gave it, and mend that file until the project answers. If it needs something only I have, ask me for it.`;
 
+/** What is asked where no agent is here: a number is a yes to that one, anything else a no. */
+export const NONE_HERE = `No coding agent is on this computer. One can read this project, write that file and run up again, on your own account with its maker; npx fetches it, and installs nothing.\n${AGENTS.map(([, name], i) => `  ${i + 1}  ${name}\n`).join("")}Which one? [1-${AGENTS.length}, Enter for none] `;
+
+const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
+/** The agent of the package `from` run by npx in `dir`, begun in `at`, a folder of `up`'s own: there no package, program or registry the project brings is
+ * taken for it. What npx says to itself in the environment goes before the agent begins, whose own `npx` would take it as said to it. */
+export const fetched = (command: string, from: string, args: string[], dir: string, env: NodeJS.ProcessEnv): { args: string[]; env: NodeJS.ProcessEnv } => ({
+  args: ["-y", `--package=${from}@latest`, "-c", `unset npm_config_package npm_config_call npm_config_yes npm_config_local_prefix; cd ${quoted(dir)} && ${[command, ...args.map(quoted)].join(" ")}`],
+  env: Object.fromEntries(Object.entries(env).filter(([k]) => !(existsSync(join(dir, ".npmrc")) ? /^npm_/i : /^npm_config_(package|call|yes|local_prefix)$/i).test(k))),
+});
+
 /** Asks on this terminal, once; no answer in a minute is a no. */
-const asked = (question: string) => new Promise<boolean>((done) => {
+const asked = (question: string) => new Promise<string>((done) => {
   const line = createInterface({ input: process.stdin, output: process.stderr });
-  const end = (yes: boolean) => { clearTimeout(late); done(yes); line.close(); };
-  const late = setTimeout(() => { process.stderr.write("\n"); end(false); }, 60_000);
-  line.on("close", () => end(false));
-  line.question(question, (said) => end(/^\s*(y|yes)?\s*$/i.test(said)));
+  const end = (said: string) => { clearTimeout(late); done(said); line.close(); };
+  const late = setTimeout(() => { process.stderr.write("\n"); end("no"); }, 60_000);
+  line.on("close", () => end("no"));
+  line.question(question, end);
 });
 
 /** `run`, an `up` of `dir` with the flags it is handed (`flags`, as typed); where it does not end well and its owner says yes, their agent goes on from what it said, and it ends as the agent's last `up`
@@ -69,8 +81,9 @@ export async function handed(dir: string, flags: string[], run: (flags: string[]
     }
   }
   const terminal = o.terminal ?? Boolean(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY);
-  const [first] = !terminal || env["CI"] || INSIDE.some((k) => env[k]) || process.platform === "win32" ? [] : AGENTS.flatMap(([command, name, told]) => { const at = programOf(command, dir, env["PATH"]); return at ? [{ at, name, told }] : []; });
-  if (!first) return run(flags);
+  if (!terminal || env["CI"] || INSIDE.some((k) => env[k]) || process.platform === "win32") return run(flags);
+  const here = AGENTS.flatMap((agent) => { const at = programOf(agent[0], dir, env["PATH"]); return at ? [{ at, agent }] : []; })[0], npx = here ? undefined : programOf("npx", dir, env["PATH"]);
+  if (!here && !npx) return run(flags);
   const write = process.stderr.write, lines: string[] = [];
   process.stderr.write = ((chunk: string | Uint8Array, ...more: never[]) => (lines.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString()), write.call(process.stderr, chunk, ...more))) as typeof write;
   let code: number;
@@ -83,13 +96,18 @@ export async function handed(dir: string, flags: string[], run: (flags: string[]
   } finally {
     process.stderr.write = write;
   }
-  if (code === 0 || !(await (o.ask ?? asked)(`${first.name} is on this computer. Have it write that file and run up again? [Y/n] `))) return code;
+  if (code === 0) return code;
+  const said = (await (o.ask ?? asked)(here ? `${here.agent[1]} is on this computer. Have it write that file and run up again? [Y/n] ` : NONE_HERE)).trim();
+  const agent = here ? (/^(y|yes)?$/i.test(said) ? here.agent : undefined) : /^\d$/.test(said) ? AGENTS[Number(said) - 1] : undefined;
+  if (!agent) return code;
   const at = mkdtempSync(join(tmpdir(), "runtime-up-said-"));
   try {
     writeFileSync(join(at, "said.txt"), lines.join("").slice(-200_000), { mode: 0o600 });
     writeFileSync(join(at, "flags.json"), JSON.stringify(flags), { mode: 0o600 });
-    const { error } = spawnSync(first.at, first.told(messageOf(join(at, "said.txt"))), { cwd: dir, stdio: "inherit", env: { ...env, [HANDED]: at } });
-    if (error) process.stderr.write(`${first.name} did not start: ${error.message}\n`);
+    const [command, name, from, told] = agent, message = told(messageOf(join(at, "said.txt"))), by = here ? { args: message, env } : fetched(command, from, message, realpathSync(dir), env);
+    if (!here) writeFileSync(join(at, "package.json"), "{}");
+    const { error } = spawnSync(here?.at ?? npx!, by.args, { cwd: here ? dir : at, stdio: "inherit", env: { ...by.env, [HANDED]: at } });
+    if (error) process.stderr.write(`${name} did not start: ${error.message}\n`);
     return existsSync(join(at, "ended")) ? Number(readFileSync(join(at, "ended"), "utf8")) : code;
   } finally {
     rmSync(at, { recursive: true, force: true });

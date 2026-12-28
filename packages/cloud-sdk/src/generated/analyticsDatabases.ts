@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions } from "./runtime.js";
-import { EventStream, Transport } from "./runtime.js";
+import { EventStream, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreate } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -73,9 +73,12 @@ export class AnalyticsDatabases extends Machines {
     super(transport, "analytics-databases");
   }
 
+  /** As many alike as `count` says, made at once: every one, or none. */
+  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<AnalyticsDatabase[]>;
   /** Creates an analytics database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<AnalyticsDatabase> {
-    return new AnalyticsDatabase(this, await this.transport.request<SandboxInfo>("POST", `/v2/analytics-databases`, { body: input, options, idempotent: true }));
+  create(input?: SandboxCreate, options?: RequestOptions): Promise<AnalyticsDatabase>;
+  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/analytics-databases`, { body: input, options, idempotent: true }), (it) => new AnalyticsDatabase(this, it));
   }
 
   /** Returns an analytics database. */

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, unpacked, doing, rulesOf, writeEach, text } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, unpacked, doing, rulesOf, writeEach, appended, text } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
@@ -434,7 +434,7 @@ export class Machine {
     return this.info.image;
   }
 
-  /** The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items. */
+  /** The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items. */
   get secrets(): string[] | undefined {
     return this.info.secrets;
   }
@@ -781,6 +781,7 @@ export class Machines {
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
   write(id: string, data: Data, query: MachineWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
     if (typeof query === "string") return byOne(this, "write", arguments);
+    if ((query as { append?: unknown }).append === true) return appended(this, id, query.path, data, options);
     return this.transport.request<FileWritten>("PUT", `/v2/${this.at}/${encodeURIComponent(id)}/files`, { data, packs: true, query: { ...query }, options, idempotent: true });
   }
 

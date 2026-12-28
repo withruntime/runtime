@@ -175,6 +175,8 @@ type UsageExport struct {
 	Until string `json:"until"`
 	// FinalThrough Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
 	FinalThrough *string `json:"finalThrough,omitzero"`
+	// Charged Beside `resourceId`, on the first page: what those resources cost in the whole range, every page of it, in US dollars at the card's prices, before any credit. The hour still open is in it as far as it is measured. Left out past 20,000 resource-hours: ask by `since` and `until`.
+	Charged *string `json:"charged,omitzero"`
 	// Items Each meter of each resource's hour.
 	Items []UsageLine `json:"items"`
 	// Next Pass as cursor, with the same range, for the next page; none on the last.
@@ -252,13 +254,13 @@ func (q UsageGetQuery) values() url.Values {
 
 // UsageExportQuery is what Export takes in its query.
 type UsageExportQuery struct {
-	// Since The range's first moment, inclusive (UTC, RFC 3339).
-	Since string
-	// Until The range's end, exclusive (UTC, RFC 3339).
-	Until string
+	// Since The range's first moment, inclusive (UTC, RFC 3339). Needed but beside `resourceId`, whose first use it is when omitted.
+	Since *string
+	// Until The range's end, exclusive (UTC, RFC 3339). Needed but beside `resourceId`: now when omitted.
+	Until *string
 	// By What the range selects lines by: `hour`, each line's hour's start, or `settled`, its settledAt (its hour's end), of hours that have ended. Ranges by `settled`, each from the last one's end to no later than `finalThrough`, read every line once, final. Default: "hour".
 	By *string
-	// ResourceID Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID.
+	// ResourceID Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID, or a machine's name.
 	ResourceID []string
 	// Cursor Where the page starts: a page's `next`.
 	Cursor *string
@@ -268,8 +270,12 @@ type UsageExportQuery struct {
 
 func (q UsageExportQuery) values() url.Values {
 	v := url.Values{}
-	v.Set("since", q.Since)
-	v.Set("until", q.Until)
+	if q.Since != nil {
+		v.Set("since", *q.Since)
+	}
+	if q.Until != nil {
+		v.Set("until", *q.Until)
+	}
 	if q.By != nil {
 		v.Set("by", *q.By)
 	}

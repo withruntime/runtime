@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions } from "./runtime.js";
-import { told, EventStream, chunks, ONE, text, Transport } from "./runtime.js";
+import { told, EventStream, chunks, ONE, alike, text, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./previews.js";
 
@@ -130,6 +130,16 @@ export interface GitClone {
   depth?: number;
 }
 
+/** Packages to install, by who installs them. */
+export interface Packages {
+  /** By apt, as root: `ffmpeg`. At most 64 items. */
+  apt?: string[];
+  /** By pip: `pandas==2.2.3`. At most 64 items. */
+  pip?: string[];
+  /** By npm, in the folder commands run in: `express@5`. At most 64 items. */
+  npm?: string[];
+}
+
 /** Its settings: what a create sets on it. */
 export interface SandboxSettings {
   /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
@@ -142,7 +152,7 @@ export interface SandboxSettings {
   cpu?: "standard" | "max" | (string & {});
   /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
   image?: string;
-  /** The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python` (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items. */
+  /** The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items. */
   secrets?: string[];
   /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
   start?: MachineStart | string;
@@ -160,7 +170,7 @@ export interface SandboxSettings {
 
 /** What to create. */
 export interface SandboxCreate extends SandboxSettings {
-  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. In an organization made from 29 December 2026, what starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items. */
+  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items. */
   networks?: string[];
   /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
   volumes?: VolumeMount[];
@@ -174,28 +184,36 @@ export interface SandboxCreate extends SandboxSettings {
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
+  /** How many alike to make at once, all or none: over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100. */
+  count?: number;
   /** With a name: the one of that name when there is one, else a new one. One it finds answers no `password`. */
   getOrCreate?: boolean;
-  /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that it pauses, and starts again only once its maxCost is raised (`update`); what a key's per-request and spend caps count. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
+  /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
   maxCost?: string;
   /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
   idlePauseSeconds?: number;
   /** What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
   from?: string;
+  /** The secret holding a private `image`'s registry login, as an images create takes it. */
+  pullSecret?: string;
   /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
   snapshot?: string;
   /** Where it may connect out from its first start; every public host when omitted. */
   network?: NetworkRules;
   /** Environment variables for every command and process in it and its start, at most 32 and 32768 bytes of names and values; values are never answered. A fork keeps them, a snapshot does not. */
   env?: Record<string, string>;
-  /** Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
+  /** Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
   autoWake?: boolean;
-  /** Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
+  /** Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
+  /** Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
   files?: Record<string, string>;
-  /** A sandbox's or a dev environment's: a public Git repository it begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in, so the next command runs in it. The create answers once it is there, within 50 seconds. One that can't be brought is refused, and nothing is made. One `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`: they would begin before it is there. */
+  /** A public Git repository a sandbox or a dev environment begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`. */
   git?: GitClone | string;
+  /** Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
+  packages?: Packages;
+  /** Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
+  setup?: string[];
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
   deleteProtection?: boolean;
   /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
@@ -1053,7 +1071,7 @@ export interface ForkRequest {
   deleteAfterSeconds?: number;
   /** Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's. */
   deleteProtection?: boolean;
-  /** A past second: each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now. */
+  /** A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now. */
   at?: string;
 }
 
@@ -1065,7 +1083,7 @@ export interface Forked {
 
 /** The second to restore it to. */
 export interface RestoreRequest {
-  /** A past second, any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. */
+  /** A past second, or how long ago (`1h`), any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. */
   at: string;
 }
 
@@ -1179,6 +1197,8 @@ export interface MachineUpdate {
   run?: SandboxRun | string;
   /** The image each of a cron job's runs boots from then on, by name (its newest version), `name:version` or ID. Refused on anything but a cron job. */
   image?: string;
+  /** The secret holding a private `image`'s registry login, as an images create takes it. */
+  pullSecret?: string;
   /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */
   volumes?: VolumeMount[];
 }
@@ -1291,9 +1311,12 @@ export class Sandboxes extends Machines {
     super(transport, "sandboxes");
   }
 
+  /** As many alike as `count` says, made at once: every one, or none. */
+  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<Sandbox[]>;
   /** Creates a sandbox, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<Sandbox> {
-    return new Sandbox(this, await this.transport.request<SandboxInfo>("POST", `/v2/sandboxes`, { body: input, options, idempotent: true }));
+  create(input?: SandboxCreate, options?: RequestOptions): Promise<Sandbox>;
+  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/sandboxes`, { body: input, options, idempotent: true }), (it) => new Sandbox(this, it));
   }
 
   /** Returns a sandbox. */

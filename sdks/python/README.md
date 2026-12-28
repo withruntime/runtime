@@ -145,6 +145,37 @@ for s in runtime.sandboxes.list(state="running"):
     print(s.id)
 ```
 
+## Run AI benchmarks: Terminal-Bench, SWE-bench, Harbor and Inspect AI
+
+This package runs an agent benchmark with every trial in a cloud sandbox of its own, so a wide run needs no Docker and no
+large machine of yours. [Harbor](https://withruntime.com/integrations/harbor), the harness of Terminal-Bench 2.0, takes it
+by one flag, for tasks with an image, a Dockerfile or several services:
+
+```bash no-run
+pip install -U harbor withruntime
+harbor run -d terminal-bench@2.0 -a oracle \
+  --env withruntime.harbor:RuntimeEnvironment --n-tasks 5 -n 5
+```
+
+[mini-swe-agent](https://withruntime.com/integrations/mini-swe-agent) runs SWE-bench through `runtime-docker`, a `docker`
+command in this package whose containers are sandboxes:
+
+```bash no-run
+export MSWEA_DOCKER_EXECUTABLE=runtime-docker
+mini-extra swebench --subset verified --split test --slice 0:5 --workers 5 \
+  -m anthropic/claude-sonnet-4-6 \
+  -c swebench.yaml -c environment.pull_timeout=600 -o runs/first
+```
+
+[Inspect AI](https://withruntime.com/integrations/inspect-ai) finds this package by itself. Any eval written for Docker,
+with a Dockerfile or a compose file, runs by one flag:
+
+```bash no-run
+inspect eval inspect_evals/humaneval --sandbox runtime --model anthropic/claude-sonnet-4-6
+```
+
+An eval of your own takes [a short loop](https://withruntime.com/use-cases/agent-evals-and-swe-bench).
+
 ## Versioning
 
 The package follows [Semantic Versioning](https://semver.org): a minor or patch release never breaks code written

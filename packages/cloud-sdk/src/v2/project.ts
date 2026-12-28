@@ -389,8 +389,21 @@ export const BACK = /(^|\/)(back-?end|back|server|api|service)$/i;
 const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
 
 /** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. `stored`:
- * the same beside the databases it needs and has no Compose file for, as one never put online runs. */
-export type Way = { at: string; project: Project; of?: string; stored?: Project };
+ * the same beside the databases it needs and has no Compose file for, as one never put online runs. `above`: its pages are built of files over
+ * that folder too, so all of the project is sent and they are built in their place. */
+export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true };
+
+/** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place: pages whose data is beside their folder.
+ * Before (28 Dec), that folder alone was sent, and its build found no such file. */
+export function readsAbove(at: string, files: string[], read: (file: string) => string): boolean {
+  const over = files.filter((f) => !f.startsWith(`${at}/`)), there = (p: string) => over.some((f) => f === p || f.startsWith(`${p}/`) || f.startsWith(`${p}.`) || (/\.[cm]?jsx?$/.test(p) && f.startsWith(p.replace(/jsx?$/, "ts"))));
+  return files.some((f) => f.startsWith(`${at}/`) && !ASIDE.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f) && /\.([cm]?[jt]sx?|vue|svelte|astro|css|scss)$|(^|\/)(package|tsconfig[\w.]*)\.json$/.test(f)
+    && [...read(f).matchAll(/["'`\s=(]((?:\.\.\/)+[\w@.][\w@./-]*)/g)].some(([, to]) => {
+      const path = [...f.split("/").slice(0, -1)];
+      for (const part of to!.replace(/\/$/, "").split("/")) if (part === "..") { if (!path.length) return false; path.pop(); } else if (part !== ".") path.push(part);
+      return path.length > 0 && !`${path.join("/")}/`.startsWith(`${at}/`) && !`${at}/`.startsWith(`${path.join("/")}/`) && there(path.join("/"));
+    }));
+}
 
 /** Each way the folder of `files` runs, the likeliest first. Its top where that says how. Where it says nothing: each folder
  * in it that runs by itself ([`inside`]), one that holds its pages before one that serves them and one for another screen
@@ -404,6 +417,7 @@ export function waysOf(files: string[], read: (file: string) => string, given: s
   const deploy = deployOf(files, read), whole: Way[] = deploy ? [{ at: "", project: { kind: "compose", in: deploy }, of: `${deploy}'s Compose file` }] : [];
   const runs = inside(files, read).filter((d) => !rooted.some((f) => f.startsWith(`${d}/`))).sort((a, b) => rankOf(a) - rankOf(b)).map((at): Way => {
     const [own, its] = [files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), (f: string) => read(`${at}/${f}`)], project = projectOf(own, its)!;
+    if (project.kind === "site" && project.build && !project.from && readsAbove(at, files, read)) return { at, project: { kind: "site", build: `(cd ${at} && ${project.build})`, from: at }, above: true };
     return { at, project, ...storedOf(project, own, its, given) };
   });
   const order = ["docs", "public", "site", "www", "web", "html", "dist", "build"];

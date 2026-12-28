@@ -10,7 +10,6 @@ services (a docker-compose.yaml) runs them in its sandbox's own Docker. ``--ek c
 ``sandboxes.create``, and ``--ek pull_secret=NAME`` pulls each task's image, and what its Dockerfile starts from, by the registry login that secret holds.
 """
 import asyncio
-import base64
 import hashlib
 import math
 import re
@@ -44,59 +43,32 @@ from harbor.environments.tar_transfer import (
 )
 from harbor.models.task.config import NetworkMode, NetworkPolicy
 
-from withruntime import AsyncRuntime, ImageFile, NetworkRules, NotFoundError
-from withruntime.adapters import GB_PER_GIB, IMAGE_SECONDS, MEMORY_GB_PER_VCPU, AsyncLease, adelete, create_fields, kept_image
+from withruntime import AsyncRuntime, NetworkRules
+from withruntime.adapters import (
+    GB_PER_GIB,
+    MEMORY_GB_PER_VCPU,
+    AsyncLease,
+    acreate,
+    adelete,
+    built_from,
+    create_fields,
+    folder_held,
+    kept_disk,
+    kept_image,
+    once,
+)
 
 COPY_SECONDS = 600
 SERVICES_GB = 2
 """The memory a sandbox of several services has beside its task's own: for its Docker and the services."""
-BUILDER = {"vcpu": 4, "memory_gb": 16, "disk_gb": 120}
-"""The sandbox that builds a task's services. A trial started from its disk has as large a one, and the memory its own task
-asks for."""
-UNPACKED = """python3 - <<'X'
-import json
-path = "/etc/docker/daemon.json"
-said = json.load(open(path))
-said["features"] = {**said.get("features", {}), "containerd-snapshotter": False}
-json.dump(said, open(path, "w"), indent=2)
-X"""
-"""Docker's classic store, which holds a layer once: its other packs each layer as it is built and keeps both. One build of
-PyTorch took 145 s and 14 GB of disk against 381 s and 32 GB (4 vCPUs, 28 December 2026)."""
 SERVICES_AT = "/opt/harbor"
 COMPOSE = "docker-compose.yaml"
-INLINE_FILES, INLINE_BYTES = 256, 1 << 20
-"""The most files, and bytes of them, an image's create takes in the call itself."""
-_building: Dict[str, "asyncio.Task[str]"] = {}
-"""The images this process builds or found, by name: a task's trials start together and share one build."""
 
 
 def _above(environment: Path, line: str = "") -> bool:
     """Whether the task's compose file names a folder above its environment, on a ``line`` such as ``context:``."""
     compose = environment / COMPOSE
     return compose.exists() and re.search(rf"^\s*(- )?{line}[^#\n]*(\.\./|/\.\.)", compose.read_text(encoding="utf-8"), re.M) is not None
-
-
-def _held(folder: Path) -> bytes:
-    """What names a build of ``folder``: each file's path, size, bytes and whether it runs."""
-    held = hashlib.sha256()
-    for file in sorted(f for f in folder.rglob("*") if f.is_file()):
-        held.update(f"{file.relative_to(folder)} {file.stat().st_mode & 0o111} {file.stat().st_size}\n".encode() + file.read_bytes())
-    return held.digest()
-
-
-def _built_from(folder: Path) -> Dict[str, Any]:
-    """What ``images.create`` builds ``folder``'s Dockerfile from: its files in the call itself where they fit it, else
-    the folder uploaded."""
-    held = sorted(folder.rglob("*"))
-    files = [f for f in held if f.is_file() and f != folder / "Dockerfile"]
-    whole = not any(f.is_symlink() or f.name == ".dockerignore" or f.is_dir() and not any(f.iterdir()) for f in held)
-    if not whole or len(files) > INLINE_FILES or sum(f.stat().st_size for f in files) > INLINE_BYTES:
-        return {"pack": lambda: pack_dir_to_bytes(folder, compress=True).getvalue()}
-    given = [
-        ImageFile(path=f.relative_to(folder).as_posix(), content=base64.b64encode(f.read_bytes()).decode(), encoding="base64", mode=f.stat().st_mode & 0o777)
-        for f in files
-    ]
-    return {"dockerfile": (folder / "Dockerfile").read_text(encoding="utf-8"), **({"files": given} if given else {})}
 
 
 class _Host:
@@ -218,12 +190,11 @@ class _Services(DinDComposeOps):
 
     async def build(self) -> None:
         """Every image the services run, built or pulled, and nothing of the task beside them."""
-        await self._host.must(UNPACKED)
         await self._stage()
         seconds = round(self._env.task_env_config.build_timeout_sec)
         await self._must("build", seconds=seconds)
         await self._must("pull", "--ignore-buildable", "--policy", "missing", seconds=seconds)
-        await self._host.must(f"docker builder prune -af && rm -rf {SERVICES_AT} && systemctl stop docker.socket docker containerd && sync")
+        await self._host.must(f"rm -rf {SERVICES_AT}")
 
     async def up(self) -> None:
         await self._stage()
@@ -278,38 +249,19 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
             source: Dict[str, Any] = {"image": pulls, "pull_secret": self._pull_secret}
             held = hashlib.sha256(pulls.encode())
         else:
-            source, held = _built_from(folder), hashlib.sha256()
+            source, held = built_from(folder), hashlib.sha256()
             if self._pull_secret:
                 source["pull_secret"] = self._pull_secret
         if self._uses_compose or "image" not in source:
             # The whole task where a service is built from above its environment.
-            held.update(_held(folder.parent if _above(folder, r"(build|context|dockerfile)\s*:") else folder))
+            held.update(folder_held(folder.parent if _above(folder, r"(build|context|dockerfile)\s*:") else folder))
         # By what it holds, never by its task: the 9,644 tasks of code-contests share one environment, so one build.
         name = f"harbor-{held.hexdigest()[:32]}"
-        making = _building.get(name)
-        if making is None or making.done() and (making.cancelled() or making.exception()):  # a failed one is made again
-            made = kept_image(AsyncRuntime(), name, "harbor", force_build, **source) if source else self._kept_services(name, force_build)
-            _building[name] = asyncio.ensure_future(made)
-        return await asyncio.shield(_building[name])
-
-    async def _kept_services(self, name: str, again: bool) -> str:
-        """The disk of a sandbox that has the images this task's services run, kept as an image each of its trials starts from."""
-        if not again:
-            try:
-                return (await AsyncRuntime().images.get(name)).id
-            except NotFoundError:
-                pass
-        # A login scoped to this label is what pulls them's alone: no trial carries it.
-        login = {"secrets": [self._pull_secret]} if self._pull_secret else {}
-        fields, _ = create_fields({"user": "root", **BUILDER, **login}, "harbor-builder")
-        sandbox = await AsyncRuntime().sandboxes.create(**fields)
-        lease = AsyncLease(sandbox)
-        try:
-            await _Services(self, sandbox, again).build()
-            return (await sandbox.snapshot(image=name, delete_after_seconds=IMAGE_SECONDS, labels={"created_by": "harbor"})).id
-        finally:
-            lease.end()
-            await adelete(sandbox)
+        runtime = AsyncRuntime()
+        if source:
+            return await once(name, lambda: kept_image(runtime, name, "harbor", force_build, **source))
+        build = lambda sandbox: _Services(self, sandbox, force_build).build()  # noqa: E731
+        return await once(name, lambda: kept_disk(runtime, name, "harbor", build, force_build, self._pull_secret))
 
     @staticmethod
     def _reach(policy: NetworkPolicy) -> Optional[List[str]]:
@@ -332,7 +284,7 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
         if reach is not None:
             size["network"] = NetworkRules(allow_outbound=reach)
         fields, renew = create_fields({"image": image, "user": "root", **size, **(self._create or {})}, "harbor")
-        self._sandbox = await AsyncRuntime().sandboxes.create(**fields)
+        self._sandbox = await acreate(AsyncRuntime(), **fields)
         self._lease = AsyncLease(self._sandbox) if renew else None
         if services:
             self._main = _Services(self, self._sandbox, force_build)

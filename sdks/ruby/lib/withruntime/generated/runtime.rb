@@ -97,6 +97,10 @@ module Withruntime
     ["disksize", "disk_mib", ", in MiB"],
     ["storage", "disk_gb", ", in GB"],
     ["storage", "disk_mib", ", in MiB"],
+    ["registrysecret", "pull_secret", ""],
+    ["imagepullsecret", "pull_secret", ""],
+    ["imagepullsecrets", "pull_secret", ""],
+    ["registrycredentials", "pull_secret", ""],
     ["size", "size_mib", ", in MiB"],
     ["volumesize", "size_mib", ", in MiB"],
     ["capacity", "size_mib", ", in MiB"],
@@ -145,6 +149,12 @@ module Withruntime
     ["templateid", "from", ""],
     ["network", "networks", ""],
     ["networkpolicy", "network", ""],
+    ["deny", "deny_outbound", ""],
+    ["denycidr", "deny_outbound", ""],
+    ["denycidrs", "deny_outbound", ""],
+    ["denyhosts", "deny_outbound", ""],
+    ["denylist", "deny_outbound", ""],
+    ["blockedcidrs", "deny_outbound", ""],
     ["allow", "allow_outbound", ", the only places it may reach"],
     ["allowedhosts", "allow_outbound", ", the only places it may reach"],
     ["alloweddomains", "allow_outbound", ", the only places it may reach"],
@@ -199,6 +209,9 @@ module Withruntime
     ["resize", "update", ""],
     ["scale", "update", ""],
     ["backup", "snapshot", ""],
+    ["rollback", "restore", ""],
+    ["rollback", "restore", ""],
+    ["restoreto", "restore", ""],
     ["backups", "snapshot", ""],
     ["stats", "metrics", ""],
     ["code", "run_code", ""],
@@ -562,6 +575,9 @@ module Withruntime
     # (10 Dec 2026), each call opened a new TCP and TLS connection (Net::HTTP.start), ~130 ms from Denver.
     KEPT = Hash.new { |h, k| h[k] = [] }
     KEEPING = Mutex.new
+    # The process that keeps them. A fork (Puma's and Unicorn's workers, Resque's jobs) is copied with its parent's, on
+    # which it would read the answers to its parent's and its siblings' calls, and they its own.
+    KEEPER = [::Process.pid]
     # Seconds a kept connection may idle: past it, Net::HTTP opens a new one rather than send into one a path may have
     # lost (one the server closed is found at once, by its end of file).
     KEPT_IDLE = 30
@@ -651,7 +667,8 @@ module Withruntime
     def self.kept(uri, timeout, size)
       key = "#{uri.scheme}://#{uri.host}:#{uri.port}"
       sent = ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)
-      http, heard = KEEPING.synchronize { KEPT[key].pop }
+      http, heard = KEEPING.synchronize { mine && KEPT[key].pop }
+      keeper = KEEPER[0]
       # Idle too long, or closed by the server: Net::HTTP would open it again to the address it had, dead or not.
       if http && (sent - heard > KEPT_IDLE || closed?(http))
         http.finish
@@ -662,11 +679,12 @@ module Withruntime
       # What was sent and never taken ends a small body's call: a larger one may wait on who reads it.
       prove(http, TCP_USER_TIMEOUT: size > 65536 ? 0 : 10000)
       res = yield http
-      KEEPING.synchronize { KEPT[key].push([http, ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)]) }
+      KEEPING.synchronize { KEPT[key].push([http, ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)]) if keeper == ::Process.pid }
       kept = true
       res
     ensure
-      unless kept
+      # A call its caller forked within is its parent's to end.
+      unless kept || (keeper && keeper != ::Process.pid)
         dead, live = KEEPING.synchronize { KEPT[key].partition { |_, heard| heard <= sent }.tap { |_, l| KEPT[key] = l } }
         [http, *dead.map(&:first)].each do |h|
           h.finish if h&.started?
@@ -674,6 +692,22 @@ module Withruntime
           nil
         end
       end
+    end
+
+    # Lets go, once in a forked process, of the connections it was copied with: its own handle of each alone, no word
+    # said on it, so its parent's goes on.
+    def self.mine
+      return true if KEEPER[0] == ::Process.pid
+      KEEPER[0] = ::Process.pid
+      KEPT.each_value do |all|
+        all.each do |http, _|
+          http.instance_variable_get(:@socket)&.io&.to_io&.close
+        rescue SystemCallError, IOError
+          nil
+        end
+      end
+      KEPT.clear
+      true
     end
 
     def self.closed?(http)

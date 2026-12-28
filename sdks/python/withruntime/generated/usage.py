@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
-from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
+from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .me import KeySpendCap
@@ -510,6 +510,8 @@ class UsageExport(Listed["UsageLine"]):
     items: List["UsageLine"]
     #: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
     final_through: Optional[str] = None
+    #: Beside `resourceId`, on the first page: what those resources cost in the whole range, every page of it, in US dollars at the card's prices, before any credit. The hour still open is in it as far as it is measured. Left out past 20,000 resource-hours: ask by `since` and `until`.
+    charged: Optional[str] = None
     #: Pass as cursor, with the same range, for the next page; none on the last.
     next: Optional[str] = None
     #: The cursor this page was asked from; none on the first page.
@@ -518,11 +520,12 @@ class UsageExport(Listed["UsageLine"]):
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, since: str, until: str, items: List["UsageLine"], final_through: Optional[str] = None, next: Optional[str] = None, cursor: Optional[str] = None) -> None:
+    def __init__(self, since: str, until: str, items: List["UsageLine"], final_through: Optional[str] = None, charged: Optional[str] = None, next: Optional[str] = None, cursor: Optional[str] = None) -> None:
         self.since = since
         self.until = until
         self.items = items
         self.final_through = final_through
+        self.charged = charged
         self.next = next
         self.cursor = cursor
 
@@ -533,6 +536,7 @@ class UsageExport(Listed["UsageLine"]):
             until=d["until"] if "until" in d else unsaid(),
             items=[UsageLine.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
             final_through=d.get("finalThrough"),
+            charged=d.get("charged"),
             next=d.get("next"),
             cursor=d.get("cursor"),
         )
@@ -543,6 +547,7 @@ class UsageExport(Listed["UsageLine"]):
             "until": self.until,
             "items": self.items,
             "finalThrough": self.final_through,
+            "charged": self.charged,
             "next": self.next,
             "cursor": self.cursor,
         })
@@ -687,7 +692,7 @@ class UsageClient:
         """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend."""
         return Usage.from_dict(self._transport.request("GET", f"/v2/usage", query=compact({"key": key, "by": by, "meter": meter, "since": since}, given), idempotent=True))
 
-    def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> UsageExport:
+    def export(self, *, since: Optional[str] = None, until: Optional[str] = None, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> UsageExport:
         """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`."""
         return UsageExport.from_dict(self._transport.request("GET", f"/v2/usage/export", query=compact({"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, given), idempotent=True))
 
@@ -707,7 +712,7 @@ class AsyncUsageClient:
         """Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend."""
         return Usage.from_dict(await self._transport.request("GET", f"/v2/usage", query=compact({"key": key, "by": by, "meter": meter, "since": since}, given), idempotent=True))
 
-    async def export(self, *, since: str, until: str, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> UsageExport:
+    async def export(self, *, since: Optional[str] = None, until: Optional[str] = None, by: Optional[str] = None, resource_id: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> UsageExport:
         """Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`."""
         return UsageExport.from_dict(await self._transport.request("GET", f"/v2/usage/export", query=compact({"since": since, "until": until, "by": by, "resourceId": resource_id, "cursor": cursor, "limit": limit}, given), idempotent=True))
 

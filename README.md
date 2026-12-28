@@ -117,6 +117,20 @@ The client reads `RUNTIME_API_KEY`, or the connection `npx withruntime login`
 saved on this machine. Running anything needs a card:
 where the trial is given it is $0 that day, and elsewhere it starts a plan, charged that day. The [quickstart](https://withruntime.com/docs/start) takes it from there.
 
+## Run AI benchmarks
+
+The Python package runs agent benchmarks with every trial in a cloud sandbox of its own.
+[Harbor](https://withruntime.com/integrations/harbor), the harness of Terminal-Bench 2.0, takes it by one flag:
+
+```bash
+pip install -U harbor withruntime
+harbor run -d terminal-bench@2.0 -a oracle \
+  --env withruntime.harbor:RuntimeEnvironment --n-tasks 5 -n 5
+```
+
+[SWE-bench by mini-swe-agent](https://withruntime.com/integrations/mini-swe-agent) runs through `runtime-docker`, and
+[Inspect AI](https://withruntime.com/integrations/inspect-ai) evals by `--sandbox runtime`.
+
 ## MCP server
 
 The MCP server gives an agent every Runtime product as tools, at

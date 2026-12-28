@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions } from "./runtime.js";
-import { EventStream, Transport } from "./runtime.js";
+import { EventStream, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreate } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -65,9 +65,12 @@ export class Desktops extends Machines {
     super(transport, "desktops");
   }
 
+  /** As many alike as `count` says, made at once: every one, or none. */
+  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<Desktop[]>;
   /** Creates a desktop, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<Desktop> {
-    return new Desktop(this, await this.transport.request<SandboxInfo>("POST", `/v2/desktops`, { body: input, options, idempotent: true }));
+  create(input?: SandboxCreate, options?: RequestOptions): Promise<Desktop>;
+  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/desktops`, { body: input, options, idempotent: true }), (it) => new Desktop(this, it));
   }
 
   /** Returns a desktop. */

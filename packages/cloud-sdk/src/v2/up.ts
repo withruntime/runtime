@@ -562,7 +562,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     if (both) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${both.front} and its ${both.back} together, at one address.`);
     else if (way.of) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${way.of}, which is built from there.`);
     if (way.at) say(`Nothing at the top of ${by.as("")} says how it runs: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
-    const code = await one(t, routes, join(dir, way.at), { as: by.as(way.at), label: by.label?.(way.at), fields: by.fields, answer: by.answer }, way.project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), made, undo: n < tried.length - 1 }, say);
+    const code = await one(t, routes, way.above ? dir : join(dir, way.at), { as: by.as(way.at), label: by.label?.(way.at), ...(way.above && { above: way.at }), fields: by.fields, answer: by.answer }, way.project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), made, undo: n < tried.length - 1 }, say);
     if (code === 0 && (way.at || way.of) && others.length) say(`Other folders of it run too, each by its own command:\n${others.join("\n")}`);
     if (code <= 0 || n === tried.length - 1) return Math.abs(code);
     say(`${way.of ?? way.at} did not run; its machine is deleted again.`);
@@ -588,11 +588,11 @@ export function mendOf(project: Project, as: string, fetched: boolean): string {
     + "An agent can write it from these lines and the project's README.";
 }
 
-/** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, named as [`By`] says, `made` what holds that name already. `undo`: what
+/** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, or the one that holds it where its folder `above` reads files over it, named as [`By`] says, `made` what holds that name already. `undo`: what
  * it makes is deleted again where it does not answer. */
-async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, fields, answer }: { as: string; label: string | undefined } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, made, undo }: { bidden: boolean; made: Thing | undefined; undo: boolean }, say: (line: string) => void): Promise<number> {
+async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, above, fields, answer }: { as: string; label: string | undefined; above?: string } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, made, undo }: { bidden: boolean; made: Thing | undefined; undo: boolean }, say: (line: string) => void): Promise<number> {
   const doc = document();
-  const { sent: all, left } = filesOf(dir), both = project.kind === "compose" ? project.whole : undefined, settled = both ? settingsOf(dir, all, [both.front, both.back]) : [];
+  const { sent: all, left } = filesOf(dir), both = project.kind === "compose" ? project.whole : undefined, settled = both ? settingsOf(dir, all, [both.front, both.back]) : above ? settingsOf(dir, all, [above]) : [];
   const [own, read] = [[...readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), ...settled], (f: string) => readFileSync(join(dir, f), "utf8")];
   const { kind } = project;
   const product = productOf(project), worker = project.kind !== "site" && project.worker === true;
@@ -604,7 +604,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const said = ((await callRoute(t, routes[`${of}.exec`]!, { id, cwd: "/", cmd: ["bash", "-c", LISTENS] }).catch(() => undefined)) as Thing | undefined)?.["stdout"];
     return /^(-\d+)*$/.test(String(said)) ? String(said) : undefined;
   };
-  const folder = label ?? folderOf(dir), alone = label === undefined ? {} : { networks: [], secrets: [] }, mine: [string, unknown][] = [];
+  const folder = label ?? folderOf(join(dir, above ?? "")), alone = label === undefined ? {} : { networks: [], secrets: [] }, mine: [string, unknown][] = [];
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
   const failed = async (code: number) => {
     if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id });
@@ -620,11 +620,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
   // What a site shows as it is holds no hidden file (a .env) but what a domain is asked for.
-  const ignored = kind === "compose" ? [...namedOf(dir, all), ...settled] : [];
+  const ignored = kind === "compose" ? [...namedOf(dir, all), ...settled] : settled;
   const sent = all.concat(ignored).filter((f) => kind === "compose" || !(MACHINES_OWN.test(f) || (kind === "site" && !project.build && /(^|\/)\.(?!well-known\/)/.test(f))));
   if (kind === "app" && project.django && sent.includes(SETTINGS)) throw new Error(`${SETTINGS} is the file up adds to a Django project; give yours another name.`);
   if (left.some((f) => !ignored.includes(f))) say(`Not sent, as git ignores them: ${left.filter((f) => !ignored.includes(f)).join(", ")}`);
-  if (ignored.length) say(`Sent though git ignores them, as ${both ? "each folder's own settings" : "its Compose file or Dockerfile names them"}: ${ignored.join(", ")}`);
+  if (ignored.length) say(`Sent though git ignores them, as ${both ? "each folder's own settings" : above ? "its folder's own settings" : "its Compose file or Dockerfile names them"}: ${ignored.join(", ")}`);
 
   // A start it was told in place of a file is the app's own, never its machine's.
   if (bidden) delete asked["start"];

@@ -363,6 +363,8 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   const command = c.flags.find((f) => f.command);
   const commands: string[] = [];
   argv = split(c, argv, all).argv;
+  // A list's order may begin with a dash (`--sort -created_at`).
+  argv = argv.flatMap((a, i) => (/^--(sort|sort-by|order-by)$/.test(argv[i - 1] ?? "") && /^-[a-z]/i.test(a) ? [] : /^--(sort|sort-by|order-by)$/.test(a) && /^-[a-z]/i.test(argv[i + 1] ?? "") ? [`${a}=${argv[i + 1]}`] : [a]));
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] === "-e" && c.flags.some((f) => f.flag === "env") ? "--env" : argv[i]!;
     if (a === "--table" && c.verb.startsWith("list")) {
@@ -370,7 +372,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       continue;
     }
     // docker's `-q`: the ids alone, for another command to take.
-    if (/^(-q|--quiet|--count)$/.test(a) && c.verb.startsWith("list")) {
+    if (/^(-q|--quiet|--count)$/.test(a) && (c.verb.startsWith("list") || (c.verb === "create" && a !== "--count"))) {
       args[GIVEN] = a === "--count" ? { count: true } : { ids: true };
       continue;
     }
@@ -389,6 +391,22 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       else if (serves) args["start"] = { cmd: rest };
       else args["run"] = { cmd: rest };
       break;
+    }
+    // What a process is of, said by a flag: its id's own place is first.
+    const of = c.args.length > 1 && c.args[0] === "id" && !c.deletes ? /^--(?:sandbox|machine)(?:-id)?(?:=(.*))?$/.exec(a) : null;
+    if (of) {
+      const id = of[1] ?? argv[++i];
+      if (!id) throw new Error(`${a} needs its id.`);
+      positional.unshift(id);
+      continue;
+    }
+    // A file's bytes, from the one here.
+    const from = c.stdin ? /^--(?:from-file|from|file|input-file)(?:=(.*))?$/.exec(a) : null;
+    if (from) {
+      const path = from[1] ?? argv[++i];
+      if (!path) throw new Error(`${a} needs the file whose bytes it is.`);
+      args["data"] = new Uint8Array(readFileSync(path));
+      continue;
     }
     // docker's and kubectl's own two flags of `logs`.
     if (isLogs(c) && a === "-f") {
@@ -530,7 +548,8 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     if (here) args["repository"] = here;
   }
   for (const f of c.flags)
-    if (f.required && !f.secret && args[f.field] === undefined)
+    // One said by another cloud's word is the API's to read.
+    if (f.required && !f.secret && args[f.field] === undefined && !Object.keys(args).some((k) => !c.args.includes(k) && !c.flags.some((x) => x.field === k)))
       throw new Error(`${c.name} needs ${f.command && attaches(c) ? "a command: put it after --, or a script on standard input after -i -- sh -s" : `--${f.flag}`}.`);
   return args;
 }
@@ -1038,6 +1057,12 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (verb === "network" && id && !id.startsWith("-") && !/^(get|show|set|update|allow|deny|add|remove)$/.test(id)) return [first, more.length ? "set-network" : "get-network", id, ...more.map((a) => a.replace(/^--none$/, "--no-internet"))];
     if (verb === "network" && /^(get|show|set|update)$/.test(id)) return [first, /^(get|show)$/.test(id) ? "get-network" : "set-network", ...more.map((a) => a.replace(/^--none$/, "--no-internet"))];
     if (verb === "count") return [first, "list", ...rest, "--count"];
+    // What it has cost, and a file between it and this computer.
+    if (/^(usage|cost|costs)$/.test(verb) && id && !id.startsWith("-")) return ["usage", "export", "--resource-id", id, ...more];
+    if (verb === "stop" && id && commands.some((x) => x.name === `${product}.pause`)) return [first, "pause", ...rest];
+    if (/^(upload|push)$/.test(verb) && more.length === 2 && !more.some((a) => a.startsWith("-"))) return ["cp", more[0]!, `${id}:${more[1]}`];
+    if (/^(download|pull)$/.test(verb) && /^[12]$/.test(String(more.length)) && !more.some((a) => a.startsWith("-"))) return ["cp", `${id}:${more[0]}`, more[1] ?? "."];
+    if (/^(command|cmd|cli)$/.test(verb) && product === "keyValueStores" && more.length) return [first, "exec", id, "--", "valkey-cli", "-s", "/run/valkey/valkey.sock", "-e", ...(more[0] === "--" ? more.slice(1) : more)];
     if (verb === "restart" && id) return [first, "update", id, "--restart", ...more];
     if (verb === "expose") return ["previews", "create", ...ported(rest)];
     if (/^(ports?|previews?|links?)$/.test(verb)) return /^(ls|list)$/.test(id) ? ofOne("previews", more) : /^(create|open|expose|share|add)$/.test(id) ? ["previews", "create", ...ported(more)] : more.some((a) => /^(--port(=|$)|\d+$)/.test(a)) ? ["previews", "create", ...ported(rest)] : ofOne("previews", rest);
@@ -1223,7 +1248,7 @@ export async function main(argv: string[]): Promise<number> {
       return code;
     }
     if (isLogs(c)) return logs(t, routes[c.name]!, args).then(() => 0);
-    if (here.ids || here.count) {
+    if (here.count || (here.ids && c.verb !== "create")) {
       let n = 0;
       for (let cursor: unknown = args["cursor"]; ; ) {
         const page = (await called(t, routes, c.name, { ...args, ...(cursor ? { cursor } : {}) })) as { items?: Thing[]; next?: string };
@@ -1239,6 +1264,11 @@ export async function main(argv: string[]): Promise<number> {
       const answer = (await called(t, routes, c.name, args)) as Thing;
       process.stdout.write(table(answer));
       if (answer["next"]) process.stderr.write(`More follow: --cursor ${String(answer["next"])}\n`);
+      return 0;
+    }
+    if (here.ids) {
+      const made = [await called(t, routes, c.name, args)].flat() as Thing[];
+      process.stdout.write(made.map((one) => `${String(one["id"])}\n`).join(""));
       return 0;
     }
     const answer = await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, { ...here, stops: true })), baseUrl);

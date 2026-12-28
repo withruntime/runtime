@@ -24,6 +24,7 @@ import types
 import urllib.parse
 import uuid
 import warnings
+import weakref
 from dataclasses import dataclass, field
 from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Coroutine, Deque, Dict, Generator, Generic, Iterator, List,
                     Optional, Sequence, Set, Tuple, TypeVar, Union, overload)
@@ -174,6 +175,10 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("disksize", "disk_mib", ", in MiB"),
     ("storage", "disk_gb", ", in GB"),
     ("storage", "disk_mib", ", in MiB"),
+    ("registrysecret", "pull_secret", ""),
+    ("imagepullsecret", "pull_secret", ""),
+    ("imagepullsecrets", "pull_secret", ""),
+    ("registrycredentials", "pull_secret", ""),
     ("size", "size_mib", ", in MiB"),
     ("volumesize", "size_mib", ", in MiB"),
     ("capacity", "size_mib", ", in MiB"),
@@ -222,6 +227,12 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("templateid", "from_", ""),
     ("network", "networks", ""),
     ("networkpolicy", "network", ""),
+    ("deny", "deny_outbound", ""),
+    ("denycidr", "deny_outbound", ""),
+    ("denycidrs", "deny_outbound", ""),
+    ("denyhosts", "deny_outbound", ""),
+    ("denylist", "deny_outbound", ""),
+    ("blockedcidrs", "deny_outbound", ""),
     ("allow", "allow_outbound", ", the only places it may reach"),
     ("allowedhosts", "allow_outbound", ", the only places it may reach"),
     ("alloweddomains", "allow_outbound", ", the only places it may reach"),
@@ -276,6 +287,9 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("resize", "update", ""),
     ("scale", "update", ""),
     ("backup", "snapshot", ""),
+    ("rollback", "restore", ""),
+    ("rollback", "restore", ""),
+    ("restoreto", "restore", ""),
     ("backups", "snapshot", ""),
     ("stats", "metrics", ""),
     ("code", "run_code", ""),
@@ -501,7 +515,8 @@ def connects(create: Any, answer: str = "CiConnection") -> Any:
 
 def _acts(client: Any, id: str, act: str, body: Dict[str, Any]) -> Any:
     """``act`` done in one machine by its server, answered as the process that did it: one that did not do it is an error."""
-    process = sys.modules[type(client).__module__].Process
+    from .sandboxes import Process
+    process = getattr(sys.modules[type(client).__module__], "Process", None) or Process
     asked = client._transport.request("POST", f"/v2/{client._at}/{quoted(id)}/{act}", body={k: v for k, v in body.items() if v is not None}, idempotent=True, runs=True)
     return _then(asked, process.from_dict)
 
@@ -530,6 +545,20 @@ def _chmod(client: Any, id: str) -> Any:
             mode = f"{mode:03o}"
         return _acts(client, id, "files/chmod", {"path": path, "mode": mode, **given})
     return chmod
+
+
+def _appended(client: Any, id: str, path: str, data: Any, **given: Any) -> Any:
+    """``data`` written after what the file at ``path`` holds, by one command that adds it whole."""
+    raw = data.encode() if isinstance(data, str) else bytes(data) if isinstance(data, (bytes, bytearray)) else data.read()
+    return _acts(client, id, "files/append", {"path": path, "data": base64.b64encode(raw).decode(), **given})
+
+
+def _passed(ran: Any) -> Any:
+    """``exec(check=True)``: a command that did not end in 0 is an error, as ``subprocess.run`` says it."""
+    if ran.exit_code != 0:
+        import subprocess
+        raise subprocess.CalledProcessError(-1 if ran.exit_code is None else ran.exit_code, ran.command, ran.stdout, ran.stderr)
+    return ran
 
 
 def _unpacked(files: Any, path: str, here: Any, **given: Any) -> Any:
@@ -671,6 +700,8 @@ def _process(of: Any, word: str) -> Any:
         return of.output
     if word in ("stop", "terminate"):
         return of.signal
+    if word in ("stream", "streamoutput", "streamlogs", "followlogs", "followoutput", "tail"):
+        return of.follow
     if one:
         return of.info.state == "running" if word in ("running", "isrunning") else None
     if word == "wait":
@@ -731,6 +762,8 @@ def _file(files: Any, word: str) -> Any:
         return functools.partial(_write_each, files)
     if word in ("chmod", "setpermissions"):
         return _chmod(files._c, files._id)
+    if word in ("append", "appendfile"):
+        return lambda path, data, **given: files.write(path, data, append=True, **given)
     if word in ("watch", "watchdir", "watchfiles"):
         return files._c._one(files._c, types.SimpleNamespace(id=files._id)).watch_files
     if word in ("search", "grep", "find"):
@@ -855,6 +888,19 @@ def _does(one: Any, word: str) -> Any:
         return _Git(client, id).clone
     if word == "chmod":
         return _chmod(client, id)
+    if word == "stop" and hasattr(one, "pause"):
+        return one.pause
+    if word in ("usage", "cost", "getusage", "getcost", "costs"):
+        from . import usage
+        spent: Any = usage.AsyncUsageClient if isinstance(client._transport, AsyncTransport) else usage.UsageClient
+        return lambda **given: spent(client._transport).export(resource_id=[id], **given)
+    if word == "connectionstring" and hasattr(client, "connection"):
+        return lambda: _then(client.connection(id), lambda its: its.connection_string)
+    if word in ("command", "sendcommand", "runcommand", "executecommand") and client._at == "key-value-stores":
+        def command(*parts: Any, **given: Any) -> Any:
+            said = parts[0] if len(parts) == 1 else [str(p) for p in parts]
+            return _acts(client, id, "command", {"command": said if isinstance(said, str) else [str(p) for p in said], **given})
+        return command
     if word == "watch":
         return one.watch_files
     if word in ("search", "grep"):
@@ -967,6 +1013,8 @@ def _known(self: Any, name: str, said: str) -> Any:
         its = _job(self, word) if "info" not in vars(self) else _job(self._c, word, self)
         if its is not None:
             return its
+    if kind == "UsageExport" and word in ("cost", "costusd", "total", "totalcost", "totalusd", "totalcostusd", "amount", "spent"):
+        return getattr(self, "charged")
     # A reading by its short name is the latest one: none where it has none, never an old point.
     if kind.endswith("Metrics") and hasattr(self, "latest"):
         field = {"cpu": "cpu_percent", "cpupercent": "cpu_percent", "cpuusage": "cpu_percent", "memory": "memory_bytes", "memorybytes": "memory_bytes",
@@ -1026,6 +1074,10 @@ def _known(self: Any, name: str, said: str) -> Any:
     # What is under a machine: its groups by the machine's id, its domains, and the runs of the deprecated `jobs`, which are the cron jobs'.
     one = getattr(type(self), "_one", None)
     if one is not None and word != "info":
+        if word == "createmany":
+            def many(count: int = 1, *args: Any, **given: Any) -> Any:
+                return getattr(self, "create")(*args, count=count, **given)
+            return many
         if word == "domains":
             return _Under(lambda id: _Domains(self, id), said)
         if name in vars(one(self, types.SimpleNamespace(id=""))):
@@ -1146,6 +1198,16 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
         return functools.partial(sets, *args[1:], **rules)
     if len(args) == most + 1 and f.__name__ in ("write", "write_process") and "data" in f.__code__.co_varnames[most:most + f.__code__.co_kwonlyargcount]:
         return functools.partial(_input(getattr(client, f.__name__)), *args[1:most], data=args[most])
+    if f.__name__ == "write" and "append" in given and hasattr(client, "exec" if hasattr(client, "_at") else "_c"):
+        if not given.pop("append"):
+            return functools.partial(f, *args)
+        at, id, sent = (client, args[1], args[2:]) if hasattr(client, "_at") else (client._c, client._id, args[1:])
+        return lambda path=None, data=None, **more: _appended(at, id, sent[0] if sent else path, sent[1] if len(sent) > 1 else data, **more)
+    if f.__name__ == "exec" and "check" in given:
+        checked = given.pop("check")
+        return lambda **more: _then(f(*args, **more), _passed if checked else lambda ran: ran)
+    if f.__name__ == "rename" and len(args) == 3 and hasattr(type(client), "stat"):
+        return functools.partial(client.rename, from_=args[1], to=args[2])
     if f.__name__ == "write" and len(args) == 2 and isinstance(args[1], (list, dict)) and hasattr(type(client), "stat"):
         return functools.partial(_write_each, client, args[1])
     if type(client).__name__.endswith("Images") and f.__name__ == "create" and len(args) == 2 and _BY_ID.get(str(args[1]).partition("_")[0]):
@@ -1324,6 +1386,12 @@ def _missing(self: Any, name: str) -> Any:
     groups = [(g, v) for g, v in groups if getattr(type(v), "__getattr__", None) is _missing and not g.startswith("_")]
     meant = _meant(name, own + [f"{g}.{n}" for g, v in groups for n in dir(v) if not n.startswith("_")])
     raise AttributeError(f"{said}; {meant if meant.startswith('did') else 'it has ' + ', '.join(own)}")
+
+
+def alike(count: Optional[int], made: Any, one: Any) -> Any:
+    """What a create answered, each as its handle: a list where ``count`` was asked."""
+    several = made.get("sandboxes")
+    return [one(it) for it in several] if isinstance(several, list) else one(made) if count is None else [one(made)]
 
 
 def told(cls: C_) -> C_:
@@ -1749,7 +1817,9 @@ class _Request:
         # A list's parameter, once for each item.
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
-                        "runtime-version": API_VERSION, "x-runtime-client": "python"}
+                        # Never zstd, which httpx asks for by itself where `zstandard` is installed: it fails at a file sent as
+                        # several frames, as a machine started before 28 Dec 2026 sends one over 1 MiB.
+                        "accept-encoding": "gzip, deflate", "runtime-version": API_VERSION, "x-runtime-client": "python"}
         # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
         # every project.
         if t.project:
@@ -2103,6 +2173,21 @@ class _Body(httpx.SyncByteStream, httpx.AsyncByteStream):
                 await ended()
 
 
+_PARENTS: Any = weakref.WeakSet()
+"""What holds connections in this process, each told in a child it forks (`forked`)."""
+
+
+def _forked() -> None:
+    """In a forked child (gunicorn's `--preload`, Celery, multiprocessing): the connections it was copied with are its
+    parent's, on which it would read the answers to its parent's and its siblings' calls, and they its own."""
+    for held in list(_PARENTS):
+        held.forked()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_forked)
+
+
 class _Lent:
     """The connections a client holds, MOST_OPEN at most, each lent to one call at a time: the last one let go to its
     origin, else a new one, else the call waits its turn, first come first served. httpcore's own pool closed each one let
@@ -2142,7 +2227,7 @@ class _Lent:
         """`connection` let go by its call: kept while it can carry another, and the first call waiting given its turn.
         One that cannot was lost, or cut by its caller's own limit: every one kept to its origin and not heard since its
         call was sent goes with it, or that call, sent again, rides each dead one in turn."""
-        if self.ended or connection.is_closed() or not connection.is_idle():
+        if self.ended or connection not in self.held or connection.is_closed() or not connection.is_idle():
             self.held.discard(connection)
             over.append(connection)
             for i in range(len(self.idle) - 1, -1, -1):
@@ -2156,6 +2241,12 @@ class _Lent:
                 self.turns += 1
                 turn.set_result(self.lend(origin, over))
                 return
+
+    def forked(self) -> List[Any]:
+        """Its parent's connections, held no more: the idle ones, to be closed here."""
+        over = [c for c, _ in self.idle]
+        self.held, self.idle, self.waiting, self.turns = set(), [], collections.deque(), 0
+        return over
 
     def end(self) -> List[Any]:
         """Every connection, let go of, and none kept after."""
@@ -2182,6 +2273,15 @@ def _answer(r: httpcore.Response, ended: Any) -> httpx.Response:
 class _Kept(httpx.BaseTransport):
     def __init__(self) -> None:
         self.lent, self.lock = _Lent(httpcore.HTTPConnection, _Addresses), threading.Lock()
+        _PARENTS.add(self)
+
+    def forked(self) -> None:
+        # A thread that held the lock is not in this process.
+        self.lock = threading.Lock()
+        for c in self.lent.forked():
+            # This process's own handle of it alone: no word is said on it, and its parent's goes on.
+            with contextlib.suppress(Exception):
+                c.close()
 
     def _lend(self, origin: httpcore.Origin, timeout: Optional[float], over: List[Any]) -> Any:
         with self.lock:
@@ -2238,6 +2338,10 @@ class _Kept(httpx.BaseTransport):
 class _AsyncKept(httpx.AsyncBaseTransport):
     def __init__(self) -> None:
         self.lent = _Lent(httpcore.AsyncHTTPConnection, _AsyncAddresses)
+        _PARENTS.add(self)
+
+    def forked(self) -> None:
+        self.lent.forked()
 
     async def _turn(self, origin: httpcore.Origin, timeout: Optional[float]) -> Any:
         import asyncio
@@ -2294,7 +2398,16 @@ class Transport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.Client] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
-        self.http = http or httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _Kept())
+        self.http = http or self._opened()
+        if not http and _proxied():
+            _PARENTS.add(self)
+
+    def _opened(self) -> httpx.Client:
+        return httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _Kept())
+
+    def forked(self) -> None:
+        """Through a proxy its connections are httpx's own: another client of them."""
+        self.http = self._opened()
 
     def close(self) -> None:
         self.http.close()
@@ -2367,8 +2480,16 @@ class AsyncTransport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
-        self.http = http or httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE),
-                                       transport=None if _proxied() else _AsyncKept())
+        self.http = http or self._opened()
+        if not http and _proxied():
+            _PARENTS.add(self)
+
+    def _opened(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _AsyncKept())
+
+    def forked(self) -> None:
+        """As Transport's."""
+        self.http = self._opened()
 
     async def close(self) -> None:
         await self.http.aclose()

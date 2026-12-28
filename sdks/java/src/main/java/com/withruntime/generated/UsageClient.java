@@ -769,6 +769,9 @@ public final class UsageClient {
     /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet. */
     public String finalThrough;
 
+    /** Beside `resourceId`, on the first page: what those resources cost in the whole range, every page of it, in US dollars at the card's prices, before any credit. The hour still open is in it as far as it is measured. Left out past 20,000 resource-hours: ask by `since` and `until`. */
+    public String charged;
+
     /** Each meter of each resource's hour. */
     public List<UsageLine> items;
 
@@ -793,6 +796,11 @@ public final class UsageClient {
       return this;
     }
 
+    public UsageExport charged(String v) {
+      this.charged = v;
+      return this;
+    }
+
     public UsageExport items(List<UsageLine> v) {
       this.items = v;
       return this;
@@ -814,6 +822,7 @@ public final class UsageClient {
       o.since = KitJson.asString(m.get("since"));
       o.until = KitJson.asString(m.get("until"));
       o.finalThrough = KitJson.asString(m.get("finalThrough"));
+      o.charged = KitJson.asString(m.get("charged"));
       o.items = (m.get("items") == null ? null : KitJson.array(m.get("items")).stream().map(UsageLine::of).toList());
       o.next = KitJson.asString(m.get("next"));
       o.cursor = KitJson.asString(m.get("cursor"));
@@ -825,6 +834,7 @@ public final class UsageClient {
       if (since != null) m.put("since", since);
       if (until != null) m.put("until", until);
       if (finalThrough != null) m.put("finalThrough", finalThrough);
+      if (charged != null) m.put("charged", charged);
       if (items != null) m.put("items", items.stream().map(i -> i.toMap()).toList());
       if (next != null) m.put("next", next);
       if (cursor != null) m.put("cursor", cursor);
@@ -1050,16 +1060,16 @@ public final class UsageClient {
 
   /** What export takes in its query. */
   public static final class UsageExportQuery {
-    /** The range's first moment, inclusive (UTC, RFC 3339). */
+    /** The range's first moment, inclusive (UTC, RFC 3339). Needed but beside `resourceId`, whose first use it is when omitted. */
     public String since;
 
-    /** The range's end, exclusive (UTC, RFC 3339). */
+    /** The range's end, exclusive (UTC, RFC 3339). Needed but beside `resourceId`: now when omitted. */
     public String until;
 
     /** What the range selects lines by: `hour`, each line's hour's start, or `settled`, its settledAt (its hour's end), of hours that have ended. Ranges by `settled`, each from the last one's end to no later than `finalThrough`, read every line once, final. Default: "hour". */
     public String by;
 
-    /** Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID. */
+    /** Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID, or a machine's name. */
     public List<String> resourceId;
 
     /** Where the page starts: a page's `next`. */
