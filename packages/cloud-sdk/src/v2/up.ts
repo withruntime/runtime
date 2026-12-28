@@ -12,7 +12,7 @@ import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { KEPT } from "./kept.js";
-import { configOf, envOf, exampleOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
+import { configOf, drawnOf, envOf, exampleOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
 import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, waysOf, type Project, type Way } from "./project.js";
 import { commandsOf, document } from "./table.js";
 
@@ -562,7 +562,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`].includes(exampleOf(f)!) || stack.includes(exampleOf(f)!)))) {
     const [to, top] = [exampleOf(example)!, exampleOf(example) === `${pre}.env`];
     const was = mine.length ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]);
-    const values = top ? await plain(was) : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, () => randomBytes(32).toString("hex"), stack, values), up = madeUp(given, told, values);
+    const values = top ? await plain(was) : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), stack, values), up = madeUp(given, told, values);
     aside[to] = text;
     say(`${to} is not in your folder: made there of ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
@@ -575,7 +575,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // With no example either, what its Compose file will not start without, but what names a place or a person (28 Dec: `${SECRET_KEY:?}` alone).
   if (stack !== undefined && !all.includes(`${pre}.env`) && !aside[`${pre}.env`] && lacked.length) {
     const was = mine.length ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${its}/.env`] }))["stdout"]);
-    const values = await plain(was), { text, given, told } = envOf("", lacked, was, () => randomBytes(32).toString("hex"), "", values), names = lacked.filter((k) => given.includes(k) || told?.includes(k));
+    const values = await plain(was), { text, given, told } = envOf("", lacked, was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), "", values), names = lacked.filter((k) => given.includes(k) || told?.includes(k));
     if (text.trim()) aside[`${pre}.env`] = `${text.trim()}\n`;
     if (names.length) say(`Its Compose file does not start without ${names.join(", ")}: given ${told ? madeUp(given, told, values) : "a random value each"}, kept in ${its}/.env there. To set your own, write ${pre}.env and run this again.`);
   }
@@ -620,7 +620,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
   // A repository there already is its owner's, never touched.
   const repository = commit && `[ -e ${srv}/.git ] || { trap 'rm -rf ${srv}/.git ${at}.git' EXIT; (cd ${srv} && git init -q && ${commit.said(`${at}.git`)}) || true; }; `;
-  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const of = kind === "site" && project.from ? `${project.from}/` : "";

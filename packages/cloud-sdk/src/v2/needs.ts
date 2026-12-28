@@ -79,13 +79,13 @@ export function plainOf(stack: string, insists: string[], names: string[]): Reco
  * each value it has: a database in a volume keeps the password it was first made with. A password its Compose file, `stack`, has
  * written in it, or has as its own default, stays as both say it. `plain`: values for some of `insists` that are not random ([`plainOf`]).
  * `given`: the names made here, `told`, those of them that are plain. */
-export function envOf(example: string, insists: string[], held: string, random: () => string, stack = "", plain: Record<string, string> = {}): { text: string; given: string[]; told?: string[] } {
+export function envOf(example: string, insists: string[], held: string, random: (name: string) => string, stack = "", plain: Record<string, string> = {}): { text: string; given: string[]; told?: string[] } {
   const [was, given, seen] = [new Map(pairs(held)), [] as string[], new Set<string>()];
   // What it will not start without: any value but one that names a place or a person.
   const must = new Set(insists.filter((k) => !/URL|URI|HOST|DOMAIN|MAIL|PATH|DIR|PORT|NAME|USER|REGION|ENDPOINT|ADDR|VERSION|TAG|IMAGE/.test(k)));
   // One placeholder is one value: what two names have, and an address between them, stays one.
   const same = new Map<string, string>(), make = (k: string, old = "") => {
-    const its = (old && same.get(old)) || random();
+    const its = (old && same.get(old)) || random(k);
     given.push(k), old && same.set(old, its);
     return its;
   };
@@ -103,6 +103,12 @@ export function envOf(example: string, insists: string[], held: string, random: 
 
 /** The names a Compose file, `text`, will not start without a value of (`${X:?why}`). */
 export const insistsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/(?<!\$)(?:\$\$)*\$\{(\w+):?\?/g)].map(([, k]) => k!))];
+
+/** The random value a Compose file's name is given, of `hex`: as long as the file says it must be (`${KEY:?32 characters}`), else whole. */
+export const drawnOf = (text: string, name: string, hex: string) => {
+  const n = Number(new RegExp(`\\$\\{${name}:?\\?[^}]*?\\b(\\d+) characters`).exec(text)?.[1]);
+  return n >= 16 && n <= hex.length ? hex.slice(0, n) : hex;
+};
 
 /** The databases a Rails `database.yml` names for production beside its first. */
 const railsOf = (yml: string) => [...(/^production:[ \t]*\n((?:[ \t]+.*\n?|#.*\n?|[ \t]*\n)*)/m.exec(yml)?.[1] ?? "").matchAll(/^  (\w+):[ \t]*(?:&\w+[ \t]*)?$/gm)].map(([, name]) => name!).filter((name) => name !== "primary");
