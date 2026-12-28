@@ -1,0 +1,15 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    ports:
+      - "8080:80"
+    environment:
+      DOMAIN: ${PUBLIC_URL:?}
+      SIGNUPS_ALLOWED: "false"
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+volumes:
+  data:

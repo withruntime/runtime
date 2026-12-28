@@ -1,0 +1,41 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  docmost:
+    image: docmost/docmost:latest
+    ports:
+      - "3000:3000"
+    environment:
+      APP_URL: ${PUBLIC_URL:?}
+      APP_SECRET: ${APP_SECRET:?}
+      DATABASE_URL: postgresql://docmost:${DB_PASSWORD:?}@db:5432/docmost
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - storage:/app/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: docmost
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docmost"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis:/data
+    restart: unless-stopped
+volumes:
+  storage:
+  db:
+  redis:

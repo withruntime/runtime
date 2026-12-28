@@ -1,0 +1,51 @@
+x-runtime: { "vcpu": 1, "memoryGB": 3, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  activepieces:
+    image: ghcr.io/activepieces/activepieces:latest
+    ports:
+      - "8080:80"
+    environment:
+      AP_FRONTEND_URL: ${PUBLIC_URL:?}
+      AP_ENCRYPTION_KEY: ${AP_ENCRYPTION_KEY:?32 characters}
+      AP_JWT_SECRET: ${AP_JWT_SECRET:?}
+      AP_ENVIRONMENT: prod
+      AP_EXECUTION_MODE: UNSANDBOXED
+      AP_TELEMETRY_ENABLED: "false"
+      AP_DB_TYPE: POSTGRES
+      AP_POSTGRES_HOST: db
+      AP_POSTGRES_PORT: "5432"
+      AP_POSTGRES_DATABASE: activepieces
+      AP_POSTGRES_USERNAME: activepieces
+      AP_POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      AP_REDIS_HOST: redis
+      AP_REDIS_PORT: "6379"
+    volumes:
+      - cache:/usr/src/app/cache
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: activepieces
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U activepieces"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis:/data
+    restart: unless-stopped
+volumes:
+  cache:
+  db:
+  redis:

@@ -1,0 +1,39 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  label-studio:
+    image: heartexlabs/label-studio:latest
+    ports:
+      - "8080:8080"
+    user: "0"
+    environment:
+      LABEL_STUDIO_HOST: ${PUBLIC_URL:?}
+      LABEL_STUDIO_DISABLE_SIGNUP_WITHOUT_LINK: "true"
+      LABEL_STUDIO_USERNAME: admin@example.com
+      LABEL_STUDIO_PASSWORD: ${ADMIN_PASSWORD:?}
+      DJANGO_DB: default
+      POSTGRE_HOST: db
+      POSTGRE_PORT: "5432"
+      POSTGRE_NAME: labelstudio
+      POSTGRE_USER: labelstudio
+      POSTGRE_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - data:/label-studio/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: labelstudio
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labelstudio"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  data:
+  db:

@@ -7,7 +7,10 @@ import { type Answer, DECODED_LENGTH, FRAME, type Kept, type Sent, kept, web } f
 export const API_VERSION = "2026-10-27";
 
 /** Another cloud's word for a field, a verb or a product of ours: its, ours, and what else to say of it. */
-export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["vcpus","vcpu",""],["cpuCount","vcpu",""],["cores","vcpu",""],["mem","memoryGB",", in GB"],["mem","memoryMiB",", in MiB"],["ram","memoryGB",", in GB"],["ram","memoryMiB",", in MiB"],["diskSize","diskGB",", in GB"],["diskSize","diskMiB",", in MiB"],["storage","diskGB",", in GB"],["storage","diskMiB",", in MiB"],["size","sizeMiB",", in MiB"],["volumeSize","sizeMiB",", in MiB"],["capacity","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["timeout","deleteAfterSeconds",", in seconds"],["timeout","timeoutSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["ttl","deleteAfterSeconds",", in seconds"],["ttl","ttlSeconds",", in seconds"],["expiresIn","deleteAfterSeconds",", in seconds"],["autoDelete","deleteAfterSeconds",", in seconds"],["retentionDays","restoreHistoryDays",", in days"],["idleTimeout","idlePauseSeconds",", in seconds"],["idle","idlePauseSeconds",", in seconds"],["autoStopInterval","idlePauseSeconds",": seconds here, minutes elsewhere"],["command","cmd",""],["command","argv",""],["cmd","command",""],["cmd","argv",""],["command","run"," (it runs to its end) or start (it keeps a server running)"],["cmd","run"," (it runs to its end) or start (it keeps a server running)"],["startCommand","start",""],["background","wait",": false"],["detach","wait",": false"],["workdir","cwd",""],["workingDir","cwd",""],["workingDirectory","cwd",""],["envVars","env",""],["environment","env",""],["environmentVariables","env",""],["envs","env",""],["port","readyPort",""],["ports","port",", the one its link opens (previews.create shares any other)"],["snapshotId","from",""],["snapshotId","snapshot",""],["fromSnapshot","from",""],["imageId","image",""],["template","from",""],["templateId","from",""],["network","networks",""],["networkPolicy","network",""],["allow","allowOutbound",", the only places it may reach"],["allowedHosts","allowOutbound",", the only places it may reach"],["allowedDomains","allowOutbound",", the only places it may reach"],["allow","network"," with its allowOutbound"],["allowHost","network"," with its allowOutbound"],["allowedHosts","network"," with its allowOutbound, for where it may connect out"],["allowedDomains","network"," with its allowOutbound, for where it may connect out"],["domain","hostname",""],["recursive","parents",""],["deletionProtection","deleteProtection"," (true turns it on)"],["terminationProtection","deleteProtection"," (true turns it on)"],["cron","schedule",""],["cronExpression","schedule",""],["cronExpression","cron",""],["expression","cron",""],["tz","timezone",""],["tags","labels",""],["metadata","labels",""],["labels","label",", each key:value"],["label","labels",""],["status","state",""],["wsEndpoint","cdpUrl",""],["deploy","up",""],["logs","processOutput",""],["restart","update"," with restart: true, where it has a start (signalProcess ends any other process; a site that serves files needs none)"],["runNow","trigger",""],["create","set",""],["open","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["goto","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["navigate","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["url","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["push","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["put","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["pop","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["send","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["publish","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["query","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["start","resume"," (a create starts it too)"],["connectionString","connection",", whose answer has it where its clients take one and its door is open, and its password always"],["commands","exec",""],["readText","read",", which answers its bytes"],["resize","update",""],["backup","snapshot",""],["backups","snapshot",""],["stats","metrics",""],["code","runCode",""],["kill","signal",""],["runs","listRuns",""],["ps","listProcesses",""],["ls","listFiles"," (list names the machines)"],["rm","delete",""],["upload","write",", its data the file's bytes, never its path"],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["build","images"," create, its context a folder with a Dockerfile (--context . in the CLI)"],["services","webServices",""],["webs","webServices",""],["web","webServices",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["postgresql","postgres",""],["mongodb","documentDatabases",""],["valkey","keyValueStores",""],["redis","keyValueStores",""],["cron","cronJobs",""],["billing","usage",""]];
+export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["vcpus","vcpu",""],["cpuCount","vcpu",""],["cores","vcpu",""],["mem","memoryGB",", in GB"],["mem","memoryMiB",", in MiB"],["ram","memoryGB",", in GB"],["ram","memoryMiB",", in MiB"],["diskSize","diskGB",", in GB"],["diskSize","diskMiB",", in MiB"],["storage","diskGB",", in GB"],["storage","diskMiB",", in MiB"],["size","sizeMiB",", in MiB"],["volumeSize","sizeMiB",", in MiB"],["capacity","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["timeout","deleteAfterSeconds",", in seconds"],["timeout","timeoutSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["ttl","deleteAfterSeconds",", in seconds"],["ttl","ttlSeconds",", in seconds"],["expiresIn","deleteAfterSeconds",", in seconds"],["autoDelete","deleteAfterSeconds",", in seconds"],["retentionDays","restoreHistoryDays",", in days"],["idleTimeout","idlePauseSeconds",", in seconds"],["idle","idlePauseSeconds",", in seconds"],["autoStopInterval","idlePauseSeconds",": seconds here, minutes elsewhere"],["command","cmd",""],["command","argv",""],["cmd","command",""],["cmd","argv",""],["command","run"," (it runs to its end) or start (it keeps a server running)"],["cmd","run"," (it runs to its end) or start (it keeps a server running)"],["startCommand","start",""],["background","wait",": false"],["detach","wait",": false"],["workdir","cwd",""],["workingDir","cwd",""],["workingDirectory","cwd",""],["envVars","env",""],["environment","env",""],["environmentVariables","env",""],["envs","env",""],["port","readyPort",""],["ports","port",", the one its link opens (previews.create shares any other)"],["snapshotId","from",""],["snapshotId","snapshot",""],["fromSnapshot","from",""],["imageId","image",""],["template","from",""],["templateId","from",""],["network","networks",""],["networkPolicy","network",""],["allow","allowOutbound",", the only places it may reach"],["allowedHosts","allowOutbound",", the only places it may reach"],["allowedDomains","allowOutbound",", the only places it may reach"],["allow","network"," with its allowOutbound"],["allowHost","network"," with its allowOutbound"],["allowedHosts","network"," with its allowOutbound, for where it may connect out"],["allowedDomains","network"," with its allowOutbound, for where it may connect out"],["domain","hostname",""],["recursive","parents",""],["public","visibility",""],["scopes","actions",""],["permissions","actions",""],["deletionProtection","deleteProtection"," (true turns it on)"],["terminationProtection","deleteProtection"," (true turns it on)"],["cron","schedule",""],["cronExpression","schedule",""],["cronExpression","cron",""],["expression","cron",""],["tz","timezone",""],["tags","labels",""],["metadata","labels",""],["labels","label",", each key:value"],["label","labels",""],["status","state",""],["wsEndpoint","cdpUrl",""],["deploy","up",""],["logs","processOutput",""],["restart","update"," with restart: true, where it has a start (signalProcess ends any other process; a site that serves files needs none)"],["runNow","trigger",""],["create","set",""],["open","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["goto","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["navigate","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["url","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["push","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["put","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["pop","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["send","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["publish","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["query","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["start","resume"," (a create starts it too)"],["connectionString","connection",", whose answer has it where its clients take one and its door is open, and its password always"],["commands","exec",""],["readText","read",", which answers its bytes"],["resize","update",""],["backup","snapshot",""],["backups","snapshot",""],["stats","metrics",""],["code","runCode",""],["kill","signal",""],["runs","listRuns",""],["ps","listProcesses",""],["ls","listFiles"," (list names the machines)"],["rm","delete",""],["upload","write",", its data the file's bytes, never its path"],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["build","images"," create, its context a folder with a Dockerfile (--context . in the CLI)"],["services","webServices",""],["webs","webServices",""],["web","webServices",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["postgresql","postgres",""],["mongodb","documentDatabases",""],["valkey","keyValueStores",""],["redis","keyValueStores",""],["cron","cronJobs",""],["api-keys","keys",""],["apiKeys","keys",""],["billing","usage",""]];
+
+/** Another cloud's word for a step of a screen's `act`, ours, and what it is given, in order. */
+export const STEPS: [string, string, string[]][] = [["type","type",["text"]],["typeText","type",["text"]],["write","type",["text"]],["press","key",["keys"]],["key","key",["keys"]],["pressKey","key",["keys"]],["click","click",["x","y"]],["leftClick","click",["x","y"]],["move","move",["x","y"]],["moveMouse","move",["x","y"]],["mouseDown","mouseDown",[]],["mouseUp","mouseUp",[]],["scroll","scroll",[]],["drag","drag",["x","y","toX","toY"]],["goto","goto",["url"]],["navigate","goto",["url"]],["open","goto",["url"]],["visit","goto",["url"]]];
 
 /** Each call that deletes, and each product's client by what its ids begin with. */
 const ENDS: string[] = ["delete","remove"];
@@ -67,8 +70,11 @@ type Handles = { transport: Transport; at: string; [ONE]: (id: string) => Record
 const under = (of: (id: string) => object, said: string): object =>
   new Proxy({}, {
     get: (none, verb) => typeof verb !== "string" || verb === "then" ? Reflect.get(none, verb) as unknown : (id: string, ...args: unknown[]) => {
-      if (ENDS.includes(verb)) throw new TypeError(said);
-      return (of(id) as Record<string, Call>)[verb]!(...args);
+      const its = of(id) as Record<string, Call>;
+      // A file is named by its path.
+      if (ENDS.includes(verb) && !calls(its, "stat")) throw new TypeError(said);
+      if (typeof its[verb] !== "function") throw new TypeError(`${said}, which has no ${verb}`);
+      return its[verb](...args);
     },
   });
 
@@ -87,6 +93,78 @@ function domainsOf({ transport, at }: Handles, id: string): object {
     return new Domains(routed).create({ ...(typeof named === "string" ? { hostname: named } : named), sandboxId: id } as never, options);
   };
   return { add, create: add };
+}
+
+/** The links to machine `id`'s ports: `create` shares a port, by any word for it, and `list` says them. */
+function linksOf({ transport }: Handles, id: string): object {
+  const previews = async () => new (await import("./previews.js")).Previews(transport);
+  const create = async (first: number | object, more: object = {}, options?: RequestOptions) => {
+    const { public: open, auth, ...input } = { ...(typeof first === "object" ? first : { port: first }), ...more } as Record<string, unknown>;
+    if (open !== undefined) input["visibility"] ??= open ? "public" : "private";
+    // Open to anyone is what asks nothing of who opens it.
+    if (auth !== undefined && !(input["visibility"] === "public" && (auth === "none" || auth === false || auth === null))) input["auth"] = auth;
+    return (await previews()).create(id, input as never, options);
+  };
+  const list = async (query: object = {}, options?: RequestOptions) => (await previews()).list({ ...query, sandboxId: id } as never, options);
+  return { create, expose: create, open: create, share: create, publish: create, add: create, list, ls: list, all: list };
+}
+
+/** What `word` does to a machine's files, by our calls: a copy of one here, a move, whether one is there, a delete of the one
+ * named. */
+function fileDoes(files: Record<string, Call>, word: string): Call | undefined {
+  if (word === "move" || word === "mv") return (from, to, options) => files["rename"]!(typeof from === "object" ? from : { from, to }, typeof from === "object" ? to : options);
+  if (word === "exists") return async (path) => ((await files["stat"]!(path)) as { exists: boolean }).exists;
+  if (word === "delete" || word === "rm" || word === "unlink") return (path, ...rest) => files["remove"]!(path, ...rest);
+  if (word !== "download" && word !== "downloadFile") return undefined;
+  return async (path, to, options) => {
+    if (typeof to !== "string") return files["read"]!(path, to ?? {}, options);
+    // Asked of the process, as a bundler for browsers refuses an import of either.
+    const node = (globalThis as { process?: { getBuiltinModule?: (m: string) => unknown } }).process?.getBuiltinModule;
+    if (!node) throw new TypeError(`${word} writes a file on this computer, and there is none to write here: read(path) gives its bytes`);
+    const { open, rename, rm, stat } = node("node:fs/promises") as typeof import("node:fs/promises");
+    const { basename, join } = node("node:path") as typeof import("node:path");
+    const folder = to.endsWith("/") || (await stat(to).then((s) => s.isDirectory(), () => false));
+    const at = folder ? join(to, basename(path as string)) : to;
+    // Whole or not there: it takes its place once every byte came.
+    const part = `${at}.${process.pid}.part`;
+    try {
+      const file = await open(part, "w");
+      try {
+        for await (const piece of files["readStream"]!(path, options ?? {}) as AsyncIterable<Uint8Array>) await file.write(piece);
+      } finally {
+        await file.close();
+      }
+      await rename(part, at);
+    } catch (e) {
+      await rm(part, { force: true });
+      throw e;
+    }
+    return at;
+  };
+}
+
+/** A wait for a machine to run, by the words other clouds say it with: one that is made is waited out of its start. */
+const WAITS = ["waitUntilRunning", "waitForRunning", "waitUntilReady", "waitForReady", "waitUntilStarted", "waitUntil", "waitForState"];
+
+/** What `word` does on one machine `one` of `client`, or a step of its screen, by the call of ours that does it. */
+function does(client: Handles, one: Record<string, Call>, id: string, word: string): object | undefined {
+  if (word === "restart") return (options?: object) => one["update"]!({ restart: true }, options);
+  if (WAITS.includes(word))
+    return (state?: unknown, options?: object) => {
+      if (typeof state === "string" && state !== "running") throw new TypeError(`${word}("${state}"): refresh({ wait: 50, ifState }) answers once its state is another`);
+      return one["refresh"]!({ wait: 50, ifState: "starting" }, options);
+    };
+  if (word === "events") return async (query: object = {}, options?: RequestOptions) => new (await import("./events.js")).Events(client.transport).list({ ...query, resourceId: id } as never, options);
+  if (word === "ports" || word === "previews" || word === "links") return linksOf(client, id);
+  if (word === "expose" || word === "exposePort" || word === "openPort" || word === "sharePort") return (linksOf(client, id) as Record<string, object>)["create"];
+  const step = client.at === "browsers" || client.at === "desktops" ? STEPS.find(([its]) => its === word) : undefined;
+  return step && ((...args: unknown[]) => {
+    const [first] = args, given = typeof first === "object" && first !== null;
+    if (args.length > (given ? 2 : step[2].length + 1)) throw new TypeError(`${word} takes ${step[2].join(", ") || "nothing"}, and no more; did you mean act([...])`);
+    if (step[2].length === 1 && !args.length) throw new TypeError(`${word} takes ${step[2][0]!}: it is the step { type: "${step[1]}", ${step[2][0]!} } of act`);
+    const input = given ? first : Object.fromEntries(step[2].map((name, i) => [name, args[i]]));
+    return one["act"]!([{ type: step[1], ...input }], given ? args[1] : args[step[2].length]);
+  });
 }
 
 /** What hears a command's output as it is written: each is called with its stream's text. */
@@ -122,6 +200,22 @@ const UNKNOWN: object = new Proxy({}, {
       const its = Object.getOwnPropertyDescriptor((o as Handles)[ONE](""), name)?.value as unknown;
       if (typeof its === "object" && name !== "info") return under((id) => (o as Handles)[ONE](id)[name]!, `${who}; did you mean get(id).${name}`);
     }
+    const file = !one && calls(o, "stat") && calls(o, "rename") ? fileDoes(o as Record<string, Call>, name) : undefined;
+    if (file) return file;
+    // What another product keeps of a machine is its links.
+    if (Array.isArray(one) && !("info" in o)) return (linksOf(...one) as Record<string, unknown>)[name] ?? (Reflect.get(none, name, o) as unknown);
+    // A size in the units another cloud says it in.
+    const [, size, unit] = /^(memory|disk)(M[Bb]|Mi[Bb])$/.exec(name) ?? [];
+    const gb = size && (o as Record<string, unknown>)[`${size}GB`];
+    if (typeof gb === "number") return Math.round(unit!.length === 2 ? gb * 1000 : gb * 1e9 / 2 ** 20);
+    if (one) {
+      const [client, its, id] = typeof one === "function" ? [o as Handles, one("") as unknown as Record<string, Call>, ""] : [one[0], o as Record<string, Call>, one[1]];
+      const it = does(client, its, id, name);
+      if (it && typeof one !== "function") return it;
+      const of = (at: string) => does(client, client[ONE](at) as unknown as Record<string, Call>, at, name)!;
+      if (it) return typeof it === "function" ? (at: string, ...args: unknown[]) => (of(at) as Call)(...args) : under(of, who);
+    }
+    if (name === "build" && o.constructor.name === "Images") return (o as Record<string, Call>)["create"]!.bind(o);
     // The runs of the deprecated `jobs` are the cron jobs', by the same ids.
     if (name === "runs" && o.constructor.name === "Jobs") {
       const list = async (id: string, ...rest: object[]): Promise<unknown> => new (await import("./cronJobs.js")).CronJobs((o as Handles).transport).listRuns(id, ...rest);
@@ -136,8 +230,12 @@ const UNKNOWN: object = new Proxy({}, {
       };
     if (!WORDS.has(name)) return Reflect.get(none, name, o) as unknown;
     // What a machine printed is the output of the process its start runs in, which goes by that name.
-    if (name === "logs" && calls(o, "processOutput")) return (id: unknown, ...args: unknown[]) => on["processOutput"]!(id, "start", ...args);
-    if (name === "logs" && calls(o, "processes")) return (...args: unknown[]) => on["processes"]!["output"]!("start", ...args);
+    const follows = (query: unknown) => (query as { follow?: unknown } | undefined)?.follow === true;
+    const rest = (query: unknown) => ({ ...(query as object), follow: undefined });
+    if (name === "logs" && calls(o, "processOutput"))
+      return (id: unknown, query?: unknown, ...args: unknown[]) => follows(query) ? on["followProcess"]!(id, "start", rest(query), ...args) : on["processOutput"]!(id, "start", query, ...args);
+    if (name === "logs" && calls(o, "processes"))
+      return (query?: unknown, ...args: unknown[]) => follows(query) ? on["processes"]!["follow"]!("start", rest(query), ...args) : on["processes"]!["output"]!("start", query, ...args);
     const plain = ELSEWHERE.find(([its, ours, also]) => its === name && !also && ours in o && !calls(o, ours));
     const [, ours, also] = ELSEWHERE.find(([its, ours]) => its === name && calls(o, ours)) ?? [];
     if (!ours) return plain && on[plain[1]];

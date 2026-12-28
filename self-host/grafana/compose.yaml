@@ -1,0 +1,14 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SERVER_ROOT_URL: ${PUBLIC_URL:?}
+      GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    volumes:
+      - data:/var/lib/grafana
+    restart: unless-stopped
+volumes:
+  data:

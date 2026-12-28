@@ -147,6 +147,9 @@ module Withruntime
     ["alloweddomains", "network", " with its allow_outbound, for where it may connect out"],
     ["domain", "hostname", ""],
     ["recursive", "parents", ""],
+    ["public", "visibility", ""],
+    ["scopes", "actions", ""],
+    ["permissions", "actions", ""],
     ["deletionprotection", "delete_protection", " (true turns it on)"],
     ["terminationprotection", "delete_protection", " (true turns it on)"],
     ["cron", "schedule", ""],
@@ -203,6 +206,8 @@ module Withruntime
     ["valkey", "key_value_stores", ""],
     ["redis", "key_value_stores", ""],
     ["cron", "cron_jobs", ""],
+    ["api-keys", "keys", ""],
+    ["apikeys", "keys", ""],
     ["billing", "usage", ""],
   ].freeze
 

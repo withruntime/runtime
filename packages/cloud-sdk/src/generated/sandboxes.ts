@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions } from "./runtime.js";
-import { told, EventStream, chunks, Transport } from "./runtime.js";
+import { told, EventStream, chunks, ONE, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./previews.js";
 
@@ -1227,6 +1227,11 @@ export class SandboxPreviews {
   constructor(client: Previews, id: string) {
     this.#c = client;
     this.#id = id;
+  }
+
+  /** @internal */
+  get [ONE](): [unknown, string] {
+    return [this.#c, this.#id];
   }
 
   /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */

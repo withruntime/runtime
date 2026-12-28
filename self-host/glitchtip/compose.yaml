@@ -1,0 +1,44 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  glitchtip:
+    image: glitchtip/glitchtip:latest
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://glitchtip:${DB_PASSWORD:?}@db:5432/glitchtip
+      SECRET_KEY: ${SECRET_KEY:?}
+      PORT: "8000"
+      GLITCHTIP_DOMAIN: ${PUBLIC_URL:?}
+      SERVER_ROLE: all_in_one
+      ENABLE_USER_REGISTRATION: "false"
+      VALKEY_URL: redis://redis:6379
+    volumes:
+      - uploads:/code/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis:/data
+    restart: unless-stopped
+volumes:
+  uploads:
+  db:
+  redis:

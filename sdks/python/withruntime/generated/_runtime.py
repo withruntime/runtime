@@ -224,6 +224,9 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("alloweddomains", "network", " with its allow_outbound, for where it may connect out"),
     ("domain", "hostname", ""),
     ("recursive", "parents", ""),
+    ("public", "visibility", ""),
+    ("scopes", "actions", ""),
+    ("permissions", "actions", ""),
     ("deletionprotection", "delete_protection", " (true turns it on)"),
     ("terminationprotection", "delete_protection", " (true turns it on)"),
     ("cron", "schedule", ""),
@@ -280,7 +283,31 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("valkey", "key_value_stores", ""),
     ("redis", "key_value_stores", ""),
     ("cron", "cron_jobs", ""),
+    ("api-keys", "keys", ""),
+    ("apikeys", "keys", ""),
     ("billing", "usage", ""),
+)
+
+# Another cloud's word for a step of a screen's ``act``, in lower case, ours, and what it is given, in order.
+_STEPS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
+    ("type", "type", ("text",)),
+    ("typetext", "type", ("text",)),
+    ("write", "type", ("text",)),
+    ("press", "key", ("keys",)),
+    ("key", "key", ("keys",)),
+    ("presskey", "key", ("keys",)),
+    ("click", "click", ("x", "y",)),
+    ("leftclick", "click", ("x", "y",)),
+    ("move", "move", ("x", "y",)),
+    ("movemouse", "move", ("x", "y",)),
+    ("mousedown", "mouseDown", ()),
+    ("mouseup", "mouseUp", ()),
+    ("scroll", "scroll", ()),
+    ("drag", "drag", ("x", "y", "toX", "toY",)),
+    ("goto", "goto", ("url",)),
+    ("navigate", "goto", ("url",)),
+    ("open", "goto", ("url",)),
+    ("visit", "goto", ("url",)),
 )
 
 # Each call that deletes, and each product's client by what its ids begin with.
@@ -327,7 +354,7 @@ class _Ours:
 
 class _Under:
     """A group of what is under a machine, asked of its product (``sandboxes.files``): each call takes the machine's id
-    first. What deletes is one's own to say."""
+    first. What deletes is one's own to say, but for a file, which its path names."""
 
     __slots__ = ("_of", "_said")
 
@@ -335,7 +362,7 @@ class _Under:
         self._of, self._said = of, said
 
     def __getattr__(self, verb: str) -> Any:
-        if verb.startswith("_") or verb in _ENDS:
+        if verb.startswith("_") or verb in _ENDS and not hasattr(type(self._of("")), "stat"):
             raise AttributeError(self._said)
         return lambda id, *args, **given: getattr(self._of(id), verb)(*args, **given)
 
@@ -363,6 +390,130 @@ class _Domains:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._t, name)
+
+
+def _then(answer: Any, does: Any) -> Any:
+    """What ``does`` makes of a call's answer, now or once it is awaited."""
+    if not inspect.isawaitable(answer):
+        return does(answer)
+
+    async def later() -> Any:
+        return does(await answer)
+    return later()
+
+
+class _Links:
+    """The links to one machine's ports: ``create`` shares a port, by any word for it, and ``list`` says them."""
+
+    __slots__ = ("_c", "_id")
+
+    def __init__(self, client: Any, id: str) -> None:
+        self._c, self._id = client, id
+
+    def _previews(self) -> Any:
+        from . import previews
+        return (previews.AsyncPreviews if isinstance(self._c._transport, AsyncTransport) else previews.Previews)(self._c._transport)
+
+    def list(self, **given: Any) -> Any:
+        return self._previews().list(sandbox_id=self._id, **given)
+
+    ls = all = list
+
+    def create(self, port: Optional[int] = None, *, public: Optional[bool] = None, **given: Any) -> Any:
+        if public is not None:
+            given.setdefault("visibility", "public" if public else "private")
+        # Open to anyone is what asks nothing of who opens it.
+        if given.get("visibility") == "public" and given.get("auth", given) in (None, False, "none"):
+            del given["auth"]
+        return self._previews().create(self._id, port=port, **given)
+
+    expose = open = share = publish = add = create
+
+
+def _file(files: Any, word: str) -> Any:
+    """What ``word`` does to a machine's files, by our calls: a copy of one here, a move, whether one is there, a delete of the one named."""
+    if word in ("move", "mv"):
+        return lambda *args, **given: files.rename(**dict(zip(("from_", "to"), args)), **given)
+    if word == "exists":
+        return lambda path, **given: _then(files.stat(path, **given), lambda info: info.exists)
+    if word in ("delete", "rm", "unlink"):
+        return files.remove
+    if word not in ("download", "downloadfile"):
+        return None
+
+    def download(path: str, to: Any = None, **given: Any) -> Any:
+        if to is None:
+            return files.read(path, **given)
+        at = os.fspath(to)
+        at = os.path.join(at, os.path.basename(path)) if os.path.isdir(at) or at.endswith(os.sep) else at
+        # Whole or not there: it takes its place once every byte came.
+        part, pieces = f"{at}.{os.getpid()}.part", files.read_stream(path, **given)
+
+        async def later() -> str:
+            with open(part, "wb") as f:
+                async for piece in pieces:
+                    f.write(piece)
+            os.replace(part, at)
+            return at
+
+        def now() -> str:
+            with open(part, "wb") as f:
+                f.writelines(pieces)
+            os.replace(part, at)
+            return at
+
+        async def tidied() -> str:
+            try:
+                return await later()
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    os.remove(part)
+                raise
+        if hasattr(pieces, "__aiter__"):
+            return tidied()
+        try:
+            return now()
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.remove(part)
+            raise
+    return download
+
+
+# A wait for a machine to run, by the words other clouds say it with: one that is made is waited out of its start.
+_WAITS = ("waituntilrunning", "waitforrunning", "waituntilready", "waitforready", "waituntilstarted", "waituntil", "waitforstate")
+
+
+def _does(one: Any, word: str) -> Any:
+    """What ``word`` does on one machine, or a step of its screen, by the call of ours that does it. None for any other."""
+    client, id = one._c, one.info.id
+    if word == "restart":
+        return lambda **given: one.update(restart=True, **given)
+    if word in _WAITS:
+        def wait(state: str = "running", *, timeout: float = 50) -> Any:
+            if state != "running":
+                raise TypeError(f"{word}({state!r}): refresh(wait=50, if_state=...) answers once its state is another")
+            return one.refresh(wait=min(timeout, 50), if_state="starting")
+        return wait
+    if word == "events":
+        from . import events
+        its: Any = events.AsyncEvents if isinstance(client._transport, AsyncTransport) else events.Events
+        return lambda **given: its(client._transport).list(resource_id=id, **given)
+    if word in ("ports", "previews", "links"):
+        return _Links(client, id)
+    if word in ("expose", "exposeport", "openport", "shareport"):
+        return _Links(client, id).create
+    step = next((s for s in _STEPS if s[0] == word and client._at in ("browsers", "desktops")), None)
+    if step is None:
+        return None
+
+    def act(*args: Any, **given: Any) -> Any:
+        if len(args) > len(step[2]):
+            raise TypeError(f"{word} takes {', '.join(step[2]) or 'nothing'}, and no more; did you mean act(actions=[...])")
+        if len(step[2]) == 1 and not args and not given:
+            raise TypeError(f"{word} takes {step[2][0]}: it is the step {{\"type\": \"{step[1]}\", \"{step[2][0]}\": ...}} of act")
+        return one.act(actions=[{"type": step[1], **dict(zip(step[2], args)), **given}])
+    return act
 
 
 class _Several:
@@ -398,9 +549,10 @@ def _known(self: Any, name: str, said: str) -> Any:
     if word == "logs" and hasattr(type(client), "process_output"):
         if isinstance(self, OfProcess):
             return self.output
-        if client is self:
-            return lambda id, **given: client.process_output(id, "start", **given)
-        return lambda **given: client.process_output(self.id, "start", **given)
+
+        def logs(id: str, *, follow: bool = False, **given: Any) -> Any:
+            return client.follow_process(id, "start", **given) if follow else client.process_output(id, "start", **given)
+        return logs if client is self else functools.partial(logs, self.id)
     # A file's bytes, never the path of one here, which would be written as its text.
     if word == "upload" and hasattr(type(self), "write"):
         def upload(*args: Any, **given: Any) -> Any:
@@ -408,6 +560,19 @@ def _known(self: Any, name: str, said: str) -> Any:
                 raise TypeError(f"{said}; did you mean write: its data is the file's bytes, or the file opened with open(path, \"rb\")")
             return getattr(self, "write")(*args, **given)
         return upload
+    if hasattr(type(self), "stat") and hasattr(type(self), "rename") and not hasattr(type(self), "_one"):
+        return _file(self, word)
+    if type(self).__name__.endswith("SandboxPreviews"):
+        return getattr(_Links(self._c, self._id), name, None)
+    # A size in the units another cloud says it in, and a new key by the word its maker may use.
+    size = {"memorymb": 1000, "memorymib": 1e9 / 2**20, "diskmb": 1000, "diskmib": 1e9 / 2**20}.get(word)
+    if size and ("info" in vars(self) or isinstance(self, Answer)):
+        gb = getattr(self, word[:-2 if word.endswith("mb") else -3] + "_gb", None)
+        return None if gb is None else round(gb * size)
+    if word == "build" and type(self).__name__.endswith("Images"):
+        return getattr(self, "create")
+    if word in ("key", "apikey", "token") and type(self).__name__ == "KeyCreated":
+        return getattr(self, "secret")
     # What is under a machine: its groups by the machine's id, its domains, and the runs of the deprecated `jobs`, which are the cron jobs'.
     one = getattr(type(self), "_one", None)
     if one is not None and word != "info":
@@ -415,8 +580,15 @@ def _known(self: Any, name: str, said: str) -> Any:
             return _Under(lambda id: _Domains(self, id), said)
         if name in vars(one(self, types.SimpleNamespace(id=""))):
             return _Under(lambda id: getattr(one(self, types.SimpleNamespace(id=id)), name), f"{said}; did you mean get(id).{name}")
+        does = _does(one(self, types.SimpleNamespace(id="")), word)
+        if isinstance(does, _Links):
+            return _Under(lambda id: _Links(self, id), said)
+        if does is not None:
+            return lambda id, *args, **given: _does(one(self, types.SimpleNamespace(id=id)), word)(*args, **given)
     elif word == "domains" and getattr(client, "_one", None) is not None and "info" in vars(self):
         return _Domains(client, self.id)
+    elif getattr(client, "_one", None) is not None and "info" in vars(self) and not isinstance(self, OfProcess) and _does(self, word) is not None:
+        return _does(self, word)
     if word == "runs" and type(self).__name__ in ("Jobs", "AsyncJobs"):
         from . import cron_jobs
         its: Any = cron_jobs.AsyncCronJobs if type(self).__name__ == "AsyncJobs" else cron_jobs.CronJobs
@@ -499,10 +671,27 @@ def _heard(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     return ended(run.started())
 
 
+def _by_one(f: Any, args: Sequence[Any]) -> Any:
+    """The same call of the one machine ``args`` begins with, when more follows its id than the client's call takes in order
+    (``sandboxes.exec(id, ["npm", "test"])``). None for any other."""
+    client = args[0]
+    most, kind = f.__code__.co_argcount, getattr(type(client), "_one", None)
+    if type(client).__name__.endswith("Images") and f.__name__ == "create" and len(args) == 2 and _BY_ID.get(str(args[1]).partition("_")[0]):
+        return functools.partial(client.create, sandbox_id=args[1])
+    if kind is None or most != 2 or len(args) <= most or not isinstance(args[1], str):
+        return None
+    one = kind(client, types.SimpleNamespace(id=args[1]))
+    call = next((getattr(of, f.__name__) for of in (one, one.files) if hasattr(type(of), f.__name__)), None)
+    return call and functools.partial(call, *args[2:])
+
+
 def _worded(f: Any) -> Any:
     # Asked only of a call that failed: a call that works pays nothing for it, nor does the import.
     if f.__code__.co_flags & inspect.CO_COROUTINE:
         async def call(*args: Any, **given: Any) -> Any:
+            one = _by_one(f, args)
+            if one:
+                return await one(**given)
             create, heard = _creates(f, args, given), _heard(f, args, given)
             if create or heard:
                 return await (heard or create(**given))
@@ -516,6 +705,9 @@ def _worded(f: Any) -> Any:
                 raise _refused(f, args, other) from e
     else:
         def call(*args: Any, **given: Any) -> Any:
+            one = _by_one(f, args)
+            if one:
+                return one(**given)
             create, heard = _creates(f, args, given), _heard(f, args, given)
             if create or heard:
                 return heard or create(**given)

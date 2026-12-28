@@ -1,0 +1,13 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+    environment:
+      QDRANT__SERVICE__API_KEY: ${API_KEY:?}
+    volumes:
+      - data:/qdrant/storage
+    restart: unless-stopped
+volumes:
+  data:

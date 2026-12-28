@@ -1,0 +1,11 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    ports:
+      - "3001:3001"
+    volumes:
+      - data:/app/data
+    restart: unless-stopped
+volumes:
+  data:

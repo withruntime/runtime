@@ -1,0 +1,37 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  vikunja:
+    image: vikunja/vikunja:latest
+    ports:
+      - "3456:3456"
+    user: "0"
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: ${PUBLIC_URL:?}
+      VIKUNJA_SERVICE_JWTSECRET: ${JWT_SECRET:?}
+      VIKUNJA_SERVICE_ENABLEREGISTRATION: "false"
+      VIKUNJA_DATABASE_TYPE: postgres
+      VIKUNJA_DATABASE_HOST: db
+      VIKUNJA_DATABASE_USER: vikunja
+      VIKUNJA_DATABASE_PASSWORD: ${DB_PASSWORD:?}
+      VIKUNJA_DATABASE_DATABASE: vikunja
+    volumes:
+      - files:/app/vikunja/files
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: vikunja
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vikunja"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  files:
+  db:

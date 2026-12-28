@@ -40,8 +40,51 @@ It runs a Next.js, Express, FastAPI, Django, Flask, Ruby, Go or PHP app, a stati
 Compose file, makes the Postgres the app needs, and prints its HTTPS address. A coding agent can run it as it is: no
 config file, no dashboard. [How it works](https://withruntime.com/docs/up).
 
-An open-source app goes online by its name, with the database it needs: `npx withruntime up n8n`, `umami`, `ghost`,
-`open-webui` and [more](https://withruntime.com/deploy).
+## Open-source apps
+
+Each of these goes online by its name, with the database it needs, its passwords made and its data kept through every
+update. Each folder holds the one Compose file it takes, which runs on any machine with Docker too.
+
+| App | What it is | Online with |
+| --- | --- | --- |
+| [Activepieces](self-host/activepieces) | an open Zapier with its own Postgres | `npx withruntime up activepieces` |
+| [AnythingLLM](self-host/anythingllm) | chat with your own documents | `npx withruntime up anythingllm` |
+| [BookStack](self-host/bookstack) | a manual your team can find things in | `npx withruntime up bookstack` |
+| [Chatwoot](self-host/chatwoot) | a shared inbox and live chat, like Intercom | `npx withruntime up chatwoot` |
+| [Directus](self-host/directus) | a headless CMS with its own Postgres | `npx withruntime up directus` |
+| [Docmost](self-host/docmost) | a team wiki like Notion or Confluence | `npx withruntime up docmost` |
+| [Flowise](self-host/flowise) | AI agents you draw, Postgres included | `npx withruntime up flowise` |
+| [Ghost](self-host/ghost) | a blog and newsletter with its own MySQL 8 | `npx withruntime up ghost` |
+| [Gitea](self-host/gitea) | your own Git server with pull requests | `npx withruntime up gitea` |
+| [GlitchTip](self-host/glitchtip) | error tracking that Sentry's SDKs talk to | `npx withruntime up glitchtip` |
+| [Grafana](self-host/grafana) | dashboards and alerts for everything you run | `npx withruntime up grafana` |
+| [Jenkins](self-host/jenkins) | your own build server | `npx withruntime up jenkins` |
+| [Kestra](self-host/kestra) | data pipelines and jobs written in YAML | `npx withruntime up kestra` |
+| [Keycloak](self-host/keycloak) | single sign-on for everything you run | `npx withruntime up keycloak` |
+| [Label Studio](self-host/label-studio) | label data for training and evals | `npx withruntime up label-studio` |
+| [Langfuse](self-host/langfuse) | traces, evals and prompts for your LLM app | `npx withruntime up langfuse` |
+| [LibreChat](self-host/librechat) | one chat for every model your team uses | `npx withruntime up librechat` |
+| [listmonk](self-host/listmonk) | newsletters to as many people as you like | `npx withruntime up listmonk` |
+| [LiteLLM](self-host/litellm) | one OpenAI-style address for every model | `npx withruntime up litellm` |
+| [Mattermost](self-host/mattermost) | team chat with your whole history | `npx withruntime up mattermost` |
+| [Meilisearch](self-host/meilisearch) | search that answers as people type | `npx withruntime up meilisearch` |
+| [Metabase](self-host/metabase) | dashboards over your databases | `npx withruntime up metabase` |
+| [Miniflux](self-host/miniflux) | a fast, quiet RSS reader | `npx withruntime up miniflux` |
+| [n8n](self-host/n8n) | workflow automation with its own Postgres | `npx withruntime up n8n` |
+| [Nextcloud](self-host/nextcloud) | files, calendars and contacts for a team | `npx withruntime up nextcloud` |
+| [NocoDB](self-host/nocodb) | your own Airtable over real Postgres | `npx withruntime up nocodb` |
+| [Open WebUI](self-host/open-webui) | a private AI chat for your team | `npx withruntime up open-webui` |
+| [Paperless-ngx](self-host/paperless) | scans you can search | `npx withruntime up paperless` |
+| [Plausible](self-host/plausible) | light, cookie-free web analytics | `npx withruntime up plausible` |
+| [Qdrant](self-host/qdrant) | a vector database behind a key | `npx withruntime up qdrant` |
+| [Twenty](self-host/twenty) | a modern CRM with an API for all of it | `npx withruntime up twenty` |
+| [Umami](self-host/umami) | cookie-free analytics, Postgres included | `npx withruntime up umami` |
+| [Uptime Kuma](self-host/uptime-kuma) | monitoring from outside your servers | `npx withruntime up uptime-kuma` |
+| [Vaultwarden](self-host/vaultwarden) | a Bitwarden server for your family or team | `npx withruntime up vaultwarden` |
+| [Vikunja](self-host/vikunja) | shared to-do lists, boards and timelines | `npx withruntime up vikunja` |
+| [Wiki.js](self-host/wikijs) | documentation in Markdown, with a Postgres | `npx withruntime up wikijs` |
+| [Windmill](self-host/windmill) | scripts turned into jobs, flows and small apps | `npx withruntime up windmill` |
+| [WordPress](self-host/wordpress) | your site, its editor and its database | `npx withruntime up wordpress` |
 
 ## Sign in
 

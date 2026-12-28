@@ -1,0 +1,33 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  ghost:
+    image: ghost:6
+    ports:
+      - "2368:2368"
+    environment:
+      url: ${PUBLIC_URL:?}
+      database__client: mysql
+      database__connection__host: db
+      database__connection__user: root
+      database__connection__password: ${DB_PASSWORD:?}
+      database__connection__database: ghost
+    volumes:
+      - content:/var/lib/ghost/content
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: mysql:8
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 2s
+      retries: 60
+    restart: unless-stopped
+volumes:
+  content:
+  db:

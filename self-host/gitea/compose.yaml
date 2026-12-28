@@ -1,0 +1,16 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  gitea:
+    image: gitea/gitea:1
+    ports:
+      - "3000:3000"
+    environment:
+      GITEA__server__ROOT_URL: ${PUBLIC_URL:?}
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+volumes:
+  data:

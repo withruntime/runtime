@@ -10,9 +10,10 @@
    call made again until no person is waited on. */
 
 import { execFileSync } from "node:child_process";
-import { fstatSync, readFileSync } from "node:fs";
+import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
+import { relative } from "node:path";
 import { STREAMS } from "../generated/routes.js";
-import { ELSEWHERE, Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
+import { ELSEWHERE, STEPS, Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
@@ -257,12 +258,15 @@ function guess(raw: string): unknown {
 
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
  * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; whether a list is
- * printed there as a `table`; and `each` thing a delete of several names. */
-type Here = { input?: boolean; tty?: boolean; table?: boolean; tail?: number; each?: string[]; stops?: boolean; halt?: Halt };
+ * printed there as a `table`; the file here its bytes go `out` to; and `each` thing a delete of several names. */
+type Here = { out?: string; input?: boolean; tty?: boolean; table?: boolean; tail?: number; each?: string[]; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
 const attaches = (c: Command) => c.flags.some((f) => f.command) && c.flags.some((f) => f.field === "stdin");
+
+/** Whether `c` answers bytes, which `-o FILE` keeps. */
+const answersBytes = (c: Command) => /^(read|screenshot|download-folder)$/.test(c.verb);
 
 /** Where parse keeps it. */
 const GIVEN = "\u0000here";
@@ -384,6 +388,12 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       if (lines !== "all") args[GIVEN] = { ...(args[GIVEN] as Here | undefined), tail: Number(lines) };
       continue;
     }
+    if (answersBytes(c) && /^(-o|--out|--output|--output-file)(=|$)/.test(a)) {
+      const out = a.split(/=(.*)/s)[1] ?? argv[++i];
+      if (!out) throw new Error(`${a} needs the file its bytes go to.`);
+      args[GIVEN] = { ...(args[GIVEN] as Here | undefined), out };
+      continue;
+    }
     // Its answer is JSON, and it asks nothing first.
     if (a === "--json" || a === "-y" || a === "--yes" || /^(--output|--format|-o)=json$/.test(a)) continue;
     if (/^(--output|--format|-o)$/.test(a) && argv[i + 1] === "json" && !c.flags.some((f) => `--${f.flag}` === a)) {
@@ -412,6 +422,11 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       throw new Error(
         `--${f.flag} would leave the ${f.field} in shell history and ps. Pipe it in (printf %s "$VALUE" | runtime ${c.product} ${c.verb} ...) or name a file with --from-file.`,
       );
+    }
+    // Who opens it: anyone, or its members.
+    if (f?.field === "visibility" && name === "public" && /^(true|false)?$/.test(inline ?? "")) {
+      args["visibility"] = inline === "false" ? "private" : "public";
+      continue;
     }
     if (!f) {
       const word = name.replace(/[-_]([a-z0-9])/g, (_, x: string) => x.toUpperCase());
@@ -456,6 +471,8 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   const bare = c.flags.find((f) => f.field === c.bare);
   // A file's text given last (`write ID /tmp/a.txt hello`), in place of standard input.
   if (c.stdin && bare && positional.length === c.args.length + 2 && args[bare.field] === undefined) args["data"] = new TextEncoder().encode(positional.pop()!);
+  // A new one's name, where its command follows `--`.
+  if (c.verb === "create" && c.bare !== "name" && positional.length === c.args.length + 1 && args["run"] !== undefined && args["name"] === undefined && c.flags.some((f) => f.field === "name")) args["name"] = positional.pop();
   const other = c.verb === "create" && c.bare === "name" && all.find((x) => !x.shortcut && kebab(x.product) === positional[0] && x.product !== c.product);
   if (other) throw new Error(`${c.name}: ${positional[0]} is a product: runtime ${kebab(other.product)} ${all.some((x) => x.product === other.product && x.verb === "create") ? "create" : "--help"}. For a name, --name ${positional[0]}.`);
   if (bare && positional.length === c.args.length + 1 && args[bare.field] === undefined) {
@@ -894,6 +911,36 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
 };
 own["--version"] = own["version"]!;
 
+/** A file's call by the words other tools have for it. */
+const FILED: Record<string, string> = {
+  get: "read", cat: "read", download: "read", read: "read", ls: "list-files", list: "list-files", mv: "rename", move: "rename", rename: "rename",
+  rm: "remove", remove: "remove", delete: "remove", stat: "stat", exists: "stat", info: "stat", mkdir: "mkdir", write: "write",
+};
+
+/** `files VERB ID PATH ...` as the call of `of` that does it; none for a word that is no file's. */
+function filed(of: string, verb: string, given: string[]): string[] | undefined {
+  const [id = "", a, b, ...more] = given;
+  const two = b !== undefined && !b.startsWith("-") && a !== undefined && !a.startsWith("-");
+  if (/^(put|upload|push)$/.test(verb) && two) return ["cp", a, `${id}:${b}`, ...more];
+  const ours = Object.hasOwn(FILED, verb) ? FILED[verb]! : undefined;
+  if (ours === "rename" && two) return [of, ours, id, "--from", a, "--to", b, ...more];
+  if (ours === "read" && two) return [of, ours, id, a, "-o", b, ...more];
+  return ours ? [of, ours, ...given] : undefined;
+}
+
+/** The list of `product` that `given` asks, of the one machine it names bare or by a flag. */
+const ofOne = (product: string, given: string[]) => {
+  const flag = product === "events" ? "--resource-id" : "--sandbox-id";
+  const its = given.map((a) => a.replace(/^--(sandbox|sandbox-id|id|machine|resource|resource-id)(?==|$)/, flag));
+  return [product, "list", ...(/^[a-z]+_\w+$/.test(its[0] ?? "") ? [flag, ...its] : its)];
+};
+
+/** `ID PORT` as a link's create takes them, its port a flag. */
+const ported = (given: string[]) => given.flatMap((a, i) => (/^\d{1,5}$/.test(a) && (i === 0 || !/^--/.test(given[i - 1]!)) ? ["--port", a] : [a]));
+
+/** A step's `name` typed as `raw`: a place on the screen is a number. */
+const guessed = (name: string, raw: string): unknown => (/^(x|y|toX|toY)$/.test(name) ? guess(raw) : raw);
+
 /** `argv` as our own line for it, where another cloud's says it in other words than ours or in another order; none deletes. */
 function worded(commands: Command[], argv: string[]): string[] {
   const [first = "", second = "", ...rest] = argv;
@@ -905,8 +952,45 @@ function worded(commands: Command[], argv: string[]): string[] {
     const engine = productOf(commands, inline ?? rest[at + 1] ?? "");
     if (engine && [said[1], ...(said[2].match(/\w+/g) ?? [])].includes(engine)) return [kebab(engine), "create", ...rest.slice(0, at), ...rest.slice(at + (inline === undefined ? 2 : 1))];
   }
+  const files = /^(files?|fs)$/.test(first) ? filed("sandboxes", verb, rest) : /^(files?|fs)$/.test(verb) ? filed(first, kebab(rest[0] ?? ""), rest.slice(1)) : undefined;
+  if (files) return files;
+  // The links to a machine's ports, and what happened to it: each of its own product's.
+  if (/^(ports?|previews?|links?|events?)$/.test(first) && /^[a-z]+_\w+$/.test(second)) return worded(commands, ["sandboxes", first, second, ...rest]);
+  // `ports` alone is its own product's: the public TCP ones.
+  if (/^(port|links?)$/.test(first) || (first === "ports" && /^(open|expose|share)$/.test(second))) return /^(ls|list)$/.test(verb) ? ofOne("previews", rest) : /^(open|expose|create|share|add)$/.test(verb) ? ["previews", "create", ...ported(rest)] : argv;
   const product = productOf(commands, first);
+  if (product === "previews" && /^(ls|list|create)$/.test(verb)) return verb === "create" ? [first, verb, ...ported(rest)] : ofOne("previews", rest);
+  if (product === "events" && second.startsWith("--") && second !== "--help") return ofOne("events", argv.slice(1));
   if (!product) return argv;
+  // A verb of ours is ours, whatever another cloud means by it (`sandboxes link ID --path FILE`).
+  const own = commands.some((x) => !x.shortcut && x.product === product && x.verb === verb) && !rest.slice(1).some((a) => /^(--port(=|$)|\d{1,5}$)/.test(a));
+  const machine = !own && commands.some((x) => x.name === `${product}.update`) && commands.some((x) => x.name === `${product}.${LOGS}`);
+  if (machine) {
+    const [id = "", ...more] = rest;
+    if (verb === "restart" && id) return [first, "update", id, "--restart", ...more];
+    if (verb === "expose") return ["previews", "create", ...ported(rest)];
+    // A file's link is its own call: `link ID --path /a`.
+    if (verb === "link" && rest.some((a) => /^--path(=|$)/.test(a))) return argv;
+    if (/^(ports?|previews?|links?)$/.test(verb)) return /^(ls|list)$/.test(id) ? ofOne("previews", more) : /^(create|open|expose|share|add)$/.test(id) ? ["previews", "create", ...ported(more)] : more.some((a) => /^(--port(=|$)|\d+$)/.test(a)) ? ["previews", "create", ...ported(rest)] : ofOne("previews", rest);
+    if (verb === "events") return ofOne("events", rest);
+    // One that is made is waited out of its start.
+    if (/^wait(-until-(running|ready))?$/.test(verb) && id && more.every((a, i) => /^(--(state|for|until)(=running)?|running)$/.test(a) && (a !== "running" || i > 0))) return [first, "get", id, "--wait", "50", "--if-state", "starting"];
+    // What it runs with: said beside what it has.
+    if (verb === "set" && more.some((a) => /^(--env|-e)(=|$)/.test(a))) return [first, "update", ...rest];
+    if (verb === "env" && /^(set|add)$/.test(id) && more.length > 1) return [first, "update", more[0]!, ...more.slice(1).flatMap((a) => (/^\w+=/.test(a) ? ["--env", a] : [a]))];
+    const step = /^(browsers|desktops)$/.test(product) ? STEPS.find(([its]) => kebab(its) === verb) : undefined;
+    if (step && !commands.some((x) => x.name === `${product}.${second}`) && more.length === step[2].length && !more.some((a) => a.startsWith("--")))
+      return [first, "act", id, "--actions", JSON.stringify([{ type: step[1], ...Object.fromEntries(step[2].map((name, i) => [name, guessed(name, more[i]!)])) }])];
+    // A folder or a file of code put up as this product.
+    if (verb === "deploy") {
+      const at = rest.findIndex((a) => /\.[mc]?[jt]s$/.test(a) && existsSync(a));
+      if (product === "functions" && at >= 0) return [first, "create", ...rest.slice(0, at), ...rest.slice(at + 1), `--code=${readFileSync(rest[at]!, "utf8")}`];
+      if (/^(sites|webServices|containers)$/.test(product)) return ["up", ...rest];
+    }
+  }
+  if (product === "images" && verb === "build") return [first, "create", ...built(rest)];
+  // An image made of a sandbox: its disk, by that name.
+  if (product === "images" && verb === "create" && /^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "")) return ["sandboxes", "snapshot", rest[0]!, ...rest.slice(1).map((a) => a.replace(/^--name(?==|$)/, "--image"))];
   const bare = rest.length > 1 && !rest.slice(0, 2).some((a) => a.startsWith("-"));
   if (/^(jobs|cronJobs)$/.test(product) && verb === "runs") return ["cron-jobs", "list-runs", ...rest.slice(/^(list|ls)$/.test(rest[0] ?? "") ? 1 : 0)];
   if (/^backups?$/.test(verb) && rest[0] === "create") return [first, "snapshot", ...rest.slice(1)];
@@ -915,6 +999,23 @@ function worded(commands: Command[], argv: string[]): string[] {
   // What it is called; `rename` with two paths is a file's.
   if (verb === "rename" && bare && !rest[1]!.includes("/")) return [first, "update", rest[0]!, "--name", ...rest.slice(1)];
   return argv;
+}
+
+/** docker's own words of a build: its tag is the image's name, the folder at its end its context, and `-f` that folder's
+ * Dockerfile, the text of one with no folder. */
+function built(rest: string[]): string[] {
+  const out: string[] = [];
+  let [file, at]: (string | undefined)[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    const [name, inline] = rest[i]!.split(/=(.*)/s, 2) as [string, string | undefined];
+    if (/^(-t|--tag)$/.test(name)) out.push("--name", (inline ?? rest[++i] ?? "").replace(/:latest$/, ""));
+    else if (/^(-f|--file)$/.test(name)) file = inline ?? rest[++i];
+    else if (i === rest.length - 1 && !name.startsWith("-") && rest[i - 1] !== "--context" && folder(rest[i]!)) at = rest[i];
+    else out.push(rest[i]!);
+  }
+  if (at !== undefined) out.push("--context", at);
+  if (file !== undefined) out.push(...(at !== undefined ? ["--dockerfile-path", relative(at, file)] : [`--dockerfile=${readFileSync(file === "-" ? 0 : file, "utf8")}`]));
+  return out;
 }
 
 /** The API's command argv names (a shortcut by its name, a verb by its product and verb), and what follows it; an
@@ -971,6 +1072,8 @@ export async function main(argv: string[]): Promise<number> {
   // `sandbox cp a ID:/b` is this file's own.
   if (argv[1] === "cp" && productOf(commands, first ?? "")) return main(argv.slice(1));
   argv = worded(commands, argv);
+  // One of this file's own, by another word.
+  if (!mine && Object.hasOwn(own, argv[0] ?? "")) return main(argv);
   if (asks) {
     process.stdout.write(`${ownHelp(first!, commands)}\n`);
     return 0;
@@ -1056,6 +1159,10 @@ export async function main(argv: string[]): Promise<number> {
     const { vcpu, memoryGB } = (answer ?? {}) as { vcpu?: number; memoryGB?: number };
     if (c.name.endsWith(".create") && (Number(args["vcpu"]) < vcpu! || Number(args["memoryGB"]) < memoryGB!)) {
       process.stderr.write(`runtime: made with ${vcpu} vCPU and ${memoryGB} GB of memory, more than asked: the rest of what was asked needs it.\n`);
+    }
+    if (here.out && answer instanceof Uint8Array) {
+      writeFileSync(here.out, answer);
+      return 0;
     }
     return print(answer);
   }, c);

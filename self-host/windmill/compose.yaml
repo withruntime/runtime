@@ -1,0 +1,41 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  windmill:
+    image: ghcr.io/windmill-labs/windmill:main
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://windmill:${DB_PASSWORD:?}@db:5432/windmill?sslmode=disable
+      MODE: server
+      BASE_URL: ${PUBLIC_URL:?}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  worker:
+    image: ghcr.io/windmill-labs/windmill:main
+    environment:
+      DATABASE_URL: postgres://windmill:${DB_PASSWORD:?}@db:5432/windmill?sslmode=disable
+      MODE: worker
+      WORKER_GROUP: default
+    volumes:
+      - cache:/tmp/windmill/cache
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: windmill
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U windmill"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  cache:
+  db:

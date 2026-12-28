@@ -1,0 +1,18 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  anythingllm:
+    image: mintplexlabs/anythingllm:latest
+    ports:
+      - "3001:3001"
+    environment:
+      STORAGE_DIR: /app/server/storage
+      AUTH_TOKEN: ${AUTH_TOKEN:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      SIG_KEY: ${SIG_KEY:?}
+      SIG_SALT: ${SIG_SALT:?}
+      DISABLE_TELEMETRY: "true"
+    volumes:
+      - storage:/app/server/storage
+    restart: unless-stopped
+volumes:
+  storage:
