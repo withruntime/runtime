@@ -142,7 +142,7 @@ export interface SandboxSettings {
   cpu?: "standard" | "max" | (string & {});
   /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
   image?: string;
-  /** The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives those five an identity token. A fork keeps it. At most 64 items. */
+  /** The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot (organizations made from 29 December 2026); all else every one its scope admits (those five too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items. */
   secrets?: string[];
   /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
   start?: MachineStart | string;
@@ -162,7 +162,7 @@ export interface SandboxSettings {
 
 /** What to create. */
 export interface SandboxCreate extends SandboxSettings {
-  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items. */
+  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, and what starts from a snapshot of one in an organization made from 29 December 2026, which join only the networks named): there what you run reaches the rest by name, with no password and no traffic billed. At most 8 items. */
   networks?: string[];
   /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
   volumes?: VolumeMount[];
