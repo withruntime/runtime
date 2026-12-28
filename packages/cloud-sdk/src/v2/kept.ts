@@ -93,8 +93,9 @@ def replaces():
     if now == [is_.get("com.docker.compose.config-hash")] and image and image["Id"] == is_.get("com.docker.compose.image"): return None
     r = subprocess.run(["docker", "compose", "up", "-d", "--dry-run"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return r.returncode != 0 or re.search(rf"{re.escape(c['Name'][1:])}\s+Recreate", r.stdout) is not None
-# Pages that are a program of their own (front) keep theirs as the program behind them does.
-for app in [app, *(["front"] if stores and "\n  front:" in open("compose.yaml").read() else [])]:
+# Pages that are a program of their own keep theirs as the program behind them does: the front of a file up wrote, never an owner's own.
+ours = stores and os.path.exists("compose.yaml") and all(says in open("compose.yaml").read() for says in ("\n  front:", " /page.mjs"))
+for app in [app, *(["front"] if ours else [])]:
     if app == "front": at, names = srv + ".front-kept", srv + ".front-kept-names"
     told = subprocess.Popen(["docker", "compose", "config", "--hash", app], stdout=subprocess.PIPE)
     c = its()

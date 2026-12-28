@@ -305,7 +305,7 @@ print(json.dumps({"ports": [{"service": s, "port": p} for s, p in [x for x in fo
  * others (28 Dec: 21 of 143 projects ended on its 429, each image there in the second). The order is `registryorder`'s, for a machine whose image is
  * older than it; settings of the owner's own stay, and nothing that runs is begun again.
  */
-export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl reload docker; fi; true`;
+export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl try-reload-or-restart docker; fi; true`;
 
 /** A stack's start at each boot of its machine, which begins at once when it is first given: that one begin, in the boot whose
  * stack `up` just began, is its mark's (/run is empty after a boot), or a service that runs to its end (a seed) ran twice. */
