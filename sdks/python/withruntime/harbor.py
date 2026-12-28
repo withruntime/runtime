@@ -1,7 +1,7 @@
 """Harbor's benchmarks (Terminal-Bench, SWE-bench and every other dataset it runs) with each trial in a sandbox of its own:
 
     pip install harbor withruntime
-    harbor run -d terminal-bench@2.0 -a oracle --environment-import-path withruntime.harbor:RuntimeEnvironment
+    harbor run -d terminal-bench@2.0 -a oracle --env withruntime.harbor:RuntimeEnvironment
 
 A trial's sandbox boots the task's own image with the CPUs, memory and disk the task asks for, and is deleted when the
 trial ends, or within ten minutes of the process that made it dying. A task with a Dockerfile and no published image is
@@ -10,6 +10,7 @@ built once, its image kept a week for the runs after it. ``--ek create='{"cpu": 
 """
 import asyncio
 import hashlib
+import math
 import re
 import shlex
 import uuid
@@ -18,7 +19,7 @@ from typing import Any, Dict, List, Optional, Union
 from urllib.parse import parse_qs, urlsplit
 
 from harbor.environments.base import BaseEnvironment, ExecResult
-from harbor.environments.capabilities import EnvironmentCapabilities
+from harbor.environments.capabilities import EnvironmentCapabilities, EnvironmentResourceCapabilities
 from harbor.environments.tar_transfer import (
     extract_dir_from_bytes,
     pack_dir_to_bytes,
@@ -31,6 +32,8 @@ from withruntime import AsyncRuntime, NetworkRules, NotFoundError
 from withruntime.adapters import AsyncLease, adelete, create_fields
 
 COPY_SECONDS = 600
+MEMORY_GB_PER_VCPU = 8
+"""The most memory a sandbox may have for each of its vCPUs."""
 IMAGE_SECONDS = 7 * 24 * 3600
 _building: Dict[str, "asyncio.Task[str]"] = {}
 """The images this process builds or found, by name: a task's trials start together and share one build."""
@@ -68,6 +71,11 @@ class RuntimeEnvironment(BaseEnvironment):
     def type() -> str:
         return "runtime"
 
+    @classmethod
+    def resource_capabilities(cls) -> EnvironmentResourceCapabilities:
+        """A task's CPUs and memory are the most its sandbox has; ``--cpus guarantee`` is refused before a trial starts."""
+        return EnvironmentResourceCapabilities(cpu_limit=True, memory_limit=True)
+
     @property
     def capabilities(self) -> EnvironmentCapabilities:
         return EnvironmentCapabilities(
@@ -92,7 +100,8 @@ class RuntimeEnvironment(BaseEnvironment):
             for file in sorted(f for f in folder.rglob("*") if f.is_file()):
                 held.update(f"{file.relative_to(folder)} {file.stat().st_mode & 0o111} {file.stat().st_size}\n".encode() + file.read_bytes())
         name = f"harbor-{re.sub(r'[^a-z0-9]+', '-', self.environment_name.lower())[:80]}-{held.hexdigest()[:16]}"
-        if name not in _building:
+        making = _building.get(name)
+        if making is None or making.done() and (making.cancelled() or making.exception()):  # a failed one is made again
             _building[name] = asyncio.ensure_future(_built(name, force_build, **source))
         return await asyncio.shield(_building[name])
 
@@ -106,9 +115,10 @@ class RuntimeEnvironment(BaseEnvironment):
 
     async def start(self, force_build: bool) -> None:
         asked = self.task_env_config
+        memory = max(1, (asked.memory_mb or 2048) / 1024)
         size: Dict[str, Any] = {
-            "vcpu": max(1, int(asked.cpus or 1)),
-            "memory_gb": max(1, (asked.memory_mb or 2048) / 1024),
+            "vcpu": max(1, int(asked.cpus or 1), math.ceil(memory / MEMORY_GB_PER_VCPU)),
+            "memory_gb": memory,
             "disk_gb": max(10, (asked.storage_mb or 10240) / 1024),
         }
         reach = self._reach(self.network_policy)
