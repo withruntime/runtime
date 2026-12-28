@@ -203,7 +203,7 @@ export function projectOf(files: string[], read: (file: string) => string, share
   const scripts = other && has("package.json") ? ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {}) : {};
   // Its pages' assets are built before it, by a Node beside its own language.
   const assets = !other || !has("package.json") || other[0] === "composer.json" ? [] : [other[1][0]!.includes("alpine") ? "RUN apk add --no-cache nodejs npm" : "COPY --from=node:22-slim /usr/local/ /usr/local/", `RUN npm install -g yarn --force && npm install${scripts["build"] && other[0] !== "Gemfile" ? " && npm run build" : ""}`];
-  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) return image([...other[1].flatMap((l) => (l === "COPY . ." ? [l, ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3] === GO && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : other[3]}`]);
+  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) return image([...other[1].flatMap((l) => (l === "COPY . ." ? [l, ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : other[3]}`]);
   if (has("package.json")) {
     const node = nodeOf(files, read, web, shares);
     return node?.kind === "app" && web && !told ? { ...node, web } : node;
