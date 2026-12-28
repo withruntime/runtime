@@ -41,6 +41,19 @@ except ImportError:
     # Before 0.22 (SkyRL's is 0.14) a service starts with what its compose file says, and each command carries the task's own.
     ENV_COMPOSE_NAME = ""
 
+try:
+    from harbor.environments.options import EnvironmentOptions
+    from pydantic import Field
+
+    class RuntimeOptions(EnvironmentOptions):
+        """What ``--ek`` takes, checked before a trial starts."""
+
+        create: Optional[Dict[str, Any]] = Field(default=None, description='Fields of sandboxes.create to add, such as {"cpu": "max"}.')
+        pull_secret: Optional[str] = Field(default=None, description="The secret that holds the registry login each image is pulled by.")
+except ImportError:
+    # A Harbor before its options takes any.
+    RuntimeOptions = None
+
 from withruntime import AsyncRuntime, NetworkRules
 from withruntime.adapters import (
     GB_PER_GIB,
@@ -205,6 +218,8 @@ class _Services(DinDComposeOps):
 
 
 class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
+    options_model = RuntimeOptions
+
     def __init__(self, *args: Any, create: Optional[Dict[str, Any]] = None, pull_secret: Optional[str] = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._create, self._pull_secret, self._sandbox, self._lease, self._main = create, pull_secret, None, None, None
