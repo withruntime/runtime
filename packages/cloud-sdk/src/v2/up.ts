@@ -11,6 +11,7 @@ import { basename, isAbsolute, join, posix, relative, sep } from "node:path";
 import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
+import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
 import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
@@ -23,6 +24,11 @@ type Thing = Record<string, unknown>;
 const FOLDER = "compose.folder";
 /** And which product runs it, since a name is one machine's whatever its product; one with none is a container. */
 const PRODUCT = "compose.product";
+/** On a web service or a site that never served: when its last `up` failed, and which programs listened at its port then, the sample it is born with or
+ * none. Off once it serves. The file that `up` ended by asking for may make its folder another product, which then takes its place: within the hour, and
+ * while no other program came to listen there, so nobody ever met what is deleted (28 Dec: the next `up` refused the very Dockerfile it had asked for). */
+const UNSERVED = "compose.unserved";
+const LISTENS = "ss -Hltnp 'sport = :8080' | sed -E 's/.*pid=([0-9]+).*/-\\1/; t; s/.*/unknown/' | sort -u | tr -d '\\n'";
 const NOUN: Record<string, string> = { containers: "container", webServices: "web service", sites: "site", workers: "worker" };
 /** What a stack's container is made with when its flags say nothing: the peak of the public stacks it was raced on fits. */
 const STACK = { image: "runtime/standard", vcpu: 4, memoryGB: 8, diskGB: 32, idlePauseSeconds: 0, restoreHistoryDays: 7 };
@@ -315,6 +321,15 @@ print(json.dumps({"ports": [{"service": s, "port": p} for s, p in [x for x in fo
  */
 export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl try-reload-or-restart docker; fi; true`;
 
+/**
+ * Java's old official image is gone: Docker Hub holds no released version of `openjdk` (28 Dec), so a Dockerfile that begins from one builds nowhere.
+ * The same Java by the project that makes it now stands in under the old name, on the stack's machine alone; one still to be had is used itself.
+ */
+export const JAVA = String.raw`for t in $(grep -rhoE --include='*ockerfile*' --include='*compose*.y*ml' "(^FROM .*|image: *[\"']?)openjdk:[0-9][A-Za-z0-9._-]*" . 2> /dev/null | sed 's/.*openjdk://' | sort -u); do
+  k=jdk; case $t in *jre*) k=jre;; esac; case $t in *alpine*) k=$k-alpine;; esac; of=eclipse-temurin:$(grep -oE '^[0-9]+' <<< "$t")-$k
+  docker image inspect "openjdk:$t" > /dev/null 2>&1 || docker pull -q "openjdk:$t" > /dev/null 2>&1 || { docker pull -q $of > /dev/null && docker tag $of "openjdk:$t" && echo "openjdk:$t is gone from Docker Hub: $of, the same Java, stands in for it."; }
+done; true`;
+
 /** A stack's start at each boot of its machine, which begins at once when it is first given: that one begin, in the boot whose
  * stack `up` just began, is its mark's (/run is empty after a boot), or a service that runs to its end (a seed) ran twice. */
 const BEGINS = "rm /run/up 2> /dev/null || exec docker compose up -d";
@@ -448,7 +463,11 @@ async function upAs(baseUrl: string, argv: string[], told: Pick<By, "fields" | "
   const first = argv[0] !== undefined && !argv[0].startsWith("--") ? argv[0] : undefined;
   const address = first === undefined || existsSync(first) ? undefined : addressOf(first);
   if (first !== undefined && !address && !existsSync(first) && /^[a-z0-9][a-z0-9-]*$/.test(first)) await taken(baseUrl, first, nameIn(argv) ?? first);
-  if (!address) return upOf(baseUrl, first ?? ".", first === undefined ? argv : argv.slice(1), { ...told, as: (at) => quoted(join(first ?? ".", at)) });
+  if (!address) {
+    const dir = first ?? ".", flags = first === undefined ? argv : argv.slice(1), its = (f: string[]) => upOf(baseUrl, dir, f, { ...told, as: (at) => quoted(join(dir, at)) });
+    // A program that called it is asked nothing.
+    return told.answer || Object.keys(told.fields).length ? its(flags) : handed(dir, flags, its, (e) => e instanceof Unsaid);
+  }
   const under = mkdtempSync(join(tmpdir(), "runtime-up-"));
   try {
     const within = (at: string) => posix.join(address.folder, at).replace(/^\.$/, "");
@@ -464,6 +483,9 @@ async function upAs(baseUrl: string, argv: string[], told: Pick<By, "fields" | "
   }
 }
 
+/** No file of a folder says how it runs. */
+class Unsaid extends Error {}
+
 /** `up` of `dir` with the flags `argv`. */
 async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promise<number> {
   const say = (line: string) => process.stderr.write(`${line}\n`);
@@ -477,7 +499,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   const given = argv.flatMap((a, i) => /^(\w+)=/.exec(argv[i - 1] === "--env" ? a : /^--env=(.*)$/.exec(a)?.[1] ?? "")?.[1] ?? []).concat(Object.keys((by.fields["env"] as Thing | undefined) ?? {}));
   const parts = waysOf(own, read, given), every = parts[0]?.at ? [...own, ...settingsOf(dir, all, parts.map((w) => w.at))] : own, whole = parts[0]?.at && !start ? wholeOf(parts, every, read, given) : undefined;
   const found = whole ? [whole, ...parts] : parts, ways: Way[] = found.length && (!found[0]!.at || !start) ? found : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
-  if (!ways.length) throw new Error(`nothing in ${by.as("")} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for what answers no visitor), a package.json, a Python app or an index.html, at its top or in a folder of it. Or say its start, a web app's, which listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
+  if (!ways.length) throw new Unsaid(`nothing in ${by.as("")} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for what answers no visitor), a package.json, a Python app or an index.html, at its top or in a folder of it. Or say its start, a web app's, which listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   const top = basename(realpathSync(dir));
   const name = nameIn(argv) ?? (by.fields["name"] as string | undefined) ?? nameOf(top);
   // What runs under this name already is one of these ways, by the folder it was made of: a deploy goes that way alone.
@@ -554,11 +576,23 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const { name: named, ...flags } = parse(commandsOf(doc).find((c) => c.name === `${product}.create`)!, argv);
   const { name: wished, ...more } = fields, asked: Thing = { ...flags, ...more };
   if (!name) throw new Error(`no name can be made of the folder ${basename(realpathSync(dir))}; give one with --name.`);
+  /** The programs that listen at the port `id`'s visitors reach; undefined where that cannot be known. */
+  const listening = async (of: string, id: unknown) => {
+    const said = ((await callRoute(t, routes[`${of}.exec`]!, { id, cwd: "/", cmd: ["bash", "-c", LISTENS] }).catch(() => undefined)) as Thing | undefined)?.["stdout"];
+    return /^(-\d+)*$/.test(String(said)) ? String(said) : undefined;
+  };
   const folder = label ?? folderOf(dir), alone = label === undefined ? {} : { networks: [], secrets: [] }, mine: [string, unknown][] = [];
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
   const failed = async (code: number) => {
     if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id });
-    else say(mendOf(project, as, label !== undefined));
+    else {
+      say(mendOf(project, as, label !== undefined));
+      // What never served is marked so, where nothing but this `up`, or one that failed before it, put anything there. Who listened at first stays said.
+      const its = (made?.["labels"] as Thing | undefined) ?? {}, marked = String(its[UNSERVED] ?? "").split("/")[1] ?? (mine.some(([of]) => of === product) ? await listening(product, made!["id"]) : undefined);
+      if (["webServices", "sites"].includes(product) && marked !== undefined) {
+        await call("update", { id: made!["id"], labels: { ...its, [UNSERVED]: `${Date.now()}/${marked}` } }).then(() => say(`${name} never served: where that file makes it a container, the next up within the hour deletes this ${NOUN[product]} and takes its name.`), () => undefined);
+      } else if (kind !== "compose" && label === undefined) say(`${name} stays a ${NOUN[product]}: where that file makes it a container, give that one a name of its own with --name.`);
+    }
     return code;
   };
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
@@ -573,6 +607,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (bidden) delete asked["start"];
   const settings = asked;
   const labels = { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder, [PRODUCT]: product };
+  const marks = (made?.["labels"] as Thing | undefined) ?? {}, was = String(marks[PRODUCT]), old = made?.["id"], [, since, then] = /^(\d+)\/(.*)$/.exec(String(marks[UNSERVED])) ?? [];
+  if (made && was !== product && marks[FOLDER] === folder && Date.now() - Number(since ?? 0) < 3_600_000 && (was === "sites" || (await listening(was, old)) === then)) {
+    say(`${name} was a ${NOUN[was]} that never served, and its folder now runs as a ${NOUN[product]}: that one is deleted, and this one takes its name.`);
+    await callRoute(t, routes[`${was}.delete`]!, { id: old });
+    made = undefined;
+  }
   if (!made) {
     const says = kind === "compose" && !project.text && !project.stores ? machineOf(sent.filter((f) => COMPOSE.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n")) : {};
     const its: Thing = { ...alone, ...(product === "workers" ? { vcpu: 1, memoryGB: 1 } : kind !== "compose" ? BUILDS : project.text || project.stores ? { ...STACK, ...BUILDS, ...(!worker && !(kind === "compose" && project.works) && { idlePauseSeconds: 300 }) } : STACK), ...says, ...settings };
@@ -762,7 +802,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
   // A repository there already is its owner's, never touched.
   const repository = commit && `[ -e ${srv}/.git ] || { trap 'rm -rf ${srv}/.git ${at}.git' EXIT; (cd ${srv} && git init -q && ${commit.said(`${at}.git`)}) || true; }; `;
-  const compose = `{ ${HUB}; } && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const compose = `{ ${HUB}; } && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ${JAVA}; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const of = kind === "site" && project.from ? `${project.from}/` : "";
@@ -897,6 +937,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     say(`${why}. ${start?.["lastLines"] ? `Its last lines:\n${String(start["lastLines"])}` : ended ? "It printed nothing." : `What it printed: npx withruntime ${product} list-processes ${name} names each process, newest first, and npx withruntime ${product} process-output ${name} <its id> reads one`}`);
     return failed(1);
   }
+  if ((made["labels"] as Thing | undefined)?.[UNSERVED]) await call("update", { id, labels: Object.fromEntries(Object.entries(made["labels"] as Thing).filter(([k]) => k !== UNSERVED)) });
   // Its link asked for as it is, which changes nothing: whether its owner opened it to everyone, or why it has none.
   let refused: Error | undefined;
   const link = ((await callRoute(t, routes["previews.create"]!, { id, port: 8080 }).catch((e: Error) => void (refused = e))) ?? {}) as Thing;

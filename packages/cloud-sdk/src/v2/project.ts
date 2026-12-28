@@ -301,14 +301,17 @@ export function projectOf(files: string[], read: (file: string) => string, share
   const list = listOf(files, read), asksUv = files.some((f) => /^(pyproject|uv)\.toml$/.test(f) && /^\s*required-version\s*=/m.test(read(f)));
   const reads = works && web === undefined ? reader ?? readerOf(python, read) : undefined;
   if (reads) return { kind: "app", worker: true, web: reads, ...(list && { build: list }) };
-  const program: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read, asksUv);
+  // Django's own folder below the list of its packages (`Pipfile.lock` beside `shop/manage.py`, 28 Dec) is run from there, by what the top names.
+  const downs = files.filter((f) => /^[\w-]+\/manage\.py$/.test(f) && !ASIDE.test(f) && !apart.some((d) => f.startsWith(d)));
+  const under = !web && !has("manage.py") && downs.length === 1 && files.some((f) => /^(requirements([-_.]\w+)?\.txt|requirements\/\w+\.txt|uv\.lock|Pipfile\.lock|pyproject\.toml)$/.test(f)) && !files.some((f) => /^[^/]+\/package\.json$/.test(f)) ? downs[0]!.slice(0, -"manage.py".length) : "";
+  const program: Project | undefined = web ? { kind: "app", web } : pythonOf(under ? files.flatMap((f) => (f.startsWith(under) && f.endsWith(".py") ? f.slice(under.length) : [])) : python, (f) => read(under + f), asksUv);
   const its = !web && list && program?.kind === "app" ? { ...program, build: list } : program;
   // A Django project says its settings' module in its manage.py; one with a place for its static files has them put there,
   // as every host of Django does, or its pages end in an error.
-  const django = /DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']/.exec(has("manage.py") ? read("manage.py") : "")?.[1];
+  const django = /DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']/.exec(has(`${under}manage.py`) ? read(`${under}manage.py`) : "")?.[1];
   if (django && its?.kind === "app") {
     const gather = files.some((f) => /settings.*\.py$/.test(f) && /^\s*STATIC_ROOT\s*=/m.test(read(f))) ? "python manage.py collectstatic --noinput && " : "";
-    return { ...its, web: `export RUNTIME_DJANGO_SETTINGS=$DJANGO_SETTINGS_MODULE DJANGO_SETTINGS_MODULE=runtime_settings; ${gather}${its.web}`, django };
+    return { ...its, web: `${under && `export PYTHONPATH=$PWD && cd ${under.slice(0, -1)} && `}export RUNTIME_DJANGO_SETTINGS=$DJANGO_SETTINGS_MODULE DJANGO_SETTINGS_MODULE=runtime_settings; ${gather}${its.web}`, django };
   }
   if (web) return { kind: "app", ...(!told && { web }) };
   if (python.length) return its;
@@ -339,7 +342,7 @@ function webOf(files: string[], read: (file: string) => string, behind: boolean)
   const its = projectOf(files, read);
   if (its?.kind === "compose") return its.text ? besides(its.text) : undefined;
   if (its?.kind !== "app" || (its.django && !behind)) return undefined;
-  const node = files.includes("package.json"), start = (its.django ? `python manage.py migrate --noinput && ${its.web!.replace(/^export [^;]*; /, "")}` : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
+  const node = files.includes("package.json"), start = (its.django ? its.web!.replace(/export RUNTIME_[^;]*; /, "python manage.py migrate --noinput && ") : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
   const lines = node ? ["FROM node:22", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`] : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), "RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then uv pip install --python .venv/bin/python -r requirements.txt; fi", "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin"];
   return { ...besides((image([...lines, `CMD ${its.migrate ? `${its.migrate} && ` : ""}${start}`]) as { text: string }).text), ...(its.worker && { worker: true as const }) };
 }
@@ -504,15 +507,29 @@ const NAMED: Record<string, string> = { cv2: "opencv-python-headless", PIL: "pil
  * those two at the top alone. Of the file that names its packages, else of its pyproject.toml, else of what it imports ([`importsOf`]), so each
  * has an environment of its own. Before (28 Dec), what it imports was lent over this machine's own packages, a new numpy over their old scipy. */
 function listOf(files: string[], read: (file: string) => string): string | undefined {
-  if (files.some((f) => /^(requirements\.txt|uv\.lock)$/.test(f))) return undefined;
+  if (files.includes("requirements.txt")) return undefined;
   const imports = importsOf(files, read);
+  if (files.includes("uv.lock")) {
+    // Its lock is installed without its groups. One that holds the server its code imports, and no other list does, comes too (28 Dec: `dashboard = ["streamlit"]`).
+    const toml = files.includes("pyproject.toml") ? read("pyproject.toml").replace(/^\s*#.*$/gm, "") : "", its = /^\[project\].*(?:\n(?!\[).*)*/m.exec(toml)?.[0] ?? "", names = (text: string, m: string) => new RegExp(`["']${m}(?![\\w-])`, "i").test(text);
+    const left = imports.filter((m) => SERVERS.has(m) && !names(its, m) && names(toml, m));
+    return left.length ? grouped(left, /^\s*required-version\s*=/m.test(toml)) : undefined;
+  }
   if (files.includes("pyproject.toml") && /^\[project\](?:\n(?!\[).*)*\n\s*dependencies\s*=\s*\[\s*["']/m.test(read("pyproject.toml").replace(/^\s*#.*$/gm, ""))) return listed(imports);
+  if (files.includes("Pipfile.lock")) return PIPENV;
   const named = files.find((f) => /^requirements([-_.](prod|production|base|app))?\.txt$|^requirements\/(prod|production|base|requirements|main)\.txt$/.test(f));
   return named ? `echo '-r ${named}' > requirements.txt` : imports.length ? `printf '%s\\n' ${imports.join(" ")} > requirements.txt` : undefined;
 }
 /** The packages a pyproject.toml names, written as `requirements.txt`: with the smallest of its optional groups that holds one its code imports and
  * the first list leaves out (28 Dec: `app = ["streamlit"]`, its page's own), and itself where it is compiled, which no import finds uncompiled. */
 const listed = (imports: string[]) => `python3 -c 'import re, sys, tomllib; its = tomllib.load(open("pyproject.toml", "rb")); p = its["project"]; of = lambda d: re.split(r"[^A-Za-z0-9._-]", d)[0].lower().replace("_", "-"); have = set(map(of, p["dependencies"])); more = [min(g, key=len) for m in sys.argv[1:] if m not in have for g in [[g for g in p.get("optional-dependencies", {}).values() if m in map(of, g)]] if g]; print(*dict.fromkeys(p["dependencies"] + sum(more, [])), *(["."] if re.match("scikit_build_core|maturin|mesonpy", its.get("build-system", {}).get("build-backend", "")) else []), sep="\\n")'${imports.map((m) => ` ${m}`).join("")} > requirements.txt`;
+
+/** What answers visitors, among Python's packages. */
+const SERVERS = new Set(["streamlit", "gradio", "fastapi", "flask", "django", "dash", "uvicorn", "gunicorn", "nicegui", "aiohttp", "sanic", "starlette"]);
+/** What a uv.lock pins, with the smallest group or extra that holds each of `left`, written as `requirements.txt` in its place. */
+const grouped = (left: string[], asksUv: boolean) => `uv export -q${asksUv ? " --no-config" : ""} --frozen --no-dev --no-hashes $(python3 -c 'import re, sys, tomllib; its = tomllib.load(open("pyproject.toml", "rb")); of = lambda d: re.split(r"[^A-Za-z0-9._-]", d)[0].lower(); all = [(k, n, [of(d) for d in g if isinstance(d, str)]) for k, t in (("--group", its.get("dependency-groups", {})), ("--extra", its["project"].get("optional-dependencies", {}))) for n, g in t.items()]; print(*{w for m in sys.argv[1:] for w in [" ".join(min((x for x in all if m in x[2]), key=lambda x: len(x[2]), default=("", "", []))[:2])]})' ${left.join(" ")}) -o requirements.txt && rm uv.lock`;
+/** What a Pipfile.lock pins, written as `requirements.txt`. */
+const PIPENV = `python3 -c 'import json; [print(n + ("[" + ",".join(p["extras"]) + "]" if p.get("extras") else "") + (" @ git+" + p["git"] + "@" + p.get("ref", "HEAD") if "git" in p else p.get("version", "")) + (" ; " + p["markers"] if p.get("markers") else "")) for n, p in json.load(open("Pipfile.lock"))["default"].items()]' > requirements.txt`;
 
 /** The packages a Python project of `files` imports, as a `requirements.txt` names them: each module of a well-known package ([`KNOWN`],
  * [`NAMED`]) that is no file or folder of the project (28 Dec: an app.py and its templates alone, Flask never installed). */
