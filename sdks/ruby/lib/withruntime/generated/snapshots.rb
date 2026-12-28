@@ -107,6 +107,16 @@ module Withruntime
       @info.tags
     end
 
+    # An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after.
+    def entrypoint
+      @info.entrypoint
+    end
+
+    # An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given.
+    def cmd
+      @info.cmd
+    end
+
     # Why an image's build failed.
     def error
       @info.error

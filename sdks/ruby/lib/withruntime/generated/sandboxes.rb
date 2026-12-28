@@ -635,7 +635,7 @@ module Withruntime
   # - +only_answers+: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
   # - +refused+: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
   # - +password+: For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
-  # - +connection_string+: Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it.
+  # - +connection_string+: Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
   # - +url+: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create.
   # - +cdp_url+: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
@@ -2766,13 +2766,15 @@ module Withruntime
   # - +version+: An image's version of its name: each build or keep of a name is its next.
   # - +upload_to+: Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
   # - +tags+: An image's tags, each `name:tag`.
+  # - +entrypoint+: An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after.
+  # - +cmd+: An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given.
   # - +error+: Why an image's build failed.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
   # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
   # - +delete_waits_for+: Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +snapshot_schedule+: A volume's snapshot schedule; none: off.
-  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :created_at, :version, :upload_to, :tags, :error, :deleted_at, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
+  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :created_at, :version, :upload_to, :tags, :entrypoint, :cmd, :error, :deleted_at, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -2792,6 +2794,8 @@ module Withruntime
         version: h["version"],
         upload_to: h["uploadTo"],
         tags: h["tags"],
+        entrypoint: h["entrypoint"],
+        cmd: h["cmd"],
         error: h["error"],
         deleted_at: h["deletedAt"],
         delete_at: h["deleteAt"],
@@ -2816,6 +2820,8 @@ module Withruntime
         "version" => self.version,
         "uploadTo" => self.upload_to,
         "tags" => self.tags,
+        "entrypoint" => self.entrypoint,
+        "cmd" => self.cmd,
         "error" => self.error,
         "deletedAt" => self.deleted_at,
         "deleteAt" => self.delete_at,
@@ -3339,7 +3345,7 @@ module Withruntime
       @info.password || (@c.connection(@info.id).password if @c.respond_to?(:connection))
     end
 
-    # Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it.
+    # Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
     def connection_string
       @info.connection_string || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end

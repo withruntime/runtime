@@ -444,7 +444,7 @@ class DevEnvironment:
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it."""
+        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it."""
         return read(self, "connection_string")
 
     @property
@@ -1346,7 +1346,7 @@ class AsyncDevEnvironment:
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it."""
+        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it."""
         return read(self, "connection_string")
 
     @property

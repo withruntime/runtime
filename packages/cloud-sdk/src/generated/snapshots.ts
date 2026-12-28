@@ -117,6 +117,16 @@ export class Snapshot {
     return this.info.tags;
   }
 
+  /** An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after. */
+  get entrypoint(): string[] | undefined {
+    return this.info.entrypoint;
+  }
+
+  /** An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given. */
+  get cmd(): string[] | undefined {
+    return this.info.cmd;
+  }
+
   /** Why an image's build failed. */
   get error(): string | undefined {
     return this.info.error;

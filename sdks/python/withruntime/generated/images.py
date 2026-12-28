@@ -423,6 +423,16 @@ class Image:
         return read(self, "tags")
 
     @property
+    def entrypoint(self) -> Optional[List[str]]:
+        """An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after."""
+        return read(self, "entrypoint")
+
+    @property
+    def cmd(self) -> Optional[List[str]]:
+        """An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given."""
+        return read(self, "cmd")
+
+    @property
     def error(self) -> Optional[str]:
         """Why an image's build failed."""
         return read(self, "error")
@@ -593,6 +603,16 @@ class AsyncImage:
     def tags(self) -> Optional[List[str]]:
         """An image's tags, each `name:tag`."""
         return read(self, "tags")
+
+    @property
+    def entrypoint(self) -> Optional[List[str]]:
+        """An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after."""
+        return read(self, "entrypoint")
+
+    @property
+    def cmd(self) -> Optional[List[str]]:
+        """An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given."""
+        return read(self, "cmd")
 
     @property
     def error(self) -> Optional[str]:

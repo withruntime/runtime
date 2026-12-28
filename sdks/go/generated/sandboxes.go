@@ -312,7 +312,7 @@ type SandboxInfo struct {
 	Refused map[string]string `json:"refused,omitzero"`
 	// Password For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
 	Password *string `json:"password,omitzero"`
-	// ConnectionString Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it.
+	// ConnectionString Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
 	ConnectionString *string `json:"connectionString,omitzero"`
 	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create.
 	Url *string `json:"url,omitzero"`
@@ -1149,6 +1149,10 @@ type Stored struct {
 	UploadTo *string `json:"uploadTo,omitzero"`
 	// Tags An image's tags, each `name:tag`.
 	Tags []string `json:"tags,omitzero"`
+	// Entrypoint An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after.
+	Entrypoint []string `json:"entrypoint,omitzero"`
+	// Cmd An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given.
+	Cmd []string `json:"cmd,omitzero"`
 	// Error Why an image's build failed.
 	Error *string `json:"error,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
