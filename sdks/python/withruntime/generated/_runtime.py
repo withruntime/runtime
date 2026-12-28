@@ -336,6 +336,9 @@ def _known(self: Any, name: str, said: str) -> Any:
         if client is self:
             return lambda id, **given: client.process_output(id, "start", **given)
         return lambda **given: client.process_output(self.id, "start", **given)
+    # What a client of one answer is named for is that answer: `runtime.usage.usage()`.
+    if _plain(type(self).__name__) == word + "client" and _own(getattr(type(self), "get", _own))[1:2] != ("id",):
+        return getattr(self, "get", None)
     for its, ours, also in _ELSEWHERE:
         if its == word and (ours in vars(self) or hasattr(type(self), ours)):
             if not also and ours not in _ENDS:
@@ -427,12 +430,14 @@ def quoted(part: Any) -> str:
 def read(handle: Any, name: str) -> Any:
     """A handle's field as it was last read. One that is called with nothing is the field too (``db.connection_string()``),
     but for a name that reads as an act (``sandbox.start()``), which would do nothing and say so to no one: that, and one
-    called with something, is told it is a value."""
+    called with something, is told it is a value; ``sandbox.start("npm start")`` starts that command."""
     at = sys._getframe(1).f_back
     op, arg = at.f_code.co_code[at.f_lasti:at.f_lasti + 2] if at else (-1, 0)
     # The caller's own read of it says whether it is to be called: a word of its own before 3.12, since then its low bit.
     if op == _METHOD or op == _ATTRIBUTE and arg & 1:
         def called(*args: Any, **given: Any) -> Any:
+            if name == "start" and len(args) == 1 and "wait" not in given and hasattr(type(handle), "exec"):
+                return handle.exec(*args, wait=not given.pop("background", True), **given)
             if args or given or name in ("start", "run", "schedule", "ready"):
                 other = "; resume() wakes it, and exec(command, wait=False) starts a command in it" if name == "start" else ""
                 raise TypeError(f"{type(handle).__name__}.{name} is a value, not a call: write .{name}, without the (){other}")
