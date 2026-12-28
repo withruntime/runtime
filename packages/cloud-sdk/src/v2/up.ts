@@ -504,9 +504,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const putIn = (...args: string[]) => `python3 -I -c "$0" ${args[0]} ${args[1]} "${args[2] ?? ""}" "npx withruntime ${product} exec ${name}${kind === "compose" ? " --user root" : ""}" ${args.slice(3).join(" ")}`;
   // What the last one sent and this one did not goes, so no build sees it.
   const gone = `if [ -f ${at}.sent ]; then LC_ALL=C comm -23 <(LC_ALL=C sort ${at}.sent) <(LC_ALL=C sort ${at}.sent.new) | tr '\\n' '\\0' | (cd ${at} && xargs -0r rm -f --); fi; mv ${at}.sent.new ${at}.sent`;
-  const begins = kind === "compose" && project.text ? KEEPS(srv) : BEGINS;
+  const keeps = project.kind === "compose" && Boolean(project.text ?? project.beside), begins = keeps ? KEEPS(srv) : BEGINS;
   let began = (made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2];
-  if (kind === "compose" && project.text) {
+  if (keeps) {
     // There before its folder changes, so whatever ends this up, its machine's next boot keeps the app's files too.
     await call("write", { id: name, path: `${srv}.up`, data: Buffer.from(KEPT) });
     if (began && began !== begins) {
