@@ -21,6 +21,9 @@ config file, no dashboard. [How it works](https://withruntime.com/docs/up), and 
 [Heroku](https://withruntime.com/compare/heroku-alternatives) and
 [Vercel](https://withruntime.com/compare/vercel-alternatives).
 
+An open-source app goes online by its name, with the database it needs: `npx withruntime up n8n`, `umami`, `ghost`,
+`open-webui` and [more](https://withruntime.com/deploy).
+
 ## Install
 
 ```bash

@@ -40,7 +40,7 @@ const OWN: Record<string, [string, string]> = {
   logout: ["logout", "Deletes the key runtime login saved."],
   mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
   ssh: ["ssh <id> [command]", "Opens a shell in a sandbox in this terminal, or runs a command in it."],
-  up: ["up [folder or Git address]", "Runs the project in a folder (this one when none is named), or at a Git address such as github.com/owner/project, and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed."],
+  up: ["up [folder, Git address or app]", "Runs the project in a folder (this one when none is named), at a Git address such as github.com/owner/project, or an open-source app by its name (n8n, umami: withruntime.com/deploy), and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed."],
 };
 
 /** An own command's `--help`; up's flags are those every product a folder runs on is made with. */

@@ -40,6 +40,9 @@ It runs a Next.js, Express, FastAPI, Django, Flask, Ruby, Go or PHP app, a stati
 Compose file, makes the Postgres the app needs, and prints its HTTPS address. A coding agent can run it as it is: no
 config file, no dashboard. [How it works](https://withruntime.com/docs/up).
 
+An open-source app goes online by its name, with the database it needs: `npx withruntime up n8n`, `umami`, `ghost`,
+`open-webui` and [more](https://withruntime.com/deploy).
+
 ## Sign in
 
 The client reads `RUNTIME_API_KEY`, or the connection `npx withruntime login`
