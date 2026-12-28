@@ -58,6 +58,9 @@ export function envOf(example: string, insists: string[], held: string, random: 
 /** The names a Compose file, `text`, will not start without a value of (`${X:?why}`). */
 export const insistsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/(?<!\$)(?:\$\$)*\$\{(\w+):?\?/g)].map(([, k]) => k!))];
 
+/** The databases a Rails `database.yml` names for production beside its first. */
+const railsOf = (yml: string) => [...(/^production:[ \t]*\n((?:[ \t]+.*\n?|#.*\n?|[ \t]*\n)*)/m.exec(yml)?.[1] ?? "").matchAll(/^  (\w+):[ \t]*(?:&\w+[ \t]*)?$/gm)].map(([, name]) => name!).filter((name) => name !== "primary");
+
 /** What the project in `files` reads and nothing sets: `set` names what its machine's own environment holds. */
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = []): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
@@ -71,7 +74,10 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   // Its own .env counts, but for an address on its author's computer.
   const held = new Set([...set, ...ownOf(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f)).map(read).join("\n"))]);
   // A settings class says no name in its code, and its example does.
-  const wants = [...new Set([...reads, ...example.keys()])].filter((k) => !held.has(k));
+  // Rails gives DATABASE_URL to its first database alone; each other its database.yml names (a new one's cache, queue and
+  // cable) reads one of its own, and is a database beside the first, on the same Postgres. None where that one is its owner's.
+  const besides = reads.has("DATABASE_URL") && rails && (!held.has("DATABASE_URL") || set.includes("=DATABASE_URL")) ? railsOf(its(/^config\/database\.yml$/)) : [];
+  const wants = [...new Set([...reads, ...besides.map((d) => `${d.toUpperCase()}_DATABASE_URL`), ...example.keys()])].filter((k) => !held.has(k));
   const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || (laravel && k === "APP_KEY")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   // A Postgres on a private network speaks no TLS: code that insists on it is told what it lacks.
@@ -79,8 +85,9 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   if (!tls && CLIENT.test(`${packages}\n${code}`)) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
     for (const k of wants) {
-      const part = PART_OF.exec(k);
+      const part = PART_OF.exec(k), beside = besides.find((d) => k === `${d.toUpperCase()}_DATABASE_URL`);
       if (URL_OF.test(k) && [...reads, ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])].some((r) => URL_OF.test(r))) needs.database[k] = (host) => `postgresql://postgres@${host}:5432/postgres`;
+      else if (beside) needs.database[k] = (host) => `postgresql://postgres@${host}:5432/${beside}`;
       else if (part && hosted) needs.database[k] = (host) => (part[1] ? host : part[2] ? "5432" : "postgres");
     }
   }
