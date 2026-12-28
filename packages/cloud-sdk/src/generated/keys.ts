@@ -20,6 +20,28 @@ export interface KeysMembersJoined {
   ids: string[];
 }
 
+/** One kind of thing a deleted key, or a key made with it, made or last set. */
+export interface KeysMade {
+  /** How many. */
+  count: number;
+  /** Their IDs (a secret's name), newest first, at most 100. */
+  ids: string[];
+}
+
+/** What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none. */
+export interface KeysStillStanding {
+  /** The webhooks made with them. */
+  webhooks?: KeysMade;
+  /** The event exports made with them. */
+  exports?: KeysMade;
+  /** The custom domains last pointed with them. */
+  domains?: KeysMade;
+  /** The public ports opened or last set with them. */
+  ports?: KeysMade;
+  /** The secrets whose value was last set with them, by name. */
+  secrets?: KeysMade;
+}
+
 /** The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers. */
 export interface KeyGitHubTrust {
   /** The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change. */
@@ -76,6 +98,8 @@ export interface Key {
   stillWorking?: KeysStillWorking;
   /** The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`. */
   membersJoined?: KeysMembersJoined;
+  /** What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up. */
+  stillStanding?: KeysStillStanding;
   /** The GitHub Actions jobs that may assume it: such a key has no secret. */
   github?: KeyGitHubTrust;
 }
@@ -191,7 +215,7 @@ export class Keys {
     return this.transport.request<Key>("DELETE", `/v2/keys/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them; no one is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
+  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
   deleteWithMade(id: string, options?: RequestOptions): Promise<Key> {
     return this.transport.request<Key>("POST", `/v2/keys/${encodeURIComponent(id)}:deleteWithMade`, { options, idempotent: true });
   }

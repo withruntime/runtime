@@ -146776,7 +146776,7 @@
     "/v2/keys/{id}:deleteWithMade": {
       "post": {
         "operationId": "keys.deleteWithMade",
-        "summary": "Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them; no one is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.",
+        "summary": "Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own.",
         "tags": [
           "keys"
         ],
@@ -159869,6 +159869,48 @@
           "ids"
         ]
       },
+      "KeysMade": {
+        "type": "object",
+        "description": "One kind of thing a deleted key, or a key made with it, made or last set.",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "How many."
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Their IDs (a secret's name), newest first, at most 100."
+          }
+        },
+        "required": [
+          "count",
+          "ids"
+        ]
+      },
+      "KeysStillStanding": {
+        "type": "object",
+        "description": "What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none.",
+        "properties": {
+          "webhooks": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "exports": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "domains": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "ports": {
+            "$ref": "#/components/schemas/KeysMade"
+          },
+          "secrets": {
+            "$ref": "#/components/schemas/KeysMade"
+          }
+        }
+      },
       "KeyGitHubTrust": {
         "type": "object",
         "description": "The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.",
@@ -160003,6 +160045,9 @@
           },
           "membersJoined": {
             "$ref": "#/components/schemas/KeysMembersJoined"
+          },
+          "stillStanding": {
+            "$ref": "#/components/schemas/KeysStillStanding"
           },
           "github": {
             "$ref": "#/components/schemas/KeyGitHubTrust"
@@ -160232,6 +160277,9 @@
           },
           "membersJoined": {
             "$ref": "#/components/schemas/KeysMembersJoined"
+          },
+          "stillStanding": {
+            "$ref": "#/components/schemas/KeysStillStanding"
           },
           "github": {
             "$ref": "#/components/schemas/KeyGitHubTrust"

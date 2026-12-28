@@ -83,6 +83,104 @@ public final class Keys {
     }
   }
 
+  /** One kind of thing a deleted key, or a key made with it, made or last set. */
+  public static final class KeysMade {
+    /** How many. */
+    public Long count;
+
+    /** Their IDs (a secret's name), newest first, at most 100. */
+    public List<String> ids;
+
+    public KeysMade count(Long v) {
+      this.count = v;
+      return this;
+    }
+
+    public KeysMade ids(List<String> v) {
+      this.ids = v;
+      return this;
+    }
+
+    static KeysMade of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      KeysMade o = new KeysMade();
+      o.count = KitJson.asLong(m.get("count"));
+      o.ids = KitJson.asStringList(m.get("ids"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (count != null) m.put("count", count);
+      if (ids != null) m.put("ids", ids);
+      return m;
+    }
+  }
+
+  /** What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none. */
+  public static final class KeysStillStanding {
+    /** The webhooks made with them. */
+    public KeysMade webhooks;
+
+    /** The event exports made with them. */
+    public KeysMade exports;
+
+    /** The custom domains last pointed with them. */
+    public KeysMade domains;
+
+    /** The public ports opened or last set with them. */
+    public KeysMade ports;
+
+    /** The secrets whose value was last set with them, by name. */
+    public KeysMade secrets;
+
+    public KeysStillStanding webhooks(KeysMade v) {
+      this.webhooks = v;
+      return this;
+    }
+
+    public KeysStillStanding exports(KeysMade v) {
+      this.exports = v;
+      return this;
+    }
+
+    public KeysStillStanding domains(KeysMade v) {
+      this.domains = v;
+      return this;
+    }
+
+    public KeysStillStanding ports(KeysMade v) {
+      this.ports = v;
+      return this;
+    }
+
+    public KeysStillStanding secrets(KeysMade v) {
+      this.secrets = v;
+      return this;
+    }
+
+    static KeysStillStanding of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      KeysStillStanding o = new KeysStillStanding();
+      o.webhooks = (m.get("webhooks") == null ? null : KeysMade.of(m.get("webhooks")));
+      o.exports = (m.get("exports") == null ? null : KeysMade.of(m.get("exports")));
+      o.domains = (m.get("domains") == null ? null : KeysMade.of(m.get("domains")));
+      o.ports = (m.get("ports") == null ? null : KeysMade.of(m.get("ports")));
+      o.secrets = (m.get("secrets") == null ? null : KeysMade.of(m.get("secrets")));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (webhooks != null) m.put("webhooks", webhooks.toMap());
+      if (exports != null) m.put("exports", exports.toMap());
+      if (domains != null) m.put("domains", domains.toMap());
+      if (ports != null) m.put("ports", ports.toMap());
+      if (secrets != null) m.put("secrets", secrets.toMap());
+      return m;
+    }
+  }
+
   /** The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers. */
   public static final class KeyGitHubTrust {
     /** The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change. */
@@ -209,6 +307,9 @@ public final class Keys {
     /** The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`. */
     public KeysMembersJoined membersJoined;
 
+    /** What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up. */
+    public KeysStillStanding stillStanding;
+
     /** The GitHub Actions jobs that may assume it: such a key has no secret. */
     public KeyGitHubTrust github;
 
@@ -312,6 +413,11 @@ public final class Keys {
       return this;
     }
 
+    public Key stillStanding(KeysStillStanding v) {
+      this.stillStanding = v;
+      return this;
+    }
+
     public Key github(KeyGitHubTrust v) {
       this.github = v;
       return this;
@@ -340,6 +446,7 @@ public final class Keys {
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       o.stillWorking = (m.get("stillWorking") == null ? null : KeysStillWorking.of(m.get("stillWorking")));
       o.membersJoined = (m.get("membersJoined") == null ? null : KeysMembersJoined.of(m.get("membersJoined")));
+      o.stillStanding = (m.get("stillStanding") == null ? null : KeysStillStanding.of(m.get("stillStanding")));
       o.github = (m.get("github") == null ? null : KeyGitHubTrust.of(m.get("github")));
       return o;
     }
@@ -366,6 +473,7 @@ public final class Keys {
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       if (stillWorking != null) m.put("stillWorking", stillWorking.toMap());
       if (membersJoined != null) m.put("membersJoined", membersJoined.toMap());
+      if (stillStanding != null) m.put("stillStanding", stillStanding.toMap());
       if (github != null) m.put("github", github.toMap());
       return m;
     }
@@ -655,6 +763,9 @@ public final class Keys {
     /** The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`. */
     public KeysMembersJoined membersJoined;
 
+    /** What it, or a key made with it, made or last set that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted: look at each, and delete what you did not set up. */
+    public KeysStillStanding stillStanding;
+
     /** The GitHub Actions jobs that may assume it: such a key has no secret. */
     public KeyGitHubTrust github;
 
@@ -764,6 +875,11 @@ public final class Keys {
       return this;
     }
 
+    public KeyCreated stillStanding(KeysStillStanding v) {
+      this.stillStanding = v;
+      return this;
+    }
+
     public KeyCreated github(KeyGitHubTrust v) {
       this.github = v;
       return this;
@@ -802,6 +918,7 @@ public final class Keys {
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       o.stillWorking = (m.get("stillWorking") == null ? null : KeysStillWorking.of(m.get("stillWorking")));
       o.membersJoined = (m.get("membersJoined") == null ? null : KeysMembersJoined.of(m.get("membersJoined")));
+      o.stillStanding = (m.get("stillStanding") == null ? null : KeysStillStanding.of(m.get("stillStanding")));
       o.github = (m.get("github") == null ? null : KeyGitHubTrust.of(m.get("github")));
       o.secret = KitJson.asString(m.get("secret"));
       o.redirectTo = KitJson.asString(m.get("redirectTo"));
@@ -830,6 +947,7 @@ public final class Keys {
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       if (stillWorking != null) m.put("stillWorking", stillWorking.toMap());
       if (membersJoined != null) m.put("membersJoined", membersJoined.toMap());
+      if (stillStanding != null) m.put("stillStanding", stillStanding.toMap());
       if (github != null) m.put("github", github.toMap());
       if (secret != null) m.put("secret", secret);
       if (redirectTo != null) m.put("redirectTo", redirectTo);
@@ -952,7 +1070,7 @@ public final class Keys {
     return Key.of(t.request("DELETE", "/v2/keys/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them; no one is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
+  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, and `stillStanding` the webhooks, exports, domains, ports and secrets made or last set with them; none is removed. Works on a key already deleted too, for the keys made with it that still work. What they started keeps running, and counts for the caps it counted for. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
   public Key deleteWithMade(String id, Transport.RequestOptions opts) {
     return Key.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":deleteWithMade", null, null, new Transport.Call(true, null), opts));
   }
