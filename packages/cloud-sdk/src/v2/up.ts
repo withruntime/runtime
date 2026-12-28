@@ -13,7 +13,7 @@ import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { KEPT } from "./kept.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
-import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, WRANGLER, type Project, type Way } from "./project.js";
+import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { commandsOf, document } from "./table.js";
 import { wholeOf } from "./whole.js";
 
@@ -640,9 +640,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // with the address it has here; and an app's Procfile, whose write begins its new version, so one that needs none is
   // given an empty one.
   // The port its program was found at before is published still, while it is told the same one.
-  const before = project.kind === "compose" && project.text && !mine.length ? String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/compose.yaml`] }))["stdout"]) : "";
+  const before = ownText && !mine.length ? String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/compose${project.kind === "compose" && project.beside ? ".override" : ""}.yaml`] }))["stdout"]) : "";
   const toldAt = /^      PORT: "(\d+)"$/m, moved = toldAt.exec(before)?.[1] === toldAt.exec(ownText ?? "")?.[1] ? /^    ports: \["(\d+):\1"\]$/m.exec(before)?.[0] : undefined;
-  const inIts = (moved ? ownText?.replace(/^    ports: .*$/m, moved) : ownText)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`);
+  const asBefore = before.includes("    env_file: [{path: .env, required: false}]\n") ? ownText?.replace(SETTINGS_FILES, "[{path: .env, required: false}]") : ownText;
+  const inIts = (moved ? asBefore?.replace(/^    ports: .*$/m, moved) : asBefore)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`);
   const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": inIts! } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
   // Settings its Compose file reads and its folder leaves out of git, with an example beside them: made there of the example,
   // as its README says to. Before (28 Dec), up named the copy for its owner to do, and ended: 3 of 64 strangers' projects.

@@ -77,7 +77,10 @@ function answers(code: string): boolean {
 }
 
 /** A folder run as one service that listens on `port`, told it as $PORT. */
-const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: [{path: .env, required: false}]\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
+/** The settings files a program is handed, a later one's word over an earlier one's: those `needsOf` counts as said, in the order Next.js reads
+ * them. Before (28 Dec), `.env` alone: over a `.env.production` its framework reads itself, which then lost. One online since then goes on with `.env` alone (`up.ts`). */
+export const SETTINGS_FILES = `[${[".env", ".env.production", ".env.local"].map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
+const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
 
 /** The same, beside the databases its folder's own Compose file runs, told at `port` on the network its author's `localhost` is. */
 const besides = (text: string): Project => {
@@ -138,7 +141,7 @@ const image = (lines: string[], port = "8080") => service(`build:\n      context
 
 /** The port a Node project's own container shares, by the Compose text `up` wrote for it there before a web service's machine found its
  * program's port: such a project goes on in it ([`projectOf`]'s `shares`). None of any other text. */
-export const sharesOf = (compose: string) => /^services:\n {2}app:\n {4}build:\n {6}context: \.\n {6}dockerfile_inline: \|\n {8}FROM node:[^]*\n {4}env_file: \[\{path: \.env, required: false\}\]\n[^]*\n {4}ports: \["(\d+):\1"\]\n$/.exec(compose)?.[1];
+export const sharesOf = (compose: string) => /^services:\n {2}app:\n {4}build:\n {6}context: \.\n {6}dockerfile_inline: \|\n {8}FROM node:[^]*\n {4}env_file: \[\{path: \.env, required: false\}[^\n]*\]\n[^]*\n {4}ports: \["(\d+):\1"\]\n$/.exec(compose)?.[1];
 
 /** PHP's own server hands out any file of its folder: a hidden one (a .env) is answered 404. And its
  * code is told what its door was asked by, or its page asks for its own styles by http, which a browser refuses. */
