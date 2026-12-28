@@ -13,6 +13,9 @@ npm install withruntime
 
 Node.js 22.12 or later, or Bun. The package has no runtime dependencies.
 
+To put a project online there is nothing to install: run `npx withruntime up` in its folder
+([the command line](#command-line-and-mcp)).
+
 ## Authentication
 
 The client reads your API key from `RUNTIME_API_KEY`, or else the key `npx withruntime login` saved on this computer
@@ -119,13 +122,24 @@ for await (const s of runtime.sandboxes.list({ state: "running" })) console.log(
 
 ## Command line and MCP
 
-The package installs the `runtime` command. It reads `RUNTIME_API_KEY`, or the key that `runtime login` saves:
+Put the project in this folder online, its database included, or run one command in a sandbox. Neither needs an install:
+
+```bash no-run
+npx withruntime up
+npx withruntime run "echo hello"
+```
+
+`up` prints the app's address on standard output, private until you open it to everyone, and exits 0 once the app
+answers ([Put a project online](https://withruntime.com/docs/up)). The first command prints a link to sign in, and a new
+account adds a card. Every other verb is here too, with JSON as its answer:
 
 ```bash
 npx withruntime login
 npx withruntime sandboxes list
 npx withruntime --help
 ```
+
+The command reads `RUNTIME_API_KEY`, or the key that `login` saves.
 
 Every API verb is also an MCP tool at Runtime's MCP server, `https://api.withruntime.com/mcp`: add that address to
 your agent as a remote MCP server ([MCP](https://withruntime.com/docs/mcp)).
