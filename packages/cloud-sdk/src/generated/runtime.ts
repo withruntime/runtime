@@ -1176,6 +1176,8 @@ const RUN_GOES_ON = "run_goes_on";
  * read from `GET /v2/me` every CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more. */
 const CARD_REQUIRED = "card_required";
 const CARD_POLL_MS = 3000;
+/** Told the refusal's words, how long this program waits: the CLI's own answer, which opens their page and knows who watches it. */
+export const cardWait: { for?: (message: string) => number } = {};
 const CARD_WAIT_MS = 900000;
 
 
@@ -1568,8 +1570,10 @@ export class Transport {
  * read every CARD_POLL_MS until its billing is no longer `test`, at most CARD_WAIT_MS. A read that fails is read
  * again at the next turn. */
 async function cardAdded(t: Transport, error: RuntimeApiError, signal: AbortSignal | undefined): Promise<boolean> {
+  const waits = cardWait.for?.(error.message) ?? CARD_WAIT_MS;
+  if (waits <= 0) return false;
   sayToPerson(`${error.message} Waiting for it…`);
-  const until = Date.now() + CARD_WAIT_MS;
+  const until = Date.now() + waits;
   while (Date.now() < until) {
     await sleep(CARD_POLL_MS, signal);
     try {

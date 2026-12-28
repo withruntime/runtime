@@ -13,13 +13,13 @@ import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
 import { STREAMS } from "../generated/routes.js";
-import { ELSEWHERE, OWN_HOSTS, STEPS, Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
+import { ELSEWHERE, OWN_HOSTS, STEPS, Stream, Transport, apiUrl, callRoute, cardWait, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
 import { cp, folder, tarOf } from "./cp.js";
 import { up } from "./up.js";
-import { login, logout, openBrowser, savedKey, sitePage } from "./login.js";
+import { login, logout, openBrowser, savedKey, sitePage, waitsForCard } from "./login.js";
 
 /** This package's version, from its package.json. */
 function version(): string {
@@ -1193,6 +1193,7 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
 
 export async function main(argv: string[]): Promise<number> {
   const [baseUrl, first] = [apiUrl(), argv[0]];
+  cardWait.for = (message) => waitsForCard(message, baseUrl);
   // The key every command sends, the MCP bridge's and the shims' too: the environment's, else the one login saved.
   if (argv[0] !== "login" && argv[0] !== "logout" && !process.env["RUNTIME_API_KEY"]) {
     const key = savedKey(baseUrl);
@@ -1360,6 +1361,6 @@ export function flagged(c: Command, said: string): string {
 function failed(e: unknown, c?: Command): number {
   const err = { ...(e as { code?: string; requestId?: string; hint?: string }), message: (e as Error).message };
   if (c) [err.message, err.hint] = [flagged(c, err.message), err.hint && flagged(c, err.hint)];
-  process.stderr.write(`runtime: ${err.code ? `${err.code}: ` : ""}${err.message ?? String(e)}${err.requestId ? ` (${err.requestId})` : ""}\n${err.hint ? `${err.hint}\n` : ""}`);
+  process.stderr.write(`runtime: ${err.code ? `${err.code}: ` : ""}${err.message ?? String(e)}${err.requestId ? ` (${err.requestId})` : ""}\n${err.hint ? `${err.hint}\n` : ""}${err.code === "card_required" ? "Once it is added, run the same command again.\n" : ""}`);
   return 1;
 }

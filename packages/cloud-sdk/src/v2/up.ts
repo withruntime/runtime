@@ -397,7 +397,14 @@ for image, of in by.items():
  * names one at a time, so it is asked again beside an empty one, in a folder of the Compose files alone. */
 const UNREAD = String.raw`for k; do [ -n "$(printenv "$k")" ] || echo "unset $k"; done
 d=$(mktemp -d); s=$PWD; cp -- *compose*.y*ml .env "$d" 2> /dev/null; cd "$d"
-for n in {1..20}; do f=$(docker compose config -q 2>&1 | sed -n "s|^env file $d/\(.*\) not found.*|\1|p" | head -1); [ -n "$f" ] || break; [ -e "$s/$f" ] || echo "lacks $f"; mkdir -p "$(dirname "$f")"; : > "$f"; done; rm -rf "$d"`;
+for n in {1..20}; do f=$(docker compose config -q 2>&1 | sed -n "s|^env file $d/\(.*\) not found.*|\1|p" | head -1); [ -n "$f" ] || break; [ -e "$s/$f" ] || echo "lacks $f"; mkdir -p "$(dirname "$f")"; : > "$f"; done
+docker compose config --format json 2> /dev/null | python3 -I -c 'import json, os, sys
+at, s = sys.argv[1:]
+for x in (json.load(sys.stdin).get("secrets") or {}).values():
+    f = os.path.relpath(x.get("file") or at, at)
+    if f != "." and not f.startswith("..") and not os.path.exists(os.path.join(s, f)): print("guards " + f)' "$d" "$s"; rm -rf "$d"`;
+/** Makes, in the folder it is run in, each file named that is not there: $1 the empty ones' count, those after them a random secret each. None over a file or a link, nor out of the folder. */
+const MADE = String.raw`n=$1 i=0; shift; umask 022; for f; do i=$((i+1)); case /$f/ in */../*) continue;; esac; [ ! -e "$f" ] && [ ! -L "$f" ] || continue; mkdir -p -- "$(dirname -- "$f")"; if [ $i -le $n ]; then : > "$f"; else head -c 24 /dev/urandom | base64 | tr -d '\n' > "$f"; fi; done`;
 
 /** How long a stack's service has to take its first connection: a web service's own, unless it says another. One still at its
  * first start (it listens on nothing and its machine is busy: a database's migrations, as Twenty's) has as long as that
@@ -639,6 +646,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
         if (m.key) keys.push(m.key);
         Object.assign(lacks, m.env);
       }
+      more = [];
     }
     if (code === 0 && (way.at || way.of) && others.length) say(`Other folders of it run too, each by its own command:\n${others.join("\n")}`);
     if (code <= 0 || n === tried.length - 1) return Math.abs(code);
@@ -976,7 +984,14 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // Settings the folder leaves out of git: what its start says it lacks.
   const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !ownOf(aside[`${pre}.env`] ?? (own.includes(`${pre}.env`) ? read(`${pre}.env`) : "")).includes(k));
   const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", UNREAD, "up", ...insists] }))["stdout"]);
-  const [unset, unread] = [/^unset (.+)$/gm, /^lacks (.+)$/gm].map((r) => [...told.matchAll(r)].map(([, x]) => x!).sort()) as [string[], string[]];
+  const [unset, unread, guards] = [/^unset (.+)$/gm, /^lacks (.+)$/gm, /^guards (.+)$/gm].map((r) => [...told.matchAll(r)].map(([, x]) => x!).sort()) as [string[], string[], string[]];
+  // Files git leaves out, with no example of theirs: made there, and what its program then says it lacks is mended as any other's.
+  const bare = unread.filter((f) => !own.some((x) => exampleOf(x) === f));
+  if (unmet() && !unset.length && bare.length === unread.length && bare.length + guards.length) {
+    await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", MADE, "up", String(bare.length), ...bare, ...guards] });
+    say(`Its Compose file reads ${[...bare, ...guards].join(", ")}, not in your folder: made there, ${[bare.length && "empty", guards.length && "a random secret in each of its secrets"].filter(Boolean).join(", and ")}. To use your own, write ${bare.length + guards.length > 1 ? "them" : "it"} here and run this again.`);
+    return MENDED;
+  }
   // One that is a link may be another project's too: never copied over.
   const first = all.includes(".env") || aside[".env"] ? undefined : own.find((f) => exampleOf(f) === ".env");
   if (unset.length) say(`Its Compose file does not start without a value for ${unset.join(", ")}: ${first ? `cp ${first} .env and set each there` : "set each in .env"}, or run up with ${unset.map((k) => `--env ${k}=...`).join(" ")}`);
