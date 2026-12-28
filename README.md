@@ -36,9 +36,34 @@ Run one command in your project's folder, with nothing installed:
 npx withruntime up
 ```
 
-It runs a Next.js, Express, FastAPI, Django, Flask, Ruby, Go or PHP app, a static site, a Dockerfile or a whole Docker
+It runs a Next.js, SvelteKit, Express, NestJS, FastAPI, Django, Flask, Rails, Laravel, Symfony, Spring Boot or Go app, a bot or a queue's worker, a static site, a Dockerfile or a whole Docker
 Compose file, makes the Postgres the app needs, and prints its HTTPS address. A coding agent can run it as it is: no
 config file, no dashboard. [How it works](https://withruntime.com/docs/up).
+
+Each guide was run on the live cloud before it was written:
+
+| Guide | Its files |
+| --- | --- |
+| [Deploy a BullMQ worker with Redis](https://withruntime.com/how-to/deploy-bullmq-worker) | [examples/bullmq-worker](examples/bullmq-worker) |
+| [Deploy a Celery worker with Redis](https://withruntime.com/how-to/deploy-celery-worker) | [examples/celery-worker](examples/celery-worker) |
+| [Host a Discord bot 24/7](https://withruntime.com/how-to/deploy-discord-bot) | [examples/discord-bot](examples/discord-bot) |
+| [Deploy a Django app with Postgres](https://withruntime.com/how-to/deploy-django-postgres) | — |
+| [Deploy a Docker Compose app with one command](https://withruntime.com/how-to/deploy-docker-compose) | [examples/docker-compose](examples/docker-compose) |
+| [Deploy a Node.js and Express app with Postgres](https://withruntime.com/how-to/deploy-express-postgres) | [examples/express-postgres](examples/express-postgres) |
+| [Deploy a FastAPI app with Postgres](https://withruntime.com/how-to/deploy-fastapi-postgres) | [examples/fastapi-postgres](examples/fastapi-postgres) |
+| [Deploy a Flask app with a Postgres database](https://withruntime.com/how-to/deploy-flask-postgres) | [examples/flask-postgres](examples/flask-postgres) |
+| [Deploy a Go app with Postgres](https://withruntime.com/how-to/deploy-go-postgres) | — |
+| [Deploy a Laravel app with Postgres, MySQL or SQLite](https://withruntime.com/how-to/deploy-laravel) | — |
+| [Host an MCP server](https://withruntime.com/how-to/deploy-mcp-server) | [examples/mcp-server](examples/mcp-server) |
+| [Deploy a NestJS app with Postgres](https://withruntime.com/how-to/deploy-nestjs) | — |
+| [Deploy a Next.js app without a Dockerfile](https://withruntime.com/how-to/deploy-nextjs) | — |
+| [Deploy a Rails app with Postgres](https://withruntime.com/how-to/deploy-rails) | — |
+| [Deploy a Socket.IO or WebSocket server](https://withruntime.com/how-to/deploy-socket-io-websockets) | [examples/socket-io-websockets](examples/socket-io-websockets) |
+| [Deploy a Spring Boot app with Postgres](https://withruntime.com/how-to/deploy-spring-boot) | — |
+| [Deploy a Streamlit app, private or public](https://withruntime.com/how-to/deploy-streamlit-app) | [examples/streamlit-app](examples/streamlit-app) |
+| [Deploy a SvelteKit app outside Vercel](https://withruntime.com/how-to/deploy-sveltekit) | — |
+| [Deploy a Symfony app with Postgres](https://withruntime.com/how-to/deploy-symfony) | — |
+| [Host a Telegram bot](https://withruntime.com/how-to/deploy-telegram-bot) | [examples/telegram-bot](examples/telegram-bot) |
 
 ## Open-source apps
 

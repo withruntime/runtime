@@ -1,0 +1,6 @@
+{
+  "name": "mail",
+  "type": "module",
+  "scripts": { "start": "node worker.js" },
+  "dependencies": { "bullmq": "^5.0.0" }
+}

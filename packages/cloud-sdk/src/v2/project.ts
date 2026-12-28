@@ -295,11 +295,11 @@ export function projectOf(files: string[], read: (file: string) => string, share
     const node = nodeOf(files, read, web, shares, works && web === undefined ? reader ?? true : undefined);
     return node?.kind === "app" && web && !told ? { ...node, web } : node;
   }
-  const lent = lentTo(files, read), asksUv = files.some((f) => /^(pyproject|uv)\.toml$/.test(f) && /^\s*required-version\s*=/m.test(read(f)));
+  const list = listOf(files, read), asksUv = files.some((f) => /^(pyproject|uv)\.toml$/.test(f) && /^\s*required-version\s*=/m.test(read(f)));
   const reads = works && web === undefined ? reader ?? readerOf(python, read) : undefined;
-  if (reads) return { kind: "app", worker: true, web: `${lent.more && !reader ? `uv run --no-project${asksUv ? " --no-config" : ""} --python python3 ${lent.more}` : ""}${reads}`, ...(lent.build && { build: lent.build }) };
-  const program: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read, lent.more, asksUv);
-  const its = !web && lent.build && program?.kind === "app" ? { ...program, build: lent.build } : program;
+  if (reads) return { kind: "app", worker: true, web: reads, ...(list && { build: list }) };
+  const program: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read, asksUv);
+  const its = !web && list && program?.kind === "app" ? { ...program, build: list } : program;
   // A Django project says its settings' module in its manage.py; one with a place for its static files has them put there,
   // as every host of Django does, or its pages end in an error.
   const django = /DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']/.exec(has("manage.py") ? read("manage.py") : "")?.[1];
@@ -473,20 +473,21 @@ const KNOWN = new Set("aiofiles aiogram aiohttp aiomysql aiosqlite alembic altai
 /** A module whose package has another name. */
 const NAMED: Record<string, string> = { cv2: "opencv-python-headless", PIL: "pillow", sklearn: "scikit-learn", yaml: "pyyaml", dotenv: "python-dotenv", bs4: "beautifulsoup4", jwt: "pyjwt", dateutil: "python-dateutil", telegram: "python-telegram-bot", discord: "discord.py", serial: "pyserial", Crypto: "pycryptodome", magic: "python-magic", fitz: "pymupdf", docx: "python-docx", pptx: "python-pptx", socketio: "python-socketio", psycopg2: "psycopg2-binary", MySQLdb: "mysqlclient", OpenSSL: "pyopenssl", attr: "attrs", github: "pygithub", dns: "dnspython", jose: "python-jose", multipart: "python-multipart", googleapiclient: "google-api-python-client", git: "gitpython", skimage: "scikit-image", zmq: "pyzmq", usb: "pyusb", nacl: "pynacl", slugify: "python-slugify", decouple: "python-decouple", rest_framework: "djangorestframework", corsheaders: "django-cors-headers", websocket: "websocket-client", telebot: "pytelegrambotapi", faiss: "faiss-cpu" };
 
-/** What a Python project of `files` needs that its machine installs from no file (it does from a `requirements.txt` or a `uv.lock` at the top,
- * alone): `build`, which writes that `requirements.txt` of the file that names them, else `more`, each it imports, as `uv run` takes them
- * ([`importsOf`]). Before (28 Dec), each was lent as its newest over the one a project had pinned, and one with a pyproject.toml alone ran on guesses. */
-function lentTo(files: string[], read: (file: string) => string): { build?: string; more: string } {
-  if (files.some((f) => /^(requirements\.txt|uv\.lock)$/.test(f))) return { more: "" };
-  if (files.includes("pyproject.toml") && /^\[project\](?:\n(?!\[).*)*\n\s*dependencies\s*=\s*\[\s*["']/m.test(read("pyproject.toml").replace(/^\s*#.*$/gm, ""))) return { build: listed(importsOf(files, read)), more: "" };
+/** What writes the `requirements.txt` that a Python project of `files` has not, where it has no `uv.lock` either: its machine installs from
+ * those two at the top alone. Of the file that names its packages, else of its pyproject.toml, else of what it imports ([`importsOf`]), so each
+ * has an environment of its own. Before (28 Dec), what it imports was lent over this machine's own packages, a new numpy over their old scipy. */
+function listOf(files: string[], read: (file: string) => string): string | undefined {
+  if (files.some((f) => /^(requirements\.txt|uv\.lock)$/.test(f))) return undefined;
+  const imports = importsOf(files, read);
+  if (files.includes("pyproject.toml") && /^\[project\](?:\n(?!\[).*)*\n\s*dependencies\s*=\s*\[\s*["']/m.test(read("pyproject.toml").replace(/^\s*#.*$/gm, ""))) return listed(imports);
   const named = files.find((f) => /^requirements([-_.](prod|production|base|app))?\.txt$|^requirements\/(prod|production|base|requirements|main)\.txt$/.test(f));
-  return named ? { build: `echo '-r ${named}' > requirements.txt`, more: "" } : { more: importsOf(files, read).map((m) => `--with ${m} `).join("") };
+  return named ? `echo '-r ${named}' > requirements.txt` : imports.length ? `printf '%s\\n' ${imports.join(" ")} > requirements.txt` : undefined;
 }
 /** The packages a pyproject.toml names, written as `requirements.txt`: with the smallest of its optional groups that holds one its code imports and
  * the first list leaves out (28 Dec: `app = ["streamlit"]`, its page's own), and itself where it is compiled, which no import finds uncompiled. */
 const listed = (imports: string[]) => `python3 -c 'import re, sys, tomllib; its = tomllib.load(open("pyproject.toml", "rb")); p = its["project"]; of = lambda d: re.split(r"[^A-Za-z0-9._-]", d)[0].lower().replace("_", "-"); have = set(map(of, p["dependencies"])); more = [min(g, key=len) for m in sys.argv[1:] if m not in have for g in [[g for g in p.get("optional-dependencies", {}).values() if m in map(of, g)]] if g]; print(*dict.fromkeys(p["dependencies"] + sum(more, [])), *(["."] if re.match("scikit_build_core|maturin|mesonpy", its.get("build-system", {}).get("build-backend", "")) else []), sep="\\n")'${imports.map((m) => ` ${m}`).join("")} > requirements.txt`;
 
-/** The packages a Python project of `files` imports, as `uv run --with` takes them: each module of a well-known package ([`KNOWN`],
+/** The packages a Python project of `files` imports, as a `requirements.txt` names them: each module of a well-known package ([`KNOWN`],
  * [`NAMED`]) that is no file or folder of the project (28 Dec: an app.py and its templates alone, Flask never installed). */
 export function importsOf(files: string[], read: (file: string) => string): string[] {
   const own = new Set(files.flatMap((f) => f.replace(/\.py$/, "").split("/")));
@@ -549,12 +550,11 @@ function readerOf(files: string[], read: (file: string) => string): string | und
   return undefined;
 }
 
-/** The Python program of `files`, run with `more` ([`lentTo`]). `asksUv`: the project asks for a version of uv, for its own install, which
+/** The Python program of `files`, run. `asksUv`: the project asks for a version of uv, for its own install, which
  * this is not: read, it would refuse to start anything. */
-function pythonOf(files: string[], read: (file: string) => string, more: string, asksUv: boolean): Project | undefined {
+function pythonOf(files: string[], read: (file: string) => string, asksUv: boolean): Project | undefined {
   // A server the project does not ask for itself is lent beside its own packages.
-  const uv = `uv run --no-project${asksUv ? " --no-config" : ""}`;
-  const lent = (server: string, args: string): Project => ({ kind: "app", web: `${uv} --python python3 --with ${server} ${more}${args}` });
+  const lent = (server: string, args: string): Project => ({ kind: "app", web: `uv run --no-project${asksUv ? " --no-config" : ""} --python python3 --with ${server} ${args}` });
   const depth = (f: string) => f.split("/").length;
   const order = ["main", "app", "server", "api", "wsgi", "asgi", "index", "streamlit_app", "run"];
   const rank = (f: string) => (order.indexOf(f.replace(/^.*\/|\.py$/g, "")) + order.length + 1) % (order.length + 1);
@@ -567,12 +567,11 @@ function pythonOf(files: string[], read: (file: string) => string, more: string,
     const made = /^(\w+)(?:\s*:\s*\w+)?\s*=\s*(FastAPI|Starlette|Flask|Quart)\(/m.exec(code);
     if (made) return made[2] === "Flask" ? lent("gunicorn", `gunicorn ${at}${made[1]} --bind 0.0.0.0:$PORT`) : lent("uvicorn", `uvicorn ${at}${made[1]} --host 0.0.0.0 --port $PORT`);
     if (/^def create_app\(\s*\)/m.test(code) && /Flask\(/.test(code)) return lent("gunicorn", `gunicorn "${at}create_app()" --bind 0.0.0.0:$PORT`);
-    const with_ = more && `${uv} --python python3 ${more}`;
-    if (/^\s*(import|from) streamlit\b/m.test(code)) return { kind: "app", web: `${with_}streamlit run ${f} --server.port $PORT --server.address 0.0.0.0 --server.headless true` };
-    if (/^\s*(import|from) gradio\b/m.test(code)) return { kind: "app", web: `GRADIO_SERVER_NAME=0.0.0.0 GRADIO_SERVER_PORT=$PORT ${with_}python ${f}` };
+    if (/^\s*(import|from) streamlit\b/m.test(code)) return { kind: "app", web: `streamlit run ${f} --server.port $PORT --server.address 0.0.0.0 --server.headless true` };
+    if (/^\s*(import|from) gradio\b/m.test(code)) return { kind: "app", web: `GRADIO_SERVER_NAME=0.0.0.0 GRADIO_SERVER_PORT=$PORT python ${f}` };
   }
   // By its name, else the one program at the top that starts a server of its own, whatever it is called (`bot.py` that is called by a webhook).
   const starts = byName.filter((f) => depth(f) === 1 && !/^(setup|conftest|test_.*|.*_test)\.py$/.test(f) && answers(read(f)) && /\.run\(|run_app\(|serve_forever\(|(run|start)_webhook\(|\.listen\(|\bserve\(/.test(read(f)));
   const main = byName.find((f) => depth(f) === 1 && rank(f) < order.length) ?? (starts.length === 1 ? starts[0] : undefined);
-  return main ? { kind: "app", web: main === "app.py" && !more ? undefined : `${more && `${uv} --python python3 ${more}`}python ${main}` } : undefined;
+  return main ? { kind: "app", web: main === "app.py" ? undefined : `python ${main}` } : undefined;
 }
