@@ -42,9 +42,11 @@ const COMPOSE = /^(docker-)?compose(\.override)?\.ya?ml$/;
 const UNTOLD = (name: string) => `${name} serves. This key may not make links (previews:create), so it is told no address.`;
 const nameOf = (folder: string) => folder.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
+/** Every call of git up makes, with the same settings whatever folder it is in. */
+const GIT = ["core.fsmonitor=false", "core.hooksPath=/dev/null", "safe.bareRepository=explicit"].flatMap((s) => ["-c", s]);
 const git = (dir: string, ...args: string[]): string | undefined => {
   try {
-    return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 2 ** 30 });
+    return execFileSync("git", [...GIT, "-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 2 ** 30 });
   } catch {
     return undefined;
   }
