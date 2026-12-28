@@ -41,15 +41,17 @@ const SEALS = /PASSWORD|PASSWD|_KEK|SALT|ENCRYPTION_KEY|JWT|SESSION|COOKIE/;
  * each value it has: a database in a volume keeps the password it was first made with. `given`: the names made here. */
 export function envOf(example: string, insists: string[], held: string, random: () => string): { text: string; given: string[] } {
   const [was, given, seen] = [new Map(pairs(held)), [] as string[], new Set<string>()];
+  // What it will not start without: any value but one that names a place or a person.
+  const must = new Set(insists.filter((k) => !/URL|URI|HOST|DOMAIN|MAIL|PATH|DIR|PORT|NAME|USER|REGION|ENDPOINT|ADDR|VERSION|TAG|IMAGE/.test(k)));
   const make = (k: string) => (given.push(k), random());
   const lines = example.replace(/\n+$/, "").split("\n").map((line) => {
     const [, k, v = ""] = /^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/.exec(line) ?? [];
     if (!k) return line;
     seen.add(k);
     const value = v.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
-    return was.has(k) ? `${k}=${was.get(k)}` : (SIGNS.test(k) || SEALS.test(k)) && BLANK.test(value) ? `${k}=${make(k)}` : line;
+    return was.has(k) ? `${k}=${was.get(k)}` : (SIGNS.test(k) || SEALS.test(k) || must.has(k)) && BLANK.test(value) ? `${k}=${make(k)}` : line;
   });
-  const more = insists.filter((k) => !seen.has(k) && (was.has(k) || SIGNS.test(k) || SEALS.test(k) || /SECRET/.test(k))).map((k) => `${k}=${was.get(k) ?? make(k)}`);
+  const more = insists.filter((k) => !seen.has(k) && (was.has(k) || must.has(k))).map((k) => `${k}=${was.get(k) ?? make(k)}`);
   return { text: `${[...lines, ...more].join("\n").replace(/\n+$/, "")}\n`, given };
 }
 

@@ -69,6 +69,15 @@ globals().update({k: v for k, v in _its.items() if k.isupper()})
 ALLOWED_HOSTS = [*(_its.get("ALLOWED_HOSTS") or (_its.get("DEBUG") and [".localhost", "127.0.0.1", "[::1]"]) or []), "${host}"]
 `;
 
+/** What a Render blueprint, `text`, says of its first web service: its Dockerfile and the folder it is built in, or its
+ * start and the folder that is run from, each path from the repository's top. */
+export function renderOf(text: string): { dockerfile?: string; context?: string; start?: string; root?: string } {
+  const first = /^\s*-\s*type:\s*web\b[^]*?(?=^\s*-\s*type:|(?![^]))/m.exec(text.replace(/^\s*#.*$/gm, ""))?.[0] ?? "";
+  const of = (key: string) => new RegExp(`^\\s*(?:-\\s*)?${key}:\\s*["']?(.+?)["']?\\s*$`, "m").exec(first)?.[1]?.replace(/^\.\//, "").replace(/\/$/, "");
+  const [dockerfile, context, start, root] = [of("dockerfilePath"), of("dockerContext"), of("startCommand"), of("rootDir")];
+  return { ...(dockerfile && { dockerfile }), ...(context && { context: context === "" ? "." : context }), ...(start && { start }), ...(root && root !== "." && { root }) };
+}
+
 /** The project in a folder of `files`, each read by `read`; undefined when nothing here says how it runs. */
 export function projectOf(files: string[], read: (file: string) => string): Project | undefined {
   const has = (f: string) => files.includes(f);
@@ -78,13 +87,23 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
     const port = [/^\s*EXPOSE\s+(\d+)/im, /^\s*(?:CMD|ENTRYPOINT)\b.*--port[\s",=]+(\d+)/im].map((r) => r.exec(read("Dockerfile"))?.[1]).find(Boolean);
     return service("build: .", port ?? "8080");
   }
-  const web = /^web:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1];
+  const told = /^web:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1];
+  // What it tells another cloud, it has told: Render's file names its image's Dockerfile and folder, or its start.
+  const render = renderOf(has("render.yaml") ? read("render.yaml") : "");
+  if (render.dockerfile && has(render.dockerfile)) {
+    const port = /^\s*EXPOSE\s+(\d+)/im.exec(read(render.dockerfile))?.[1] ?? "10000";
+    return service(`build:\n      context: ${render.context ?? "."}\n      dockerfile: ${render.context && render.context !== "." && render.dockerfile.startsWith(`${render.context}/`) ? render.dockerfile.slice(render.context.length + 1) : render.dockerfile}`, port);
+  }
+  const web = told ?? (render.start && !render.root ? render.start : undefined);
   // A language the machine does not hold comes with its own official image. Laravel's package.json only builds its pages' assets.
   // A library has nothing to run: a Go module with no `package main`, a gem with no app beside it.
   const library: Record<string, () => boolean> = { "go.mod": () => !files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /^package main\b/m.test(read(f))), Gemfile: () => files.some((f) => /^[^/]+\.gemspec$/.test(f)) && !["config.ru", "bin/rails", "app.rb"].some(has) };
   const other = OTHERS.find(([file]) => has(file) && !(web === undefined && library[file]?.()));
   if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")))) return image([...other[1].map((l) => l.replace("RUBY", rubyOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[3]}`]);
-  if (has("package.json")) return nodeOf(files, read, web !== undefined);
+  if (has("package.json")) {
+    const node = nodeOf(files, read, web !== undefined);
+    return node?.kind === "app" && web && !told ? { ...node, web } : node;
+  }
   // A folder with packages of its own is a project of its own ([`inside`]), not one of this one's.
   const apart = files.filter((f) => /\/(requirements\.txt|pyproject\.toml)$/.test(f)).map((f) => f.replace(/[^/]*$/, ""));
   const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f) && !ASIDE.test(f) && !apart.some((d) => f.startsWith(d))), its: Project | undefined = web ? { kind: "app", web } : pythonOf(python, read);
@@ -95,7 +114,7 @@ export function projectOf(files: string[], read: (file: string) => string): Proj
     const gather = files.some((f) => /settings.*\.py$/.test(f) && /^\s*STATIC_ROOT\s*=/m.test(read(f))) ? "python manage.py collectstatic --noinput && " : "";
     return { ...its, web: `export RUNTIME_DJANGO_SETTINGS=$DJANGO_SETTINGS_MODULE DJANGO_SETTINGS_MODULE=runtime_settings; ${gather}${its.web}`, django };
   }
-  if (web) return { kind: "app" };
+  if (web) return { kind: "app", ...(!told && { web }) };
   if (python.length) return its;
   return has("index.html") ? { kind: "site" } : undefined;
 }
@@ -170,9 +189,26 @@ function nodeOf(files: string[], read: (file: string) => string, named: boolean)
   return run ? app(run) : first("index.html") ? { kind: "site" } : undefined;
 }
 
+/** The modules known to come in the package of their own name. Any other is never asked of the package index: a project's own
+ * missing `config` or `utils` would run whatever a stranger put there under that name, beside its secrets. */
+const KNOWN = new Set("aiofiles aiogram aiohttp aiomysql aiosqlite alembic altair anthropic apscheduler arrow asyncpg bcrypt bokeh boto3 botocore bottle cachetools catboost ccxt celery certifi cherrypy chromadb click cohere colorama cryptography dash datasets deep_translator diffusers dj_database_url django duckdb edge_tts email_validator faker falcon fastapi feedparser firebase_admin flask flask_bcrypt flask_caching flask_cors flask_jwt_extended flask_limiter flask_login flask_mail flask_migrate flask_restful flask_session flask_socketio flask_sqlalchemy flask_wtf folium gensim geopandas geopy gradio groq gtts gunicorn html5lib httpx huggingface_hub humanize hypercorn imageio itsdangerous jinja2 joblib jsonschema keras langchain langchain_anthropic langchain_community langchain_core langchain_openai langdetect langgraph lightgbm litellm llama_index loguru lxml markdown marshmallow matplotlib mcp mistralai motor moviepy msgpack networkx nicegui nltk numpy ollama onnxruntime openai openpyxl orjson pandas passlib pdfplumber peewee pendulum playwright plotly polars praw prometheus_client psutil psycopg pyarrow pydantic pydantic_settings pydub pygments pymongo pymysql pypdf PyPDF2 pytz qdrant_client qrcode quart redis regex replicate reportlab requests rich sanic schedule scipy scrapy seaborn selenium sendgrid sentence_transformers sentry_sdk shapely simplejson spacy spotipy sqlalchemy sqlmodel starlette streamlit stripe structlog supabase sympy tabulate tenacity tensorflow textblob tiktoken toml tomli torch tornado tqdm transformers tweepy twilio typer ujson unidecode urllib3 uvicorn waitress watchdog websockets werkzeug whitenoise wikipedia wtforms xgboost xlsxwriter xmltodict yfinance yt_dlp".split(" "));
+/** A module whose package has another name. */
+const NAMED: Record<string, string> = { cv2: "opencv-python-headless", PIL: "pillow", sklearn: "scikit-learn", yaml: "pyyaml", dotenv: "python-dotenv", bs4: "beautifulsoup4", jwt: "pyjwt", dateutil: "python-dateutil", telegram: "python-telegram-bot", discord: "discord.py", serial: "pyserial", Crypto: "pycryptodome", magic: "python-magic", fitz: "pymupdf", docx: "python-docx", pptx: "python-pptx", socketio: "python-socketio", psycopg2: "psycopg2-binary", MySQLdb: "mysqlclient", OpenSSL: "pyopenssl", attr: "attrs", github: "pygithub", dns: "dnspython", jose: "python-jose", multipart: "python-multipart", googleapiclient: "google-api-python-client", git: "gitpython", skimage: "scikit-image", zmq: "pyzmq", usb: "pyusb", nacl: "pynacl", slugify: "python-slugify", decouple: "python-decouple", rest_framework: "djangorestframework", corsheaders: "django-cors-headers", websocket: "websocket-client", telebot: "pytelegrambotapi", faiss: "faiss-cpu" };
+
+/** The packages a Python project of `files` imports where no file of it names any, as `uv run --with` takes them: each
+ * module of a well-known package ([`KNOWN`], [`NAMED`]) that is no file or folder of the project (28 Dec: an app.py and its templates alone, Flask never installed). */
+export function importsOf(files: string[], read: (file: string) => string): string[] {
+  if (files.some((f) => /(^|\/)(requirements[\w.-]*\.txt|pyproject\.toml|uv\.lock|Pipfile|setup\.py|environment\.ya?ml)$/.test(f))) return [];
+  const own = new Set(files.flatMap((f) => f.replace(/\.py$/, "").split("/")));
+  const code = files.filter((f) => f.endsWith(".py")).map(read).join("\n");
+  const modules = [...code.matchAll(/^[ \t]*(?:import[ \t]+([\w.]+(?:[ \t]*,[ \t]*[\w.]+)*)|from[ \t]+([A-Za-z_]\w*)[\w.]*[ \t]+import\b)/gm)].flatMap(([, many, one]) => (one ? [one] : many!.split(",").map((m) => m.trim().split(".")[0]!)));
+  return [...new Set(modules)].filter((m) => !own.has(m) && (KNOWN.has(m) || Object.hasOwn(NAMED, m))).map((m) => NAMED[m] ?? m.replaceAll("_", "-")).sort();
+}
+
 function pythonOf(files: string[], read: (file: string) => string): Project | undefined {
-  // `uv run --with` lends a server the project does not ask for itself, beside its own packages.
-  const lent = (server: string, args: string): Project => ({ kind: "app", web: `uv run --no-project --python python3 --with ${server} ${args}` });
+  // `uv run --with` lends a server the project does not ask for itself, beside its own packages, and each it imports and names nowhere.
+  const more = importsOf(files, read).map((m) => `--with ${m} `).join("");
+  const lent = (server: string, args: string): Project => ({ kind: "app", web: `uv run --no-project --python python3 --with ${server} ${more}${args}` });
   const depth = (f: string) => f.split("/").length;
   const order = ["main", "app", "server", "api", "wsgi", "asgi", "index", "streamlit_app", "run"];
   const rank = (f: string) => (order.indexOf(f.replace(/^.*\/|\.py$/g, "")) + order.length + 1) % (order.length + 1);
@@ -185,9 +221,10 @@ function pythonOf(files: string[], read: (file: string) => string): Project | un
     const made = /^(\w+)(?:\s*:\s*\w+)?\s*=\s*(FastAPI|Starlette|Flask|Quart)\(/m.exec(code);
     if (made) return made[2] === "Flask" ? lent("gunicorn", `gunicorn ${at}${made[1]} --bind 0.0.0.0:$PORT`) : lent("uvicorn", `uvicorn ${at}${made[1]} --host 0.0.0.0 --port $PORT`);
     if (/^def create_app\(\s*\)/m.test(code) && /Flask\(/.test(code)) return lent("gunicorn", `gunicorn "${at}create_app()" --bind 0.0.0.0:$PORT`);
-    if (/^\s*(import|from) streamlit\b/m.test(code)) return { kind: "app", web: `streamlit run ${f} --server.port $PORT --server.address 0.0.0.0 --server.headless true` };
-    if (/^\s*(import|from) gradio\b/m.test(code)) return { kind: "app", web: `GRADIO_SERVER_NAME=0.0.0.0 GRADIO_SERVER_PORT=$PORT python ${f}` };
+    const with_ = more && `uv run --no-project --python python3 ${more}`;
+    if (/^\s*(import|from) streamlit\b/m.test(code)) return { kind: "app", web: `${with_}streamlit run ${f} --server.port $PORT --server.address 0.0.0.0 --server.headless true` };
+    if (/^\s*(import|from) gradio\b/m.test(code)) return { kind: "app", web: `GRADIO_SERVER_NAME=0.0.0.0 GRADIO_SERVER_PORT=$PORT ${with_}python ${f}` };
   }
   const main = byName.find((f) => depth(f) === 1 && rank(f) < order.length);
-  return main ? { kind: "app", web: main === "app.py" ? undefined : `python ${main}` } : undefined;
+  return main ? { kind: "app", web: main === "app.py" && !more ? undefined : `${more && `uv run --no-project --python python3 ${more}`}python ${main}` } : undefined;
 }
