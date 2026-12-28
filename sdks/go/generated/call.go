@@ -67,8 +67,10 @@ type RunArgs struct {
 	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitzero"`
-	// Stdin Bytes sent to its standard input.
+	// Stdin Bytes sent to its standard input; not with stdinText.
 	Stdin *string `json:"stdin,omitzero"`
+	// StdinText Text sent to its standard input.
+	StdinText *string `json:"stdinText,omitzero"`
 	// TimeoutSeconds Seconds it may run before it is stopped; it runs to its end when omitted.
 	TimeoutSeconds *float64 `json:"timeoutSeconds,omitzero"`
 }
@@ -85,7 +87,7 @@ func (k *Runtime) Run(ctx context.Context, a RunArgs, opts *RequestOptions) (ans
 			err = e
 		}
 	}()
-	a1, err := k.Call(ctx, "sandboxes.exec", map[string]any{"id": AnswerField(a0, "id"), "cmd": a.Cmd, "cwd": a.Cwd, "env": a.Env, "stdin": a.Stdin, "timeoutSeconds": a.TimeoutSeconds}, opts)
+	a1, err := k.Call(ctx, "sandboxes.exec", map[string]any{"id": AnswerField(a0, "id"), "cmd": a.Cmd, "cwd": a.Cwd, "env": a.Env, "stdin": a.Stdin, "stdinText": a.StdinText, "timeoutSeconds": a.TimeoutSeconds}, opts)
 	if err != nil {
 		return nil, err
 	}

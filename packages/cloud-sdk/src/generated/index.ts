@@ -124,8 +124,10 @@ export interface RunArgs {
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
-  /** Bytes sent to its standard input. */
-  stdin?: string;
+  /** Bytes sent to its standard input; not with stdinText. */
+  stdin?: string | Uint8Array;
+  /** Text sent to its standard input. */
+  stdinText?: string;
   /** Seconds it may run before it is stopped; it runs to its end when omitted. */
   timeoutSeconds?: number;
 }
@@ -267,7 +269,7 @@ export class Runtime {
   async run(args: RunArgs, options?: RequestOptions): Promise<Process> {
     const a0 = await this.call<Record<string, unknown>>("sandboxes.create", defined({ image: args.image, vcpu: args.vcpu, memoryGB: args.memoryGB }), options);
     try {
-      const a1 = await this.call<Record<string, unknown>>("sandboxes.exec", defined({ id: a0["id"], cmd: args.cmd, cwd: args.cwd, env: args.env, stdin: args.stdin, timeoutSeconds: args.timeoutSeconds }), options);
+      const a1 = await this.call<Record<string, unknown>>("sandboxes.exec", defined({ id: a0["id"], cmd: args.cmd, cwd: args.cwd, env: args.env, stdin: args.stdin, stdinText: args.stdinText, timeoutSeconds: args.timeoutSeconds }), options);
       return a1 as unknown as Process;
     } finally {
       await this.call("sandboxes.delete", defined({ id: a0["id"] }));

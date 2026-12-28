@@ -9,9 +9,9 @@ import { ASIDE, configOf, storesFor } from "./needs.js";
  * runs beside them on the machine's own network, as on its author's computer: `localhost` is each of theirs. `in`: the folder of
  * deployment its Compose file is in, which runs the whole project from there. `stores`: the Compose file `up` itself writes for the databases a
  * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`wholeOf`]), it at
- * `port`. `app`:
+ * `port`, `serves` the pages' own server's. `app`:
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
-export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number }; worker?: true } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true };
+export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true };
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides. Before
@@ -158,6 +158,13 @@ const KEEPS_FOR = (...folders: string[]) => folders.map((f) => `--mount=type=cac
  * need more than one) is finished a crate at a time (28 Dec: of a stranger's project, 503 s and then nothing). */
 const CARGO = `RUN ${KEEPS_FOR("/usr/local/cargo/registry", "/usr/local/cargo/git", "/app/target")}all() { find . -path ./target -prune -o -type f -exec "$@" {} +; }; all sha256sum | sort > /tmp/now; if [ -f target/.built ]; then all touch -d @1; sort /tmp/now target/.built | uniq -u | cut -c67- | sort -u | while IFS= read -r f; do [ ! -e "$f" ] || touch "$f"; done; else all touch; fi; rm -f target/.built; find target -maxdepth 2 -path 'target/release/*' -type f -executable -delete; { cargo build --release || CARGO_BUILD_JOBS=1 cargo build --release; } && cp /tmp/now target/.built && cp $(find target/release -maxdepth 1 -type f -executable | head -1) /bin/app`;
 
+/** What a PHP project installs, and what its pages are built with where it builds any. */
+/** A Laravel or Symfony program's mode: its visitors', whatever the `.env` of its author's computer says. Laravel's error page shows a stranger
+ * its settings and queries, and Symfony's asks for packages that are its author's alone. A mode of another name (`staging`) is its own. */
+const ONLINE = 'case "${APP_ENV:-$(sed -n "s/^APP_ENV=//p" .env 2> /dev/null | tail -1)}" in ""|local|dev*|test*) if [ -f artisan ]; then export APP_ENV=production APP_DEBUG=false; elif [ -f bin/console ]; then export APP_ENV=prod APP_DEBUG=0; fi;; esac; ';
+const PHP = "composer install --no-dev --ignore-platform-reqs";
+const PAGES_OF_PHP = (then: string) => `if grep -q '"build"' package.json 2> /dev/null; then { command -v npm > /dev/null || apk add --no-cache nodejs npm; } && { ${then}; }; fi`;
+
 /** By the file that tells it: how its image is made (a Go module with no `package main` is a library: its build says so and ends,
  * where `go build` of a library wrote a file no machine runs, begun again ten times over 87 s: two of the fresh set, 27 Dec;
  * sums its go.sum lacks are fetched, as `go mod tidy` does; it names no variable of the shell's, which a failed build's report said Compose found unset), what goes before its Procfile's `web:` (none: that one names a
@@ -166,7 +173,8 @@ const OTHERS: [string, string[], string | undefined, string][] = [
   ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/go/pkg/mod", "/root/.cache/go-build")}` + "[ -d vendor ] || export GOFLAGS=-mod=mod; go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", CARGO], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile; fi"], "if [ -f bin/rails ] && [ -n \"$DATABASE_URL\" ]; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
-  ["composer.json", ["FROM composer:2", "WORKDIR /app", "COPY . .", "RUN composer install --no-dev --ignore-platform-reqs", `RUN if grep -q '"build"' package.json 2> /dev/null; then apk add --no-cache nodejs npm && npm install && npm run build; fi`, HIDDEN], undefined, "if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; php -d auto_prepend_file=/https.php -S 0.0.0.0:$PORT -t $(for d in public web .; do [ ! -f $d/index.php ] || break; done; echo $d) /router.php"],
+  // What it installs comes before its code, so that a change installs nothing again; asked again after, for what its own files add.
+  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install || true")}`, "COPY . .", `RUN ${ONLINE}${PHP}`, `RUN ${PAGES_OF_PHP("npm install && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; php -d auto_prepend_file=/https.php -S 0.0.0.0:\$PORT -t \$(for d in public web .; do [ ! -f \$d/index.php ] || break; done; echo \$d) /router.php`],
   ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/root/.m2")}` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
   ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}` + "if [ -f gradlew ]; then sh gradlew assemble -x test; else gradle assemble -x test; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
@@ -189,6 +197,16 @@ const SERVES: Record<string, (files: string[], read: (file: string) => string) =
   "composer.json": (files) => ["artisan", "index.php", "public/index.php"].some((f) => files.includes(f)),
   "pom.xml": () => true, "build.gradle": () => true, "build.gradle.kts": () => true,
 };
+
+/** What PHP is built with beside its own: the databases its code opens, Laravel's both, and each extension it or a package of it names. */
+export function phpOf(files: string[], read: (file: string) => string): string[] {
+  type Package = { require?: Record<string, string>; packages?: Package[] };
+  const said = (f: string): Package => { try { return files.includes(f) ? JSON.parse(read(f)) as Package : {}; } catch { return {}; } };
+  const asks = [said("composer.json"), ...(said("composer.lock").packages ?? [])].flatMap((p) => Object.keys(p.require ?? {}));
+  const code = files.filter((f) => f.endsWith(".php") && !ASIDE.test(f)).map(read).join("\n"), laravel = files.includes("artisan");
+  const named = asks.flatMap((k) => /^ext-(amqp|apcu|bcmath|calendar|exif|gd|gettext|gmp|igbinary|imagick|imap|intl|ldap|memcached|mongodb|mysqli|pcntl|pdo_mysql|pdo_pgsql|pgsql|redis|soap|sockets|xsl|zip)$/i.exec(k)?.[1]?.toLowerCase() ?? []);
+  return [...new Set([...(laravel || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(laravel || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...named])].sort();
+}
 
 /** The Ruby a folder names, as its official image's tag: exactly that one, or the newest its `~>` or `>=` takes; 3 when none can be read. */
 export function rubyOf(files: string[], read: (file: string) => string): string {
@@ -258,7 +276,7 @@ export function projectOf(files: string[], read: (file: string) => string, share
   const scripts = other && has("package.json") ? ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {}) : {};
   // Its pages' assets are built before it, by a Node beside its own language.
   const assets = !other || !has("package.json") || other[0] === "composer.json" ? [] : [other[1][0]!.includes("alpine") ? "RUN apk add --no-cache nodejs npm" : "COPY --from=node:22-slim /usr/local/ /usr/local/", `RUN npm install -g yarn --force && npm install${scripts["build"] && other[0] !== "Gemfile" ? " && npm run build" : ""}`];
-  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) return image([...other[1].flatMap((l) => (l === "COPY . ." ? [l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : other[3]}`]);
+  if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) return image([...other[1].flatMap((l) => (l === "PHP_EXTENSIONS" ? (phpOf(files, read).length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${phpOf(files, read).join(" ")}`] : []) : l === "COPY . ." ? [l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : other[3]}`]);
   if (has("package.json")) {
     const node = nodeOf(files, read, web, shares, works && web === undefined ? reader ?? true : undefined);
     return node?.kind === "app" && web && !told ? { ...node, web } : node;
@@ -301,7 +319,7 @@ export function storedOf(project: Project, files: string[], read: (file: string)
   if (project.kind === "site" || (project.kind === "compose" && !project.text)) return {};
   const needs = storesFor(files, read, given), its = (needs || there) && programOf(files, read, behind);
   if (its?.kind !== "compose" || !its.beside) return {};
-  const was = Object.fromEntries([...(there?.[0] ?? "").matchAll(/^  (\w+):\n((?:    .*\n)+)/gm)].filter(([, name]) => name !== "page").map(([, name, text]) => [name!, text!]));
+  const was = Object.fromEntries([...(there?.[0] ?? "").matchAll(/^  (\w+):\n((?:    .*\n)+)/gm)].filter(([, name]) => name !== "page" && name !== "front").map(([, name, text]) => [name!, text!]));
   const services = { ...needs?.services, ...was }, held = new Map([...Object.entries(needs?.env ?? {}).map(([k, v]) => [k, JSON.stringify(`\${${k}:-${v}}`)] as const), ...[...(there?.[1] ?? "").matchAll(/^      (\w+): ("\$\{\1:-.*\}")$/gm)].map(([, k, v]) => [k!, v!] as const)]);
   const after = Object.keys(services), lines = [`    depends_on: {${after.map((s) => `${s}: {condition: service_healthy}`).join(", ")}}\n    environment:\n`, ...[...held].map(([k, v]) => `      ${k}: ${v}\n`)].join("");
   return { stored: { kind: "compose", ...(its.worker && { worker: true as const }), beside: { text: its.beside.text.replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs!.names,

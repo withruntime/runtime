@@ -219,18 +219,25 @@ def used(): return sum(int(x) for i, x in enumerate(open("/proc/stat").readline(
 want, end, cpu = {}, time.monotonic() + 5, used()
 for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
 def run(*c, err=subprocess.DEVNULL): return subprocess.run(c, stdout=subprocess.PIPE, stderr=err, text=True, errors="replace").stdout
+served, fronts = set(), {}
 def takes(port):
+    if port in served: return True
     try: socket.create_connection(("127.0.0.1", port), 2).close()
     except OSError: return False
-    return True
-def refusal(port, host, wait, path="/", **more):
+    # A proxy that stands before a program answers for it until it is there, and for ever where it never is.
+    fronts.pop(port, None)
+    is_ = answer(port, f"localhost:{port}", 2)
+    if is_ in (502, 504): fronts[port] = is_
+    else: served.add(port)
+    return port in served
+def answer(port, host, wait, path="/", **more):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=wait)
     try:
         c.request("GET", path, headers={"Host": host, "Accept": "text/html,*/*", "X-Forwarded-For": "192.0.2.1", **more})
-        is_ = c.getresponse().status
-        return is_ if 400 <= is_ < 500 else None
+        return c.getresponse().status
     except (OSError, http.client.HTTPException): return None
     finally: c.close()
+def refusal(*a, **more): return is_ if 400 <= (is_ := answer(*a, **more) or 0) < 500 else None
 name = "%d-" + "0" * 32 + os.environ.get("__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS", ".runtimehost.com")
 def ask(port):
     # One that refuses the name refuses it at any path; a page its author locked to this machine refuses alone, and stays so.
@@ -248,6 +255,8 @@ def why(s, cs):
     if not any(map(runs, cs)): return ["ended", f"its container ended with {code}", logs]
     if c["RestartCount"] > (2 if want else 0): return ["loops", f"its container has ended and begun again {c['RestartCount']} times ({code})", logs]
     if not want: return ["starts", "its container is unhealthy", logs]
+    behind = [fronts[p] for p in want[s] if p in fronts]
+    if behind: return ["starts", f"it answers {behind[0]}, as a proxy does whose program behind it is not there", logs]
     at = [l.split()[3] for l in run("nsenter", "-t", str(is_["Pid"]), "-n", "ss", "-Hltn").splitlines() if "127.0.0.11:" not in l]
     to = ", ".join("0.0.0.0:" + p.split("/")[0] for p, b in c["NetworkSettings"]["Ports"].items() if b)
     return ["starts", f"its container listens on {', '.join(at) or 'nothing'}, not on {to}, which it publishes", logs]
@@ -290,6 +299,13 @@ while time.monotonic() < end:
     time.sleep(2)
 found = sorted(found or [])
 print(json.dumps({"ports": [{"service": s, "port": p} for s, p in [x for x in found if talks(x[1])] or found], "logs": "" if found else run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") + run("docker", "compose", "logs", "--tail", "20")}))`;
+
+/**
+ * A stack's Docker asks a second registry for what Docker Hub refuses: it lets one address pull 100 times an hour, and a machine shares its own with
+ * others (28 Dec: 21 of 143 projects ended on its 429, each image there in the second). The order is `registryorder`'s, for a machine whose image is
+ * older than it; settings of the owner's own stay, and nothing that runs is begun again.
+ */
+export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl reload docker; fi; true`;
 
 /** A stack's start at each boot of its machine, which begins at once when it is first given: that one begin, in the boot whose
  * stack `up` just began, is its mark's (/run is empty after a boot), or a service that runs to its end (a seed) ran twice. */
@@ -705,7 +721,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
   // A repository there already is its owner's, never touched.
   const repository = commit && `[ -e ${srv}/.git ] || { trap 'rm -rf ${srv}/.git ${at}.git' EXIT; (cd ${srv} && git init -q && ${commit.said(`${at}.git`)}) || true; }; `;
-  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const compose = `{ ${HUB}; } && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const of = kind === "site" && project.from ? `${project.from}/` : "";
@@ -746,7 +762,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       published.shared.unshift(...ports);
     }
     // Beside its databases, the program alone is shared: theirs are its own machine's.
-    let { shared: ports, kept } = worker ? { shared: [], kept: [] } : both ? { shared: [{ service: "page", port: project.beside!.port }, { service: "runtime-app", port: both.port }], kept: [] } : project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
+    let { shared: ports, kept } = worker ? { shared: [], kept: [] } : both ? { shared: [{ service: "page", port: project.beside!.port }, { service: "runtime-app", port: both.port }, ...(both.serves ? [{ service: "front", port: both.serves }] : [])], kept: [] } : project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
     // A database's port is looked at with the others, and has a link only where the stack has no other.
     let pages = both ? ports.slice(0, 1) : ports.some((p) => !STORE(p.port)) ? ports.filter((p) => !STORE(p.port)) : ports;
     const stores = both ? [] : ports.filter((p) => !pages.includes(p));
@@ -812,7 +828,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       say(`${closed.length > 1 ? `Port ${port}: the` : "The"} link is private and opens for a day. A new link: ${share}. For everyone: ${share} --visibility public`);
     }
     // Pages that came stay, with why what is behind them does not: its owner mends that, and neither folder alone is the project.
-    if (both && dead.length && !look.left["page"]) return say(mendOf(project, as, label !== undefined)), -1;
+    if (both && dead.length && !look.left["page"] && !look.left["front"]) return say(mendOf(project, as, label !== undefined)), -1;
     return dead.length ? failed(1) : 0;
   }
   // A web service begins its new version on its files' update, beside the old one, and answers once it serves.

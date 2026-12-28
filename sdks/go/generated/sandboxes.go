@@ -310,8 +310,10 @@ type ExecRequest struct {
 	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitzero"`
-	// Stdin Bytes sent to its standard input, in base64.
+	// Stdin Bytes sent to its standard input, in base64; not with stdinText.
 	Stdin *string `json:"stdin,omitzero"`
+	// StdinText Text sent to its standard input; not with stdin.
+	StdinText *string `json:"stdinText,omitzero"`
 	// TimeoutSeconds Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
 	TimeoutSeconds *float64 `json:"timeoutSeconds,omitzero"`
 	// Stream Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does.
@@ -739,8 +741,10 @@ type ProcessOutput struct {
 
 // ProcessInput Input to send a process.
 type ProcessInput struct {
-	// Data The bytes.
+	// Data Bytes, in base64; not with text.
 	Data *string `json:"data,omitzero"`
+	// Text Text; not with data.
+	Text *string `json:"text,omitzero"`
 	// Offset Bytes of input sent before these (its stdinOffset): a resend is then never taken twice. They go after every other write when omitted.
 	Offset *int64 `json:"offset,omitzero"`
 	// Eof Close its input after these (^D on a terminal).

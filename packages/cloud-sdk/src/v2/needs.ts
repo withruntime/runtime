@@ -138,6 +138,14 @@ export const drawnOf = (text: string, name: string, hex: string) => {
 const railsOf = (yml: string) => [...(/^production:[ \t]*\n((?:[ \t]+.*\n?|#.*\n?|[ \t]*\n)*)/m.exec(yml)?.[1] ?? "").matchAll(/^  (\w+):[ \t]*(?:&\w+[ \t]*)?$/gm)].map(([, name]) => name!).filter((name) => name !== "primary");
 
 /** What the project in `files` reads and nothing sets: `set` names what its machine's own environment holds. */
+/** The kind of database a Laravel project's settings say it has (`pgsql`, `mysql`, `mariadb`), by its own .env, else its example; none for
+ * SQLite, for one on another's host and for what is no Laravel. */
+function laravelOf(files: string[], read: (file: string) => string): string | undefined {
+  if (!files.includes("artisan")) return undefined;
+  const said = new Map([...files.filter((f) => !f.includes("/") && exampleOf(f)), ...files.filter((f) => /^\.env(\.local|\.production)?$/.test(f))].flatMap((f) => pairs(read(f))));
+  return HERE.test(said.get("DB_HOST") || "localhost") ? /^(pgsql|mysql|mariadb)$/.exec(said.get("DB_CONNECTION") ?? "")?.[0] : undefined;
+}
+
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = []): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma)$/.test(f)).map(read).join("\n");
@@ -147,17 +155,25 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const packages = its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml)$/);
   // One that falls back on SQLite runs without.
   const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !(URL_OF.test(name!) && /sqlite/i.test(after!))).map(([, name]) => name!));
+  // Those a framework hands to its server's code by a module of its own: SvelteKit's, private alone, and Astro's.
+  for (const [, names] of code.matchAll(/import\s*\{([^}]*)\}\s*from\s*["'](?:\$env\/static\/private|\$app\/env\/private|astro:env\/server)["']/g)) for (const [k] of names!.matchAll(/(?<!\bas\s+)\b[A-Z][A-Z0-9_]*\b/g)) reads.add(k);
+  for (const f of files) if (/\.([cm]?[jt]s|svelte)$/.test(f) && !ASIDE.test(f)) {
+    const its = read(f), env = /import\s*\{\s*env(?:\s+as\s+(\w+))?\s*\}\s*from\s*["']\$env\/dynamic\/private["']/.exec(its);
+    if (env) for (const [, k] of its.matchAll(new RegExp(`\\b${env[1] ?? "env"}\\.([A-Z][A-Z0-9_]*)\\b`, "g"))) reads.add(k!);
+  }
   if (worker) for (const [, k] of code.matchAll(/\benv\??\.([A-Z][A-Z0-9_]*)\b/g)) if (SIGNS.test(k!) || example.has(k!)) reads.add(k!);
   // What the script that starts its image will not go on without (`: "${SITE_URL:?}"`).
   const insisted = new Set(insistsOf(files.filter((f) => !ASIDE.test(f) && /(^|\/)(start|entry-?point|docker-entrypoint|run|init)[\w-]*\.sh$/.test(f)).map(read).join("\n")));
   // And what Spring's settings say with no default (`${JWT_SECRET}`), which it does not start without.
   for (const [, k] of its(/^(?!(.*\/)?tests?\/)(.*\/)?application(-prod(uction)?)?\.(properties|ya?ml)$/).matchAll(/\$\{([A-Z][A-Z0-9_]*)\}/g)) insisted.add(k!);
+  // And what SvelteKit's `src/env.ts` names and checks by nothing, which it does not start without either.
+  for (const [, k] of its(/^src\/env\.[jt]s$/).matchAll(/(?:^|[{,])\s*([A-Z][A-Z0-9_]*)\s*:\s*\{\s*\}/gm)) insisted.add(k!);
   for (const k of insisted) reads.add(k);
   // And each value it has Render make for it.
   const makes = [...its(/^render\.yaml$/).matchAll(/-\s*key:\s*["']?(\w+)["']?\s*\n\s*generateValue:\s*true/g)].map(([, k]) => k!);
   for (const k of makes) reads.add(k);
-  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, rails = /^\s*gem ["']rails["']/m.test(packages);
-  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
+  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
+  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
   // Its own .env counts, but for an address on its author's computer.
   const held = new Set([...set, ...ownOf(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
   // A settings class says no name in its code, and its example does.
@@ -169,7 +185,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   // A Postgres on a private network speaks no TLS: code that insists on it is told what it lacks.
   const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
-  if (!tls && CLIENT.test(`${packages}\n${code}`)) {
+  if (!tls && (postgres || CLIENT.test(`${packages}\n${code}`))) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
     for (const k of wants) {
       const part = PART_OF.exec(k), beside = besides.find((d) => k === `${d.toUpperCase()}_DATABASE_URL`);
@@ -194,17 +210,18 @@ const READY = (test: string) => `    healthcheck: {test: ${JSON.stringify(["CMD-
 
 /** The MongoDB, Redis and MySQL, and a Spring program's own Postgres, that the program of `files` reads the address of, with no Compose file that runs one: the Compose text of
  * them, each on its machine's own `localhost` alone, `env` the names that hold an address and what they are where their owner says none, and
- * `names` what each is for. A name its own settings, or `given` at the command, say is that one's, and nothing runs for it. None for Laravel, Rails or
- * Django, which have a database by their own rules. Before (28 Dec), such a program ended at ECONNREFUSED 127.0.0.1:27017. */
+ * `names` what each is for. A name its own settings, or `given` at the command, say is that one's, and nothing runs for it. Of
+ * Laravel its MySQL alone; none for Rails or Django, which have a database by their own rules. Before (28 Dec), such a program ended at ECONNREFUSED 127.0.0.1:27017. */
 export function storesFor(files: string[], read: (file: string) => string, given: string[] = []): { services: Record<string, string>; env: Record<string, string>; names: Record<string, string[]> } | undefined {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|go|rs|prisma|java|kt)$|(^|\/)application[\w-]*(\.example)?\.(properties|ya?ml)(\.example)?$/.test(f)).map(read).join("\n");
   const packages = `\n${its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?)$/)}\n`;
-  if (files.some((f) => /^(artisan|manage\.py|config\.ru)$/.test(f)) || /laravel/.test(packages)) return undefined;
+  const laravel = /^m/.test(laravelOf(files, read) ?? "");
+  if (!laravel && (files.some((f) => /^(artisan|manage\.py|config\.ru)$/.test(f)) || /laravel/.test(packages))) return undefined;
   const own = new Map(pairs(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f)).map(read).join("\n")).filter(([, v]) => v)), example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
-  const names = [...new Set([...[...code.matchAll(READ)].map(([, k]) => k!), ...[...code.matchAll(/\$\{((?:MYSQL|DB|DATABASE|MONGO\w*|REDIS)_[A-Z0-9_]+)(?=[:}])/g)].map(([, k]) => k!), ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])])], said = (k: string) => own.get(k) ?? example.get(k) ?? "";
+  const names = [...new Set([...[...code.matchAll(READ)].map(([, k]) => k!), ...[...code.matchAll(/\$\{((?:MYSQL|DB|DATABASE|MONGO\w*|REDIS)_[A-Z0-9_]+)(?=[:}])/g)].map(([, k]) => k!), ...(laravel ? ["DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"] : []), ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])])], said = (k: string) => own.get(k) ?? example.get(k) ?? "";
   const plain = (v: string) => /^[\w:/.@?=&%+~-]+$/.test(v), has = (r: RegExp) => r.test(packages);
-  const [mongo, redis, mysql] = [/["'\s:>](mongoose|mongodb|pymongo|motor|mongoengine|beanie|spring-boot-starter-data-mongodb)["'\s\[=~<>@,]|go\.mongodb\.org\/mongo-driver/, /["'\s:>](redis|ioredis|bullmq|bull|aioredis|celery|rq|arq|dramatiq|spring-boot-starter-data-redis|jedis|redisson(?:-spring-boot-starter)?)["'\s\[=~<>@,]|\/go-redis\//, /["'\s:>](mysql2?|pymysql|mysqlclient|aiomysql|mysql-connector-(python|java|j))["'\s\[=~<>@,]|go-sql-driver\/mysql/i].map(has);
+  const [mongo, redis, driver] = [/["'\s:>](mongoose|mongodb|pymongo|motor|mongoengine|beanie|spring-boot-starter-data-mongodb)["'\s\[=~<>@,]|go\.mongodb\.org\/mongo-driver/, /["'\s:>](redis|ioredis|bullmq|bull|aioredis|celery|rq|arq|dramatiq|spring-boot-starter-data-redis|jedis|redisson(?:-spring-boot-starter)?)["'\s\[=~<>@,]|\/go-redis\//, /["'\s:>](mysql2?|pymysql|mysqlclient|aiomysql|mysql-connector-(python|java|j))["'\s\[=~<>@,]|go-sql-driver\/mysql/i].map(has), mysql = driver || laravel;
   const [env, by, services]: [Record<string, string>, Record<string, string[]>, Record<string, string>] = [{}, {}, {}];
   const add = (service: string, label: string, held: Record<string, string>, text: string) => (Object.assign(env, held), (by[label] = Object.keys(held)), (services[service] = text));
   /** The address of a store at `scheme` a name or the code itself says is on this machine: its user, password, port and what follows. */

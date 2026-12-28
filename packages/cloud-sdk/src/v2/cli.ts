@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
 import { STREAMS } from "../generated/routes.js";
-import { ELSEWHERE, STEPS, Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
+import { ELSEWHERE, OWN_HOSTS, STEPS, Stream, Transport, apiUrl, callRoute, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
@@ -258,8 +258,8 @@ function guess(raw: string): unknown {
 
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
  * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; whether a list is
- * printed there as a `table`; the file here its bytes go `out` to; and `each` thing a delete of several names. */
-type Here = { out?: string; input?: boolean; tty?: boolean; table?: boolean; tail?: number; each?: string[]; stops?: boolean; halt?: Halt };
+ * printed there as a `table`, as its `ids` alone or as their `count`; the file here its bytes go `out` to; and `each` thing a delete of several names. */
+type Here = { out?: string; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; tail?: number; each?: string[]; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -363,6 +363,11 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       args[GIVEN] = { table: true };
       continue;
     }
+    // docker's `-q`: the ids alone, for another command to take.
+    if (/^(-q|--quiet|--count)$/.test(a) && c.verb.startsWith("list")) {
+      args[GIVEN] = a === "--count" ? { count: true } : { ids: true };
+      continue;
+    }
     if (attaches(c) && Object.hasOwn(HERE, a)) {
       args[GIVEN] = { ...(args[GIVEN] as Here | undefined), ...HERE[a] };
       continue;
@@ -417,7 +422,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     // Its own flag, else the one another cloud's word is alone (`-w`, `--workdir`: `--cwd`); none that would put a list or
     // labels in the place of those an update's thing has.
     const f = c.flags.find((x) => x.flag === name || x.flag === kebab(name))
-      ?? ELSEWHERE.flatMap(([its, ours, also]) => (kebab(its) === kebab(name) && !also ? c.flags.filter((x) => x.field === ours && args[ours] === undefined && !x.command && x.type !== "object" && !(c.verb === "update" && (x.list || x.field === "labels"))) : []))[0];
+      ?? ELSEWHERE.flatMap(([its, ours, also]) => (kebab(its) === kebab(name) && !also ? c.flags.filter((x) => x.field === ours && (args[ours] === undefined || x.list || x.type === "map") && !x.command && x.type !== "object" && !(c.verb === "update" && (x.list || x.field === "labels"))) : []))[0];
     if (f?.secret) {
       throw new Error(
         `--${f.flag} would leave the ${f.field} in shell history and ps. Pipe it in (printf %s "$VALUE" | runtime ${c.product} ${c.verb} ...) or name a file with --from-file.`,
@@ -487,7 +492,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     const name = (positional[0] ?? "").split("=")[0];
     // The line it is told is one that works: a secret says where it may go.
     const [hosts] = [args["hosts"]].flat();
-    const reaches = args["visible"] === true ? " --visible" : c.flags.some((f) => f.field === "hosts") ? ` --hosts ${hosts ?? "api.example.com"}` : "";
+    const reaches = args["visible"] === true ? " --visible" : c.flags.some((f) => f.field === "hosts") && (hosts || !OWN_HOSTS.includes(name!)) ? ` --hosts ${hosts ?? "api.example.com"}` : "";
     throw new Error(`${c.name} takes its ${secret.field} from standard input, never on its line, where shell history and ps keep it: printf %s "$VALUE" | runtime ${kebab(c.product)} ${c.verb} ${name}${reaches}`);
   }
   if (isLogs(c) && positional.length === 1) positional.push("start");
@@ -914,13 +919,45 @@ own["--version"] = own["version"]!;
 /** A file's call by the words other tools have for it. */
 const FILED: Record<string, string> = {
   get: "read", cat: "read", download: "read", read: "read", ls: "list-files", list: "list-files", mv: "rename", move: "rename", rename: "rename",
-  rm: "remove", remove: "remove", delete: "remove", stat: "stat", exists: "stat", info: "stat", mkdir: "mkdir", write: "write",
+  rm: "remove", remove: "remove", delete: "remove", stat: "stat", exists: "stat", info: "stat", mkdir: "mkdir", write: "write", watch: "watch-files",
+};
+
+/** `processes VERB ID PROCESS ...` as the call of `of` that does it: started at once, never waited for; none for a word that
+ * is no process's. */
+function processed(of: string, verb: string, given: string[]): string[] | undefined {
+  const [id = "", process = "", ...more] = given;
+  const at = more.indexOf("--") < 0 ? more.length : more.indexOf("--");
+  if (/^(ls|list|ps)$/.test(verb)) return [of, "list-processes", ...given];
+  if (/^(logs?|output|get|show|inspect)$/.test(verb)) return [of, "logs", ...given];
+  if (verb === "wait") return [of, "logs", ...given, "--follow"];
+  if (/^(kill|stop|signal|terminate)$/.test(verb)) return [of, "signal-process", ...given];
+  if (/^(stdin|input|write|send|send-stdin|write-stdin)$/.test(verb)) return [of, "write-process", id, process, ...(more[0] !== undefined && !more[0].startsWith("-") && at > 0 ? ["--data", Buffer.from(more[0]).toString("base64"), ...more.slice(1)] : more)];
+  if (/^(start|run|spawn|create|exec)$/.test(verb)) return [of, "exec", id, ...(given.some((a) => /^(-d|--(background|detach|wait))(=|$)/.test(a)) ? [] : ["--background"]), ...given.slice(1)];
+  return undefined;
+}
+
+/** docker's own words of a machine it runs on: gone once it ended is what a run is, and a port the same on both sides is one. */
+const dockered = (rest: string[]): string[] => {
+  const end = rest.indexOf("--") < 0 ? rest.length : rest.indexOf("--");
+  return [...rest.slice(0, end).map((a) => a.replace(/^(-p=|--port=|--publish=)?(\d+):\2$/, "$1$2").replace(/^--publish(?==|$)/, "--port")), ...rest.slice(end)];
 };
 
 /** `files VERB ID PATH ...` as the call of `of` that does it; none for a word that is no file's. */
 function filed(of: string, verb: string, given: string[]): string[] | undefined {
   const [id = "", a, b, ...more] = given;
   const two = b !== undefined && !b.startsWith("-") && a !== undefined && !a.startsWith("-");
+  // Said by its flag, a file's text is the last word of its line.
+  const said = verb === "write" ? given.findIndex((v) => /^--(content|contents|data|text)$/.test(v)) : -1;
+  if (said === 2 && given.length === 4 && !given[3]!.startsWith("-")) return [of, "write", id, a!, given[3]!];
+  // Several files, each with its text.
+  if (said === 2 && given.length > 4 && given.slice(1).every((v, i) => (i % 3 === 1) === /^--(content|contents|data|text)$/.test(v)) && given.length % 3 === 1)
+    return [of, "update", id, `--files=${JSON.stringify(Object.fromEntries(given.slice(1).flatMap((v, i, all) => (i % 3 === 0 ? [[v, all[i + 2]!]] : []))))}`];
+  // What each file is is in every list; `-a` is those a dot hides.
+  if (/^(ls|list)$/.test(verb) && given.some((v) => /^(-[lha]+|--(long|all))$/.test(v)))
+    return [of, "list-files", ...given.filter((v) => !/^(-[lha]+|--(long|all))$/.test(v)), ...(given.some((v) => /^(-[lh]*a[lha]*|--all)$/.test(v)) ? ["--hidden"] : [])];
+  if (verb === "mkdir") given = given.map((v) => (v === "-p" ? "--parents" : v));
+  // Looked for by grep, in it: the path is the word that is one.
+  if (/^(grep|search|find)$/.test(verb) && two && !more.length && a.startsWith("/") !== b.startsWith("/")) return [of, "exec", id, "--", "grep", "-rn", "--", ...(a.startsWith("/") ? [b, a] : [a, b])];
   if (/^(put|upload|push)$/.test(verb) && two) return ["cp", a, `${id}:${b}`, ...more];
   const ours = Object.hasOwn(FILED, verb) ? FILED[verb]! : undefined;
   if (ours === "rename" && two) return [of, ours, id, "--from", a, "--to", b, ...more];
@@ -954,6 +991,15 @@ function worded(commands: Command[], argv: string[]): string[] {
   }
   const files = /^(files?|fs)$/.test(first) ? filed("sandboxes", verb, rest) : /^(files?|fs)$/.test(verb) ? filed(first, kebab(rest[0] ?? ""), rest.slice(1)) : undefined;
   if (files) return files;
+  const of = /^process(es)?$/.test(first) ? processed("sandboxes", verb, rest) : /^process(es)?$/.test(verb) ? processed(first, kebab(rest[0] ?? ""), rest.slice(1)) : undefined;
+  if (of) return of;
+  if (first === "deploy") return ["up", ...argv.slice(1)];
+  if (first === "code" && verb === "run") return ["sandboxes", "run-code", ...rest.flatMap((a, i) => (a === "--" && i === rest.length - 2 ? ["--code"] : [a.replace(/^--lang(?==|$)/, "--language")]))];
+  // The runners of its CI.
+  if (first === "ci" && /^runners?$/.test(second)) return worded(commands, ["ci-runners", ...rest]);
+  // Gone once it ended is what a run is.
+  const end = argv.indexOf("--") < 0 ? argv.length : argv.indexOf("--"), once = argv.findIndex((a, i) => a === "--rm" && i < end);
+  if (once > 0 && (first === "run" || second === "run")) return worded(commands, argv.filter((_, i) => i !== once));
   // The links to a machine's ports, and what happened to it: each of its own product's.
   if (/^(ports?|previews?|links?|events?)$/.test(first) && /^[a-z]+_\w+$/.test(second)) return worded(commands, ["sandboxes", first, second, ...rest]);
   // `ports` alone is its own product's: the public TCP ones.
@@ -962,15 +1008,29 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (product === "previews" && /^(ls|list|create)$/.test(verb)) return verb === "create" ? [first, verb, ...ported(rest)] : ofOne("previews", rest);
   if (product === "events" && second.startsWith("--") && second !== "--help") return ofOne("events", argv.slice(1));
   if (!product) return argv;
+  // Made with a port said twice, as docker says it.
+  if (verb === "create" && product !== "images") return [first, second, ...dockered(rest)];
+  // docker's run of an image is one made, which stays: a run of steps names them.
+  if (product === "containers" && verb === "run" && !rest.includes("--") && !rest.some((a) => /^--steps(=|$)/.test(a))) {
+    const given = dockered(rest).filter((a) => !/^(-d|--detach)$/.test(a));
+    const words = given.filter((a, i) => !a.startsWith("-") && (i === 0 || !given[i - 1]!.startsWith("-") || given[i - 1]!.includes("=")));
+    const image = given.some((a) => /^--image(=|$)/.test(a));
+    if (words.length === (image ? 0 : 1)) return [first, "create", ...(image ? given : ["--image", words[0]!, ...given.filter((a) => a !== words[0])])];
+  }
   // A verb of ours is ours, whatever another cloud means by it (`sandboxes link ID --path FILE`).
   const own = commands.some((x) => !x.shortcut && x.product === product && x.verb === verb) && !rest.slice(1).some((a) => /^(--port(=|$)|\d{1,5}$)/.test(a));
   const machine = !own && commands.some((x) => x.name === `${product}.update`) && commands.some((x) => x.name === `${product}.${LOGS}`);
   if (machine) {
     const [id = "", ...more] = rest;
+    if (/^(shell|terminal|attach|console|bash|ssh)$/.test(verb) && id && !id.startsWith("-")) return ["ssh", ...rest];
+    if (/^(url|get-url)$/.test(verb) && /^\d+$/.test(more[0] ?? "")) return ["previews", "create", ...ported(rest)];
+    if (verb === "cdp-url" && product === "browsers") return [first, "get", ...rest];
+    // Where it may connect out: read by its id alone, and set by what it says.
+    if (verb === "network" && id && !id.startsWith("-") && !/^(get|show|set|update|allow|deny|add|remove)$/.test(id)) return [first, more.length ? "set-network" : "get-network", id, ...more.map((a) => a.replace(/^--none$/, "--no-internet"))];
+    if (verb === "network" && /^(get|show|set|update)$/.test(id)) return [first, /^(get|show)$/.test(id) ? "get-network" : "set-network", ...more.map((a) => a.replace(/^--none$/, "--no-internet"))];
+    if (verb === "count") return [first, "list", ...rest, "--count"];
     if (verb === "restart" && id) return [first, "update", id, "--restart", ...more];
     if (verb === "expose") return ["previews", "create", ...ported(rest)];
-    // A file's link is its own call: `link ID --path /a`.
-    if (verb === "link" && rest.some((a) => /^--path(=|$)/.test(a))) return argv;
     if (/^(ports?|previews?|links?)$/.test(verb)) return /^(ls|list)$/.test(id) ? ofOne("previews", more) : /^(create|open|expose|share|add)$/.test(id) ? ["previews", "create", ...ported(more)] : more.some((a) => /^(--port(=|$)|\d+$)/.test(a)) ? ["previews", "create", ...ported(rest)] : ofOne("previews", rest);
     if (verb === "events") return ofOne("events", rest);
     // One that is made is waited out of its start.
@@ -1116,6 +1176,7 @@ export async function main(argv: string[]): Promise<number> {
     if (attaches(c) && !here.input && args["stdin"] === undefined && piped()) process.stderr.write("runtime: the input piped to this is not sent to the command: -i sends it.\n");
     if (here.tty && !process.stdin.isTTY) process.stderr.write("runtime: there is no terminal here, so the command is given none (-t).\n");
     if (c.stdin) args["data"] ??= new Uint8Array(readFileSync(0));
+    if (c.name.endsWith(".writeProcess") && args["data"] === undefined && args["eof"] === undefined && piped()) args["data"] = readFileSync(0).toString("base64");
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
   } catch (e) {
     return failed(e);
@@ -1148,6 +1209,18 @@ export async function main(argv: string[]): Promise<number> {
       return code;
     }
     if (isLogs(c)) return logs(t, routes[c.name]!, args, here.tail).then(() => 0);
+    if (here.ids || here.count) {
+      let n = 0;
+      for (let cursor: unknown = args["cursor"]; ; ) {
+        const page = (await called(t, routes, c.name, { ...args, ...(cursor ? { cursor } : {}) })) as { items?: Thing[]; next?: string };
+        n += page.items?.length ?? 0;
+        if (here.ids) process.stdout.write((page.items ?? []).map((x) => `${String(x["id"] ?? x["name"])}\n`).join(""));
+        cursor = page.next;
+        if (!cursor || (here.ids && args["limit"] !== undefined)) break;
+      }
+      if (here.count) process.stdout.write(`${n}\n`);
+      return 0;
+    }
     if (here.table) {
       const answer = (await called(t, routes, c.name, args)) as Thing;
       process.stdout.write(table(answer));

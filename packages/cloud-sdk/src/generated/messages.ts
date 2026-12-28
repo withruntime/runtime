@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, Transport } from "./runtime.js";
-import { told } from "./runtime.js";
+import { told, text } from "./runtime.js";
 
 /** One entry of a session's conversation, in the order the harness wrote it. */
 export interface Message {

@@ -201,6 +201,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("workdir", "cwd", ""),
     ("workingdir", "cwd", ""),
     ("workingdirectory", "cwd", ""),
+    ("input", "stdin_text", ""),
     ("envvars", "env", ""),
     ("environment", "env", ""),
     ("environmentvariables", "env", ""),
@@ -244,6 +245,10 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("logs", "process_output", ""),
     ("restart", "update", " with restart=True, where it has a start (signal_process ends any other process; a site that serves files needs none)"),
     ("runnow", "trigger", ""),
+    ("runnow", "run", ""),
+    ("trigger", "run", ""),
+    ("extend", "update", " with idle_pause_seconds, how long it runs with nothing asked of it: it has no other end"),
+    ("keepalive", "update", " with idle_pause_seconds, how long it runs with nothing asked of it: it has no other end"),
     ("create", "set", ""),
     ("open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
     ("goto", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
@@ -283,6 +288,9 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("valkey", "key_value_stores", ""),
     ("redis", "key_value_stores", ""),
     ("cron", "cron_jobs", ""),
+    ("links", "previews", ""),
+    ("runners", "ci_runners", ""),
+    ("runner", "ci_runners", ""),
     ("api-keys", "keys", ""),
     ("apikeys", "keys", ""),
     ("billing", "usage", ""),
@@ -313,6 +321,8 @@ _STEPS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
 # Each call that deletes, and each product's client by what its ids begin with.
 _ENDS = ("delete", "remove",)
 _BY_ID = {"sbx": "sandboxes", "fn": "functions", "app": "web_services", "wrk": "workers", "site": "sites", "ci": "ci_runners", "brw": "browsers", "dsk": "desktops", "ctr": "containers", "bld": "builds", "job": "cron_jobs", "pg": "postgres", "my": "mysql", "cch": "key_value_stores", "ddb": "document_databases", "srch": "search", "que": "queues", "stm": "streams", "an": "analytics_databases", "wf": "workflows", "auth": "auth"}
+# What a link's id begins with.
+_LINK = "pvw_"
 
 C_ = TypeVar("C_", bound=type)
 T_ = TypeVar("T_")
@@ -398,8 +408,36 @@ def _then(answer: Any, does: Any) -> Any:
         return does(answer)
 
     async def later() -> Any:
-        return does(await answer)
+        made = does(await answer)
+        return await made if inspect.isawaitable(made) else made
     return later()
+
+
+def _each(does: Any, over: Sequence[Any]) -> Any:
+    """What ``does`` answers of each of ``over``, one after another, now or once it is awaited."""
+    if not over:
+        return []
+    return _then(does(over[0]), lambda one: _then(_each(does, over[1:]), lambda rest: [one, *rest]))
+
+
+class _LinksById:
+    """``runtime.links``, which are its previews: one is deleted by a link's own id."""
+
+    __slots__ = ("_previews", "_said")
+
+    def __init__(self, previews: Any, said: str) -> None:
+        self._previews, self._said = previews, said
+
+    def __getattr__(self, verb: str) -> Any:
+        call = getattr(self._previews, verb)
+        if verb not in _ENDS:
+            return call
+
+        def ends(id: str, **given: Any) -> Any:
+            if not str(id).startswith(_LINK):
+                raise TypeError(f"{self._said}; did you mean previews.{verb}: a link's id begins {_LINK}")
+            return call(id, **given)
+        return ends
 
 
 class _Links:
@@ -429,9 +467,132 @@ class _Links:
 
     expose = open = share = publish = add = create
 
+    def url(self, port: int, **given: Any) -> Any:
+        """The address that opens ``port``: a private one's has its token."""
+        def opens(link: Any) -> str:
+            token = getattr(link, "token", None)
+            return f"{link.url}{'&' if '?' in link.url else '?'}runtime_preview_token={quoted(token)}" if token else link.url
+        return _then(self.create(port, **given), opens)
+
+
+# What a process reads, by the words other clouds write it with.
+_INPUT = ("stdin", "input", "sendstdin", "writestdin", "sendinput", "writeinput", "send")
+
+
+def _coded(v: Any) -> str:
+    """Bytes as a call carries them."""
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return base64.b64encode(v).decode()
+    raise TypeError(f"a {type(v).__name__} is nothing a call can send")
+
+
+def _said_as_text(body: Any, path: str) -> Any:
+    """``body`` with a text its command or its process reads as that text's bytes, which every machine takes."""
+    text, ours = ("stdinText", "stdin") if path.endswith(":exec") else ("text", "data") if path.endswith(":write") else ("", "")
+    if not text or not isinstance(body, dict) or not isinstance(body.get(text), str) or body.get(ours) is not None:
+        return body
+    return {**{k: v for k, v in body.items() if k not in (text, ours)}, ours: body[text].encode()}
+
+
+def _input(write: Any) -> Any:
+    """``write``, a process's, of what it reads as text: the last given in order, or ``data``."""
+    def said(*args: Any, **given: Any) -> Any:
+        if "data" not in given and args:
+            *args, given["data"] = args  # type: ignore[assignment]
+        if isinstance(given.get("data"), str):
+            given["data"] = given["data"].encode()
+        return write(*args, **given)
+    return said
+
+
+def _process(of: Any, word: str) -> Any:
+    """What ``word`` does to a machine's processes, or to one of them, by our calls."""
+    one = isinstance(of, OfProcess)
+    if word in _INPUT:
+        return _input(of.write)
+    if word in ("log", "logs", "readoutput", "getoutput"):
+        return of.output
+    if word in ("stop", "terminate"):
+        return of.signal
+    if one:
+        return None
+    if word == "wait":
+        return lambda process, **given: of.follow(process, **given).wait()
+    if word == "get":
+        return lambda process: _then(of.output(process), lambda said: said.process)
+    if word in ("start", "run", "spawn", "exec", "create", "launch"):
+        def start(command: Any = None, **given: Any) -> Any:
+            # At once: what waits for its end is exec.
+            for k in ("background", "detach"):
+                given.pop(k, None)
+            command = next((given.pop(k) for k in ("command", "cmd") if k in given), command)
+            return of._c._one(of._c, types.SimpleNamespace(id=of._id)).exec(command, **{"wait": False, **given})
+        return start
+    return None
+
+
+def _last(read: Any, lines: int) -> Any:
+    """What ``read`` answers of a process's output, whole, with its last ``lines`` alone."""
+    chunks: List[Any] = []
+
+    def more(said: Any, at: int = 0) -> Any:
+        chunks.extend(said.chunks)
+        if said.chunks and said.next_cursor > at:
+            return _then(read(cursor=said.next_cursor), lambda next: more(next, said.next_cursor))
+        text = "".join(c.text for c in chunks)
+        over = len(text) - sum(map(len, text.splitlines(True)[-lines:] if lines > 0 else []))
+        for c in chunks:
+            c.text, over = c.text[over:], max(0, over - len(c.text))
+        said.chunks = [c for c in chunks if c.text]
+        return said
+    return _then(read(), more)
+
+
+def _upload(files: Any, here: Any, there: str, **given: Any) -> Any:
+    """The file or the folder at ``here``, on this computer, written at ``there``."""
+    import tarfile, tempfile  # at an upload alone, not at every import
+    data: Any = open(here, "rb") if not os.path.isdir(here) else tempfile.TemporaryFile()
+    if os.path.isdir(here):
+        def plain(e: Any) -> Any:
+            e.uid = e.gid = 0
+            e.uname = e.gname = ""
+            return e
+        with tarfile.open(fileobj=data, mode="w:gz") as tar:
+            tar.add(here, ".", filter=plain)
+        data.seek(0)
+    send = files.upload_folder if os.path.isdir(here) else files.write
+
+    async def later(answer: Any) -> Any:
+        with data:
+            return await answer
+    try:
+        answer = send(there, data, **given)
+    except BaseException:
+        data.close()
+        raise
+    if inspect.isawaitable(answer):
+        return later(answer)
+    data.close()
+    return answer
+
+
+def _write_each(files: Any, all: Any, **given: Any) -> Any:
+    """Each file of ``all``, its path and its data, written."""
+    def write(one: Any) -> Any:
+        path, data = one if isinstance(one, tuple) else (one["path"], next(one[k] for k in ("data", "content", "contents") if k in one))
+        return files.write(path, data, **given)
+    return _each(write, list(all.items() if isinstance(all, dict) else all))
+
 
 def _file(files: Any, word: str) -> Any:
-    """What ``word`` does to a machine's files, by our calls: a copy of one here, a move, whether one is there, a delete of the one named."""
+    """What ``word`` does to a machine's files, by our calls: a copy of one here or there, several written, a move, a watch,
+    whether one is there, a delete of the one named."""
+    if word in ("writefiles", "writemany", "writeall"):
+        return functools.partial(_write_each, files)
+    if word in ("watch", "watchdir", "watchfiles"):
+        return files._c._one(files._c, types.SimpleNamespace(id=files._id)).watch_files
+    if word in ("search", "grep", "find"):
+        raise AttributeError(f"files has no {word}; exec does it: exec([\"grep\", \"-rn\", \"TODO\", \"/workspace\"]) answers each line in its stdout")
     if word in ("move", "mv"):
         return lambda *args, **given: files.rename(**dict(zip(("from_", "to"), args)), **given)
     if word == "exists":
@@ -484,6 +645,43 @@ def _file(files: Any, word: str) -> Any:
 _WAITS = ("waituntilrunning", "waitforrunning", "waituntilready", "waitforready", "waituntilstarted", "waituntil", "waitforstate")
 
 
+# A noun of a call's name, first or last (`write_file`, `process_logs`, `add_domain`), and the group of a machine's it names.
+_NOUNS = (("files", "files"), ("file", "files"), ("directories", "folders"), ("directory", "folders"), ("folders", "folders"), ("folder", "folders"), ("dir", "folders"),
+          ("processes", "processes"), ("process", "processes"), ("links", "links"), ("link", "links"), ("previews", "links"), ("preview", "links"), ("ports", "links"),
+          ("port", "links"), ("domains", "domains"), ("domain", "domains"), ("network", "network"))
+_FOLDER = {"make": "mkdir", "create": "mkdir", "new": "mkdir", "upload": "upload", "download": "downloadfolder", "delete": "remove"}
+
+
+def _grouped(one: Any, word: str) -> Any:
+    """The call of a group of a machine's that ``word`` names by what it does and to what, in either order. What deletes is
+    one's own to say, but for a file. None for any other word."""
+    for noun, group in _NOUNS:
+        verb = word[:-len(noun)] if word.endswith(noun) else word[len(noun):] if word.startswith(noun) else ""
+        if not verb or verb in ("delete", "remove", "rm") and group not in ("files", "folders"):
+            continue
+        its = _Links(one._c, one.info.id) if group == "links" else _Domains(one._c, one.info.id) if group == "domains" else getattr(one, "files" if group == "folders" else group, None)
+        verb = _FOLDER.get(verb, verb) if group == "folders" else "list" if verb == "get" and noun.endswith("s") and group != "processes" or word == "getprocesses" else verb
+        call = next((getattr(its, n) for n in dir(type(its)) if not n.startswith("_") and n != "request" and _plain(n) == verb), None)
+        if call is None and getattr(type(its), "__getattr__", None) is _missing:
+            call = _known(its, verb, f"'{type(its).__name__}' object has no attribute '{verb}'")
+        if callable(call):
+            return call
+    return None
+
+
+def _counted(answer: Any) -> Any:
+    """How many a list has, over every page of it."""
+    if not hasattr(answer, "__aiter__"):
+        return sum(1 for _ in answer)
+
+    async def later() -> int:
+        n = 0
+        async for _ in answer:
+            n += 1
+        return n
+    return later()
+
+
 def _does(one: Any, word: str) -> Any:
     """What ``word`` does on one machine, or a step of its screen, by the call of ours that does it. None for any other."""
     client, id = one._c, one.info.id
@@ -501,11 +699,21 @@ def _does(one: Any, word: str) -> Any:
         return lambda **given: its(client._transport).list(resource_id=id, **given)
     if word in ("ports", "previews", "links"):
         return _Links(client, id)
-    if word in ("expose", "exposeport", "openport", "shareport"):
+    if word in ("expose", "exposeport", "openport", "shareport", "port"):
         return _Links(client, id).create
+    if word in ("geturl", "previewurl", "getpreviewurl") or word == "url" and client._at not in ("browsers", "desktops"):
+        return _Links(client, id).url
+    if word == "watch":
+        return one.watch_files
+    if word in ("search", "grep"):
+        return _file(one.files, word)
+    if word in _INPUT:
+        return _input(one.processes.write) if word != "send" and word != "input" else None
+    if word in ("terminal", "pty", "openterminal", "createterminal", "createpty"):
+        return lambda cols=80, rows=24, shell="bash", **given: one.exec([shell, "-l"], pty={"cols": cols, "rows": rows}, wait=False, **given)
     step = next((s for s in _STEPS if s[0] == word and client._at in ("browsers", "desktops")), None)
     if step is None:
-        return None
+        return _grouped(one, word)
 
     def act(*args: Any, **given: Any) -> Any:
         if len(args) > len(step[2]):
@@ -544,18 +752,37 @@ def _known(self: Any, name: str, said: str) -> Any:
     """What ``name``, which ``self`` has not, is of what it has: the one thing of ours another cloud's word means, never
     one that deletes. None when it means none, or more than one."""
     word = _plain(name)
+    if type(self).__name__ == "ProcessOutput" or type(self).__name__.endswith("ProcessOutputItem"):
+        streams = {"stdout": ("stdout",), "stderr": ("stderr",)}.get(word)
+        if streams or word in ("text", "output"):
+            return "".join(c.text for c in self.chunks if not streams or c.stream in streams)
+    if word in ("link", "links") and isinstance(vars(type(self)).get("previews"), functools.cached_property):
+        return _LinksById(getattr(self, "previews"), said)
+    if word == "ci" and isinstance(vars(type(self)).get("ci_runners"), functools.cached_property):
+        return getattr(self, "ci_runners")
+    if isinstance(self, OfProcess) or type(self).__name__.endswith("MachineProcesses"):
+        does = _process(self, word)
+        if does is not None:
+            return does
+    if type(self).__name__.endswith("MachineNetwork") and word == "update":
+        return getattr(self, "set")
     # What a machine printed is the output of the process its start runs in, which goes by that name; a process's, its own.
     client = self if "info" not in vars(self) else vars(self).get("_c")
     if word == "logs" and hasattr(type(client), "process_output"):
         if isinstance(self, OfProcess):
             return self.output
 
-        def logs(id: str, *, follow: bool = False, **given: Any) -> Any:
+        def logs(id: str, *, follow: bool = False, tail: Optional[int] = None, lines: Optional[int] = None, **given: Any) -> Any:
+            most = lines if tail is None else tail
+            if most is not None and not follow:
+                return _last(lambda **at: client.process_output(id, "start", **{**given, **at}), int(most))
             return client.follow_process(id, "start", **given) if follow else client.process_output(id, "start", **given)
         return logs if client is self else functools.partial(logs, self.id)
-    # A file's bytes, never the path of one here, which would be written as its text.
+    # A file's bytes, or the path of one here and where it goes; never a path written as a file's text.
     if word == "upload" and hasattr(type(self), "write"):
         def upload(*args: Any, **given: Any) -> Any:
+            if len(args) == 2 and hasattr(type(self), "stat") and isinstance(args[1], str) and isinstance(args[0], (str, os.PathLike)) and os.path.exists(args[0]):
+                return _upload(self, args[0], args[1], **given)
             if isinstance(given.get("data", args[-1] if args else ""), str):
                 raise TypeError(f"{said}; did you mean write: its data is the file's bytes, or the file opened with open(path, \"rb\")")
             return getattr(self, "write")(*args, **given)
@@ -596,6 +823,16 @@ def _known(self: Any, name: str, said: str) -> Any:
     # What a client of one answer is named for is that answer: `runtime.usage.usage()`.
     if _plain(type(self).__name__) == word + "client" and _own(getattr(type(self), "get", _own))[1:2] != ("id",):
         return getattr(self, "get", None)
+    # Its own name said again of it (`sandboxes.list_sandboxes()`, `ci.runners`), and how many a list has.
+    if "info" not in vars(self) and hasattr(type(self), "list"):
+        own = re.sub(r".*[a-z0-9](?=[A-Z])", "", type(self).__name__).lower()
+        if word == own:
+            return self
+        call = next((getattr(self, n) for n in dir(type(self)) if n not in _ENDS and _plain(n) in [word[:-len(s)] for s in (own, own[:-1], own[:-2] if own.endswith("xes") else own) if word.endswith(s)]), None)
+        if call is not None:
+            return call
+        if word == "count":
+            return lambda **given: _counted(getattr(self, "list")(**given))
     for its, ours, also in _ELSEWHERE:
         if its == word and (ours in vars(self) or hasattr(type(self), ours)):
             if not also and ours not in _ENDS:
@@ -671,17 +908,26 @@ def _heard(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     return ended(run.started())
 
 
-def _by_one(f: Any, args: Sequence[Any]) -> Any:
+def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     """The same call of the one machine ``args`` begins with, when more follows its id than the client's call takes in order
-    (``sandboxes.exec(id, ["npm", "test"])``). None for any other."""
+    (``sandboxes.exec(id, ["npm", "test"])``); a process's input in order; several files given to a write of one; an update
+    that says only where it may connect out. None for any other."""
     client = args[0]
     most, kind = f.__code__.co_argcount, getattr(type(client), "_one", None)
+    sets = getattr(client, "set_network", None) if kind else getattr(getattr(client, "network", None), "set", None) if hasattr(client, "exec") else None
+    if f.__name__ == "update" and sets and len(args) == most and isinstance(given.get("network"), dict) and len(given) == 1:
+        rules = given.pop("network")
+        return functools.partial(sets, *args[1:], **rules)
+    if len(args) == most + 1 and f.__name__ in ("write", "write_process") and "data" in f.__code__.co_varnames[most:most + f.__code__.co_kwonlyargcount]:
+        return functools.partial(_input(getattr(client, f.__name__)), *args[1:most], data=args[most])
+    if f.__name__ == "write" and len(args) == 2 and isinstance(args[1], (list, dict)) and hasattr(type(client), "stat"):
+        return functools.partial(_write_each, client, args[1])
     if type(client).__name__.endswith("Images") and f.__name__ == "create" and len(args) == 2 and _BY_ID.get(str(args[1]).partition("_")[0]):
         return functools.partial(client.create, sandbox_id=args[1])
     if kind is None or most != 2 or len(args) <= most or not isinstance(args[1], str):
         return None
     one = kind(client, types.SimpleNamespace(id=args[1]))
-    call = next((getattr(of, f.__name__) for of in (one, one.files) if hasattr(type(of), f.__name__)), None)
+    call = next((getattr(of, f.__name__) for of in (one, one.files) if hasattr(type(of), f.__name__)), None) or _grouped(one, _plain(f.__name__))
     return call and functools.partial(call, *args[2:])
 
 
@@ -689,7 +935,7 @@ def _worded(f: Any) -> Any:
     # Asked only of a call that failed: a call that works pays nothing for it, nor does the import.
     if f.__code__.co_flags & inspect.CO_COROUTINE:
         async def call(*args: Any, **given: Any) -> Any:
-            one = _by_one(f, args)
+            one = _by_one(f, args, given)
             if one:
                 return await one(**given)
             create, heard = _creates(f, args, given), _heard(f, args, given)
@@ -705,7 +951,7 @@ def _worded(f: Any) -> Any:
                 raise _refused(f, args, other) from e
     else:
         def call(*args: Any, **given: Any) -> Any:
-            one = _by_one(f, args)
+            one = _by_one(f, args, given)
             if one:
                 return one(**given)
             create, heard = _creates(f, args, given), _heard(f, args, given)
@@ -748,6 +994,9 @@ def read(handle: Any, name: str) -> Any:
         def called(*args: Any, **given: Any) -> Any:
             if name == "start" and len(args) == 1 and "wait" not in given and hasattr(type(handle), "exec"):
                 return handle.exec(*args, wait=not given.pop("background", True), **given)
+            if name in ("url", "port") and args and isinstance(args[0], int) and hasattr(type(handle), "exec"):
+                links = _Links(handle._c, handle.id)
+                return (links.url if name == "url" else links.create)(*args, **given)
             if args or given or name in ("start", "run", "schedule", "ready"):
                 other = "; resume() wakes it, and exec(command, wait=False) starts a command in it" if name == "start" else ""
                 raise TypeError(f"{type(handle).__name__}.{name} is a value, not a call: write .{name}, without the (){other}")
@@ -1265,7 +1514,7 @@ class _Request:
         if data is not None:
             self.headers["content-type"] = "application/octet-stream"
         elif body is not None:
-            self.data = json.dumps(body).encode()
+            self.data = json.dumps(_said_as_text(body, path), default=_coded).encode()
             self.headers["content-type"] = "application/json"
         self.raw = raw
         self.t = t

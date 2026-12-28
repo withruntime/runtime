@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions } from "./runtime.js";
-import { told, EventStream, chunks, ONE, Transport } from "./runtime.js";
+import { told, EventStream, chunks, ONE, text, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./previews.js";
 
@@ -302,8 +302,10 @@ export interface ExecRequest {
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
-  /** Bytes sent to its standard input, in base64. */
-  stdin?: string;
+  /** Bytes sent to its standard input, in base64; not with stdinText. */
+  stdin?: string | Uint8Array;
+  /** Text sent to its standard input; not with stdin. */
+  stdinText?: string;
   /** Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0. */
   timeoutSeconds?: number;
   /** Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does.
@@ -729,8 +731,10 @@ export interface ProcessOutput {
 
 /** Input to send a process. */
 export interface ProcessInput {
-  /** The bytes. */
+  /** Bytes, in base64; not with text. */
   data?: string;
+  /** Text; not with data. */
+  text?: string;
   /** Bytes of input sent before these (its stdinOffset): a resend is then never taken twice. They go after every other write when omitted. */
   offset?: number;
   /** Close its input after these (^D on a terminal). */

@@ -374,11 +374,11 @@ class Runtime:
         path, how = route_call(route, args or {})
         return self.transport.request(route["method"], path, idempotency_key=idempotency_key, **how)
 
-    def run(self, *, cmd: Union[str, List[str]], image: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None) -> Any:
+    def run(self, *, cmd: Union[str, List[str]], image: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None) -> Any:
         """Runs a command in a new sandbox and deletes the sandbox after, whether the command succeeded or not. Returns the command's result."""
         a0 = self.call("sandboxes.create", {"image": image, "vcpu": vcpu, "memoryGB": memory_gb})
         try:
-            a1 = self.call("sandboxes.exec", {"id": a0["id"], "cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds})
+            a1 = self.call("sandboxes.exec", {"id": a0["id"], "cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "stdinText": stdin_text, "timeoutSeconds": timeout_seconds})
             return a1
         finally:
             self.call("sandboxes.delete", {"id": a0["id"]})
@@ -671,11 +671,11 @@ class AsyncRuntime:
         path, how = route_call(route, args or {})
         return await self.transport.request(route["method"], path, idempotency_key=idempotency_key, **how)
 
-    async def run(self, *, cmd: Union[str, List[str]], image: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None) -> Any:
+    async def run(self, *, cmd: Union[str, List[str]], image: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None) -> Any:
         """Runs a command in a new sandbox and deletes the sandbox after, whether the command succeeded or not. Returns the command's result."""
         a0 = await self.call("sandboxes.create", {"image": image, "vcpu": vcpu, "memoryGB": memory_gb})
         try:
-            a1 = await self.call("sandboxes.exec", {"id": a0["id"], "cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds})
+            a1 = await self.call("sandboxes.exec", {"id": a0["id"], "cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "stdinText": stdin_text, "timeoutSeconds": timeout_seconds})
             return a1
         finally:
             await self.call("sandboxes.delete", {"id": a0["id"]})

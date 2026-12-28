@@ -1053,8 +1053,10 @@ class ExecRequest:
     cwd: Optional[str] = None
     #: Environment variables to add.
     env: Optional[Dict[str, str]] = None
-    #: Bytes sent to its standard input, in base64.
-    stdin: Optional[str] = None
+    #: Bytes sent to its standard input, in base64; not with stdinText.
+    stdin: Optional[Union[str, bytes]] = None
+    #: Text sent to its standard input; not with stdin.
+    stdin_text: Optional[str] = None
     #: Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
     timeout_seconds: Optional[float] = None
     #: Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. Deprecated: true is refused: exec answers once it ends: for its output as it comes, use exec_stream.
@@ -1073,11 +1075,12 @@ class ExecRequest:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> None:
+    def __init__(self, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> None:
         self.cmd = cmd
         self.cwd = cwd
         self.env = env
         self.stdin = stdin
+        self.stdin_text = stdin_text
         self.timeout_seconds = timeout_seconds
         self.stream = stream
         self.wait = wait
@@ -1093,6 +1096,7 @@ class ExecRequest:
             cwd=d.get("cwd"),
             env=d.get("env"),
             stdin=d.get("stdin"),
+            stdin_text=d.get("stdinText"),
             timeout_seconds=d.get("timeoutSeconds"),
             stream=d.get("stream"),
             wait=d.get("wait"),
@@ -1108,6 +1112,7 @@ class ExecRequest:
             "cwd": self.cwd,
             "env": self.env,
             "stdin": self.stdin,
+            "stdinText": self.stdin_text,
             "timeoutSeconds": self.timeout_seconds,
             "stream": self.stream,
             "wait": self.wait,
@@ -2645,8 +2650,10 @@ class ProcessOutput:
 class ProcessInput:
     """Input to send a process."""
 
-    #: The bytes.
+    #: Bytes, in base64; not with text.
     data: Optional[str] = None
+    #: Text; not with data.
+    text: Optional[str] = None
     #: Bytes of input sent before these (its stdinOffset): a resend is then never taken twice. They go after every other write when omitted.
     offset: Optional[int] = None
     #: Close its input after these (^D on a terminal).
@@ -2655,8 +2662,9 @@ class ProcessInput:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None) -> None:
+    def __init__(self, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None) -> None:
         self.data = data
+        self.text = text
         self.offset = offset
         self.eof = eof
 
@@ -2664,6 +2672,7 @@ class ProcessInput:
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessInput":
         return cls(
             data=d.get("data"),
+            text=d.get("text"),
             offset=d.get("offset"),
             eof=d.get("eof"),
         )
@@ -2671,6 +2680,7 @@ class ProcessInput:
     def to_dict(self) -> Dict[str, Any]:
         return compact({
             "data": self.data,
+            "text": self.text,
             "offset": self.offset,
             "eof": self.eof,
         })
@@ -4370,9 +4380,9 @@ class MachineProcesses:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         return self._c.process_output(self._id, process, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
-    def write(self, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
+    def write(self, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
-        return self._c.write_process(self._id, process, data=data, offset=offset, eof=eof, idempotency_key=idempotency_key, **given)
+        return self._c.write_process(self._id, process, data=data, text=text, offset=offset, eof=eof, idempotency_key=idempotency_key, **given)
 
     def signal(self, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
         """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
@@ -4644,9 +4654,9 @@ class Machine:
         keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
+    def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`."""
-        return self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key, **given)
+        return self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key, **given)
 
     def watch_files(self, path: str, *, recursive: Optional[bool] = None, **given: NoReturn) -> EventStream[FileEvent, None]:
         """Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said."""
@@ -4676,13 +4686,13 @@ class Machine:
         """Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return self._c.run_code(self.id, language=language, context=context, timeout_seconds=timeout_seconds, code=code, idempotency_key=idempotency_key, **given)
 
-    def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
+    def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
         """Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`."""
-        return self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key, **given)
+        return self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key, **given)
 
-    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> Stream["OutputChunk", ProcessItem]:
+    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> Stream["OutputChunk", ProcessItem]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
-        return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, **given)
+        return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, **given)
 
     def __enter__(self: M_) -> M_:
         return self
@@ -4724,11 +4734,11 @@ class Machines(Generic[M_]):
         """Returns a machine."""
         return self._one(self, SandboxInfo.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
+    def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`."""
         if stream:
             raise TypeError("exec answers once it ends: for its output as it comes, use exec_stream")
-        return made(Process.from_dict(self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}, given), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds)), (ProcessCalls, self, id))
+        return made(Process.from_dict(self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "stdinText": stdin_text, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}, given), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds)), (ProcessCalls, self, id))
 
     def read(self, id: str, *, path: str, **given: NoReturn) -> bytes:
         """Returns a file's bytes."""
@@ -4748,9 +4758,9 @@ class Machines(Generic[M_]):
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return made(ProcessOutput.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (ProcessCalls, self, id), "process")
 
-    def write_process(self, id: str, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
+    def write_process(self, id: str, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
-        return made(ProcessWritten.from_dict(self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}:write", body=compact({"data": data, "offset": offset, "eof": eof}, given), idempotency_key=idempotency_key)), (ProcessCalls, self, id), "process")
+        return made(ProcessWritten.from_dict(self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}:write", body=compact({"data": data, "text": text, "offset": offset, "eof": eof}, given), idempotency_key=idempotency_key)), (ProcessCalls, self, id), "process")
 
     def signal_process(self, id: str, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
         """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
@@ -4854,9 +4864,9 @@ class Machines(Generic[M_]):
         return EventStream(lambda key: self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}, given), idempotency_key=key, idempotent=False, events=True, runs_seconds=timeout_seconds), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}, CodeEvent.from_dict,
                 lambda d: CodeRun.from_dict(d), idempotency_key)
 
-    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> Stream["OutputChunk", ProcessItem]:
+    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> Stream["OutputChunk", ProcessItem]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
-        return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False, **given), 0)
+        return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False, **given), 0)
 
     def follow_process(self, id: str, process: str, *, cursor: int = 0) -> Stream["OutputChunk", ProcessItem]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
@@ -4939,9 +4949,9 @@ class ProcessCalls(OfProcess):
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         return self._now(self._c.process_output(self._id, self.info.id, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
 
-    def write(self, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
+    def write(self, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
-        return self._now(self._c.write_process(self._id, self.info.id, data=data, offset=offset, eof=eof, idempotency_key=idempotency_key, **given), "process")
+        return self._now(self._c.write_process(self._id, self.info.id, data=data, text=text, offset=offset, eof=eof, idempotency_key=idempotency_key, **given), "process")
 
     def signal(self, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
         """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
@@ -5102,9 +5112,9 @@ class AsyncMachineProcesses:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         return await self._c.process_output(self._id, process, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
-    async def write(self, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
+    async def write(self, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
-        return await self._c.write_process(self._id, process, data=data, offset=offset, eof=eof, idempotency_key=idempotency_key, **given)
+        return await self._c.write_process(self._id, process, data=data, text=text, offset=offset, eof=eof, idempotency_key=idempotency_key, **given)
 
     async def signal(self, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
         """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
@@ -5376,9 +5386,9 @@ class AsyncMachine:
         keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    async def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
+    async def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`."""
-        return await self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key, **given)
+        return await self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key, **given)
 
     def watch_files(self, path: str, *, recursive: Optional[bool] = None, **given: NoReturn) -> AsyncEventStream[FileEvent, None]:
         """Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said."""
@@ -5408,13 +5418,13 @@ class AsyncMachine:
         """Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no ipykernel, node 22 or bash for it. A paused one is resumed first."""
         return await self._c.run_code(self.id, language=language, context=context, timeout_seconds=timeout_seconds, code=code, idempotency_key=idempotency_key, **given)
 
-    async def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
+    async def spawn(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
         """Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`."""
-        return await self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key, **given)
+        return await self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key, **given)
 
-    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> AsyncStream["OutputChunk", AsyncProcessItem]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
-        return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, **given)
+        return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, **given)
 
     async def __aenter__(self: AsyncM_) -> AsyncM_:
         return self
@@ -5456,11 +5466,11 @@ class AsyncMachines(Generic[AsyncM_]):
         """Returns a machine."""
         return self._one(self, SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
+    async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
         """Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`."""
         if stream:
             raise TypeError("exec answers once it ends: for its output as it comes, use exec_stream")
-        return made(Process.from_dict(await self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}, given), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds)), (AsyncProcessCalls, self, id))
+        return made(Process.from_dict(await self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:exec", body=compact({"cmd": cmd, "cwd": cwd, "env": env, "stdin": stdin, "stdinText": stdin_text, "timeoutSeconds": timeout_seconds, "stream": stream, "wait": wait, "stdinOpen": stdin_open, "outputEncoding": output_encoding, "pty": pty, "user": user}, given), idempotency_key=idempotency_key, idempotent=True, runs=True, runs_seconds=timeout_seconds)), (AsyncProcessCalls, self, id))
 
     async def read(self, id: str, *, path: str, **given: NoReturn) -> bytes:
         """Returns a file's bytes."""
@@ -5480,9 +5490,9 @@ class AsyncMachines(Generic[AsyncM_]):
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return made(ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (AsyncProcessCalls, self, id), "process")
 
-    async def write_process(self, id: str, process: str, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
+    async def write_process(self, id: str, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
-        return made(ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}:write", body=compact({"data": data, "offset": offset, "eof": eof}, given), idempotency_key=idempotency_key)), (AsyncProcessCalls, self, id), "process")
+        return made(ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}:write", body=compact({"data": data, "text": text, "offset": offset, "eof": eof}, given), idempotency_key=idempotency_key)), (AsyncProcessCalls, self, id), "process")
 
     async def signal_process(self, id: str, process: str, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
         """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""
@@ -5586,9 +5596,9 @@ class AsyncMachines(Generic[AsyncM_]):
         return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}, given), idempotency_key=key, idempotent=False, events=True, runs_seconds=timeout_seconds), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}, CodeEvent.from_dict,
                 lambda d: CodeRun.from_dict(d), idempotency_key)
 
-    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> AsyncStream["OutputChunk", AsyncProcessItem]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
-        return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False, **given), 0)
+        return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False, **given), 0)
 
     def follow_process(self, id: str, process: str, *, cursor: int = 0) -> AsyncStream["OutputChunk", AsyncProcessItem]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
@@ -5671,9 +5681,9 @@ class AsyncProcessCalls(OfProcess):
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         return self._now(await self._c.process_output(self._id, self.info.id, cursor=cursor, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
 
-    async def write(self, *, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
+    async def write(self, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
-        return self._now(await self._c.write_process(self._id, self.info.id, data=data, offset=offset, eof=eof, idempotency_key=idempotency_key, **given), "process")
+        return self._now(await self._c.write_process(self._id, self.info.id, data=data, text=text, offset=offset, eof=eof, idempotency_key=idempotency_key, **given), "process")
 
     async def signal(self, *, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
         """Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe."""

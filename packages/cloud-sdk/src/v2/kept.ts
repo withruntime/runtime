@@ -87,34 +87,37 @@ def gather(c, new, f):
     for p in said:
         its_ = os.path.relpath(p, home)
         print(f"Kept as it was written there, not as your folder has it: {its_}" + (f"\n  To lose that one and take your folder's: {there} --cmd \"cd '{os.getcwd()}' && docker compose exec -T {app} rm -f '{p}'{{,-wal,-shm,-journal}}; docker compose cp -a '{its_}' {app}:'{p}' && docker compose restart\"" if os.path.isfile(its_) else ""))
-told = subprocess.Popen(["docker", "compose", "config", "--hash", app], stdout=subprocess.PIPE)
-c = its()
-now = told.communicate()[0].decode().split()[1:]
 def replaces():
     """Whether Compose would replace it: None when it is as its file and its image are, else as Compose itself says."""
     is_, image = c["Config"]["Labels"], ask("/images/" + urllib.parse.quote(c["Config"]["Image"], safe="") + "/json")
     if now == [is_.get("com.docker.compose.config-hash")] and image and image["Id"] == is_.get("com.docker.compose.image"): return None
     r = subprocess.run(["docker", "compose", "up", "-d", "--dry-run"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return r.returncode != 0 or re.search(rf"{re.escape(c['Name'][1:])}\s+Recreate", r.stdout) is not None
-does = replaces() if c else False
-for f in glob.glob(glob.escape(at) + ".*"):
-    if f.endswith(".new") or c and f == f"{at}.{c['Id']}": os.remove(f)  # half made, or its container still here: made again
-    elif c and c["State"]["Status"] == "created": put(f)
-    elif c: os.rename(f, f"{at}-{f[len(at) + 1:]}"), print(f"What an earlier version wrote is not in this one, which began without it: {at}-{f[len(at) + 1:]}")
-if does:
-    new = ""
-    try:
-        new = run("docker", "create", run("docker", "compose", "config", "--images", app).split()[0], "x").strip()
-        run("docker", "stop", c["Id"])
-        gather(c, new, f"{at}.{c['Id']}")
-    except BaseException:
-        run("docker", "start", c["Id"])
-        raise
-    finally:
-        if new: run("docker", "rm", "-v", new)
-if left := glob.glob(glob.escape(at) + ".*"):
-    run("docker", "compose", "up", "--no-start", "--no-deps", app)
-    for f in left: put(f)
+# Pages that are a program of their own (front) keep theirs as the program behind them does.
+for app in [app, *(["front"] if stores and "\n  front:" in open("compose.yaml").read() else [])]:
+    if app == "front": at, names = srv + ".front-kept", srv + ".front-kept-names"
+    told = subprocess.Popen(["docker", "compose", "config", "--hash", app], stdout=subprocess.PIPE)
+    c = its()
+    now = told.communicate()[0].decode().split()[1:]
+    does = replaces() if c else False
+    for f in glob.glob(glob.escape(at) + ".*"):
+        if f.endswith(".new") or c and f == f"{at}.{c['Id']}": os.remove(f)  # half made, or its container still here: made again
+        elif c and c["State"]["Status"] == "created": put(f)
+        elif c: os.rename(f, f"{at}-{f[len(at) + 1:]}"), print(f"What an earlier version wrote is not in this one, which began without it: {at}-{f[len(at) + 1:]}")
+    if does:
+        new = ""
+        try:
+            new = run("docker", "create", run("docker", "compose", "config", "--images", app).split()[0], "x").strip()
+            run("docker", "stop", c["Id"])
+            gather(c, new, f"{at}.{c['Id']}")
+        except BaseException:
+            run("docker", "start", c["Id"])
+            raise
+        finally:
+            if new: run("docker", "rm", "-v", new)
+    if left := glob.glob(glob.escape(at) + ".*"):
+        run("docker", "compose", "up", "--no-start", "--no-deps", app)
+        for f in left: put(f)
 sys.stdout.flush()
 if does is None and not stores and ask(f"/containers/{c['Id']}/start", "POST") is not None: sys.exit()
 # One alone that is not replaced never is: what changes from here waits for the next. Databases beside it are as their file says.

@@ -696,7 +696,8 @@ module Withruntime
   # - +cmd+: The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`).
   # - +cwd+: The directory it runs in (only `runCode` in bash keeps a `cd`); by default its image's `WORKDIR`, else the user's home.
   # - +env+: Environment variables to add.
-  # - +stdin+: Bytes sent to its standard input, in base64.
+  # - +stdin+: Bytes sent to its standard input, in base64; not with stdinText.
+  # - +stdin_text+: Text sent to its standard input; not with stdin.
   # - +timeout_seconds+: Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
   # - +stream+: Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. Deprecated: true is refused: exec answers once it ends: for its output as it comes, use exec_stream.
   # - +wait+: Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true.
@@ -704,7 +705,7 @@ module Withruntime
   # - +output_encoding+: How processOutput answers its output. Default: "utf8".
   # - +pty+: Run it on a terminal of this size; not with a wait for its end.
   # - +user+: Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
-  ExecRequest = Struct.new(:cmd, :cwd, :env, :stdin, :timeout_seconds, :stream, :wait, :stdin_open, :output_encoding, :pty, :user, keyword_init: true) do
+  ExecRequest = Struct.new(:cmd, :cwd, :env, :stdin, :stdin_text, :timeout_seconds, :stream, :wait, :stdin_open, :output_encoding, :pty, :user, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -715,6 +716,7 @@ module Withruntime
         cwd: h["cwd"],
         env: h["env"],
         stdin: h["stdin"],
+        stdin_text: h["stdinText"],
         timeout_seconds: h["timeoutSeconds"],
         stream: h["stream"],
         wait: h["wait"],
@@ -731,6 +733,7 @@ module Withruntime
         "cwd" => self.cwd,
         "env" => self.env,
         "stdin" => self.stdin,
+        "stdinText" => self.stdin_text,
         "timeoutSeconds" => self.timeout_seconds,
         "stream" => self.stream,
         "wait" => self.wait,
@@ -1775,10 +1778,11 @@ module Withruntime
   end
 
   # Input to send a process.
-  # - +data+: The bytes.
+  # - +data+: Bytes, in base64; not with text.
+  # - +text+: Text; not with data.
   # - +offset+: Bytes of input sent before these (its stdinOffset): a resend is then never taken twice. They go after every other write when omitted.
   # - +eof+: Close its input after these (^D on a terminal).
-  ProcessInput = Struct.new(:data, :offset, :eof, keyword_init: true) do
+  ProcessInput = Struct.new(:data, :text, :offset, :eof, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -1786,6 +1790,7 @@ module Withruntime
 
       new(
         data: h["data"],
+        text: h["text"],
         offset: h["offset"],
         eof: h["eof"],
       )
@@ -1794,6 +1799,7 @@ module Withruntime
     def to_wire
       {
         "data" => self.data,
+        "text" => self.text,
         "offset" => self.offset,
         "eof" => self.eof,
       }.compact
@@ -3014,8 +3020,8 @@ module Withruntime
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
-    def write(process, data: nil, offset: nil, eof: nil, idempotency_key: nil, **given)
-      @c.write_process(@id, process, data: data, offset: offset, eof: eof, idempotency_key: idempotency_key, **given)
+    def write(process, data: nil, text: nil, offset: nil, eof: nil, idempotency_key: nil, **given)
+      @c.write_process(@id, process, data: data, text: text, offset: offset, eof: eof, idempotency_key: idempotency_key, **given)
     end
 
     # Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
@@ -3298,8 +3304,8 @@ module Withruntime
     end
 
     # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`.
-    def exec(cmd = nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil, **given)
-      @c.exec(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, wait: wait, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, idempotency_key: idempotency_key, **given)
+    def exec(cmd = nil, cwd: nil, env: nil, stdin: nil, stdin_text: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil, **given)
+      @c.exec(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, stdin_text: stdin_text, timeout_seconds: timeout_seconds, stream: stream, wait: wait, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, idempotency_key: idempotency_key, **given)
     end
 
     # Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
@@ -3355,8 +3361,8 @@ module Withruntime
     end
 
     # Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
-    def exec_stream(cmd = nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, **given)
-      @c.exec_stream(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, **given)
+    def exec_stream(cmd = nil, cwd: nil, env: nil, stdin: nil, stdin_text: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, **given)
+      @c.exec_stream(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, stdin_text: stdin_text, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, **given)
     end
   end
 
@@ -3419,10 +3425,10 @@ module Withruntime
     end
 
     # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`.
-    def exec(id, cmd: nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil, **given)
+    def exec(id, cmd: nil, cwd: nil, env: nil, stdin: nil, stdin_text: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, cmd: cmd)
       raise ArgumentError, "exec answers once it ends: for its output as it comes, use exec_stream" if stream
-      Process.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:exec", body: Withruntime.fields({ "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "timeoutSeconds" => timeout_seconds, "stream" => stream, "wait" => wait, "stdinOpen" => stdin_open, "outputEncoding" => output_encoding, "pty" => pty, "user" => user }, given), idempotency_key: idempotency_key, idempotent: true, runs: true, runs_seconds: timeout_seconds))
+      Process.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:exec", body: Withruntime.fields({ "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "stdinText" => stdin_text, "timeoutSeconds" => timeout_seconds, "stream" => stream, "wait" => wait, "stdinOpen" => stdin_open, "outputEncoding" => output_encoding, "pty" => pty, "user" => user }, given), idempotency_key: idempotency_key, idempotent: true, runs: true, runs_seconds: timeout_seconds))
     end
 
     # Returns a file's bytes.
@@ -3444,8 +3450,8 @@ module Withruntime
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
-    def write_process(id, process, data: nil, offset: nil, eof: nil, idempotency_key: nil, **given)
-      ProcessWritten.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}:write", body: Withruntime.fields({ "data" => data, "offset" => offset, "eof" => eof }, given), idempotency_key: idempotency_key))
+    def write_process(id, process, data: nil, text: nil, offset: nil, eof: nil, idempotency_key: nil, **given)
+      ProcessWritten.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}:write", body: Withruntime.fields({ "data" => data, "text" => text, "offset" => offset, "eof" => eof }, given), idempotency_key: idempotency_key))
     end
 
     # Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
@@ -3604,8 +3610,8 @@ module Withruntime
     end
 
     # Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
-    def exec_stream(id, cmd: nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, **given)
-      followed(id, -> { exec(id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, wait: false, **given) }, 0)
+    def exec_stream(id, cmd: nil, cwd: nil, env: nil, stdin: nil, stdin_text: nil, timeout_seconds: nil, stream: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, **given)
+      followed(id, -> { exec(id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, stdin_text: stdin_text, timeout_seconds: timeout_seconds, stream: stream, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, wait: false, **given) }, 0)
     end
 
     # Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.

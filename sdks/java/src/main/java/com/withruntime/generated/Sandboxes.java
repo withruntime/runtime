@@ -1630,8 +1630,11 @@ public final class Sandboxes {
     /** Environment variables to add. */
     public Map<String, String> env;
 
-    /** Bytes sent to its standard input, in base64. */
+    /** Bytes sent to its standard input, in base64; not with stdinText. */
     public String stdin;
+
+    /** Text sent to its standard input; not with stdin. */
+    public String stdinText;
 
     /** Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0. */
     public Double timeoutSeconds;
@@ -1671,6 +1674,11 @@ public final class Sandboxes {
 
     public ExecRequest stdin(String v) {
       this.stdin = v;
+      return this;
+    }
+
+    public ExecRequest stdinText(String v) {
+      this.stdinText = v;
       return this;
     }
 
@@ -1716,6 +1724,7 @@ public final class Sandboxes {
       o.cwd = KitJson.asString(m.get("cwd"));
       o.env = KitJson.asStringMap(m.get("env"));
       o.stdin = KitJson.asString(m.get("stdin"));
+      o.stdinText = KitJson.asString(m.get("stdinText"));
       o.timeoutSeconds = KitJson.asDouble(m.get("timeoutSeconds"));
       o.stream = (m.get("stream") instanceof Boolean b ? b : null);
       o.wait = (m.get("wait") instanceof Boolean b ? b : null);
@@ -1732,6 +1741,7 @@ public final class Sandboxes {
       if (cwd != null) m.put("cwd", cwd);
       if (env != null) m.put("env", env);
       if (stdin != null) m.put("stdin", stdin);
+      if (stdinText != null) m.put("stdinText", stdinText);
       if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
       if (stream != null) m.put("stream", stream);
       if (wait != null) m.put("wait", wait);
@@ -4033,8 +4043,11 @@ public final class Sandboxes {
 
   /** Input to send a process. */
   public static final class ProcessInput {
-    /** The bytes. */
+    /** Bytes, in base64; not with text. */
     public String data;
+
+    /** Text; not with data. */
+    public String text;
 
     /** Bytes of input sent before these (its stdinOffset): a resend is then never taken twice. They go after every other write when omitted. */
     public Long offset;
@@ -4044,6 +4057,11 @@ public final class Sandboxes {
 
     public ProcessInput data(String v) {
       this.data = v;
+      return this;
+    }
+
+    public ProcessInput text(String v) {
+      this.text = v;
       return this;
     }
 
@@ -4061,6 +4079,7 @@ public final class Sandboxes {
       Map<String, Object> m = KitJson.object(raw);
       ProcessInput o = new ProcessInput();
       o.data = KitJson.asString(m.get("data"));
+      o.text = KitJson.asString(m.get("text"));
       o.offset = KitJson.asLong(m.get("offset"));
       o.eof = (m.get("eof") instanceof Boolean b ? b : null);
       return o;
@@ -4069,6 +4088,7 @@ public final class Sandboxes {
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
       if (data != null) m.put("data", data);
+      if (text != null) m.put("text", text);
       if (offset != null) m.put("offset", offset);
       if (eof != null) m.put("eof", eof);
       return m;

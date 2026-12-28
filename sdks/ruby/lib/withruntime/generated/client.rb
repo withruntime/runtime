@@ -611,10 +611,10 @@ module Withruntime
     end
 
     # Runs a command in a new sandbox and deletes the sandbox after, whether the command succeeded or not. Returns the command's result.
-    def run(cmd:, image: nil, vcpu: nil, memory_gb: nil, cwd: nil, env: nil, stdin: nil, timeout_seconds: nil)
+    def run(cmd:, image: nil, vcpu: nil, memory_gb: nil, cwd: nil, env: nil, stdin: nil, stdin_text: nil, timeout_seconds: nil)
       a0 = call("sandboxes.create", { "image" => image, "vcpu" => vcpu, "memoryGB" => memory_gb })
       begin
-        a1 = call("sandboxes.exec", { "id" => a0["id"], "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "timeoutSeconds" => timeout_seconds })
+        a1 = call("sandboxes.exec", { "id" => a0["id"], "cmd" => cmd, "cwd" => cwd, "env" => env, "stdin" => stdin, "stdinText" => stdin_text, "timeoutSeconds" => timeout_seconds })
         a1
       ensure
         call("sandboxes.delete", { "id" => a0["id"] })
