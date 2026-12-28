@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MeterUse:
     """One meter's use and charges this month."""
 
@@ -27,6 +27,15 @@ class MeterUse:
     unit: str
     #: Charged this month at the card's rate, in US dollars.
     charged: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, meter: str, quantity: str, unit: str, charged: str) -> None:
+        self.meter = meter
+        self.quantity = quantity
+        self.unit = unit
+        self.charged = charged
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MeterUse":
@@ -47,7 +56,7 @@ class MeterUse:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Limit:
     """One limit the org is held to, and what it uses of it now."""
 
@@ -59,6 +68,15 @@ class Limit:
     used: int
     #: The most it may hold; none for no limit.
     max: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, unit: Literal["count", "bytes", "per-second", "unknown"], used: int, max: Optional[int] = None) -> None:
+        self.name = name
+        self.unit = unit
+        self.used = used
+        self.max = max
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Limit":
@@ -79,7 +97,7 @@ class Limit:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeyUsage:
     """One key's spend and what its holder runs: a coordinator reads what each worker's key spent."""
 
@@ -99,6 +117,19 @@ class KeyUsage:
     agent_id: Optional[str] = None
     #: The person it acts as or for.
     account_id: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, key_id: str, name: str, day_spent: str, period_spent: str, running: int, machines: int, agent_id: Optional[str] = None, account_id: Optional[str] = None) -> None:
+        self.key_id = key_id
+        self.name = name
+        self.day_spent = day_spent
+        self.period_spent = period_spent
+        self.running = running
+        self.machines = machines
+        self.agent_id = agent_id
+        self.account_id = account_id
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyUsage":
@@ -127,7 +158,7 @@ class KeyUsage:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeySpendCap:
     """The spend cap a key's creates are held to, and what is left under it."""
 
@@ -139,6 +170,15 @@ class KeySpendCap:
     remaining: str
     #: The rolling window the cap counts over, in seconds.
     window_seconds: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cap: str, spent: str, remaining: str, window_seconds: int) -> None:
+        self.cap = cap
+        self.spent = spent
+        self.remaining = remaining
+        self.window_seconds = window_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeySpendCap":
@@ -159,7 +199,7 @@ class KeySpendCap:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class UsageHour:
     """One product's use in one hour, at the card's prices."""
 
@@ -171,6 +211,15 @@ class UsageHour:
     charged: str
     #: With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
     quantity: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, at: str, product: str, charged: str, quantity: Optional[str] = None) -> None:
+        self.at = at
+        self.product = product
+        self.charged = charged
+        self.quantity = quantity
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageHour":
@@ -191,7 +240,7 @@ class UsageHour:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProductLine:
     """One meter's part of one product's month: a quantity at the card's rate."""
 
@@ -209,6 +258,18 @@ class ProductLine:
     rate: str
     #: What it costs on the price card, before any credit, in US dollars.
     charged: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, product: str, meter: str, name: str, quantity: str, unit: str, rate: str, charged: str) -> None:
+        self.product = product
+        self.meter = meter
+        self.name = name
+        self.quantity = quantity
+        self.unit = unit
+        self.rate = rate
+        self.charged = charged
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProductLine":
@@ -235,7 +296,7 @@ class ProductLine:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeySpend:
     """What one key, or what was made with no key, used this month."""
 
@@ -253,6 +314,18 @@ class KeySpend:
     email: Optional[str] = None
     #: The agent or CI pipeline the key acts as.
     agent_id: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, source: str, charged: str, key_id: Optional[str] = None, name: Optional[str] = None, account_id: Optional[str] = None, email: Optional[str] = None, agent_id: Optional[str] = None) -> None:
+        self.source = source
+        self.charged = charged
+        self.key_id = key_id
+        self.name = name
+        self.account_id = account_id
+        self.email = email
+        self.agent_id = agent_id
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeySpend":
@@ -279,7 +352,7 @@ class KeySpend:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Usage:
     """What the org has used and has left, at the card's prices."""
 
@@ -313,6 +386,26 @@ class Usage:
     lines: Optional[List["ProductLine"]] = None
     #: With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.
     keys: Optional[List["KeySpend"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, org_id: str, period_start: str, credited: str, spent: str, available: str, period_spent: str, meters: List["MeterUse"], plan: str, limits: List["Limit"], spend_cap: Optional[str] = None, key: Optional["KeyUsage"] = None, key_spend_cap: Optional["KeySpendCap"] = None, hours: Optional[List["UsageHour"]] = None, lines: Optional[List["ProductLine"]] = None, keys: Optional[List["KeySpend"]] = None) -> None:
+        self.org_id = org_id
+        self.period_start = period_start
+        self.credited = credited
+        self.spent = spent
+        self.available = available
+        self.period_spent = period_spent
+        self.meters = meters
+        self.plan = plan
+        self.limits = limits
+        self.spend_cap = spend_cap
+        self.key = key
+        self.key_spend_cap = key_spend_cap
+        self.hours = hours
+        self.lines = lines
+        self.keys = keys
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Usage":
@@ -355,7 +448,7 @@ class Usage:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class UsageLine:
     """One meter of one hour of something you run, a disk or an address, as measured, at the card's price."""
 
@@ -387,6 +480,25 @@ class UsageLine:
     final: bool
     #: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final.
     resource_final: bool
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, subject_id: str, resource_id: str, project_id: str, meter: str, starts_at: str, ends_at: str, quantity: str, unit: str, charged_micros: str, rate_micros: str, settled_at: str, final: bool, resource_final: bool) -> None:
+        self.id = id
+        self.subject_id = subject_id
+        self.resource_id = resource_id
+        self.project_id = project_id
+        self.meter = meter
+        self.starts_at = starts_at
+        self.ends_at = ends_at
+        self.quantity = quantity
+        self.unit = unit
+        self.charged_micros = charged_micros
+        self.rate_micros = rate_micros
+        self.settled_at = settled_at
+        self.final = final
+        self.resource_final = resource_final
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageLine":
@@ -427,7 +539,7 @@ class UsageLine:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class UsageExport:
     """The organization's measured usage in a time range, oldest hour first."""
 
@@ -443,6 +555,17 @@ class UsageExport:
     next: Optional[str] = None
     #: The cursor this page was asked from; none on the first page.
     cursor: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, since: str, until: str, items: List["UsageLine"], final_through: Optional[str] = None, next: Optional[str] = None, cursor: Optional[str] = None) -> None:
+        self.since = since
+        self.until = until
+        self.items = items
+        self.final_through = final_through
+        self.next = next
+        self.cursor = cursor
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageExport":
@@ -467,7 +590,7 @@ class UsageExport:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class UsageFollow:
     """Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start."""
 
@@ -477,6 +600,14 @@ class UsageFollow:
     since: Optional[str] = None
     #: At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100.
     limit: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, state: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None) -> None:
+        self.state = state
+        self.since = since
+        self.limit = limit
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageFollow":
@@ -495,7 +626,7 @@ class UsageFollow:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class UsageIncrease:
     """What one line of usage cost since the last follow."""
 
@@ -513,6 +644,18 @@ class UsageIncrease:
     micros: str
     #: What the line has cost in all so far, in integer microdollars as text.
     charged_micros: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, resource_id: str, project_id: str, meter: str, starts_at: str, micros: str, charged_micros: str) -> None:
+        self.id = id
+        self.resource_id = resource_id
+        self.project_id = project_id
+        self.meter = meter
+        self.starts_at = starts_at
+        self.micros = micros
+        self.charged_micros = charged_micros
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageIncrease":
@@ -539,7 +682,7 @@ class UsageIncrease:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class UsageFollowed:
     """The organization's usage since the last follow: each line's increase, once, and the state to follow from next."""
 
@@ -549,6 +692,14 @@ class UsageFollowed:
     state: str
     #: Whether more is ready to read now: follow again at once; else, follow again when you next want to charge.
     more: bool
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, items: List["UsageIncrease"], state: str, more: bool) -> None:
+        self.items = items
+        self.state = state
+        self.more = more
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageFollowed":

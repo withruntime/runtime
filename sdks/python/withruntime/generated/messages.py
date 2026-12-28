@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Message:
     """One entry of a session's conversation, in the order the harness wrote it."""
 
@@ -35,6 +35,19 @@ class Message:
     choices: Optional[List[str]] = None
     #: A `state` message's new state.
     state: Optional[Literal["working", "waiting", "idle", "ended", "unknown"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, seq: int, type: Literal["message", "reply", "tool_call", "tool_result", "ask", "answer", "state", "error", "unknown"], at: str, from_: Optional[str] = None, text: Optional[str] = None, ref: Optional[str] = None, choices: Optional[List[str]] = None, state: Optional[Literal["working", "waiting", "idle", "ended", "unknown"]] = None) -> None:
+        self.seq = seq
+        self.type = type
+        self.at = at
+        self.from_ = from_
+        self.text = text
+        self.ref = ref
+        self.choices = choices
+        self.state = state
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Message":
@@ -63,7 +76,7 @@ class Message:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SessionMessages:
     """A session's messages after a cursor, and where its conversation is."""
 
@@ -77,6 +90,16 @@ class SessionMessages:
     waiting_on: Optional[str] = None
     #: The model account its turns use now, by secret name.
     account: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, messages: List["Message"], next_cursor: int, state: Literal["working", "waiting", "idle", "ended", "unknown"], waiting_on: Optional[str] = None, account: Optional[str] = None) -> None:
+        self.messages = messages
+        self.next_cursor = next_cursor
+        self.state = state
+        self.waiting_on = waiting_on
+        self.account = account
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SessionMessages":

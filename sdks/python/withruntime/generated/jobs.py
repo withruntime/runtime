@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
@@ -19,7 +19,7 @@ from .sandboxes import JobError
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobSecrets:
     """Which of its org's secrets each run gets, and under which variables."""
 
@@ -27,6 +27,13 @@ class JobSecrets:
     only: Optional[List[str]] = None
     #: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
     env: Optional[Dict[str, str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, only: Optional[List[str]] = None, env: Optional[Dict[str, str]] = None) -> None:
+        self.only = only
+        self.env = env
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobSecrets":
@@ -43,7 +50,7 @@ class JobSecrets:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobSchedule:
     """When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two."""
 
@@ -53,6 +60,14 @@ class JobSchedule:
     cron: Optional[str] = None
     #: The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; UTC when omitted.
     timezone: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, at: Optional[str] = None, cron: Optional[str] = None, timezone: Optional[str] = None) -> None:
+        self.at = at
+        self.cron = cron
+        self.timezone = timezone
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobSchedule":
@@ -71,7 +86,7 @@ class JobSchedule:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobSettings:
     """A job's settings: what each of its runs is made with."""
 
@@ -97,6 +112,22 @@ class JobSettings:
     volumes: Optional[List["VolumeMount"]] = None
     #: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
     max_cost: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None) -> None:
+        self.schedule = schedule
+        self.run = run
+        self.retry = retry
+        self.secrets = secrets
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.image = image
+        self.user = user
+        self.volumes = volumes
+        self.max_cost = max_cost
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobSettings":
@@ -131,7 +162,7 @@ class JobSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobCreate:
     """A job to create: its schedule and run are required."""
 
@@ -161,6 +192,24 @@ class JobCreate:
     name: Optional[str] = None
     #: Labels to find it by; each run carries them.
     labels: Optional[Dict[str, str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, schedule: "JobSchedule", run: "SandboxRun", retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None) -> None:
+        self.schedule = schedule
+        self.run = run
+        self.retry = retry
+        self.secrets = secrets
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.image = image
+        self.user = user
+        self.volumes = volumes
+        self.max_cost = max_cost
+        self.name = name
+        self.labels = labels
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobCreate":
@@ -199,7 +248,7 @@ class JobCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobInfo(Answer):
     """A job."""
 
@@ -245,6 +294,32 @@ class JobInfo(Answer):
     revision: Optional[int] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["job", "unknown"], state: Literal["scheduled", "paused", "finished", "deleted", "unknown"], labels: Dict[str, str], schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, name: Optional[str] = None, next_run_at: Optional[str] = None, last_error: Optional["JobError"] = None, created_at: Optional[str] = None, revision: Optional[int] = None, deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.state = state
+        self.labels = labels
+        self.schedule = schedule
+        self.run = run
+        self.retry = retry
+        self.secrets = secrets
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.image = image
+        self.user = user
+        self.volumes = volumes
+        self.max_cost = max_cost
+        self.name = name
+        self.next_run_at = next_run_at
+        self.last_error = last_error
+        self.created_at = created_at
+        self.revision = revision
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobInfo":

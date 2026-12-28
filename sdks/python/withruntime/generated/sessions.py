@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SessionCreate:
     """A session to make."""
 
@@ -25,6 +25,14 @@ class SessionCreate:
     expires_in_seconds: Optional[int] = None
     #: Its name: your own handle for it, such as the user it is for. At least 1 character. At most 64 characters.
     name: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, machine_id: str, expires_in_seconds: Optional[int] = None, name: Optional[str] = None) -> None:
+        self.machine_id = machine_id
+        self.expires_in_seconds = expires_in_seconds
+        self.name = name
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SessionCreate":
@@ -43,7 +51,7 @@ class SessionCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Session:
     """A session: a token for one thing you run, for a frontend."""
 
@@ -67,6 +75,21 @@ class Session:
     agent_id: Optional[str] = None
     #: When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["session", "unknown"], machine_id: str, name: str, state: Literal["active", "deleted", "unknown"], created_at: str, expires_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.machine_id = machine_id
+        self.name = name
+        self.state = state
+        self.created_at = created_at
+        self.expires_at = expires_at
+        self.account_id = account_id
+        self.agent_id = agent_id
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Session":
@@ -99,7 +122,7 @@ class Session:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SessionCreated:
     """A session just made, with its token: shown this once, never again."""
 
@@ -125,6 +148,22 @@ class SessionCreated:
     agent_id: Optional[str] = None
     #: When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["session", "unknown"], machine_id: str, name: str, state: Literal["active", "deleted", "unknown"], created_at: str, expires_at: str, token: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.machine_id = machine_id
+        self.name = name
+        self.state = state
+        self.created_at = created_at
+        self.expires_at = expires_at
+        self.token = token
+        self.account_id = account_id
+        self.agent_id = agent_id
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SessionCreated":

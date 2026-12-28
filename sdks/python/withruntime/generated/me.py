@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Start:
     """How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card."""
 
@@ -27,6 +27,15 @@ class Start:
     agent: Optional[str] = None
     #: The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first.
     landing: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, connected: bool, asked: bool, agent: Optional[str] = None, landing: Optional[str] = None) -> None:
+        self.connected = connected
+        self.asked = asked
+        self.agent = agent
+        self.landing = landing
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Start":
@@ -47,7 +56,7 @@ class Start:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Me:
     """Who is calling: the key, the agent it is, the org it acts for, and what admits it."""
 
@@ -79,6 +88,25 @@ class Me:
     billing: Optional[Literal["test", "trial", "live", "grace", "paused", "unknown"]] = None
     #: How far its start has come.
     start: Optional["Start"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, object: Literal["me", "unknown"], org_id: str, org_name: str, plan: str, key_id: str, project_id: str, scope: Literal["org", "project", "unknown"], agent_id: Optional[str] = None, project_name: Optional[str] = None, role: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, billing: Optional[Literal["test", "trial", "live", "grace", "paused", "unknown"]] = None, start: Optional["Start"] = None) -> None:
+        self.object = object
+        self.org_id = org_id
+        self.org_name = org_name
+        self.plan = plan
+        self.key_id = key_id
+        self.project_id = project_id
+        self.scope = scope
+        self.agent_id = agent_id
+        self.project_name = project_name
+        self.role = role
+        self.role_id = role_id
+        self.actions = actions
+        self.billing = billing
+        self.start = start
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Me":

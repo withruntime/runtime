@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class PortCreate:
     """A public TCP port to open."""
 
@@ -25,6 +25,14 @@ class PortCreate:
     port: int
     #: `tcp`, the only one a public port carries: any other is refused, never made as TCP.
     protocol: Optional[Literal["tcp", "unknown"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, sandbox_id: str, port: int, protocol: Optional[Literal["tcp", "unknown"]] = None) -> None:
+        self.sandbox_id = sandbox_id
+        self.port = port
+        self.protocol = protocol
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PortCreate":
@@ -43,12 +51,18 @@ class PortCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class PortSettings:
     """A public TCP port's settings, as it keeps them."""
 
     #: The port it carries to. At least 1. At most 65535.
     port: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, port: int) -> None:
+        self.port = port
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PortSettings":
@@ -63,7 +77,7 @@ class PortSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Port:
     """A public TCP port: raw TCP from a public address and port to a port of anything you run."""
 
@@ -89,6 +103,22 @@ class Port:
     created_at: str
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, port: int, id: str, object: Literal["port", "unknown"], connect: str, address: str, public_port: int, sandbox_id: str, state: Literal["making", "ready", "deleted", "unknown"], disabled: bool, created_at: str, deleted_at: Optional[str] = None) -> None:
+        self.port = port
+        self.id = id
+        self.object = object
+        self.connect = connect
+        self.address = address
+        self.public_port = public_port
+        self.sandbox_id = sandbox_id
+        self.state = state
+        self.disabled = disabled
+        self.created_at = created_at
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Port":

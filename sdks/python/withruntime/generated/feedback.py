@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FeedbackCreate:
     """A report to send."""
 
@@ -39,6 +39,21 @@ class FeedbackCreate:
     contact_email: Optional[str] = None
     #: Anything else useful, at most 16 entries of text. At most 16.
     context: Optional[Dict[str, str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, kind: Literal["bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other", "unknown"], summary: str, detail: Optional[str] = None, competitor: Optional[str] = None, resource_id: Optional[str] = None, request_id: Optional[str] = None, page: Optional[str] = None, rating: Optional[int] = None, contact_email: Optional[str] = None, context: Optional[Dict[str, str]] = None) -> None:
+        self.kind = kind
+        self.summary = summary
+        self.detail = detail
+        self.competitor = competitor
+        self.resource_id = resource_id
+        self.request_id = request_id
+        self.page = page
+        self.rating = rating
+        self.contact_email = contact_email
+        self.context = context
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FeedbackCreate":
@@ -71,7 +86,7 @@ class FeedbackCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Feedback:
     """A report as it was received."""
 
@@ -85,6 +100,16 @@ class Feedback:
     summary: str
     #: When it was received.
     created_at: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["feedback", "unknown"], kind: Literal["bug", "missing_feature", "competitor_gap", "migration_blocker", "docs", "pricing", "praise", "other", "unknown"], summary: str, created_at: str) -> None:
+        self.id = id
+        self.object = object
+        self.kind = kind
+        self.summary = summary
+        self.created_at = created_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Feedback":

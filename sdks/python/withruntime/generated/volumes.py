@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
@@ -18,12 +18,18 @@ from .snapshots import StoredUpdate
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class VolumeSettings:
     """A volume's settings."""
 
     #: Its snapshots on a timer; off when omitted.
     snapshot_schedule: Optional["SnapshotSchedule"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, snapshot_schedule: Optional["SnapshotSchedule"] = None) -> None:
+        self.snapshot_schedule = snapshot_schedule
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "VolumeSettings":
@@ -38,7 +44,7 @@ class VolumeSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class VolumeCreate:
     """A volume to create: an empty disk, formatted ext4 at its first mount. Give exactly one of `sizeMiB` and `from`."""
 
@@ -58,6 +64,19 @@ class VolumeCreate:
     delete_protection: Optional[bool] = None
     #: Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
     scratch: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, scratch: Optional[bool] = None) -> None:
+        self.snapshot_schedule = snapshot_schedule
+        self.name = name
+        self.labels = labels
+        self.size_mib = size_mib
+        self.from_ = from_
+        self.delete_after_seconds = delete_after_seconds
+        self.delete_protection = delete_protection
+        self.scratch = scratch
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "VolumeCreate":
@@ -86,7 +105,7 @@ class VolumeCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class VolumeSnapshot:
     """A volume's snapshot to keep."""
 
@@ -94,6 +113,13 @@ class VolumeSnapshot:
     name: Optional[str] = None
     #: Labels to find it by.
     labels: Optional[Dict[str, str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None) -> None:
+        self.name = name
+        self.labels = labels
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "VolumeSnapshot":
@@ -110,7 +136,7 @@ class VolumeSnapshot:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class VolumeUpdate:
     """A change to a volume: each field left out stays as it is."""
 
@@ -120,6 +146,14 @@ class VolumeUpdate:
     delete_protection: Optional[bool] = None
     #: Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
     snapshot_schedule: Optional["SnapshotSchedule"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None) -> None:
+        self.delete_after_seconds = delete_after_seconds
+        self.delete_protection = delete_protection
+        self.snapshot_schedule = snapshot_schedule
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "VolumeUpdate":

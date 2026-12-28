@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
 from .sandboxes import Door
@@ -94,12 +94,18 @@ from .sandboxes import AsyncProcessCalls, AsyncProcessItem, AsyncProcessListItem
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CiConnect:
     """GitHub Actions jobs to run on Runtime."""
 
     #: Not read: the repositories are the ones picked on GitHub's install page. At least 3 characters. At most 200 characters.
     repository: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, repository: Optional[str] = None) -> None:
+        self.repository = repository
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiConnect":
@@ -114,7 +120,7 @@ class CiConnect:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CiNextStep:
     """What a person does to connect: open the page."""
 
@@ -124,6 +130,14 @@ class CiNextStep:
     message: str
     #: Always 0: nothing is to be called again; GitHub returns the person to the console once installed.
     again_seconds: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, url: str, message: str, again_seconds: int) -> None:
+        self.url = url
+        self.message = message
+        self.again_seconds = again_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiNextStep":
@@ -142,7 +156,7 @@ class CiNextStep:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CiConnection:
     """A connect: the page where a person approves Runtime's GitHub App, and installs it if they have not."""
 
@@ -156,6 +170,16 @@ class CiConnection:
     message: str
     #: GitHub's page to open.
     next: Optional["CiNextStep"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, object: Literal["ci_connection", "unknown"], repository: str, status: Literal["needs_authorization", "unknown"], message: str, next: Optional["CiNextStep"] = None) -> None:
+        self.object = object
+        self.repository = repository
+        self.status = status
+        self.message = message
+        self.next = next
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiConnection":
@@ -178,7 +202,7 @@ class CiConnection:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CiLastJob:
     """How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days."""
 
@@ -192,6 +216,16 @@ class CiLastJob:
     seconds: Optional[int] = None
     #: The step that failed, by its name on GitHub.
     step: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, result: str, ended_at: str, size: str, seconds: Optional[int] = None, step: Optional[str] = None) -> None:
+        self.result = result
+        self.ended_at = ended_at
+        self.size = size
+        self.seconds = seconds
+        self.step = step
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiLastJob":
@@ -214,7 +248,7 @@ class CiLastJob:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CiPullRequest:
     """The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none."""
 
@@ -234,6 +268,19 @@ class CiPullRequest:
     jobs_today: Optional[int] = None
     #: The median of its jobs' seconds over the 14 days their records are kept; none before its first.
     median_seconds: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, repository: str, waiting: bool, url: Optional[str] = None, title: Optional[str] = None, fault: Optional[str] = None, last_job: Optional["CiLastJob"] = None, jobs_today: Optional[int] = None, median_seconds: Optional[int] = None) -> None:
+        self.repository = repository
+        self.waiting = waiting
+        self.url = url
+        self.title = title
+        self.fault = fault
+        self.last_job = last_job
+        self.jobs_today = jobs_today
+        self.median_seconds = median_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiPullRequest":
@@ -262,7 +309,7 @@ class CiPullRequest:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CiInstallation:
     """An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI runners."""
 
@@ -278,6 +325,17 @@ class CiInstallation:
     pull_requests: List["CiPullRequest"]
     #: Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub); or why its jobs run with no build cache: `no-cache` when its key lacks the cache's actions (a key made before 18 Dec: connect again).
     fault: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, installation_id: int, account: str, key_id: str, connected_at: str, pull_requests: List["CiPullRequest"], fault: Optional[str] = None) -> None:
+        self.installation_id = installation_id
+        self.account = account
+        self.key_id = key_id
+        self.connected_at = connected_at
+        self.pull_requests = pull_requests
+        self.fault = fault
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiInstallation":
@@ -302,12 +360,18 @@ class CiInstallation:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CiInstallationList:
     """Every installation of Runtime's GitHub App connected to this organization."""
 
     #: Each, newest first; empty when GitHub is not connected.
     items: List["CiInstallation"]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, items: List["CiInstallation"]) -> None:
+        self.items = items
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CiInstallationList":

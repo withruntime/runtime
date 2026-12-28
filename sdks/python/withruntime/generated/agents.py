@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import HostHeaders
 from .sandboxes import NetworkRules
@@ -30,7 +30,7 @@ from .sandboxes import SandboxInfo
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class AgentTool:
     """A tool's policy in an agent's sessions."""
 
@@ -38,6 +38,13 @@ class AgentTool:
     name: str
     #: `allow` (it runs), `ask` (it waits for an answer to its ask), or `deny` (it never runs); `allow` when omitted. Default: "allow".
     policy: Optional[Literal["allow", "ask", "deny", "unknown"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, policy: Optional[Literal["allow", "ask", "deny", "unknown"]] = None) -> None:
+        self.name = name
+        self.policy = policy
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AgentTool":
@@ -54,7 +61,7 @@ class AgentTool:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class McpServer:
     """An MCP server an agent's sessions connect to. Its credentials are a secret whose hosts name its URL's host."""
 
@@ -62,6 +69,13 @@ class McpServer:
     name: str
     #: Its URL (Streamable HTTP).
     url: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, url: str) -> None:
+        self.name = name
+        self.url = url
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "McpServer":
@@ -78,7 +92,7 @@ class McpServer:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class AgentSettings:
     """An agent's settings: what each of its sessions is made with."""
 
@@ -112,6 +126,26 @@ class AgentSettings:
     max_cost: Optional[str] = None
     #: The most sessions open at once; a start past it is refused 429. At least 1. At most 10000.
     max_concurrent: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, harness: Optional[Literal["claude-code", "codex", "custom", "unknown"]] = None, image: Optional[str] = None, model: Optional[str] = None, accounts: Optional[List[str]] = None, instructions: Optional[str] = None, tools: Optional[List["AgentTool"]] = None, mcp_servers: Optional[List["McpServer"]] = None, secrets: Optional[List[str]] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, network: Optional["NetworkRules"] = None, idle_pause_seconds: Optional[int] = None, max_cost: Optional[str] = None, max_concurrent: Optional[int] = None) -> None:
+        self.harness = harness
+        self.image = image
+        self.model = model
+        self.accounts = accounts
+        self.instructions = instructions
+        self.tools = tools
+        self.mcp_servers = mcp_servers
+        self.secrets = secrets
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.network = network
+        self.idle_pause_seconds = idle_pause_seconds
+        self.max_cost = max_cost
+        self.max_concurrent = max_concurrent
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AgentSettings":
@@ -154,7 +188,7 @@ class AgentSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class AgentInfo(Answer):
     """An agent: a stored, versioned definition its sessions are made from."""
 
@@ -206,6 +240,35 @@ class AgentInfo(Answer):
     updated_at: Optional[str] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["agent", "unknown"], name: str, version: int, state: Literal["active", "deleted", "unknown"], labels: Dict[str, str], harness: Optional[Literal["claude-code", "codex", "custom", "unknown"]] = None, image: Optional[str] = None, model: Optional[str] = None, accounts: Optional[List[str]] = None, instructions: Optional[str] = None, tools: Optional[List["AgentTool"]] = None, mcp_servers: Optional[List["McpServer"]] = None, secrets: Optional[List[str]] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, network: Optional["NetworkRules"] = None, idle_pause_seconds: Optional[int] = None, max_cost: Optional[str] = None, max_concurrent: Optional[int] = None, created_at: Optional[str] = None, updated_at: Optional[str] = None, deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.name = name
+        self.version = version
+        self.state = state
+        self.labels = labels
+        self.harness = harness
+        self.image = image
+        self.model = model
+        self.accounts = accounts
+        self.instructions = instructions
+        self.tools = tools
+        self.mcp_servers = mcp_servers
+        self.secrets = secrets
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.network = network
+        self.idle_pause_seconds = idle_pause_seconds
+        self.max_cost = max_cost
+        self.max_concurrent = max_concurrent
+        self.created_at = created_at
+        self.updated_at = updated_at
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AgentInfo":

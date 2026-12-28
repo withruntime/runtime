@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class AuditLine:
     """One line of the audit log: a call Access judged, allowed or refused."""
 
@@ -47,6 +47,25 @@ class AuditLine:
     address: Optional[str] = None
     #: The request's ID.
     request_id: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["audit", "unknown"], action: str, allowed: bool, created_at: str, reason: Optional[str] = None, target: Optional[str] = None, account_id: Optional[str] = None, agent_id: Optional[str] = None, key_id: Optional[str] = None, project_id: Optional[str] = None, cost: Optional[str] = None, address: Optional[str] = None, request_id: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.action = action
+        self.allowed = allowed
+        self.created_at = created_at
+        self.reason = reason
+        self.target = target
+        self.account_id = account_id
+        self.agent_id = agent_id
+        self.key_id = key_id
+        self.project_id = project_id
+        self.cost = cost
+        self.address = address
+        self.request_id = request_id
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AuditLine":

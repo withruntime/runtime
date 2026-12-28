@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import MachineStart
 from .sandboxes import Door
@@ -96,7 +96,7 @@ from .sandboxes import AsyncProcessCalls, AsyncProcessItem, AsyncProcessListItem
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobRunPage:
     """A page of runs: a cron job's, or every cron job's."""
 
@@ -104,6 +104,13 @@ class JobRunPage:
     items: List["JobRunInfo"]
     #: The cursor of the page after it; none on the last.
     next: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, items: List["JobRunInfo"], next: Optional[str] = None) -> None:
+        self.items = items
+        self.next = next
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRunPage":

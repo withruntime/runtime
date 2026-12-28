@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class EgressIpSettings:
     """A static egress IP's settings. Static egress IPs are no longer offered, and none is ever returned."""
 
@@ -23,6 +23,13 @@ class EgressIpSettings:
     family: int
     #: Its monthly price when it was reserved, in US dollars (`"5.00"`); it does not change.
     rate: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, family: int, rate: str) -> None:
+        self.family = family
+        self.rate = rate
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "EgressIpSettings":
@@ -39,7 +46,7 @@ class EgressIpSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class EgressIp:
     """A static egress IP, no longer offered: `GET /v2/egress-ips` always answers an empty page."""
 
@@ -59,6 +66,19 @@ class EgressIp:
     disabled: bool
     #: When it was reserved.
     created_at: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, family: int, rate: str, id: str, object: Literal["ip", "unknown"], address: str, state: Literal["making", "ready", "deleted", "unknown"], disabled: bool, created_at: str) -> None:
+        self.family = family
+        self.rate = rate
+        self.id = id
+        self.object = object
+        self.address = address
+        self.state = state
+        self.disabled = disabled
+        self.created_at = created_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "EgressIp":

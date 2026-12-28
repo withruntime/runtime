@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class PreviewCreate:
     """A preview of what its path names to create, or its visibility and sites to change."""
 
@@ -27,6 +27,15 @@ class PreviewCreate:
     embed_origins: Optional[List[str]] = None
     #: How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
     ttl_seconds: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, ttl_seconds: Optional[int] = None) -> None:
+        self.port = port
+        self.visibility = visibility
+        self.embed_origins = embed_origins
+        self.ttl_seconds = ttl_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PreviewCreate":
@@ -47,7 +56,7 @@ class PreviewCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class PreviewInfo(Answer):
     """A preview."""
 
@@ -77,6 +86,24 @@ class PreviewInfo(Answer):
     embed_origins: Optional[List[str]] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, name: str, object: Literal["preview", "unknown"], sandbox_id: str, port: int, visibility: Literal["private", "public", "unknown"], url: str, state: Literal["making", "ready", "deleted", "unknown"], created_at: str, token: Optional[str] = None, token_expires_at: Optional[str] = None, embed_origins: Optional[List[str]] = None, deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.name = name
+        self.object = object
+        self.sandbox_id = sandbox_id
+        self.port = port
+        self.visibility = visibility
+        self.url = url
+        self.state = state
+        self.created_at = created_at
+        self.token = token
+        self.token_expires_at = token_expires_at
+        self.embed_origins = embed_origins
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "PreviewInfo":

@@ -10,13 +10,13 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .projects import Rename
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class IdentityInfo(Answer):
     """An agent or CI pipeline: who a key acts as, besides a person."""
 
@@ -34,6 +34,18 @@ class IdentityInfo(Answer):
     state: Literal["active", "deleted", "unknown"]
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["identity", "unknown"], kind: Literal["agent", "ci", "unknown"], name: str, created_at: str, state: Literal["active", "deleted", "unknown"], deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.kind = kind
+        self.name = name
+        self.created_at = created_at
+        self.state = state
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "IdentityInfo":

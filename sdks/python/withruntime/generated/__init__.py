@@ -7,124 +7,353 @@ RUNTIME_API_KEY; ``runtime.sandboxes.create()`` is a sandbox to work in.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Union
+import functools
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
 
 from ._runtime import (API_VERSION, MAX_RETRIES, AsyncEventStream, AsyncPage, AsyncPages, AsyncStream, AsyncTransport, EventStream,
                        Page, RuntimeApiError, Stream, StreamCutError, Transport, route_call, routes_of, told)
 from ._runtime import InvalidRequestError, UnauthorizedError, PaymentRequiredError, CardRequiredError, ForbiddenError, LimitExceededError, NotFoundError, MethodNotAllowedError, AlreadyExistsError, ConflictError, TooLargeError, RateLimitedError, InternalError, ApiNotImplementedError, UnavailableError, CapacityUnavailableError, ApiTimeoutError
 from ._routes import ROUTES
-from .sandboxes import MachineStart, Door, JobRetry, VolumeMount, JobError, Schedule, RepoSource, SandboxRun, HostHeaders, NetworkRules, SandboxSettings, SandboxCreate, MachineStartState, MachineReady, V1Limit, SandboxInfo, Terminal, ExecRequest, RunCode, RunRead, RunWrite, RunScreenshot, Action, ActRequest, RunStep, RunRequest, RunMachine, Process, CodeForms, CodeResult, CodeError, CodeRun, RunBytes, FileWritten, Point, ScreenSize, Acted, RunAnswer, RunError, Run, RunEvent, ExecEventError, ExecEvent, OutputChunk, ProcessOutput, ProcessInput, ProcessWritten, ProcessSignal, ProcessList, FileRemove, FileRemoved, FileInfo, FileList, FileEvent, FolderUnpacked, FolderUploadBegin, FolderUpload, FolderUploadReceived, FolderUploadAborted, FileMkdir, FileMade, FileRename, FileRenamed, FileLinkCreate, FileLink, FileLinksRevoked, SandboxNetwork, MetricPoint, MetricsBase, SandboxMetrics, ForkRequest, Forked, RestoreRequest, SnapshotRequest, SnapshotSchedule, Stored, MachineUpdate, CodeEvent, Sandboxes, Sandbox, AsyncSandboxes, AsyncSandbox
-from .functions import Functions, FunctionMachine, AsyncFunctions, AsyncFunctionMachine
-from .secrets import SecretScope, SecretRule, SecretGit, SecretGraphql, SecretApi, SecretPolicies, SecretSettings, SecretInfo, SecretSet, Secrets, Secret, AsyncSecrets, AsyncSecret
-from .web_services import WebServices, WebService, AsyncWebServices, AsyncWebService
-from .workers import Workers, Worker, AsyncWorkers, AsyncWorker
-from .sites import Sites, Site, AsyncSites, AsyncSite
-from .ci_runners import CiConnect, CiNextStep, CiConnection, CiLastJob, CiPullRequest, CiInstallation, CiInstallationList, CiRunners, CiRunner, AsyncCiRunners, AsyncCiRunner
-from .browsers import Browsers, Browser, AsyncBrowsers, AsyncBrowser
-from .desktops import Desktops, Desktop, AsyncDesktops, AsyncDesktop
-from .notebooks import Notebooks, Notebook, AsyncNotebooks, AsyncNotebook
-from .dev_environments import DevEnvironments, DevEnvironment, AsyncDevEnvironments, AsyncDevEnvironment
-from .containers import Containers, Container, AsyncContainers, AsyncContainer
-from .builds import Builds, Build, AsyncBuilds, AsyncBuild
-from .jobs import JobSecrets, JobSchedule, JobSettings, JobCreate, JobInfo, Jobs, Job, AsyncJobs, AsyncJob
-from .job_runs import JobRunInfo, JobRunOutput, JobRuns, JobRun, AsyncJobRuns, AsyncJobRun
-from .agents import AgentTool, McpServer, AgentSettings, AgentInfo, Agents, Agent, AsyncAgents, AsyncAgent
-from .agent_sessions import AgentSessions, AsyncAgentSessions
-from .messages import Message, SessionMessages, Messages, AsyncMessages
-from .cron_jobs import JobRunPage, CronJobs, AsyncCronJobs
-from .postgres import Postgres, PostgresMachine, AsyncPostgres, AsyncPostgresMachine
-from .mysql import Mysql, MySQL, AsyncMysql, AsyncMySQL
-from .key_value_stores import KeyValueStores, KeyValueStore, AsyncKeyValueStores, AsyncKeyValueStore
-from .document_databases import DocumentDatabases, DocumentDatabase, AsyncDocumentDatabases, AsyncDocumentDatabase
-from .search import Search, SearchMachine, AsyncSearch, AsyncSearchMachine
-from .queues import Queues, Queue, AsyncQueues, AsyncQueue
-from .streams import Streams, StreamMachine, AsyncStreams, AsyncStreamMachine
-from .analytics_databases import AnalyticsDatabases, AnalyticsDatabase, AsyncAnalyticsDatabases, AsyncAnalyticsDatabase
-from .workflows import Workflows, WorkflowsMachine, AsyncWorkflows, AsyncWorkflowsMachine
-from .auth import Auth, AuthMachine, AsyncAuth, AsyncAuthMachine
-from .snapshots import StoredUpdate, Snapshots, Snapshot, AsyncSnapshots, AsyncSnapshot
-from .images import ImageFile, ImageRecipe, ImageBuild, ImageCreate, ImageLogLine, ImageLogs, Images, Image, AsyncImages, AsyncImage
-from .volumes import VolumeSettings, VolumeCreate, VolumeSnapshot, VolumeUpdate, Volumes, Volume, AsyncVolumes, AsyncVolume
-from .sessions import SessionCreate, Session, SessionCreated, Sessions, AsyncSessions
-from .keys import KeysStillWorking, KeysMembersJoined, KeysMade, KeysStillStanding, KeyGitHubTrust, Key, KeyAuthorization, KeyGitHub, KeyCreate, KeyCreated, KeyUpdate, Keys, AsyncKeys
-from .projects import ProjectLimits, ProjectInfo, ProjectCreate, ProjectLimitsSet, Rename, Projects, Project, AsyncProjects, AsyncProject
-from .identities import IdentityInfo, Identities, Identity, AsyncIdentities, AsyncIdentity
-from .roles import RoleInfo, RoleActionsChange, Roles, Role, AsyncRoles, AsyncRole
-from .audit import AuditLine, Audit, AsyncAudit
-from .me import Start, Me, MeClient, AsyncMeClient
-from .members import Member, MemberUpdate, MemberRemoved, Members, AsyncMembers
-from .invitations import Invitation, InvitationCreate, InvitationsSent, InvitationCancelled, InvitationToken, InvitationShown, InvitationAccepted, Invitations, AsyncInvitations
-from .usage import MeterUse, Limit, KeyUsage, KeySpendCap, UsageHour, ProductLine, KeySpend, Usage, UsageLine, UsageExport, UsageFollow, UsageIncrease, UsageFollowed, UsageClient, AsyncUsageClient
-from .previews import PreviewCreate, PreviewInfo, Previews, Preview, AsyncPreviews, AsyncPreview
-from .domains import DomainCreate, DomainSettings, DomainInfo, Domains, Domain, AsyncDomains, AsyncDomain
-from .ports import PortCreate, PortSettings, Port, Ports, AsyncPorts
-from .egress_ips import EgressIpSettings, EgressIp, EgressIps, AsyncEgressIps
-from .tunnels import TunnelPeer, TunnelMember, TunnelSettings, Tunnel, Tunnels, AsyncTunnels
-from .networks import NetworkCreate, NetworkSettings, Network, NetworkUpdate, Networks, AsyncNetworks
-from .webhooks import WebhookCreate, Webhook, Webhooks, AsyncWebhooks
-from .events import Event, Events, AsyncEvents
-from .otel import ExportCreate, Export, Otel, AsyncOtel
-from .feedback import FeedbackCreate, Feedback, FeedbackClient, AsyncFeedbackClient
+
+if TYPE_CHECKING:
+    from .sandboxes import MachineStart, Door, JobRetry, VolumeMount, JobError, Schedule, RepoSource, SandboxRun, HostHeaders, NetworkRules, SandboxSettings, SandboxCreate, MachineStartState, MachineReady, V1Limit, SandboxInfo, Terminal, ExecRequest, RunCode, RunRead, RunWrite, RunScreenshot, Action, ActRequest, RunStep, RunRequest, RunMachine, Process, CodeForms, CodeResult, CodeError, CodeRun, RunBytes, FileWritten, Point, ScreenSize, Acted, RunAnswer, RunError, Run, RunEvent, ExecEventError, ExecEvent, OutputChunk, ProcessOutput, ProcessInput, ProcessWritten, ProcessSignal, ProcessList, FileRemove, FileRemoved, FileInfo, FileList, FileEvent, FolderUnpacked, FolderUploadBegin, FolderUpload, FolderUploadReceived, FolderUploadAborted, FileMkdir, FileMade, FileRename, FileRenamed, FileLinkCreate, FileLink, FileLinksRevoked, SandboxNetwork, MetricPoint, MetricsBase, SandboxMetrics, ForkRequest, Forked, RestoreRequest, SnapshotRequest, SnapshotSchedule, Stored, MachineUpdate, CodeEvent, Sandboxes, Sandbox, AsyncSandboxes, AsyncSandbox
+    from .functions import Functions, FunctionMachine, AsyncFunctions, AsyncFunctionMachine
+    from .secrets import SecretScope, SecretRule, SecretGit, SecretGraphql, SecretApi, SecretPolicies, SecretSettings, SecretInfo, SecretSet, Secrets, Secret, AsyncSecrets, AsyncSecret
+    from .web_services import WebServices, WebService, AsyncWebServices, AsyncWebService
+    from .workers import Workers, Worker, AsyncWorkers, AsyncWorker
+    from .sites import Sites, Site, AsyncSites, AsyncSite
+    from .ci_runners import CiConnect, CiNextStep, CiConnection, CiLastJob, CiPullRequest, CiInstallation, CiInstallationList, CiRunners, CiRunner, AsyncCiRunners, AsyncCiRunner
+    from .browsers import Browsers, Browser, AsyncBrowsers, AsyncBrowser
+    from .desktops import Desktops, Desktop, AsyncDesktops, AsyncDesktop
+    from .notebooks import Notebooks, Notebook, AsyncNotebooks, AsyncNotebook
+    from .dev_environments import DevEnvironments, DevEnvironment, AsyncDevEnvironments, AsyncDevEnvironment
+    from .containers import Containers, Container, AsyncContainers, AsyncContainer
+    from .builds import Builds, Build, AsyncBuilds, AsyncBuild
+    from .jobs import JobSecrets, JobSchedule, JobSettings, JobCreate, JobInfo, Jobs, Job, AsyncJobs, AsyncJob
+    from .job_runs import JobRunInfo, JobRunOutput, JobRuns, JobRun, AsyncJobRuns, AsyncJobRun
+    from .agents import AgentTool, McpServer, AgentSettings, AgentInfo, Agents, Agent, AsyncAgents, AsyncAgent
+    from .agent_sessions import AgentSessions, AsyncAgentSessions
+    from .messages import Message, SessionMessages, Messages, AsyncMessages
+    from .cron_jobs import JobRunPage, CronJobs, AsyncCronJobs
+    from .postgres import Postgres, PostgresMachine, AsyncPostgres, AsyncPostgresMachine
+    from .mysql import Mysql, MySQL, AsyncMysql, AsyncMySQL
+    from .key_value_stores import KeyValueStores, KeyValueStore, AsyncKeyValueStores, AsyncKeyValueStore
+    from .document_databases import DocumentDatabases, DocumentDatabase, AsyncDocumentDatabases, AsyncDocumentDatabase
+    from .search import Search, SearchMachine, AsyncSearch, AsyncSearchMachine
+    from .queues import Queues, Queue, AsyncQueues, AsyncQueue
+    from .streams import Streams, StreamMachine, AsyncStreams, AsyncStreamMachine
+    from .analytics_databases import AnalyticsDatabases, AnalyticsDatabase, AsyncAnalyticsDatabases, AsyncAnalyticsDatabase
+    from .workflows import Workflows, WorkflowsMachine, AsyncWorkflows, AsyncWorkflowsMachine
+    from .auth import Auth, AuthMachine, AsyncAuth, AsyncAuthMachine
+    from .snapshots import StoredUpdate, Snapshots, Snapshot, AsyncSnapshots, AsyncSnapshot
+    from .images import ImageFile, ImageRecipe, ImageBuild, ImageCreate, ImageLogLine, ImageLogs, Images, Image, AsyncImages, AsyncImage
+    from .volumes import VolumeSettings, VolumeCreate, VolumeSnapshot, VolumeUpdate, Volumes, Volume, AsyncVolumes, AsyncVolume
+    from .sessions import SessionCreate, Session, SessionCreated, Sessions, AsyncSessions
+    from .keys import KeysStillWorking, KeysMembersJoined, KeysMade, KeysStillStanding, KeyGitHubTrust, Key, KeyAuthorization, KeyGitHub, KeyCreate, KeyCreated, KeyUpdate, Keys, AsyncKeys
+    from .projects import ProjectLimits, ProjectInfo, ProjectCreate, ProjectLimitsSet, Rename, Projects, Project, AsyncProjects, AsyncProject
+    from .identities import IdentityInfo, Identities, Identity, AsyncIdentities, AsyncIdentity
+    from .roles import RoleInfo, RoleActionsChange, Roles, Role, AsyncRoles, AsyncRole
+    from .audit import AuditLine, Audit, AsyncAudit
+    from .me import Start, Me, MeClient, AsyncMeClient
+    from .members import Member, MemberUpdate, MemberRemoved, Members, AsyncMembers
+    from .invitations import Invitation, InvitationCreate, InvitationsSent, InvitationCancelled, InvitationToken, InvitationShown, InvitationAccepted, Invitations, AsyncInvitations
+    from .usage import MeterUse, Limit, KeyUsage, KeySpendCap, UsageHour, ProductLine, KeySpend, Usage, UsageLine, UsageExport, UsageFollow, UsageIncrease, UsageFollowed, UsageClient, AsyncUsageClient
+    from .previews import PreviewCreate, PreviewInfo, Previews, Preview, AsyncPreviews, AsyncPreview
+    from .domains import DomainCreate, DomainSettings, DomainInfo, Domains, Domain, AsyncDomains, AsyncDomain
+    from .ports import PortCreate, PortSettings, Port, Ports, AsyncPorts
+    from .egress_ips import EgressIpSettings, EgressIp, EgressIps, AsyncEgressIps
+    from .tunnels import TunnelPeer, TunnelMember, TunnelSettings, Tunnel, Tunnels, AsyncTunnels
+    from .networks import NetworkCreate, NetworkSettings, Network, NetworkUpdate, Networks, AsyncNetworks
+    from .webhooks import WebhookCreate, Webhook, Webhooks, AsyncWebhooks
+    from .events import Event, Events, AsyncEvents
+    from .otel import ExportCreate, Export, Otel, AsyncOtel
+    from .feedback import FeedbackCreate, Feedback, FeedbackClient, AsyncFeedbackClient
+
+# Each product's name and the module it is in.
+_HOME = {"MachineStart": "sandboxes", "Door": "sandboxes", "JobRetry": "sandboxes", "VolumeMount": "sandboxes", "JobError": "sandboxes", "Schedule": "sandboxes", "RepoSource": "sandboxes", "SandboxRun": "sandboxes", "HostHeaders": "sandboxes", "NetworkRules": "sandboxes", "SandboxSettings": "sandboxes", "SandboxCreate": "sandboxes", "MachineStartState": "sandboxes", "MachineReady": "sandboxes", "V1Limit": "sandboxes", "SandboxInfo": "sandboxes", "Terminal": "sandboxes", "ExecRequest": "sandboxes", "RunCode": "sandboxes", "RunRead": "sandboxes", "RunWrite": "sandboxes", "RunScreenshot": "sandboxes", "Action": "sandboxes", "ActRequest": "sandboxes", "RunStep": "sandboxes", "RunRequest": "sandboxes", "RunMachine": "sandboxes", "Process": "sandboxes", "CodeForms": "sandboxes", "CodeResult": "sandboxes", "CodeError": "sandboxes", "CodeRun": "sandboxes", "RunBytes": "sandboxes", "FileWritten": "sandboxes", "Point": "sandboxes", "ScreenSize": "sandboxes", "Acted": "sandboxes", "RunAnswer": "sandboxes", "RunError": "sandboxes", "Run": "sandboxes", "RunEvent": "sandboxes", "ExecEventError": "sandboxes", "ExecEvent": "sandboxes", "OutputChunk": "sandboxes", "ProcessOutput": "sandboxes", "ProcessInput": "sandboxes", "ProcessWritten": "sandboxes", "ProcessSignal": "sandboxes", "ProcessList": "sandboxes", "FileRemove": "sandboxes", "FileRemoved": "sandboxes", "FileInfo": "sandboxes", "FileList": "sandboxes", "FileEvent": "sandboxes", "FolderUnpacked": "sandboxes", "FolderUploadBegin": "sandboxes", "FolderUpload": "sandboxes", "FolderUploadReceived": "sandboxes", "FolderUploadAborted": "sandboxes", "FileMkdir": "sandboxes", "FileMade": "sandboxes", "FileRename": "sandboxes", "FileRenamed": "sandboxes", "FileLinkCreate": "sandboxes", "FileLink": "sandboxes", "FileLinksRevoked": "sandboxes", "SandboxNetwork": "sandboxes", "MetricPoint": "sandboxes", "MetricsBase": "sandboxes", "SandboxMetrics": "sandboxes", "ForkRequest": "sandboxes", "Forked": "sandboxes", "RestoreRequest": "sandboxes", "SnapshotRequest": "sandboxes", "SnapshotSchedule": "sandboxes", "Stored": "sandboxes", "MachineUpdate": "sandboxes", "CodeEvent": "sandboxes", "Sandboxes": "sandboxes", "Sandbox": "sandboxes", "AsyncSandboxes": "sandboxes", "AsyncSandbox": "sandboxes", "Functions": "functions", "FunctionMachine": "functions", "AsyncFunctions": "functions", "AsyncFunctionMachine": "functions", "SecretScope": "secrets", "SecretRule": "secrets", "SecretGit": "secrets", "SecretGraphql": "secrets", "SecretApi": "secrets", "SecretPolicies": "secrets", "SecretSettings": "secrets", "SecretInfo": "secrets", "SecretSet": "secrets", "Secrets": "secrets", "Secret": "secrets", "AsyncSecrets": "secrets", "AsyncSecret": "secrets", "WebServices": "web_services", "WebService": "web_services", "AsyncWebServices": "web_services", "AsyncWebService": "web_services", "Workers": "workers", "Worker": "workers", "AsyncWorkers": "workers", "AsyncWorker": "workers", "Sites": "sites", "Site": "sites", "AsyncSites": "sites", "AsyncSite": "sites", "CiConnect": "ci_runners", "CiNextStep": "ci_runners", "CiConnection": "ci_runners", "CiLastJob": "ci_runners", "CiPullRequest": "ci_runners", "CiInstallation": "ci_runners", "CiInstallationList": "ci_runners", "CiRunners": "ci_runners", "CiRunner": "ci_runners", "AsyncCiRunners": "ci_runners", "AsyncCiRunner": "ci_runners", "Browsers": "browsers", "Browser": "browsers", "AsyncBrowsers": "browsers", "AsyncBrowser": "browsers", "Desktops": "desktops", "Desktop": "desktops", "AsyncDesktops": "desktops", "AsyncDesktop": "desktops", "Notebooks": "notebooks", "Notebook": "notebooks", "AsyncNotebooks": "notebooks", "AsyncNotebook": "notebooks", "DevEnvironments": "dev_environments", "DevEnvironment": "dev_environments", "AsyncDevEnvironments": "dev_environments", "AsyncDevEnvironment": "dev_environments", "Containers": "containers", "Container": "containers", "AsyncContainers": "containers", "AsyncContainer": "containers", "Builds": "builds", "Build": "builds", "AsyncBuilds": "builds", "AsyncBuild": "builds", "JobSecrets": "jobs", "JobSchedule": "jobs", "JobSettings": "jobs", "JobCreate": "jobs", "JobInfo": "jobs", "Jobs": "jobs", "Job": "jobs", "AsyncJobs": "jobs", "AsyncJob": "jobs", "JobRunInfo": "job_runs", "JobRunOutput": "job_runs", "JobRuns": "job_runs", "JobRun": "job_runs", "AsyncJobRuns": "job_runs", "AsyncJobRun": "job_runs", "AgentTool": "agents", "McpServer": "agents", "AgentSettings": "agents", "AgentInfo": "agents", "Agents": "agents", "Agent": "agents", "AsyncAgents": "agents", "AsyncAgent": "agents", "AgentSessions": "agent_sessions", "AsyncAgentSessions": "agent_sessions", "Message": "messages", "SessionMessages": "messages", "Messages": "messages", "AsyncMessages": "messages", "JobRunPage": "cron_jobs", "CronJobs": "cron_jobs", "AsyncCronJobs": "cron_jobs", "Postgres": "postgres", "PostgresMachine": "postgres", "AsyncPostgres": "postgres", "AsyncPostgresMachine": "postgres", "Mysql": "mysql", "MySQL": "mysql", "AsyncMysql": "mysql", "AsyncMySQL": "mysql", "KeyValueStores": "key_value_stores", "KeyValueStore": "key_value_stores", "AsyncKeyValueStores": "key_value_stores", "AsyncKeyValueStore": "key_value_stores", "DocumentDatabases": "document_databases", "DocumentDatabase": "document_databases", "AsyncDocumentDatabases": "document_databases", "AsyncDocumentDatabase": "document_databases", "Search": "search", "SearchMachine": "search", "AsyncSearch": "search", "AsyncSearchMachine": "search", "Queues": "queues", "Queue": "queues", "AsyncQueues": "queues", "AsyncQueue": "queues", "Streams": "streams", "StreamMachine": "streams", "AsyncStreams": "streams", "AsyncStreamMachine": "streams", "AnalyticsDatabases": "analytics_databases", "AnalyticsDatabase": "analytics_databases", "AsyncAnalyticsDatabases": "analytics_databases", "AsyncAnalyticsDatabase": "analytics_databases", "Workflows": "workflows", "WorkflowsMachine": "workflows", "AsyncWorkflows": "workflows", "AsyncWorkflowsMachine": "workflows", "Auth": "auth", "AuthMachine": "auth", "AsyncAuth": "auth", "AsyncAuthMachine": "auth", "StoredUpdate": "snapshots", "Snapshots": "snapshots", "Snapshot": "snapshots", "AsyncSnapshots": "snapshots", "AsyncSnapshot": "snapshots", "ImageFile": "images", "ImageRecipe": "images", "ImageBuild": "images", "ImageCreate": "images", "ImageLogLine": "images", "ImageLogs": "images", "Images": "images", "Image": "images", "AsyncImages": "images", "AsyncImage": "images", "VolumeSettings": "volumes", "VolumeCreate": "volumes", "VolumeSnapshot": "volumes", "VolumeUpdate": "volumes", "Volumes": "volumes", "Volume": "volumes", "AsyncVolumes": "volumes", "AsyncVolume": "volumes", "SessionCreate": "sessions", "Session": "sessions", "SessionCreated": "sessions", "Sessions": "sessions", "AsyncSessions": "sessions", "KeysStillWorking": "keys", "KeysMembersJoined": "keys", "KeysMade": "keys", "KeysStillStanding": "keys", "KeyGitHubTrust": "keys", "Key": "keys", "KeyAuthorization": "keys", "KeyGitHub": "keys", "KeyCreate": "keys", "KeyCreated": "keys", "KeyUpdate": "keys", "Keys": "keys", "AsyncKeys": "keys", "ProjectLimits": "projects", "ProjectInfo": "projects", "ProjectCreate": "projects", "ProjectLimitsSet": "projects", "Rename": "projects", "Projects": "projects", "Project": "projects", "AsyncProjects": "projects", "AsyncProject": "projects", "IdentityInfo": "identities", "Identities": "identities", "Identity": "identities", "AsyncIdentities": "identities", "AsyncIdentity": "identities", "RoleInfo": "roles", "RoleActionsChange": "roles", "Roles": "roles", "Role": "roles", "AsyncRoles": "roles", "AsyncRole": "roles", "AuditLine": "audit", "Audit": "audit", "AsyncAudit": "audit", "Start": "me", "Me": "me", "MeClient": "me", "AsyncMeClient": "me", "Member": "members", "MemberUpdate": "members", "MemberRemoved": "members", "Members": "members", "AsyncMembers": "members", "Invitation": "invitations", "InvitationCreate": "invitations", "InvitationsSent": "invitations", "InvitationCancelled": "invitations", "InvitationToken": "invitations", "InvitationShown": "invitations", "InvitationAccepted": "invitations", "Invitations": "invitations", "AsyncInvitations": "invitations", "MeterUse": "usage", "Limit": "usage", "KeyUsage": "usage", "KeySpendCap": "usage", "UsageHour": "usage", "ProductLine": "usage", "KeySpend": "usage", "Usage": "usage", "UsageLine": "usage", "UsageExport": "usage", "UsageFollow": "usage", "UsageIncrease": "usage", "UsageFollowed": "usage", "UsageClient": "usage", "AsyncUsageClient": "usage", "PreviewCreate": "previews", "PreviewInfo": "previews", "Previews": "previews", "Preview": "previews", "AsyncPreviews": "previews", "AsyncPreview": "previews", "DomainCreate": "domains", "DomainSettings": "domains", "DomainInfo": "domains", "Domains": "domains", "Domain": "domains", "AsyncDomains": "domains", "AsyncDomain": "domains", "PortCreate": "ports", "PortSettings": "ports", "Port": "ports", "Ports": "ports", "AsyncPorts": "ports", "EgressIpSettings": "egress_ips", "EgressIp": "egress_ips", "EgressIps": "egress_ips", "AsyncEgressIps": "egress_ips", "TunnelPeer": "tunnels", "TunnelMember": "tunnels", "TunnelSettings": "tunnels", "Tunnel": "tunnels", "Tunnels": "tunnels", "AsyncTunnels": "tunnels", "NetworkCreate": "networks", "NetworkSettings": "networks", "Network": "networks", "NetworkUpdate": "networks", "Networks": "networks", "AsyncNetworks": "networks", "WebhookCreate": "webhooks", "Webhook": "webhooks", "Webhooks": "webhooks", "AsyncWebhooks": "webhooks", "Event": "events", "Events": "events", "AsyncEvents": "events", "ExportCreate": "otel", "Export": "otel", "Otel": "otel", "AsyncOtel": "otel", "FeedbackCreate": "feedback", "Feedback": "feedback", "FeedbackClient": "feedback", "AsyncFeedbackClient": "feedback"}
+
+
+def __getattr__(name: str) -> Any:
+    """A product's name or its module, the module loaded at its first use."""
+    home = _HOME.get(name)
+    if home is None and name not in _HOME.values():
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    import importlib
+    module = importlib.import_module("." + (home or name), __name__)
+    value = globals()[name] = module if home is None else getattr(module, name)
+    return value
+
+
+def __dir__() -> List[str]:
+    return sorted(set(globals()) | set(_HOME) | set(_HOME.values()))
 
 
 @told
 class Runtime:
     """Every product's client over one transport."""
 
+    @functools.cached_property
+    def sandboxes(self) -> Sandboxes:
+        from .sandboxes import Sandboxes
+        return Sandboxes(self.transport)
+
+    @functools.cached_property
+    def functions(self) -> Functions:
+        from .functions import Functions
+        return Functions(self.transport)
+
+    @functools.cached_property
+    def secrets(self) -> Secrets:
+        from .secrets import Secrets
+        return Secrets(self.transport)
+
+    @functools.cached_property
+    def web_services(self) -> WebServices:
+        from .web_services import WebServices
+        return WebServices(self.transport)
+
+    @functools.cached_property
+    def workers(self) -> Workers:
+        from .workers import Workers
+        return Workers(self.transport)
+
+    @functools.cached_property
+    def sites(self) -> Sites:
+        from .sites import Sites
+        return Sites(self.transport)
+
+    @functools.cached_property
+    def ci_runners(self) -> CiRunners:
+        from .ci_runners import CiRunners
+        return CiRunners(self.transport)
+
+    @functools.cached_property
+    def browsers(self) -> Browsers:
+        from .browsers import Browsers
+        return Browsers(self.transport)
+
+    @functools.cached_property
+    def desktops(self) -> Desktops:
+        from .desktops import Desktops
+        return Desktops(self.transport)
+
+    @functools.cached_property
+    def notebooks(self) -> Notebooks:
+        from .notebooks import Notebooks
+        return Notebooks(self.transport)
+
+    @functools.cached_property
+    def dev_environments(self) -> DevEnvironments:
+        from .dev_environments import DevEnvironments
+        return DevEnvironments(self.transport)
+
+    @functools.cached_property
+    def containers(self) -> Containers:
+        from .containers import Containers
+        return Containers(self.transport)
+
+    @functools.cached_property
+    def builds(self) -> Builds:
+        from .builds import Builds
+        return Builds(self.transport)
+
+    @functools.cached_property
+    def jobs(self) -> Jobs:
+        from .jobs import Jobs
+        return Jobs(self.transport)
+
+    @functools.cached_property
+    def job_runs(self) -> JobRuns:
+        from .job_runs import JobRuns
+        return JobRuns(self.transport)
+
+    @functools.cached_property
+    def agents(self) -> Agents:
+        from .agents import Agents
+        return Agents(self.transport)
+
+    @functools.cached_property
+    def agent_sessions(self) -> AgentSessions:
+        from .agent_sessions import AgentSessions
+        return AgentSessions(self.transport)
+
+    @functools.cached_property
+    def messages(self) -> Messages:
+        from .messages import Messages
+        return Messages(self.transport)
+
+    @functools.cached_property
+    def cron_jobs(self) -> CronJobs:
+        from .cron_jobs import CronJobs
+        return CronJobs(self.transport)
+
+    @functools.cached_property
+    def postgres(self) -> Postgres:
+        from .postgres import Postgres
+        return Postgres(self.transport)
+
+    @functools.cached_property
+    def mysql(self) -> Mysql:
+        from .mysql import Mysql
+        return Mysql(self.transport)
+
+    @functools.cached_property
+    def key_value_stores(self) -> KeyValueStores:
+        from .key_value_stores import KeyValueStores
+        return KeyValueStores(self.transport)
+
+    @functools.cached_property
+    def document_databases(self) -> DocumentDatabases:
+        from .document_databases import DocumentDatabases
+        return DocumentDatabases(self.transport)
+
+    @functools.cached_property
+    def search(self) -> Search:
+        from .search import Search
+        return Search(self.transport)
+
+    @functools.cached_property
+    def queues(self) -> Queues:
+        from .queues import Queues
+        return Queues(self.transport)
+
+    @functools.cached_property
+    def streams(self) -> Streams:
+        from .streams import Streams
+        return Streams(self.transport)
+
+    @functools.cached_property
+    def analytics_databases(self) -> AnalyticsDatabases:
+        from .analytics_databases import AnalyticsDatabases
+        return AnalyticsDatabases(self.transport)
+
+    @functools.cached_property
+    def workflows(self) -> Workflows:
+        from .workflows import Workflows
+        return Workflows(self.transport)
+
+    @functools.cached_property
+    def auth(self) -> Auth:
+        from .auth import Auth
+        return Auth(self.transport)
+
+    @functools.cached_property
+    def snapshots(self) -> Snapshots:
+        from .snapshots import Snapshots
+        return Snapshots(self.transport)
+
+    @functools.cached_property
+    def images(self) -> Images:
+        from .images import Images
+        return Images(self.transport)
+
+    @functools.cached_property
+    def volumes(self) -> Volumes:
+        from .volumes import Volumes
+        return Volumes(self.transport)
+
+    @functools.cached_property
+    def sessions(self) -> Sessions:
+        from .sessions import Sessions
+        return Sessions(self.transport)
+
+    @functools.cached_property
+    def keys(self) -> Keys:
+        from .keys import Keys
+        return Keys(self.transport)
+
+    @functools.cached_property
+    def projects(self) -> Projects:
+        from .projects import Projects
+        return Projects(self.transport)
+
+    @functools.cached_property
+    def identities(self) -> Identities:
+        from .identities import Identities
+        return Identities(self.transport)
+
+    @functools.cached_property
+    def roles(self) -> Roles:
+        from .roles import Roles
+        return Roles(self.transport)
+
+    @functools.cached_property
+    def audit(self) -> Audit:
+        from .audit import Audit
+        return Audit(self.transport)
+
+    @functools.cached_property
+    def me(self) -> MeClient:
+        from .me import MeClient
+        return MeClient(self.transport)
+
+    @functools.cached_property
+    def members(self) -> Members:
+        from .members import Members
+        return Members(self.transport)
+
+    @functools.cached_property
+    def invitations(self) -> Invitations:
+        from .invitations import Invitations
+        return Invitations(self.transport)
+
+    @functools.cached_property
+    def usage(self) -> UsageClient:
+        from .usage import UsageClient
+        return UsageClient(self.transport)
+
+    @functools.cached_property
+    def previews(self) -> Previews:
+        from .previews import Previews
+        return Previews(self.transport)
+
+    @functools.cached_property
+    def domains(self) -> Domains:
+        from .domains import Domains
+        return Domains(self.transport)
+
+    @functools.cached_property
+    def ports(self) -> Ports:
+        from .ports import Ports
+        return Ports(self.transport)
+
+    @functools.cached_property
+    def egress_ips(self) -> EgressIps:
+        from .egress_ips import EgressIps
+        return EgressIps(self.transport)
+
+    @functools.cached_property
+    def tunnels(self) -> Tunnels:
+        from .tunnels import Tunnels
+        return Tunnels(self.transport)
+
+    @functools.cached_property
+    def networks(self) -> Networks:
+        from .networks import Networks
+        return Networks(self.transport)
+
+    @functools.cached_property
+    def webhooks(self) -> Webhooks:
+        from .webhooks import Webhooks
+        return Webhooks(self.transport)
+
+    @functools.cached_property
+    def events(self) -> Events:
+        from .events import Events
+        return Events(self.transport)
+
+    @functools.cached_property
+    def otel(self) -> Otel:
+        from .otel import Otel
+        return Otel(self.transport)
+
+    @functools.cached_property
+    def feedback(self) -> FeedbackClient:
+        from .feedback import FeedbackClient
+        return FeedbackClient(self.transport)
+
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES, project: Optional[str] = None) -> None:
         self.transport = Transport(api_key=api_key, base_url=base_url, max_retries=max_retries, project=project)
-        self.sandboxes = Sandboxes(self.transport)
-        self.functions = Functions(self.transport)
-        self.secrets = Secrets(self.transport)
-        self.web_services = WebServices(self.transport)
-        self.workers = Workers(self.transport)
-        self.sites = Sites(self.transport)
-        self.ci_runners = CiRunners(self.transport)
-        self.browsers = Browsers(self.transport)
-        self.desktops = Desktops(self.transport)
-        self.notebooks = Notebooks(self.transport)
-        self.dev_environments = DevEnvironments(self.transport)
-        self.containers = Containers(self.transport)
-        self.builds = Builds(self.transport)
-        self.jobs = Jobs(self.transport)
-        self.job_runs = JobRuns(self.transport)
-        self.agents = Agents(self.transport)
-        self.agent_sessions = AgentSessions(self.transport)
-        self.messages = Messages(self.transport)
-        self.cron_jobs = CronJobs(self.transport)
-        self.postgres = Postgres(self.transport)
-        self.mysql = Mysql(self.transport)
-        self.key_value_stores = KeyValueStores(self.transport)
-        self.document_databases = DocumentDatabases(self.transport)
-        self.search = Search(self.transport)
-        self.queues = Queues(self.transport)
-        self.streams = Streams(self.transport)
-        self.analytics_databases = AnalyticsDatabases(self.transport)
-        self.workflows = Workflows(self.transport)
-        self.auth = Auth(self.transport)
-        self.snapshots = Snapshots(self.transport)
-        self.images = Images(self.transport)
-        self.volumes = Volumes(self.transport)
-        self.sessions = Sessions(self.transport)
-        self.keys = Keys(self.transport)
-        self.projects = Projects(self.transport)
-        self.identities = Identities(self.transport)
-        self.roles = Roles(self.transport)
-        self.audit = Audit(self.transport)
-        self.me = MeClient(self.transport)
-        self.members = Members(self.transport)
-        self.invitations = Invitations(self.transport)
-        self.usage = UsageClient(self.transport)
-        self.previews = Previews(self.transport)
-        self.domains = Domains(self.transport)
-        self.ports = Ports(self.transport)
-        self.egress_ips = EgressIps(self.transport)
-        self.tunnels = Tunnels(self.transport)
-        self.networks = Networks(self.transport)
-        self.webhooks = Webhooks(self.transport)
-        self.events = Events(self.transport)
-        self.otel = Otel(self.transport)
-        self.feedback = FeedbackClient(self.transport)
         self._served: Optional[Dict[str, Dict[str, Any]]] = None
 
     def close(self) -> None:
@@ -165,60 +394,268 @@ class Runtime:
 class AsyncRuntime:
     """Every product's client over one transport."""
 
+    @functools.cached_property
+    def sandboxes(self) -> AsyncSandboxes:
+        from .sandboxes import AsyncSandboxes
+        return AsyncSandboxes(self.transport)
+
+    @functools.cached_property
+    def functions(self) -> AsyncFunctions:
+        from .functions import AsyncFunctions
+        return AsyncFunctions(self.transport)
+
+    @functools.cached_property
+    def secrets(self) -> AsyncSecrets:
+        from .secrets import AsyncSecrets
+        return AsyncSecrets(self.transport)
+
+    @functools.cached_property
+    def web_services(self) -> AsyncWebServices:
+        from .web_services import AsyncWebServices
+        return AsyncWebServices(self.transport)
+
+    @functools.cached_property
+    def workers(self) -> AsyncWorkers:
+        from .workers import AsyncWorkers
+        return AsyncWorkers(self.transport)
+
+    @functools.cached_property
+    def sites(self) -> AsyncSites:
+        from .sites import AsyncSites
+        return AsyncSites(self.transport)
+
+    @functools.cached_property
+    def ci_runners(self) -> AsyncCiRunners:
+        from .ci_runners import AsyncCiRunners
+        return AsyncCiRunners(self.transport)
+
+    @functools.cached_property
+    def browsers(self) -> AsyncBrowsers:
+        from .browsers import AsyncBrowsers
+        return AsyncBrowsers(self.transport)
+
+    @functools.cached_property
+    def desktops(self) -> AsyncDesktops:
+        from .desktops import AsyncDesktops
+        return AsyncDesktops(self.transport)
+
+    @functools.cached_property
+    def notebooks(self) -> AsyncNotebooks:
+        from .notebooks import AsyncNotebooks
+        return AsyncNotebooks(self.transport)
+
+    @functools.cached_property
+    def dev_environments(self) -> AsyncDevEnvironments:
+        from .dev_environments import AsyncDevEnvironments
+        return AsyncDevEnvironments(self.transport)
+
+    @functools.cached_property
+    def containers(self) -> AsyncContainers:
+        from .containers import AsyncContainers
+        return AsyncContainers(self.transport)
+
+    @functools.cached_property
+    def builds(self) -> AsyncBuilds:
+        from .builds import AsyncBuilds
+        return AsyncBuilds(self.transport)
+
+    @functools.cached_property
+    def jobs(self) -> AsyncJobs:
+        from .jobs import AsyncJobs
+        return AsyncJobs(self.transport)
+
+    @functools.cached_property
+    def job_runs(self) -> AsyncJobRuns:
+        from .job_runs import AsyncJobRuns
+        return AsyncJobRuns(self.transport)
+
+    @functools.cached_property
+    def agents(self) -> AsyncAgents:
+        from .agents import AsyncAgents
+        return AsyncAgents(self.transport)
+
+    @functools.cached_property
+    def agent_sessions(self) -> AsyncAgentSessions:
+        from .agent_sessions import AsyncAgentSessions
+        return AsyncAgentSessions(self.transport)
+
+    @functools.cached_property
+    def messages(self) -> AsyncMessages:
+        from .messages import AsyncMessages
+        return AsyncMessages(self.transport)
+
+    @functools.cached_property
+    def cron_jobs(self) -> AsyncCronJobs:
+        from .cron_jobs import AsyncCronJobs
+        return AsyncCronJobs(self.transport)
+
+    @functools.cached_property
+    def postgres(self) -> AsyncPostgres:
+        from .postgres import AsyncPostgres
+        return AsyncPostgres(self.transport)
+
+    @functools.cached_property
+    def mysql(self) -> AsyncMysql:
+        from .mysql import AsyncMysql
+        return AsyncMysql(self.transport)
+
+    @functools.cached_property
+    def key_value_stores(self) -> AsyncKeyValueStores:
+        from .key_value_stores import AsyncKeyValueStores
+        return AsyncKeyValueStores(self.transport)
+
+    @functools.cached_property
+    def document_databases(self) -> AsyncDocumentDatabases:
+        from .document_databases import AsyncDocumentDatabases
+        return AsyncDocumentDatabases(self.transport)
+
+    @functools.cached_property
+    def search(self) -> AsyncSearch:
+        from .search import AsyncSearch
+        return AsyncSearch(self.transport)
+
+    @functools.cached_property
+    def queues(self) -> AsyncQueues:
+        from .queues import AsyncQueues
+        return AsyncQueues(self.transport)
+
+    @functools.cached_property
+    def streams(self) -> AsyncStreams:
+        from .streams import AsyncStreams
+        return AsyncStreams(self.transport)
+
+    @functools.cached_property
+    def analytics_databases(self) -> AsyncAnalyticsDatabases:
+        from .analytics_databases import AsyncAnalyticsDatabases
+        return AsyncAnalyticsDatabases(self.transport)
+
+    @functools.cached_property
+    def workflows(self) -> AsyncWorkflows:
+        from .workflows import AsyncWorkflows
+        return AsyncWorkflows(self.transport)
+
+    @functools.cached_property
+    def auth(self) -> AsyncAuth:
+        from .auth import AsyncAuth
+        return AsyncAuth(self.transport)
+
+    @functools.cached_property
+    def snapshots(self) -> AsyncSnapshots:
+        from .snapshots import AsyncSnapshots
+        return AsyncSnapshots(self.transport)
+
+    @functools.cached_property
+    def images(self) -> AsyncImages:
+        from .images import AsyncImages
+        return AsyncImages(self.transport)
+
+    @functools.cached_property
+    def volumes(self) -> AsyncVolumes:
+        from .volumes import AsyncVolumes
+        return AsyncVolumes(self.transport)
+
+    @functools.cached_property
+    def sessions(self) -> AsyncSessions:
+        from .sessions import AsyncSessions
+        return AsyncSessions(self.transport)
+
+    @functools.cached_property
+    def keys(self) -> AsyncKeys:
+        from .keys import AsyncKeys
+        return AsyncKeys(self.transport)
+
+    @functools.cached_property
+    def projects(self) -> AsyncProjects:
+        from .projects import AsyncProjects
+        return AsyncProjects(self.transport)
+
+    @functools.cached_property
+    def identities(self) -> AsyncIdentities:
+        from .identities import AsyncIdentities
+        return AsyncIdentities(self.transport)
+
+    @functools.cached_property
+    def roles(self) -> AsyncRoles:
+        from .roles import AsyncRoles
+        return AsyncRoles(self.transport)
+
+    @functools.cached_property
+    def audit(self) -> AsyncAudit:
+        from .audit import AsyncAudit
+        return AsyncAudit(self.transport)
+
+    @functools.cached_property
+    def me(self) -> AsyncMeClient:
+        from .me import AsyncMeClient
+        return AsyncMeClient(self.transport)
+
+    @functools.cached_property
+    def members(self) -> AsyncMembers:
+        from .members import AsyncMembers
+        return AsyncMembers(self.transport)
+
+    @functools.cached_property
+    def invitations(self) -> AsyncInvitations:
+        from .invitations import AsyncInvitations
+        return AsyncInvitations(self.transport)
+
+    @functools.cached_property
+    def usage(self) -> AsyncUsageClient:
+        from .usage import AsyncUsageClient
+        return AsyncUsageClient(self.transport)
+
+    @functools.cached_property
+    def previews(self) -> AsyncPreviews:
+        from .previews import AsyncPreviews
+        return AsyncPreviews(self.transport)
+
+    @functools.cached_property
+    def domains(self) -> AsyncDomains:
+        from .domains import AsyncDomains
+        return AsyncDomains(self.transport)
+
+    @functools.cached_property
+    def ports(self) -> AsyncPorts:
+        from .ports import AsyncPorts
+        return AsyncPorts(self.transport)
+
+    @functools.cached_property
+    def egress_ips(self) -> AsyncEgressIps:
+        from .egress_ips import AsyncEgressIps
+        return AsyncEgressIps(self.transport)
+
+    @functools.cached_property
+    def tunnels(self) -> AsyncTunnels:
+        from .tunnels import AsyncTunnels
+        return AsyncTunnels(self.transport)
+
+    @functools.cached_property
+    def networks(self) -> AsyncNetworks:
+        from .networks import AsyncNetworks
+        return AsyncNetworks(self.transport)
+
+    @functools.cached_property
+    def webhooks(self) -> AsyncWebhooks:
+        from .webhooks import AsyncWebhooks
+        return AsyncWebhooks(self.transport)
+
+    @functools.cached_property
+    def events(self) -> AsyncEvents:
+        from .events import AsyncEvents
+        return AsyncEvents(self.transport)
+
+    @functools.cached_property
+    def otel(self) -> AsyncOtel:
+        from .otel import AsyncOtel
+        return AsyncOtel(self.transport)
+
+    @functools.cached_property
+    def feedback(self) -> AsyncFeedbackClient:
+        from .feedback import AsyncFeedbackClient
+        return AsyncFeedbackClient(self.transport)
+
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES, project: Optional[str] = None) -> None:
         self.transport = AsyncTransport(api_key=api_key, base_url=base_url, max_retries=max_retries, project=project)
-        self.sandboxes = AsyncSandboxes(self.transport)
-        self.functions = AsyncFunctions(self.transport)
-        self.secrets = AsyncSecrets(self.transport)
-        self.web_services = AsyncWebServices(self.transport)
-        self.workers = AsyncWorkers(self.transport)
-        self.sites = AsyncSites(self.transport)
-        self.ci_runners = AsyncCiRunners(self.transport)
-        self.browsers = AsyncBrowsers(self.transport)
-        self.desktops = AsyncDesktops(self.transport)
-        self.notebooks = AsyncNotebooks(self.transport)
-        self.dev_environments = AsyncDevEnvironments(self.transport)
-        self.containers = AsyncContainers(self.transport)
-        self.builds = AsyncBuilds(self.transport)
-        self.jobs = AsyncJobs(self.transport)
-        self.job_runs = AsyncJobRuns(self.transport)
-        self.agents = AsyncAgents(self.transport)
-        self.agent_sessions = AsyncAgentSessions(self.transport)
-        self.messages = AsyncMessages(self.transport)
-        self.cron_jobs = AsyncCronJobs(self.transport)
-        self.postgres = AsyncPostgres(self.transport)
-        self.mysql = AsyncMysql(self.transport)
-        self.key_value_stores = AsyncKeyValueStores(self.transport)
-        self.document_databases = AsyncDocumentDatabases(self.transport)
-        self.search = AsyncSearch(self.transport)
-        self.queues = AsyncQueues(self.transport)
-        self.streams = AsyncStreams(self.transport)
-        self.analytics_databases = AsyncAnalyticsDatabases(self.transport)
-        self.workflows = AsyncWorkflows(self.transport)
-        self.auth = AsyncAuth(self.transport)
-        self.snapshots = AsyncSnapshots(self.transport)
-        self.images = AsyncImages(self.transport)
-        self.volumes = AsyncVolumes(self.transport)
-        self.sessions = AsyncSessions(self.transport)
-        self.keys = AsyncKeys(self.transport)
-        self.projects = AsyncProjects(self.transport)
-        self.identities = AsyncIdentities(self.transport)
-        self.roles = AsyncRoles(self.transport)
-        self.audit = AsyncAudit(self.transport)
-        self.me = AsyncMeClient(self.transport)
-        self.members = AsyncMembers(self.transport)
-        self.invitations = AsyncInvitations(self.transport)
-        self.usage = AsyncUsageClient(self.transport)
-        self.previews = AsyncPreviews(self.transport)
-        self.domains = AsyncDomains(self.transport)
-        self.ports = AsyncPorts(self.transport)
-        self.egress_ips = AsyncEgressIps(self.transport)
-        self.tunnels = AsyncTunnels(self.transport)
-        self.networks = AsyncNetworks(self.transport)
-        self.webhooks = AsyncWebhooks(self.transport)
-        self.events = AsyncEvents(self.transport)
-        self.otel = AsyncOtel(self.transport)
-        self.feedback = AsyncFeedbackClient(self.transport)
         self._served: Optional[Dict[str, Dict[str, Any]]] = None
 
     async def close(self) -> None:

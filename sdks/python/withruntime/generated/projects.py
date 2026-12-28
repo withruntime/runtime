@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProjectLimits:
     """A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's."""
 
@@ -29,6 +29,16 @@ class ProjectLimits:
     machine_memory_gib: Optional[int] = None
     #: The most it starts a second. At least 0.
     new_machines_per_second: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, running_vcpu: Optional[int] = None, running_memory_gib: Optional[int] = None, machine_vcpu: Optional[int] = None, machine_memory_gib: Optional[int] = None, new_machines_per_second: Optional[int] = None) -> None:
+        self.running_vcpu = running_vcpu
+        self.running_memory_gib = running_memory_gib
+        self.machine_vcpu = machine_vcpu
+        self.machine_memory_gib = machine_memory_gib
+        self.new_machines_per_second = new_machines_per_second
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProjectLimits":
@@ -51,7 +61,7 @@ class ProjectLimits:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProjectInfo(Answer):
     """A project: where everything you run, its storage, addresses and keys sit."""
 
@@ -71,6 +81,19 @@ class ProjectInfo(Answer):
     limits: "ProjectLimits"
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["project", "unknown"], name: str, default: bool, created_at: str, state: Literal["active", "deleted", "unknown"], limits: "ProjectLimits", deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.name = name
+        self.default = default
+        self.created_at = created_at
+        self.state = state
+        self.limits = limits
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProjectInfo":
@@ -99,7 +122,7 @@ class ProjectInfo(Answer):
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProjectCreate:
     """A new project."""
 
@@ -107,6 +130,13 @@ class ProjectCreate:
     name: str
     #: Its own limits ([`ProjectLimits`]); none, its organization's.
     limits: Optional["ProjectLimits"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, limits: Optional["ProjectLimits"] = None) -> None:
+        self.name = name
+        self.limits = limits
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProjectCreate":
@@ -123,12 +153,18 @@ class ProjectCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProjectLimitsSet:
     """A project's own limits, set."""
 
     #: Its limits, the whole set: each one given is set, each one left out is its organization's again.
     limits: "ProjectLimits"
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, limits: "ProjectLimits") -> None:
+        self.limits = limits
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProjectLimitsSet":
@@ -143,12 +179,18 @@ class ProjectLimitsSet:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Rename:
     """A new name; everything else stays as it is."""
 
     #: Its name. At least 1 character. At most 64 characters.
     name: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str) -> None:
+        self.name = name
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Rename":

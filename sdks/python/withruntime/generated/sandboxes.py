@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 if TYPE_CHECKING:
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MachineStart:
     """A command it starts at every fresh boot."""
 
@@ -36,6 +36,18 @@ class MachineStart:
     ready_command: Optional[str] = None
     #: How long its check waits for `readyPort` or `readyCommand`, 1 to 300 seconds: 60 when omitted. At least 1. At most 300.
     ready_timeout_seconds: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, user: Optional[str] = None, ready_port: Optional[int] = None, ready_command: Optional[str] = None, ready_timeout_seconds: Optional[int] = None) -> None:
+        self.cmd = cmd
+        self.cwd = cwd
+        self.env = env
+        self.user = user
+        self.ready_port = ready_port
+        self.ready_command = ready_command
+        self.ready_timeout_seconds = ready_timeout_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MachineStart":
@@ -62,7 +74,7 @@ class MachineStart:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Door:
     """A door: a port in it reached from the internet."""
 
@@ -76,6 +88,16 @@ class Door:
     allow: Optional[List[str]] = None
     #: Where the internet reaches it, `host:port`: in its create's own answer, open once it runs.
     address: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, port: int, protocol: Optional[Literal["postgres", "tls", "kafka", "mongodb", "opensearch", "clickhouse", "mysql", "ssh", "raw", "unknown"]] = None, name: Optional[str] = None, allow: Optional[List[str]] = None, address: Optional[str] = None) -> None:
+        self.port = port
+        self.protocol = protocol
+        self.name = name
+        self.allow = allow
+        self.address = address
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Door":
@@ -98,7 +120,7 @@ class Door:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobRetry:
     """How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout."""
 
@@ -106,6 +128,13 @@ class JobRetry:
     max_attempts: Optional[int] = None
     #: Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30.
     backoff_seconds: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, max_attempts: Optional[int] = None, backoff_seconds: Optional[int] = None) -> None:
+        self.max_attempts = max_attempts
+        self.backoff_seconds = backoff_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRetry":
@@ -122,7 +151,7 @@ class JobRetry:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class VolumeMount:
     """A volume attached at a create or an update, mounted read-write in what it is attached to, one at a time; detached when that is deleted or an update names it no more, holding every write made to it, synced or not."""
 
@@ -130,6 +159,13 @@ class VolumeMount:
     volume: str
     #: Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`.
     path: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, volume: str, path: str) -> None:
+        self.volume = volume
+        self.path = path
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "VolumeMount":
@@ -146,7 +182,7 @@ class VolumeMount:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobError:
     """Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off."""
 
@@ -160,6 +196,16 @@ class JobError:
     message: str
     #: The create's request ID, for support.
     request_id: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, at: str, status: int, code: str, message: str, request_id: Optional[str] = None) -> None:
+        self.at = at
+        self.status = status
+        self.code = code
+        self.message = message
+        self.request_id = request_id
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobError":
@@ -182,7 +228,7 @@ class JobError:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Schedule:
     """When it runs on its own: at each time of its `cron`, or once at `at`; one of the two."""
 
@@ -202,6 +248,19 @@ class Schedule:
     next_run_at: Optional[str] = None
     #: Answered: why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
     last_error: Optional["JobError"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cron: Optional[str] = None, at: Optional[str] = None, timezone: Optional[str] = None, retry: Optional["JobRetry"] = None, paused: Optional[bool] = None, volumes: Optional[List["VolumeMount"]] = None, next_run_at: Optional[str] = None, last_error: Optional["JobError"] = None) -> None:
+        self.cron = cron
+        self.at = at
+        self.timezone = timezone
+        self.retry = retry
+        self.paused = paused
+        self.volumes = volumes
+        self.next_run_at = next_run_at
+        self.last_error = last_error
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Schedule":
@@ -230,7 +289,7 @@ class Schedule:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RepoSource:
     """The repository it is built from."""
 
@@ -242,6 +301,15 @@ class RepoSource:
     path: Optional[str] = None
     #: When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted.
     deploy_on: Optional[Literal["push", "checks", "api", "unknown"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, repository: str, branch: Optional[str] = None, path: Optional[str] = None, deploy_on: Optional[Literal["push", "checks", "api", "unknown"]] = None) -> None:
+        self.repository = repository
+        self.branch = branch
+        self.path = path
+        self.deploy_on = deploy_on
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RepoSource":
@@ -262,7 +330,7 @@ class RepoSource:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SandboxRun:
     """A command it runs once it starts: when the command ends, it stops."""
 
@@ -274,6 +342,15 @@ class SandboxRun:
     env: Optional[Dict[str, str]] = None
     #: Seconds it may run before it is stopped (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0.
     timeout_seconds: Optional[float] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, timeout_seconds: Optional[float] = None) -> None:
+        self.cmd = cmd
+        self.cwd = cwd
+        self.env = env
+        self.timeout_seconds = timeout_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxRun":
@@ -294,7 +371,7 @@ class SandboxRun:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class HostHeaders:
     """One host's headers."""
 
@@ -302,6 +379,13 @@ class HostHeaders:
     host: str
     #: Each header's name to its value, which reads as empty text.
     headers: Dict[str, str]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, host: str, headers: Dict[str, str]) -> None:
+        self.host = host
+        self.headers = headers
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "HostHeaders":
@@ -318,7 +402,7 @@ class HostHeaders:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class NetworkRules:
     """Where it may connect out, past the walls each one has."""
 
@@ -328,6 +412,14 @@ class NetworkRules:
     deny_outbound: Optional[List[str]] = None
     #: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
     headers: Optional[List["HostHeaders"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None) -> None:
+        self.allow_outbound = allow_outbound
+        self.deny_outbound = deny_outbound
+        self.headers = headers
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "NetworkRules":
@@ -346,7 +438,7 @@ class NetworkRules:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SandboxSettings:
     """Its settings: what a create sets on it."""
 
@@ -376,6 +468,24 @@ class SandboxSettings:
     source: Optional["RepoSource"] = None
     #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown only in the answer of the create that makes it, never one that `getOrCreate` finds; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None) -> None:
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.cpu = cpu
+        self.image = image
+        self.secrets = secrets
+        self.start = start
+        self.user = user
+        self.doors = doors
+        self.schedule = schedule
+        self.copies = copies
+        self.source = source
+        self.make_password = make_password
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxSettings":
@@ -414,7 +524,7 @@ class SandboxSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SandboxCreate:
     """What to create."""
 
@@ -478,6 +588,41 @@ class SandboxCreate:
     delete_protection: Optional[bool] = None
     #: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
     restore_history_days: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None) -> None:
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.cpu = cpu
+        self.image = image
+        self.secrets = secrets
+        self.start = start
+        self.user = user
+        self.doors = doors
+        self.schedule = schedule
+        self.copies = copies
+        self.source = source
+        self.make_password = make_password
+        self.networks = networks
+        self.volumes = volumes
+        self.run = run
+        self.name = name
+        self.labels = labels
+        self.get_or_create = get_or_create
+        self.max_cost = max_cost
+        self.idle_pause_seconds = idle_pause_seconds
+        self.from_ = from_
+        self.snapshot = snapshot
+        self.network = network
+        self.env = env
+        self.auto_wake = auto_wake
+        self.delete_after_seconds = delete_after_seconds
+        self.files = files
+        self.delete_protection = delete_protection
+        self.restore_history_days = restore_history_days
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxCreate":
@@ -550,7 +695,7 @@ class SandboxCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MachineStartState:
     """Its start as it runs it, and how it went in this life."""
 
@@ -574,6 +719,21 @@ class MachineStartState:
     exit_code: Optional[int] = None
     #: The last lines of output of its last end, stdout and stderr together, at most 20.
     last_lines: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cmd: Union[str, List[str]], cwd: Optional[str] = None, user: Optional[str] = None, ready_port: Optional[int] = None, from_: Optional[Literal["create", "image", "product", "unknown"]] = None, state: Optional[Literal["running", "exited", "given_up", "unknown"]] = None, process_id: Optional[str] = None, ends: Optional[int] = None, exit_code: Optional[int] = None, last_lines: Optional[str] = None) -> None:
+        self.cmd = cmd
+        self.cwd = cwd
+        self.user = user
+        self.ready_port = ready_port
+        self.from_ = from_
+        self.state = state
+        self.process_id = process_id
+        self.ends = ends
+        self.exit_code = exit_code
+        self.last_lines = last_lines
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MachineStartState":
@@ -606,7 +766,7 @@ class MachineStartState:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MachineReady:
     """How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went."""
 
@@ -614,6 +774,13 @@ class MachineReady:
     state: Literal["ready", "timeout", "not_running", "unknown"]
     #: How long it waited, in milliseconds.
     waited_ms: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, state: Literal["ready", "timeout", "not_running", "unknown"], waited_ms: int) -> None:
+        self.state = state
+        self.waited_ms = waited_ms
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MachineReady":
@@ -630,7 +797,7 @@ class MachineReady:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class V1Limit:
     """A time limit a v1 call set (1.0's `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: v2 sets none."""
 
@@ -638,6 +805,13 @@ class V1Limit:
     on_end: Literal["pause", "delete", "unknown"]
     #: When it ends this run; none while it is not running.
     ends_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, on_end: Literal["pause", "delete", "unknown"], ends_at: Optional[str] = None) -> None:
+        self.on_end = on_end
+        self.ends_at = ends_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "V1Limit":
@@ -654,7 +828,7 @@ class V1Limit:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SandboxInfo(Answer):
     """It, as it is now: its ID, state, settings and size."""
 
@@ -740,6 +914,52 @@ class SandboxInfo(Answer):
     delete_protection: Optional[bool] = None
     #: The time limit a v1 call set, read-only; none on one no v1 call gave one.
     v1_limit: Optional["V1Limit"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, delete_protection: Optional[bool] = None, v1_limit: Optional["V1Limit"] = None) -> None:
+        self.id = id
+        self.object = object
+        self.state = state
+        self.labels = labels
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.cpu = cpu
+        self.image = image
+        self.secrets = secrets
+        self.user = user
+        self.doors = doors
+        self.copies = copies
+        self.source = source
+        self.make_password = make_password
+        self.schedule = schedule
+        self.run = run
+        self.name = name
+        self.created_at = created_at
+        self.deleted_at = deleted_at
+        self.revision = revision
+        self.idle_pause_seconds = idle_pause_seconds
+        self.restore_history_days = restore_history_days
+        self.restored_to = restored_to
+        self.max_cost = max_cost
+        self.spent = spent
+        self.auto_wake = auto_wake
+        self.exit_code = exit_code
+        self.ended_at = ended_at
+        self.last_lines = last_lines
+        self.paused_at = paused_at
+        self.start = start
+        self.ready = ready
+        self.refused = refused
+        self.password = password
+        self.connection_string = connection_string
+        self.url = url
+        self.cdp_url = cdp_url
+        self.delete_at = delete_at
+        self.delete_protection = delete_protection
+        self.v1_limit = v1_limit
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxInfo":
@@ -834,7 +1054,7 @@ class SandboxInfo(Answer):
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Terminal:
     """A terminal's size."""
 
@@ -842,6 +1062,13 @@ class Terminal:
     cols: int
     #: Its rows. At least 1. At most 65535.
     rows: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cols: int, rows: int) -> None:
+        self.cols = cols
+        self.rows = rows
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Terminal":
@@ -858,7 +1085,7 @@ class Terminal:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ExecRequest:
     """A command to run: to its end, or started and answered at once (`wait: false`)."""
 
@@ -884,6 +1111,22 @@ class ExecRequest:
     pty: Optional["Terminal"] = None
     #: Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
     user: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None) -> None:
+        self.cmd = cmd
+        self.cwd = cwd
+        self.env = env
+        self.stdin = stdin
+        self.timeout_seconds = timeout_seconds
+        self.stream = stream
+        self.wait = wait
+        self.stdin_open = stdin_open
+        self.output_encoding = output_encoding
+        self.pty = pty
+        self.user = user
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ExecRequest":
@@ -918,7 +1161,7 @@ class ExecRequest:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunCode:
     """A cell to run."""
 
@@ -930,6 +1173,15 @@ class RunCode:
     context: Optional[str] = None
     #: Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600.
     timeout_seconds: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None) -> None:
+        self.code = code
+        self.language = language
+        self.context = context
+        self.timeout_seconds = timeout_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunCode":
@@ -950,12 +1202,18 @@ class RunCode:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunRead:
     """A file a step reads."""
 
     #: Its path in it.
     path: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str) -> None:
+        self.path = path
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunRead":
@@ -970,7 +1228,7 @@ class RunRead:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunWrite:
     """A file a step writes, whole."""
 
@@ -982,6 +1240,15 @@ class RunWrite:
     data: Optional[str] = None
     #: Its mode, in octal (`644`).
     mode: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, text: Optional[str] = None, data: Optional[str] = None, mode: Optional[str] = None) -> None:
+        self.path = path
+        self.text = text
+        self.data = data
+        self.mode = mode
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunWrite":
@@ -1002,7 +1269,7 @@ class RunWrite:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunScreenshot:
     """The screen a step reads."""
 
@@ -1010,6 +1277,13 @@ class RunScreenshot:
     format: Optional[str] = None
     #: A jpeg's quality, 1 to 100.
     quality: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, format: Optional[str] = None, quality: Optional[int] = None) -> None:
+        self.format = format
+        self.quality = quality
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunScreenshot":
@@ -1026,7 +1300,7 @@ class RunScreenshot:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Action:
     """One step: the mouse, typed text, a key chord, a wait, or a page to open."""
 
@@ -1056,6 +1330,24 @@ class Action:
     ms: Optional[int] = None
     #: The page a `goto` opens: `https://example.com`. At most 8192 characters.
     url: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "unknown"], x: Optional[int] = None, y: Optional[int] = None, to_x: Optional[int] = None, to_y: Optional[int] = None, button: Optional[Literal["left", "middle", "right", "unknown"]] = None, count: Optional[int] = None, dx: Optional[int] = None, dy: Optional[int] = None, text: Optional[str] = None, keys: Optional[str] = None, ms: Optional[int] = None, url: Optional[str] = None) -> None:
+        self.type = type
+        self.x = x
+        self.y = y
+        self.to_x = to_x
+        self.to_y = to_y
+        self.button = button
+        self.count = count
+        self.dx = dx
+        self.dy = dy
+        self.text = text
+        self.keys = keys
+        self.ms = ms
+        self.url = url
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Action":
@@ -1094,12 +1386,18 @@ class Action:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ActRequest:
     """Steps of the mouse and keyboard, run in order as one command."""
 
     #: The steps, in order, to the first that fails. At least 1 item. At most 100 items.
     actions: List["Action"]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, actions: List["Action"]) -> None:
+        self.actions = actions
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ActRequest":
@@ -1114,7 +1412,7 @@ class ActRequest:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunStep:
     """One step: the call's name and its own input, exactly one of these."""
 
@@ -1130,6 +1428,17 @@ class RunStep:
     screenshot: Optional["RunScreenshot"] = None
     #: Mouse and keyboard steps, as act takes them.
     act: Optional["ActRequest"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, exec: Optional[Union["ExecRequest", str]] = None, run_code: Optional[Union["RunCode", str]] = None, read: Optional[Union["RunRead", str]] = None, write: Optional["RunWrite"] = None, screenshot: Optional["RunScreenshot"] = None, act: Optional["ActRequest"] = None) -> None:
+        self.exec = exec
+        self.run_code = run_code
+        self.read = read
+        self.write = write
+        self.screenshot = screenshot
+        self.act = act
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunStep":
@@ -1154,7 +1463,7 @@ class RunStep:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunRequest:
     """A run: a create's settings, then its steps."""
 
@@ -1220,6 +1529,42 @@ class RunRequest:
     keep: Optional[bool] = None
     #: Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false.
     preview: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, source: Optional["RepoSource"] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None) -> None:
+        self.steps = steps
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.cpu = cpu
+        self.image = image
+        self.secrets = secrets
+        self.start = start
+        self.user = user
+        self.doors = doors
+        self.schedule = schedule
+        self.copies = copies
+        self.source = source
+        self.make_password = make_password
+        self.networks = networks
+        self.volumes = volumes
+        self.name = name
+        self.labels = labels
+        self.max_cost = max_cost
+        self.idle_pause_seconds = idle_pause_seconds
+        self.from_ = from_
+        self.snapshot = snapshot
+        self.network = network
+        self.env = env
+        self.auto_wake = auto_wake
+        self.delete_after_seconds = delete_after_seconds
+        self.files = files
+        self.delete_protection = delete_protection
+        self.restore_history_days = restore_history_days
+        self.keep = keep
+        self.preview = preview
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunRequest":
@@ -1294,7 +1639,7 @@ class RunRequest:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunMachine:
     """What a run made, as it was when the run ended."""
 
@@ -1306,6 +1651,15 @@ class RunMachine:
     state: Optional[str] = None
     #: The link that opens its port, when it serves one, while it is kept.
     url: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: Optional[str] = None, object: Optional[str] = None, state: Optional[str] = None, url: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.state = state
+        self.url = url
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunMachine":
@@ -1326,7 +1680,7 @@ class RunMachine:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Process(Answer):
     """A process."""
 
@@ -1374,6 +1728,33 @@ class Process(Answer):
     duration_seconds: Optional[float] = None
     #: The environment variables its call added, while it runs. Given by listProcesses alone.
     env: Optional[Dict[str, str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["process", "unknown"], state: Literal["running", "exited", "killed", "timed_out", "unknown"], command: str, pty: bool, stdin_open: bool, stdin_offset: int, output_encoding: Literal["utf8", "base64", "unknown"], started_at: str, output_bytes: int, first_offset: int, exit_code: Optional[int] = None, reason: Optional[str] = None, cwd: Optional[str] = None, ended_at: Optional[str] = None, timeout_seconds: Optional[float] = None, stdout: Optional[str] = None, stderr: Optional[str] = None, stdout_truncated: Optional[bool] = None, stderr_truncated: Optional[bool] = None, duration_seconds: Optional[float] = None, env: Optional[Dict[str, str]] = None) -> None:
+        self.id = id
+        self.object = object
+        self.state = state
+        self.command = command
+        self.pty = pty
+        self.stdin_open = stdin_open
+        self.stdin_offset = stdin_offset
+        self.output_encoding = output_encoding
+        self.started_at = started_at
+        self.output_bytes = output_bytes
+        self.first_offset = first_offset
+        self.exit_code = exit_code
+        self.reason = reason
+        self.cwd = cwd
+        self.ended_at = ended_at
+        self.timeout_seconds = timeout_seconds
+        self.stdout = stdout
+        self.stderr = stderr
+        self.stdout_truncated = stdout_truncated
+        self.stderr_truncated = stderr_truncated
+        self.duration_seconds = duration_seconds
+        self.env = env
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Process":
@@ -1430,7 +1811,7 @@ class Process(Answer):
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CodeForms:
     """A value, in each form it was given."""
 
@@ -1450,6 +1831,19 @@ class CodeForms:
     svg: Optional[str] = None
     #: As LaTeX (`text/latex`).
     latex: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, text: Optional[str] = None, html: Optional[str] = None, markdown: Optional[str] = None, json: Optional[str] = None, png: Optional[str] = None, jpeg: Optional[str] = None, svg: Optional[str] = None, latex: Optional[str] = None) -> None:
+        self.text = text
+        self.html = html
+        self.markdown = markdown
+        self.json = json
+        self.png = png
+        self.jpeg = jpeg
+        self.svg = svg
+        self.latex = latex
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeForms":
@@ -1478,7 +1872,7 @@ class CodeForms:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CodeResult:
     """One value a cell returned or displayed, in each form it gave."""
 
@@ -1500,6 +1894,20 @@ class CodeResult:
     svg: Optional[str] = None
     #: As LaTeX (`text/latex`).
     latex: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, main: bool, text: Optional[str] = None, html: Optional[str] = None, markdown: Optional[str] = None, json: Optional[str] = None, png: Optional[str] = None, jpeg: Optional[str] = None, svg: Optional[str] = None, latex: Optional[str] = None) -> None:
+        self.main = main
+        self.text = text
+        self.html = html
+        self.markdown = markdown
+        self.json = json
+        self.png = png
+        self.jpeg = jpeg
+        self.svg = svg
+        self.latex = latex
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeResult":
@@ -1530,7 +1938,7 @@ class CodeResult:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CodeError:
     """The exception a cell raised."""
 
@@ -1540,6 +1948,14 @@ class CodeError:
     value: str
     #: Its traceback, as text.
     traceback: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, value: str, traceback: str) -> None:
+        self.name = name
+        self.value = value
+        self.traceback = traceback
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeError":
@@ -1558,7 +1974,7 @@ class CodeError:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CodeRun:
     """A cell that ran."""
 
@@ -1582,6 +1998,21 @@ class CodeRun:
     execution_count: Optional[int] = None
     #: The exception it raised.
     error: Optional["CodeError"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, context: str, language: Literal["python", "javascript", "typescript", "bash", "unknown"], status: Literal["ok", "error", "timeout", "unknown"], stdout: str, stderr: str, results: List["CodeResult"], started: bool, duration_seconds: float, execution_count: Optional[int] = None, error: Optional["CodeError"] = None) -> None:
+        self.context = context
+        self.language = language
+        self.status = status
+        self.stdout = stdout
+        self.stderr = stderr
+        self.results = results
+        self.started = started
+        self.duration_seconds = duration_seconds
+        self.execution_count = execution_count
+        self.error = error
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeRun":
@@ -1614,7 +2045,7 @@ class CodeRun:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunBytes:
     """A file's bytes as a step answers them."""
 
@@ -1624,6 +2055,14 @@ class RunBytes:
     data: Optional[str] = None
     #: Their media type (`image/png`).
     content_type: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, text: Optional[str] = None, data: Optional[str] = None, content_type: Optional[str] = None) -> None:
+        self.text = text
+        self.data = data
+        self.content_type = content_type
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunBytes":
@@ -1642,7 +2081,7 @@ class RunBytes:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileWritten:
     """A file written."""
 
@@ -1654,6 +2093,15 @@ class FileWritten:
     sha256: Optional[str] = None
     #: Where the bytes were written: given for a write at an offset.
     offset: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, size: int, sha256: Optional[str] = None, offset: Optional[int] = None) -> None:
+        self.path = path
+        self.size = size
+        self.sha256 = sha256
+        self.offset = offset
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileWritten":
@@ -1674,7 +2122,7 @@ class FileWritten:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Point:
     """A point on the screen, in pixels from its top left corner."""
 
@@ -1682,6 +2130,13 @@ class Point:
     x: int
     #: 
     y: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, x: int, y: int) -> None:
+        self.x = x
+        self.y = y
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Point":
@@ -1698,7 +2153,7 @@ class Point:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ScreenSize:
     """The screen's size, in pixels."""
 
@@ -1706,6 +2161,13 @@ class ScreenSize:
     width: int
     #: 
     height: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, width: int, height: int) -> None:
+        self.width = width
+        self.height = height
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ScreenSize":
@@ -1722,7 +2184,7 @@ class ScreenSize:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Acted:
     """The screen once an act's steps ran."""
 
@@ -1734,6 +2196,15 @@ class Acted:
     url: Optional[str] = None
     #: Its title.
     title: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, cursor: "Point", screen: "ScreenSize", url: Optional[str] = None, title: Optional[str] = None) -> None:
+        self.cursor = cursor
+        self.screen = screen
+        self.url = url
+        self.title = title
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Acted":
@@ -1754,7 +2225,7 @@ class Acted:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunAnswer:
     """One step's answer: the call's name and exactly that call's answer."""
 
@@ -1770,6 +2241,17 @@ class RunAnswer:
     screenshot: Optional["RunBytes"] = None
     #: act's answer.
     act: Optional["Acted"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, exec: Optional["Process"] = None, run_code: Optional["CodeRun"] = None, read: Optional["RunBytes"] = None, write: Optional["FileWritten"] = None, screenshot: Optional["RunBytes"] = None, act: Optional["Acted"] = None) -> None:
+        self.exec = exec
+        self.run_code = run_code
+        self.read = read
+        self.write = write
+        self.screenshot = screenshot
+        self.act = act
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunAnswer":
@@ -1794,7 +2276,7 @@ class RunAnswer:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunError:
     """A step's error: the call's own, as that call answers it."""
 
@@ -1806,6 +2288,15 @@ class RunError:
     step: Optional[int] = None
     #: The call's request id.
     request_id: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, code: str, message: str, step: Optional[int] = None, request_id: Optional[str] = None) -> None:
+        self.code = code
+        self.message = message
+        self.step = step
+        self.request_id = request_id
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunError":
@@ -1826,7 +2317,7 @@ class RunError:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Run:
     """A run's answer: what it made and each step's answer, in order."""
 
@@ -1842,6 +2333,17 @@ class Run:
     preview: Optional[bool] = None
     #: When its last step answered; none while it runs (read it again with `wait` for its end).
     ended_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, object: str, steps: List["RunAnswer"], machine: Optional["RunMachine"] = None, error: Optional["RunError"] = None, preview: Optional[bool] = None, ended_at: Optional[str] = None) -> None:
+        self.object = object
+        self.steps = steps
+        self.machine = machine
+        self.error = error
+        self.preview = preview
+        self.ended_at = ended_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Run":
@@ -1866,7 +2368,7 @@ class Run:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RunEvent:
     """One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with what it made as the run left it; `error` for a call's error, then `end`."""
 
@@ -1894,6 +2396,23 @@ class RunEvent:
     error: Optional["RunError"] = None
     #: `end`: when its last step answered, as the run's own `endedAt`.
     ended_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, type: Literal["machine", "stdout", "stderr", "step", "end", "error", "unknown"], exec: Optional["Process"] = None, run_code: Optional["CodeRun"] = None, read: Optional["RunBytes"] = None, write: Optional["FileWritten"] = None, screenshot: Optional["RunBytes"] = None, act: Optional["Acted"] = None, step: Optional[int] = None, data: Optional[str] = None, machine: Optional["RunMachine"] = None, error: Optional["RunError"] = None, ended_at: Optional[str] = None) -> None:
+        self.type = type
+        self.exec = exec
+        self.run_code = run_code
+        self.read = read
+        self.write = write
+        self.screenshot = screenshot
+        self.act = act
+        self.step = step
+        self.data = data
+        self.machine = machine
+        self.error = error
+        self.ended_at = ended_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RunEvent":
@@ -1930,7 +2449,7 @@ class RunEvent:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ExecEventError:
     """A failed read of an exec's events: the error the API would have answered, and where to follow on from."""
 
@@ -1944,6 +2463,16 @@ class ExecEventError:
     process_id: Optional[str] = None
     #: The cursor to follow its output on from (processOutput).
     cursor: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, code: str, message: Optional[str] = None, status: Optional[int] = None, process_id: Optional[str] = None, cursor: Optional[int] = None) -> None:
+        self.code = code
+        self.message = message
+        self.status = status
+        self.process_id = process_id
+        self.cursor = cursor
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ExecEventError":
@@ -1966,7 +2495,7 @@ class ExecEventError:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ExecEvent:
     """One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processOutput from `cursor`) or `error`."""
 
@@ -2000,6 +2529,26 @@ class ExecEvent:
     cursor: Optional[int] = None
     #: `error`: what failed.
     error: Optional["ExecEventError"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, type: Literal["start", "stdout", "stderr", "truncated", "exit", "continue", "error", "unknown"], process_id: Optional[str] = None, replayed: Optional[bool] = None, data: Optional[str] = None, base64: Optional[str] = None, offset: Optional[int] = None, dropped_bytes: Optional[int] = None, resume_at: Optional[int] = None, exit_code: Optional[int] = None, state: Optional[Literal["running", "exited", "killed", "timed_out", "unknown"]] = None, timed_out: Optional[bool] = None, duration_seconds: Optional[float] = None, reason: Optional[str] = None, cursor: Optional[int] = None, error: Optional["ExecEventError"] = None) -> None:
+        self.type = type
+        self.process_id = process_id
+        self.replayed = replayed
+        self.data = data
+        self.base64 = base64
+        self.offset = offset
+        self.dropped_bytes = dropped_bytes
+        self.resume_at = resume_at
+        self.exit_code = exit_code
+        self.state = state
+        self.timed_out = timed_out
+        self.duration_seconds = duration_seconds
+        self.reason = reason
+        self.cursor = cursor
+        self.error = error
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ExecEvent":
@@ -2042,7 +2591,7 @@ class ExecEvent:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class OutputChunk:
     """Some of a process's output."""
 
@@ -2054,6 +2603,15 @@ class OutputChunk:
     text: str
     #: It, as bytes, when the process answers base64.
     base64: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, offset: int, stream: Literal["stdout", "stderr", "unknown"], text: str, base64: Optional[str] = None) -> None:
+        self.offset = offset
+        self.stream = stream
+        self.text = text
+        self.base64 = base64
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "OutputChunk":
@@ -2074,7 +2632,7 @@ class OutputChunk:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProcessOutput:
     """A process's output after a cursor."""
 
@@ -2088,6 +2646,16 @@ class ProcessOutput:
     dropped_bytes: int
     #: The process.
     process: Optional["Process"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, chunks: List["OutputChunk"], next_cursor: int, truncated: bool, dropped_bytes: int, process: Optional["Process"] = None) -> None:
+        self.chunks = chunks
+        self.next_cursor = next_cursor
+        self.truncated = truncated
+        self.dropped_bytes = dropped_bytes
+        self.process = process
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessOutput":
@@ -2110,7 +2678,7 @@ class ProcessOutput:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProcessInput:
     """Input to send a process."""
 
@@ -2120,6 +2688,14 @@ class ProcessInput:
     offset: Optional[int] = None
     #: Close its input after these (^D on a terminal).
     eof: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, data: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None) -> None:
+        self.data = data
+        self.offset = offset
+        self.eof = eof
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessInput":
@@ -2138,7 +2714,7 @@ class ProcessInput:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProcessWritten:
     """Input a process took."""
 
@@ -2146,6 +2722,13 @@ class ProcessWritten:
     offset: int
     #: The process.
     process: Optional["Process"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, offset: int, process: Optional["Process"] = None) -> None:
+        self.offset = offset
+        self.process = process
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessWritten":
@@ -2162,12 +2745,18 @@ class ProcessWritten:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProcessSignal:
     """A signal to send a process: SIGKILL to all it started, but what began a session of its own; any other to its process group."""
 
     #: The signal; SIGTERM when omitted.
     signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, signal: Optional[Literal["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGKILL", "unknown"]] = None) -> None:
+        self.signal = signal
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessSignal":
@@ -2182,12 +2771,18 @@ class ProcessSignal:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ProcessList:
     """Its processes, newest first."""
 
     #: Each process.
     items: List["Process"]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, items: List["Process"]) -> None:
+        self.items = items
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ProcessList":
@@ -2202,7 +2797,7 @@ class ProcessList:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileRemove:
     """A file, a link or a directory to remove."""
 
@@ -2210,6 +2805,13 @@ class FileRemove:
     path: str
     #: A directory with its contents; refused for a directory with contents when omitted.
     recursive: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, recursive: Optional[bool] = None) -> None:
+        self.path = path
+        self.recursive = recursive
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileRemove":
@@ -2226,7 +2828,7 @@ class FileRemove:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileRemoved:
     """A file, a link or a directory removed."""
 
@@ -2234,6 +2836,13 @@ class FileRemoved:
     path: str
     #: It was there and is removed; false when it was missing.
     removed: bool
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, removed: bool) -> None:
+        self.path = path
+        self.removed = removed
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileRemoved":
@@ -2250,7 +2859,7 @@ class FileRemoved:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileInfo:
     """A path in it: what is there, if anything."""
 
@@ -2276,6 +2885,22 @@ class FileInfo:
     symlink_target: Optional[str] = None
     #: A file's SHA-256 in hex, read from its bytes: given when asked (`sha256=true`).
     sha256: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, exists: bool, name: Optional[str] = None, type: Optional[Literal["file", "directory", "symlink", "other", "unknown"]] = None, size: Optional[int] = None, mode: Optional[str] = None, modified_at: Optional[str] = None, uid: Optional[int] = None, gid: Optional[int] = None, symlink_target: Optional[str] = None, sha256: Optional[str] = None) -> None:
+        self.path = path
+        self.exists = exists
+        self.name = name
+        self.type = type
+        self.size = size
+        self.mode = mode
+        self.modified_at = modified_at
+        self.uid = uid
+        self.gid = gid
+        self.symlink_target = symlink_target
+        self.sha256 = sha256
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileInfo":
@@ -2310,7 +2935,7 @@ class FileInfo:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileList:
     """What a directory holds, in path order."""
 
@@ -2318,6 +2943,13 @@ class FileList:
     items: List["FileInfo"]
     #: There were more entries than limit.
     truncated: bool
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, items: List["FileInfo"], truncated: bool) -> None:
+        self.items = items
+        self.truncated = truncated
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileList":
@@ -2334,7 +2966,7 @@ class FileList:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileEvent:
     """One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more."""
 
@@ -2344,6 +2976,14 @@ class FileEvent:
     path: Optional[str] = None
     #: `error`: why the watch ended.
     error: Optional["ExecEventError"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, type: Literal["start", "create", "write", "remove", "rename", "chmod", "truncated", "error", "unknown"], path: Optional[str] = None, error: Optional["ExecEventError"] = None) -> None:
+        self.type = type
+        self.path = path
+        self.error = error
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileEvent":
@@ -2362,7 +3002,7 @@ class FileEvent:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FolderUnpacked:
     """A folder unpacked."""
 
@@ -2370,6 +3010,13 @@ class FolderUnpacked:
     path: str
     #: The archive's bytes tar took.
     received: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, received: int) -> None:
+        self.path = path
+        self.received = received
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUnpacked":
@@ -2386,7 +3033,7 @@ class FolderUnpacked:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FolderUploadBegin:
     """A folder upload to begin: a tar archive sent in parts, unpacked into a folder as they arrive."""
 
@@ -2396,6 +3043,14 @@ class FolderUploadBegin:
     gzip: Optional[bool] = None
     #: Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
     user: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, gzip: Optional[bool] = None, user: Optional[str] = None) -> None:
+        self.path = path
+        self.gzip = gzip
+        self.user = user
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUploadBegin":
@@ -2414,7 +3069,7 @@ class FolderUploadBegin:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FolderUpload:
     """A folder upload begun: its parts go to it in order, then its commit."""
 
@@ -2426,6 +3081,15 @@ class FolderUpload:
     gzip: bool
     #: The most bytes a part should carry.
     chunk_bytes: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, upload_id: str, path: str, gzip: bool, chunk_bytes: int) -> None:
+        self.upload_id = upload_id
+        self.path = path
+        self.gzip = gzip
+        self.chunk_bytes = chunk_bytes
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUpload":
@@ -2446,12 +3110,18 @@ class FolderUpload:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FolderUploadReceived:
     """A folder upload's part taken."""
 
     #: The archive's bytes tar has taken so far: the next part's offset.
     received: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, received: int) -> None:
+        self.received = received
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUploadReceived":
@@ -2466,12 +3136,18 @@ class FolderUploadReceived:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FolderUploadAborted:
     """A folder upload ended unfinished."""
 
     #: Always true: tar was stopped; what it unpacked stays.
     aborted: bool
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, aborted: bool) -> None:
+        self.aborted = aborted
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FolderUploadAborted":
@@ -2486,7 +3162,7 @@ class FolderUploadAborted:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileMkdir:
     """A directory to make."""
 
@@ -2494,6 +3170,13 @@ class FileMkdir:
     path: str
     #: Its parents are made too; true when omitted.
     parents: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, parents: Optional[bool] = None) -> None:
+        self.path = path
+        self.parents = parents
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileMkdir":
@@ -2510,7 +3193,7 @@ class FileMkdir:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileMade:
     """A directory made."""
 
@@ -2518,6 +3201,13 @@ class FileMade:
     path: str
     #: It was made; false when it was there already.
     created: bool
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, created: bool) -> None:
+        self.path = path
+        self.created = created
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileMade":
@@ -2534,7 +3224,7 @@ class FileMade:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileRename:
     """A file, a link or a directory to move."""
 
@@ -2548,6 +3238,16 @@ class FileRename:
     sha256: Optional[str] = None
     #: The file's size in bytes: only a file of this size moves. A part never written reads as zeros, so sha256 is what proves every byte came. At least 0.
     size: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, from_: str, to: str, overwrite: Optional[bool] = None, sha256: Optional[str] = None, size: Optional[int] = None) -> None:
+        self.from_ = from_
+        self.to = to
+        self.overwrite = overwrite
+        self.sha256 = sha256
+        self.size = size
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileRename":
@@ -2570,7 +3270,7 @@ class FileRename:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileRenamed:
     """A file, a link or a directory moved."""
 
@@ -2582,6 +3282,15 @@ class FileRenamed:
     size: Optional[int] = None
     #: Its SHA-256 in hex: given for a move checked by sha256.
     sha256: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, from_: str, to: str, size: Optional[int] = None, sha256: Optional[str] = None) -> None:
+        self.from_ = from_
+        self.to = to
+        self.size = size
+        self.sha256 = sha256
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileRenamed":
@@ -2602,7 +3311,7 @@ class FileRenamed:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileLinkCreate:
     """A file link to make: an expiring address for one file of it (or, with `archive`, a folder) that anyone may open with no API key."""
 
@@ -2620,6 +3329,18 @@ class FileLinkCreate:
     wake: Optional[bool] = None
     #: GET only: `path` is a folder, downloaded as a `.tar.gz`. Default: false.
     archive: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, method: Optional[Literal["GET", "PUT", "unknown"]] = None, expires_in_seconds: Optional[int] = None, filename: Optional[str] = None, max_bytes: Optional[int] = None, wake: Optional[bool] = None, archive: Optional[bool] = None) -> None:
+        self.path = path
+        self.method = method
+        self.expires_in_seconds = expires_in_seconds
+        self.filename = filename
+        self.max_bytes = max_bytes
+        self.wake = wake
+        self.archive = archive
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileLinkCreate":
@@ -2646,7 +3367,7 @@ class FileLinkCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileLink:
     """A file link."""
 
@@ -2666,6 +3387,19 @@ class FileLink:
     max_bytes: Optional[int] = None
     #: It downloads a folder as a `.tar.gz`.
     archive: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, url: str, method: Literal["GET", "PUT", "unknown"], path: str, sandbox_id: str, expires_at: str, filename: Optional[str] = None, max_bytes: Optional[int] = None, archive: Optional[bool] = None) -> None:
+        self.url = url
+        self.method = method
+        self.path = path
+        self.sandbox_id = sandbox_id
+        self.expires_at = expires_at
+        self.filename = filename
+        self.max_bytes = max_bytes
+        self.archive = archive
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileLink":
@@ -2694,7 +3428,7 @@ class FileLink:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class FileLinksRevoked:
     """Its file links ended."""
 
@@ -2702,6 +3436,13 @@ class FileLinksRevoked:
     sandbox_id: str
     #: When they ended: every link made before it.
     revoked_at: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, sandbox_id: str, revoked_at: str) -> None:
+        self.sandbox_id = sandbox_id
+        self.revoked_at = revoked_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "FileLinksRevoked":
@@ -2718,7 +3459,7 @@ class FileLinksRevoked:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SandboxNetwork:
     """Where it may connect out."""
 
@@ -2730,6 +3471,15 @@ class SandboxNetwork:
     deny_outbound: Optional[List[str]] = None
     #: Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes.
     headers: Optional[List["HostHeaders"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, allow_outbound: Optional[List[str]] = None, deny_outbound: Optional[List[str]] = None, headers: Optional[List["HostHeaders"]] = None) -> None:
+        self.id = id
+        self.allow_outbound = allow_outbound
+        self.deny_outbound = deny_outbound
+        self.headers = headers
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxNetwork":
@@ -2750,7 +3500,7 @@ class SandboxNetwork:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MetricPoint:
     """Its CPU and memory as its host measures them from its own cgroup, never by a call into it, so reading them does not wake it or keep it awake. Either the current reading (over the host's last 5 seconds, with disk and pressure) or one step of a window (averaged over the time it ran in it)."""
 
@@ -2780,6 +3530,24 @@ class MetricPoint:
     disk_read_ops_per_second: Optional[float] = None
     #: Writes its disks completed a second.
     disk_write_ops_per_second: Optional[float] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, at: str, cpu_percent: float, memory_bytes: int, samples: int, cpu_cores: Optional[float] = None, cpu_peak_percent: Optional[float] = None, cpu_wait_percent: Optional[float] = None, memory_stall_percent: Optional[float] = None, memory_peak_bytes: Optional[int] = None, disk_read_bytes_per_second: Optional[float] = None, disk_write_bytes_per_second: Optional[float] = None, disk_read_ops_per_second: Optional[float] = None, disk_write_ops_per_second: Optional[float] = None) -> None:
+        self.at = at
+        self.cpu_percent = cpu_percent
+        self.memory_bytes = memory_bytes
+        self.samples = samples
+        self.cpu_cores = cpu_cores
+        self.cpu_peak_percent = cpu_peak_percent
+        self.cpu_wait_percent = cpu_wait_percent
+        self.memory_stall_percent = memory_stall_percent
+        self.memory_peak_bytes = memory_peak_bytes
+        self.disk_read_bytes_per_second = disk_read_bytes_per_second
+        self.disk_write_bytes_per_second = disk_write_bytes_per_second
+        self.disk_read_ops_per_second = disk_read_ops_per_second
+        self.disk_write_ops_per_second = disk_write_ops_per_second
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MetricPoint":
@@ -2818,7 +3586,7 @@ class MetricPoint:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MetricsBase:
     """Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state, including paused and stopped. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`."""
 
@@ -2842,6 +3610,21 @@ class MetricsBase:
     points: List["MetricPoint"]
     #: The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute).
     latest: Optional["MetricPoint"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], range: Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"], step_seconds: int, since: str, until: str, vcpu: int, memory_limit_bytes: int, disk_limit_bytes: int, points: List["MetricPoint"], latest: Optional["MetricPoint"] = None) -> None:
+        self.state = state
+        self.range = range
+        self.step_seconds = step_seconds
+        self.since = since
+        self.until = until
+        self.vcpu = vcpu
+        self.memory_limit_bytes = memory_limit_bytes
+        self.disk_limit_bytes = disk_limit_bytes
+        self.points = points
+        self.latest = latest
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MetricsBase":
@@ -2874,7 +3657,7 @@ class MetricsBase:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SandboxMetrics:
     """Its metrics."""
 
@@ -2900,6 +3683,22 @@ class SandboxMetrics:
     id: str
     #: The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute).
     latest: Optional["MetricPoint"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], range: Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"], step_seconds: int, since: str, until: str, vcpu: int, memory_limit_bytes: int, disk_limit_bytes: int, points: List["MetricPoint"], id: str, latest: Optional["MetricPoint"] = None) -> None:
+        self.state = state
+        self.range = range
+        self.step_seconds = step_seconds
+        self.since = since
+        self.until = until
+        self.vcpu = vcpu
+        self.memory_limit_bytes = memory_limit_bytes
+        self.disk_limit_bytes = disk_limit_bytes
+        self.points = points
+        self.id = id
+        self.latest = latest
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SandboxMetrics":
@@ -2934,7 +3733,7 @@ class SandboxMetrics:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ForkRequest:
     """Copies of it to make, as it is now."""
 
@@ -2958,6 +3757,21 @@ class ForkRequest:
     delete_protection: Optional[bool] = None
     #: A past second: each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now.
     at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None) -> None:
+        self.count = count
+        self.name = name
+        self.labels = labels
+        self.secrets = secrets
+        self.max_cost = max_cost
+        self.idle_pause_seconds = idle_pause_seconds
+        self.vcpu = vcpu
+        self.delete_after_seconds = delete_after_seconds
+        self.delete_protection = delete_protection
+        self.at = at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ForkRequest":
@@ -2990,12 +3804,18 @@ class ForkRequest:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Forked:
     """The copies a fork made, each running."""
 
     #: The copies, in the order made.
     sandboxes: List["SandboxInfo"]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, sandboxes: List["SandboxInfo"]) -> None:
+        self.sandboxes = sandboxes
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Forked":
@@ -3010,12 +3830,18 @@ class Forked:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RestoreRequest:
     """The second to restore it to."""
 
     #: A past second, any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise.
     at: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, at: str) -> None:
+        self.at = at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RestoreRequest":
@@ -3030,7 +3856,7 @@ class RestoreRequest:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SnapshotRequest:
     """A snapshot of it to take."""
 
@@ -3046,6 +3872,17 @@ class SnapshotRequest:
     delete_after_seconds: Optional[int] = None
     #: Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
     delete_protection: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, start: Optional[Union["MachineStart", str]] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None) -> None:
+        self.name = name
+        self.labels = labels
+        self.image = image
+        self.start = start
+        self.delete_after_seconds = delete_after_seconds
+        self.delete_protection = delete_protection
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SnapshotRequest":
@@ -3070,7 +3907,7 @@ class SnapshotRequest:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SnapshotSchedule:
     """A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted."""
 
@@ -3078,6 +3915,13 @@ class SnapshotSchedule:
     every_seconds: int
     #: How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365.
     keep: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, every_seconds: int, keep: int) -> None:
+        self.every_seconds = every_seconds
+        self.keep = keep
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SnapshotSchedule":
@@ -3094,7 +3938,7 @@ class SnapshotSchedule:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Stored(Answer):
     """Stored data: a snapshot, an image or a volume."""
 
@@ -3136,6 +3980,30 @@ class Stored(Answer):
     delete_protection: Optional[bool] = None
     #: A volume's snapshot schedule; none: off.
     snapshot_schedule: Optional["SnapshotSchedule"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["snapshot", "image", "volume", "unknown"], state: Literal["making", "ready", "failed", "deleted", "unknown"], labels: Dict[str, str], size_bytes: int, stored_bytes: int, name: Optional[str] = None, parent_id: Optional[str] = None, attached_to: Optional[str] = None, created_at: Optional[str] = None, version: Optional[int] = None, upload_to: Optional[str] = None, tags: Optional[List[str]] = None, error: Optional[str] = None, deleted_at: Optional[str] = None, delete_at: Optional[str] = None, delete_waits_for: Optional[str] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None) -> None:
+        self.id = id
+        self.object = object
+        self.state = state
+        self.labels = labels
+        self.size_bytes = size_bytes
+        self.stored_bytes = stored_bytes
+        self.name = name
+        self.parent_id = parent_id
+        self.attached_to = attached_to
+        self.created_at = created_at
+        self.version = version
+        self.upload_to = upload_to
+        self.tags = tags
+        self.error = error
+        self.deleted_at = deleted_at
+        self.delete_at = delete_at
+        self.delete_waits_for = delete_waits_for
+        self.delete_protection = delete_protection
+        self.snapshot_schedule = snapshot_schedule
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Stored":
@@ -3186,7 +4054,7 @@ class Stored(Answer):
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MachineUpdate:
     """A change to its settings: each field left out stays as it is."""
 
@@ -3238,6 +4106,35 @@ class MachineUpdate:
     image: Optional[str] = None
     #: Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, source: Optional["RepoSource"] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None) -> None:
+        self.name = name
+        self.labels = labels
+        self.idle_pause_seconds = idle_pause_seconds
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.user = user
+        self.env = env
+        self.remove_env = remove_env
+        self.max_cost = max_cost
+        self.auto_wake = auto_wake
+        self.delete_after_seconds = delete_after_seconds
+        self.files = files
+        self.restart = restart
+        self.delete_protection = delete_protection
+        self.start = start
+        self.secrets = secrets
+        self.doors = doors
+        self.source = source
+        self.restore_history_days = restore_history_days
+        self.schedule = schedule
+        self.run = run
+        self.image = image
+        self.volumes = volumes
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MachineUpdate":
@@ -3298,7 +4195,7 @@ class MachineUpdate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class CodeEvent:
     """One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`."""
 
@@ -3342,6 +4239,31 @@ class CodeEvent:
     code: Optional[str] = None
     #: `error`: what went wrong.
     message: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, type: Literal["start", "stdout", "stderr", "result", "end", "error", "unknown"], text: Optional[str] = None, html: Optional[str] = None, markdown: Optional[str] = None, json: Optional[str] = None, png: Optional[str] = None, jpeg: Optional[str] = None, svg: Optional[str] = None, latex: Optional[str] = None, context: Optional[str] = None, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, started: Optional[bool] = None, data: Optional[str] = None, main: Optional[bool] = None, status: Optional[Literal["ok", "error", "timeout", "unknown"]] = None, execution_count: Optional[int] = None, duration_seconds: Optional[float] = None, error: Optional["CodeError"] = None, code: Optional[str] = None, message: Optional[str] = None) -> None:
+        self.type = type
+        self.text = text
+        self.html = html
+        self.markdown = markdown
+        self.json = json
+        self.png = png
+        self.jpeg = jpeg
+        self.svg = svg
+        self.latex = latex
+        self.context = context
+        self.language = language
+        self.started = started
+        self.data = data
+        self.main = main
+        self.status = status
+        self.execution_count = execution_count
+        self.duration_seconds = duration_seconds
+        self.error = error
+        self.code = code
+        self.message = message
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CodeEvent":

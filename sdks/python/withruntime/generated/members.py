@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Member:
     """A person who holds a role in the organization."""
 
@@ -41,6 +41,22 @@ class Member:
     project_id: Optional[str] = None
     #: When they last signed in to the console, while a session of theirs lasts.
     last_sign_in_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["member", "unknown"], email: str, via: Literal["invitation", "sign-up", "directory", "unknown"], two_step: bool, joined_at: str, state: Literal["active", "deleted", "unknown"], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, last_sign_in_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.email = email
+        self.via = via
+        self.two_step = two_step
+        self.joined_at = joined_at
+        self.state = state
+        self.role = role
+        self.role_id = role_id
+        self.project_id = project_id
+        self.last_sign_in_at = last_sign_in_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Member":
@@ -75,7 +91,7 @@ class Member:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MemberUpdate:
     """A member's new role: a built-in one or one of the organization's own, the whole organization or one project. Give exactly one of `role` and `roleId`."""
 
@@ -85,6 +101,14 @@ class MemberUpdate:
     role_id: Optional[str] = None
     #: The one project it is held to; none: the whole organization. One project: an organization whose plan has custom roles.
     project_id: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None) -> None:
+        self.role = role
+        self.role_id = role_id
+        self.project_id = project_id
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MemberUpdate":
@@ -103,7 +127,7 @@ class MemberUpdate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class MemberRemoved:
     """A member removed."""
 
@@ -119,6 +143,17 @@ class MemberRemoved:
     email: Optional[str] = None
     #: How many API keys of theirs here the removal revoked.
     keys_revoked: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["member", "unknown"], state: Literal["active", "deleted", "unknown"], deleted_at: str, email: Optional[str] = None, keys_revoked: Optional[int] = None) -> None:
+        self.id = id
+        self.object = object
+        self.state = state
+        self.deleted_at = deleted_at
+        self.email = email
+        self.keys_revoked = keys_revoked
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MemberRemoved":

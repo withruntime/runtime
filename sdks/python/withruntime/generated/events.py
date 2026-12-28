@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Event:
     """A lifecycle event: what changed, as a webhook is sent it."""
 
@@ -37,6 +37,20 @@ class Event:
     exit_code: Optional[int] = None
     #: When the resource's pause began (or its run ended), on an event of it paused or stopped.
     paused_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["event", "unknown"], type: str, resource_id: str, created_at: str, state: Optional[str] = None, reason: Optional[str] = None, exit_code: Optional[int] = None, paused_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.type = type
+        self.resource_id = resource_id
+        self.created_at = created_at
+        self.state = state
+        self.reason = reason
+        self.exit_code = exit_code
+        self.paused_at = paused_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Event":

@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
@@ -19,7 +19,7 @@ from .snapshots import StoredUpdate
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ImageFile:
     """A file of an image build's context, sent inline."""
 
@@ -31,6 +31,15 @@ class ImageFile:
     encoding: Optional[Literal["utf8", "base64", "unknown"]] = None
     #: Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511.
     mode: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, path: str, content: str, encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, mode: Optional[int] = None) -> None:
+        self.path = path
+        self.content = content
+        self.encoding = encoding
+        self.mode = mode
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageFile":
@@ -51,7 +60,7 @@ class ImageFile:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ImageRecipe:
     """An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`."""
 
@@ -71,6 +80,19 @@ class ImageRecipe:
     files: Optional[List["ImageFile"]] = None
     #: Where its commands run and everything you run from it starts: `/workspace` by default.
     workdir: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, base: Optional[str] = None, apt: Optional[List[str]] = None, pip: Optional[List[str]] = None, npm: Optional[List[str]] = None, commands: Optional[List[str]] = None, env: Optional[Dict[str, str]] = None, files: Optional[List["ImageFile"]] = None, workdir: Optional[str] = None) -> None:
+        self.base = base
+        self.apt = apt
+        self.pip = pip
+        self.npm = npm
+        self.commands = commands
+        self.env = env
+        self.files = files
+        self.workdir = workdir
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageRecipe":
@@ -99,7 +121,7 @@ class ImageRecipe:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ImageBuild:
     """What an image's build runs on: a server of its own, deleted once the build ends."""
 
@@ -111,6 +133,15 @@ class ImageBuild:
     disk_gb: Optional[float] = None
     #: Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800.
     timeout_seconds: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, timeout_seconds: Optional[int] = None) -> None:
+        self.vcpu = vcpu
+        self.memory_gb = memory_gb
+        self.disk_gb = disk_gb
+        self.timeout_seconds = timeout_seconds
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageBuild":
@@ -131,7 +162,7 @@ class ImageBuild:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ImageCreate:
     """An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. Give exactly one of `image`, `dockerfile`, `recipe` and `context`."""
 
@@ -169,6 +200,28 @@ class ImageCreate:
     delete_after_seconds: Optional[int] = None
     #: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
     delete_protection: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None) -> None:
+        self.name = name
+        self.labels = labels
+        self.tags = tags
+        self.image = image
+        self.pull_secret = pull_secret
+        self.dockerfile = dockerfile
+        self.recipe = recipe
+        self.files = files
+        self.context = context
+        self.dockerfile_path = dockerfile_path
+        self.target = target
+        self.build_args = build_args
+        self.env = env
+        self.start = start
+        self.build = build
+        self.delete_after_seconds = delete_after_seconds
+        self.delete_protection = delete_protection
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageCreate":
@@ -215,7 +268,7 @@ class ImageCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ImageLogLine:
     """One line of an image's build log."""
 
@@ -227,6 +280,15 @@ class ImageLogLine:
     stream: Literal["build", "system", "unknown"]
     #: The line, without its newline.
     text: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, seq: int, at: str, stream: Literal["build", "system", "unknown"], text: str) -> None:
+        self.seq = seq
+        self.at = at
+        self.stream = stream
+        self.text = text
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageLogLine":
@@ -247,7 +309,7 @@ class ImageLogLine:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class ImageLogs:
     """An image's build log after a line."""
 
@@ -261,6 +323,16 @@ class ImageLogs:
     truncated: bool
     #: Whether the build has ended: no line comes after these.
     done: bool
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, lines: List["ImageLogLine"], next_after: int, state: Literal["making", "ready", "failed", "deleted", "unknown"], truncated: bool, done: bool) -> None:
+        self.lines = lines
+        self.next_after = next_after
+        self.state = state
+        self.truncated = truncated
+        self.done = done
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ImageLogs":

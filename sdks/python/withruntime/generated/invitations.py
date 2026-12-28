@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Invitation:
     """An invitation to join the organization."""
 
@@ -43,6 +43,23 @@ class Invitation:
     link: Optional[str] = None
     #: Whether it was emailed: false when the address asked for no email from Runtime, or the mail did not go. Its link then is the way to send it. A create's answer.
     emailed: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["invitation", "unknown"], email: str, created_at: str, expires_at: str, state: Literal["pending", "accepted", "deleted", "unknown"], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None, invited_by: Optional[str] = None, link: Optional[str] = None, emailed: Optional[bool] = None) -> None:
+        self.id = id
+        self.object = object
+        self.email = email
+        self.created_at = created_at
+        self.expires_at = expires_at
+        self.state = state
+        self.role = role
+        self.role_id = role_id
+        self.project_id = project_id
+        self.invited_by = invited_by
+        self.link = link
+        self.emailed = emailed
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Invitation":
@@ -79,7 +96,7 @@ class Invitation:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class InvitationCreate:
     """People to invite, each into the same role. Give exactly one of `role` and `roleId`."""
 
@@ -91,6 +108,15 @@ class InvitationCreate:
     role_id: Optional[str] = None
     #: The one project their role is held to; none: the whole organization. One project: an organization whose plan has custom roles.
     project_id: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, emails: List[str], role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_id: Optional[str] = None, project_id: Optional[str] = None) -> None:
+        self.emails = emails
+        self.role = role
+        self.role_id = role_id
+        self.project_id = project_id
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationCreate":
@@ -111,12 +137,18 @@ class InvitationCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class InvitationsSent:
     """What one create sent."""
 
     #: Each invitation, with its link and whether it was emailed, in the order the addresses came.
     items: List["Invitation"]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, items: List["Invitation"]) -> None:
+        self.items = items
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationsSent":
@@ -131,7 +163,7 @@ class InvitationsSent:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class InvitationCancelled:
     """An invitation cancelled."""
 
@@ -145,6 +177,16 @@ class InvitationCancelled:
     deleted_at: str
     #: The address it was sent to.
     email: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["invitation", "unknown"], state: Literal["pending", "accepted", "deleted", "unknown"], deleted_at: str, email: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.state = state
+        self.deleted_at = deleted_at
+        self.email = email
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationCancelled":
@@ -167,12 +209,18 @@ class InvitationCancelled:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class InvitationToken:
     """An invitation's link, by its token."""
 
     #: The token its link carries (`invite=`). At least 1 character. At most 200 characters.
     token: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, token: str) -> None:
+        self.token = token
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationToken":
@@ -187,7 +235,7 @@ class InvitationToken:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class InvitationShown:
     """What an invitation's link says before anyone signs in."""
 
@@ -207,6 +255,19 @@ class InvitationShown:
     project_name: Optional[str] = None
     #: Who sent it: their address.
     invited_by: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, org_id: str, org_name: str, email: str, expires_at: str, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None, role_name: Optional[str] = None, project_name: Optional[str] = None, invited_by: Optional[str] = None) -> None:
+        self.org_id = org_id
+        self.org_name = org_name
+        self.email = email
+        self.expires_at = expires_at
+        self.role = role
+        self.role_name = role_name
+        self.project_name = project_name
+        self.invited_by = invited_by
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationShown":
@@ -235,7 +296,7 @@ class InvitationShown:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class InvitationAccepted:
     """The organization a person joined."""
 
@@ -245,6 +306,14 @@ class InvitationAccepted:
     org_name: str
     #: The built-in role they hold there; none when it is one of the organization's own.
     role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, org_id: str, org_name: str, role: Optional[Literal["owner", "admin", "developer", "billing", "viewer", "unknown"]] = None) -> None:
+        self.org_id = org_id
+        self.org_name = org_name
+        self.role = role
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "InvitationAccepted":

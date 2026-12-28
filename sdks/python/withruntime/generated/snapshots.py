@@ -10,14 +10,14 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class StoredUpdate:
     """A change to a snapshot, an image version or a volume: each field left out stays as it is."""
 
@@ -25,6 +25,13 @@ class StoredUpdate:
     delete_after_seconds: Optional[int] = None
     #: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
     delete_protection: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None) -> None:
+        self.delete_after_seconds = delete_after_seconds
+        self.delete_protection = delete_protection
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "StoredUpdate":

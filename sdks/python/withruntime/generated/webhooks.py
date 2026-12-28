@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class WebhookCreate:
     """A webhook to make."""
 
@@ -23,6 +23,13 @@ class WebhookCreate:
     url: str
     #: The events to send it, at most 32; `["*"]` (every one) when omitted.
     events: Optional[List[str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, url: str, events: Optional[List[str]] = None) -> None:
+        self.url = url
+        self.events = events
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "WebhookCreate":
@@ -39,7 +46,7 @@ class WebhookCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Webhook:
     """A webhook: a signed POST to your URL for each event it names."""
 
@@ -59,6 +66,19 @@ class Webhook:
     secret: Optional[str] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["webhook", "unknown"], url: str, events: List[str], state: Literal["active", "deleted", "unknown"], created_at: str, secret: Optional[str] = None, deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.url = url
+        self.events = events
+        self.state = state
+        self.created_at = created_at
+        self.secret = secret
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Webhook":

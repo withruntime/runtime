@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class DomainCreate:
     """A custom domain to add, or to point at something else you run or another port."""
 
@@ -25,6 +25,14 @@ class DomainCreate:
     sandbox_id: str
     #: The port to serve, 1 to 65535.
     port: int
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, hostname: str, sandbox_id: str, port: int) -> None:
+        self.hostname = hostname
+        self.sandbox_id = sandbox_id
+        self.port = port
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DomainCreate":
@@ -43,7 +51,7 @@ class DomainCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class DomainSettings:
     """A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts."""
 
@@ -57,6 +65,16 @@ class DomainSettings:
     checked_at: Optional[str] = None
     #: What the last lookup found wrong; none when it proved the name.
     check_error: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, port: int, token: str, verified_at: Optional[str] = None, checked_at: Optional[str] = None, check_error: Optional[str] = None) -> None:
+        self.port = port
+        self.token = token
+        self.verified_at = verified_at
+        self.checked_at = checked_at
+        self.check_error = check_error
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DomainSettings":
@@ -79,7 +97,7 @@ class DomainSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class DomainInfo(Answer):
     """A custom domain: your own hostname serving a port of anything you run."""
 
@@ -111,6 +129,25 @@ class DomainInfo(Answer):
     records: Optional[List[Dict[str, str]]] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, port: int, token: str, id: str, object: Literal["domain", "unknown"], hostname: str, sandbox_id: str, state: Literal["making", "ready", "deleted", "unknown"], disabled: bool, created_at: str, verified_at: Optional[str] = None, checked_at: Optional[str] = None, check_error: Optional[str] = None, records: Optional[List[Dict[str, str]]] = None, deleted_at: Optional[str] = None) -> None:
+        self.port = port
+        self.token = token
+        self.id = id
+        self.object = object
+        self.hostname = hostname
+        self.sandbox_id = sandbox_id
+        self.state = state
+        self.disabled = disabled
+        self.created_at = created_at
+        self.verified_at = verified_at
+        self.checked_at = checked_at
+        self.check_error = check_error
+        self.records = records
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DomainInfo":

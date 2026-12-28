@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeysStillWorking:
     """The keys made with a deleted key that still work."""
 
@@ -23,6 +23,13 @@ class KeysStillWorking:
     count: int
     #: Their IDs, newest first, at most 100.
     ids: List[str]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, count: int, ids: List[str]) -> None:
+        self.count = count
+        self.ids = ids
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeysStillWorking":
@@ -39,7 +46,7 @@ class KeysStillWorking:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeysMembersJoined:
     """The people who joined by invitations sent with a deleted key, or with a key made with it."""
 
@@ -47,6 +54,13 @@ class KeysMembersJoined:
     count: int
     #: Their member IDs, newest first, at most 100.
     ids: List[str]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, count: int, ids: List[str]) -> None:
+        self.count = count
+        self.ids = ids
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeysMembersJoined":
@@ -63,7 +77,7 @@ class KeysMembersJoined:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeysMade:
     """One kind of thing a deleted key, or a key made with it, made or last set."""
 
@@ -71,6 +85,13 @@ class KeysMade:
     count: int
     #: Their IDs (a secret's name), newest first, at most 100.
     ids: List[str]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, count: int, ids: List[str]) -> None:
+        self.count = count
+        self.ids = ids
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeysMade":
@@ -87,7 +108,7 @@ class KeysMade:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeysStillStanding:
     """What a deleted key, or a key made with it, made or last set that is still there: each kind omitted when it has none."""
 
@@ -101,6 +122,16 @@ class KeysStillStanding:
     ports: Optional["KeysMade"] = None
     #: The secrets whose value was last set with them, by name.
     secrets: Optional["KeysMade"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, webhooks: Optional["KeysMade"] = None, exports: Optional["KeysMade"] = None, domains: Optional["KeysMade"] = None, ports: Optional["KeysMade"] = None, secrets: Optional["KeysMade"] = None) -> None:
+        self.webhooks = webhooks
+        self.exports = exports
+        self.domains = domains
+        self.ports = ports
+        self.secrets = secrets
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeysStillStanding":
@@ -123,7 +154,7 @@ class KeysStillStanding:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeyGitHubTrust:
     """The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers."""
 
@@ -137,6 +168,16 @@ class KeyGitHubTrust:
     workflow: Optional[str] = None
     #: The ref a job must run on; any when omitted.
     ref: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, repository_id: int, owner_id: int, repository: Optional[str] = None, workflow: Optional[str] = None, ref: Optional[str] = None) -> None:
+        self.repository_id = repository_id
+        self.owner_id = owner_id
+        self.repository = repository
+        self.workflow = workflow
+        self.ref = ref
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyGitHubTrust":
@@ -159,7 +200,7 @@ class KeyGitHubTrust:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Key:
     """An API key, without its secret."""
 
@@ -207,6 +248,33 @@ class Key:
     still_standing: Optional["KeysStillStanding"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None) -> None:
+        self.id = id
+        self.object = object
+        self.name = name
+        self.state = state
+        self.created_at = created_at
+        self.account_id = account_id
+        self.agent_id = agent_id
+        self.project_id = project_id
+        self.role_id = role_id
+        self.actions = actions
+        self.expires_at = expires_at
+        self.last_used_at = last_used_at
+        self.max_cost = max_cost
+        self.spend_cap = spend_cap
+        self.spend_cap_window_seconds = spend_cap_window_seconds
+        self.spent = spent
+        self.made_with = made_with
+        self.deleted_at = deleted_at
+        self.still_working = still_working
+        self.members_joined = members_joined
+        self.still_standing = still_standing
+        self.github = github
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Key":
@@ -263,7 +331,7 @@ class Key:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeyAuthorization:
     """An OAuth client's request for a key, as `/v2/oauth/authorize` received it."""
 
@@ -275,6 +343,15 @@ class KeyAuthorization:
     code_challenge: str
     #: Its `state`, sent back unchanged.
     state: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, client_id: str, redirect_uri: str, code_challenge: str, state: Optional[str] = None) -> None:
+        self.client_id = client_id
+        self.redirect_uri = redirect_uri
+        self.code_challenge = code_challenge
+        self.state = state
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyAuthorization":
@@ -295,7 +372,7 @@ class KeyAuthorization:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeyGitHub:
     """The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token."""
 
@@ -305,6 +382,14 @@ class KeyGitHub:
     workflow: Optional[str] = None
     #: The ref a job must run on (`refs/heads/main`); any when omitted.
     ref: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, repository: str, workflow: Optional[str] = None, ref: Optional[str] = None) -> None:
+        self.repository = repository
+        self.workflow = workflow
+        self.ref = ref
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyGitHub":
@@ -323,7 +408,7 @@ class KeyGitHub:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeyCreate:
     """A key to make."""
 
@@ -349,6 +434,22 @@ class KeyCreate:
     authorization: Optional["KeyAuthorization"] = None
     #: The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
     github: Optional["KeyGitHub"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None) -> None:
+        self.name = name
+        self.project_id = project_id
+        self.agent_id = agent_id
+        self.actions = actions
+        self.expires_in_seconds = expires_in_seconds
+        self.max_cost = max_cost
+        self.spend_cap = spend_cap
+        self.spend_cap_window_seconds = spend_cap_window_seconds
+        self.user_code = user_code
+        self.authorization = authorization
+        self.github = github
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyCreate":
@@ -383,7 +484,7 @@ class KeyCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeyCreated:
     """A key just made, with its secret: shown this once, never again."""
 
@@ -435,6 +536,35 @@ class KeyCreated:
     secret: Optional[str] = None
     #: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
     redirect_to: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None, secret: Optional[str] = None, redirect_to: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.name = name
+        self.state = state
+        self.created_at = created_at
+        self.account_id = account_id
+        self.agent_id = agent_id
+        self.project_id = project_id
+        self.role_id = role_id
+        self.actions = actions
+        self.expires_at = expires_at
+        self.last_used_at = last_used_at
+        self.max_cost = max_cost
+        self.spend_cap = spend_cap
+        self.spend_cap_window_seconds = spend_cap_window_seconds
+        self.spent = spent
+        self.made_with = made_with
+        self.deleted_at = deleted_at
+        self.still_working = still_working
+        self.members_joined = members_joined
+        self.still_standing = still_standing
+        self.github = github
+        self.secret = secret
+        self.redirect_to = redirect_to
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyCreated":
@@ -495,7 +625,7 @@ class KeyCreated:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class KeyUpdate:
     """A change to a key: each field left out stays as it is."""
 
@@ -509,6 +639,16 @@ class KeyUpdate:
     spend_cap_window_seconds: Optional[int] = None
     #: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with.
     remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None) -> None:
+        self.name = name
+        self.max_cost = max_cost
+        self.spend_cap = spend_cap
+        self.spend_cap_window_seconds = spend_cap_window_seconds
+        self.remove = remove
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KeyUpdate":

@@ -10,13 +10,13 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import OutputChunk
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobRunInfo(Answer):
     """One run of a job: a fresh copy of it made at one of its times, deleted when its command ended."""
 
@@ -50,6 +50,26 @@ class JobRunInfo(Answer):
     output_bytes: Optional[int] = None
     #: The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
     last_lines: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["job.run", "unknown"], job: str, state: Literal["starting", "running", "paused", "deleted", "error", "unknown"], at: str, attempt: int, manual: bool, created_at: str, succeeded: bool, started_at: Optional[str] = None, late_ms: Optional[int] = None, ended_at: Optional[str] = None, exit_code: Optional[int] = None, output_bytes: Optional[int] = None, last_lines: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.job = job
+        self.state = state
+        self.at = at
+        self.attempt = attempt
+        self.manual = manual
+        self.created_at = created_at
+        self.succeeded = succeeded
+        self.started_at = started_at
+        self.late_ms = late_ms
+        self.ended_at = ended_at
+        self.exit_code = exit_code
+        self.output_bytes = output_bytes
+        self.last_lines = last_lines
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRunInfo":
@@ -92,7 +112,7 @@ class JobRunInfo(Answer):
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class JobRunOutput:
     """A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept."""
 
@@ -104,6 +124,15 @@ class JobRunOutput:
     truncated: bool
     #: The run ended and nothing is left past the next cursor.
     complete: bool
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, chunks: List["OutputChunk"], next_cursor: int, truncated: bool, complete: bool) -> None:
+        self.chunks = chunks
+        self.next_cursor = next_cursor
+        self.truncated = truncated
+        self.complete = complete
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRunOutput":

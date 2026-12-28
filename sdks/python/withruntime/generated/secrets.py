@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretScope:
     """Which of what you run may use a secret."""
 
@@ -25,6 +25,14 @@ class SecretScope:
     labels_any: Optional[List[Dict[str, str]]] = None
     #: `true`: none. Runtime alone uses the secret: nothing you run has it in its requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`.
     none: Optional[bool] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, projects: Optional[List[str]] = None, labels_any: Optional[List[Dict[str, str]]] = None, none: Optional[bool] = None) -> None:
+        self.projects = projects
+        self.labels_any = labels_any
+        self.none = none
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretScope":
@@ -43,7 +51,7 @@ class SecretScope:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretRule:
     """Which requests to a secret's hosts may carry it."""
 
@@ -51,6 +59,13 @@ class SecretRule:
     paths: List[str]
     #: Only these methods (`POST`); every method when omitted.
     methods: Optional[List[str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, paths: List[str], methods: Optional[List[str]] = None) -> None:
+        self.paths = paths
+        self.methods = methods
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretRule":
@@ -67,12 +82,18 @@ class SecretRule:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretGit:
     """What a git push carrying a secret may update."""
 
     #: The branches a push may update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` then a branch name, `*` only at the end, and `{label.<key>}` for a label of what pushes, right below a fixed first segment (`refs/heads/task/{label.task}`). A tag, a delete or any other ref is refused, and so is every API write that moves a ref. Opening or editing a pull request, reviewing it, and commenting on a pull request or an issue go under any rule that allows the path. Any other API write goes only when a rule names its exact path, with no `*`. A secret with no rules makes no API write.
     push: List[str]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, push: List[str]) -> None:
+        self.push = push
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretGit":
@@ -87,7 +108,7 @@ class SecretGit:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretGraphql:
     """The GraphQL mutations a request carrying a secret may make."""
 
@@ -95,6 +116,13 @@ class SecretGraphql:
     mutations: List[str]
     #: The GraphQL endpoint's path; `/graphql` when omitted.
     path: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, mutations: List[str], path: Optional[str] = None) -> None:
+        self.mutations = mutations
+        self.path = path
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretGraphql":
@@ -111,12 +139,18 @@ class SecretGraphql:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretApi:
     """What API calls carrying a secret may do."""
 
     #: Its GraphQL mutations.
     graphql: Optional["SecretGraphql"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, graphql: Optional["SecretGraphql"] = None) -> None:
+        self.graphql = graphql
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretApi":
@@ -131,7 +165,7 @@ class SecretApi:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretPolicies:
     """How a secret may be used, beyond its hosts: a request carries it only when every policy it holds allows it."""
 
@@ -141,6 +175,14 @@ class SecretPolicies:
     git: Optional["SecretGit"] = None
     #: Its API calls' limits. Only a set with the value changes it; one that leaves it out removes it.
     api: Optional["SecretApi"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, rules: Optional[List["SecretRule"]] = None, git: Optional["SecretGit"] = None, api: Optional["SecretApi"] = None) -> None:
+        self.rules = rules
+        self.git = git
+        self.api = api
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretPolicies":
@@ -159,7 +201,7 @@ class SecretPolicies:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretSettings:
     """A secret's settings: what it keeps beside its sealed value."""
 
@@ -177,6 +219,18 @@ class SecretSettings:
     scope: Optional["SecretScope"] = None
     #: How it may be used. Hidden secrets only.
     policies: Optional["SecretPolicies"] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None) -> None:
+        self.visible = visible
+        self.hosts = hosts
+        self.header = header
+        self.format = format
+        self.env_name = env_name
+        self.scope = scope
+        self.policies = policies
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretSettings":
@@ -203,7 +257,7 @@ class SecretSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretInfo(Answer):
     """A secret, without its value."""
 
@@ -237,6 +291,26 @@ class SecretInfo(Answer):
     updated_at: Optional[str] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, object: Literal["secret", "unknown"], state: Literal["active", "deleted", "unknown"], version: int, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, placeholder: Optional[str] = None, value_bytes: Optional[int] = None, updated_at: Optional[str] = None, deleted_at: Optional[str] = None) -> None:
+        self.name = name
+        self.object = object
+        self.state = state
+        self.version = version
+        self.visible = visible
+        self.hosts = hosts
+        self.header = header
+        self.format = format
+        self.env_name = env_name
+        self.scope = scope
+        self.policies = policies
+        self.placeholder = placeholder
+        self.value_bytes = value_bytes
+        self.updated_at = updated_at
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretInfo":
@@ -279,7 +353,7 @@ class SecretInfo(Answer):
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class SecretSet:
     """A secret to store or replace, or, without its value, to change."""
 
@@ -301,6 +375,20 @@ class SecretSet:
     value: Optional[str] = None
     #: Replaced only from this version; 409 otherwise.
     expected_version: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, visible: Optional[bool] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None, env_name: Optional[str] = None, scope: Optional["SecretScope"] = None, policies: Optional["SecretPolicies"] = None, value: Optional[str] = None, expected_version: Optional[int] = None) -> None:
+        self.visible = visible
+        self.hosts = hosts
+        self.header = header
+        self.format = format
+        self.env_name = env_name
+        self.scope = scope
+        self.policies = policies
+        self.value = value
+        self.expected_version = expected_version
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SecretSet":

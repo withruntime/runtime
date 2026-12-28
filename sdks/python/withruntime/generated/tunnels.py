@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class TunnelPeer:
     """One of the org's own computers or routers on a tunnel."""
 
@@ -33,6 +33,18 @@ class TunnelPeer:
     created_at: str
     #: When its key was last replaced.
     rotated_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, name: str, public_key: str, address: str, routes: List[str], created_at: str, rotated_at: Optional[str] = None) -> None:
+        self.id = id
+        self.name = name
+        self.public_key = public_key
+        self.address = address
+        self.routes = routes
+        self.created_at = created_at
+        self.rotated_at = rotated_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "TunnelPeer":
@@ -59,7 +71,7 @@ class TunnelPeer:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class TunnelMember:
     """The address of one thing you run in a tunnel's subnet."""
 
@@ -67,6 +79,13 @@ class TunnelMember:
     sandbox_id: str
     #: Its address in the subnet.
     address: str
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, sandbox_id: str, address: str) -> None:
+        self.sandbox_id = sandbox_id
+        self.address = address
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "TunnelMember":
@@ -83,7 +102,7 @@ class TunnelMember:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class TunnelSettings:
     """A WireGuard tunnel's settings, as it keeps them; its gateway's private key is kept sealed and never answered."""
 
@@ -101,6 +120,18 @@ class TunnelSettings:
     members: List["TunnelMember"]
     #: The gateway's WireGuard public key; none until the gateway has made its pair.
     gateway_public_key: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, subnet: str, gateway_address: str, endpoint: str, rate: str, peers: List["TunnelPeer"], members: List["TunnelMember"], gateway_public_key: Optional[str] = None) -> None:
+        self.subnet = subnet
+        self.gateway_address = gateway_address
+        self.endpoint = endpoint
+        self.rate = rate
+        self.peers = peers
+        self.members = members
+        self.gateway_public_key = gateway_public_key
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "TunnelSettings":
@@ -127,7 +158,7 @@ class TunnelSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Tunnel:
     """A WireGuard tunnel from the org's own network into everything it runs."""
 
@@ -155,6 +186,23 @@ class Tunnel:
     created_at: str
     #: The gateway's WireGuard public key; none until the gateway has made its pair.
     gateway_public_key: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, subnet: str, gateway_address: str, endpoint: str, rate: str, peers: List["TunnelPeer"], members: List["TunnelMember"], id: str, object: Literal["tunnel", "unknown"], state: Literal["making", "ready", "deleted", "unknown"], disabled: bool, created_at: str, gateway_public_key: Optional[str] = None) -> None:
+        self.subnet = subnet
+        self.gateway_address = gateway_address
+        self.endpoint = endpoint
+        self.rate = rate
+        self.peers = peers
+        self.members = members
+        self.id = id
+        self.object = object
+        self.state = state
+        self.disabled = disabled
+        self.created_at = created_at
+        self.gateway_public_key = gateway_public_key
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Tunnel":

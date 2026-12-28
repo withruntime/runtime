@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import collections
 import concurrent.futures
@@ -11,11 +10,13 @@ import contextlib
 import dataclasses
 import datetime
 import difflib
+import functools
 import importlib
 import inspect
 import json
 import os
 import re
+import reprlib
 import socket
 import sys
 import threading
@@ -28,7 +29,6 @@ from dataclasses import dataclass, field
 from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Coroutine, Deque, Dict, Generator, Generic, Iterator, List,
                     Optional, Sequence, Set, Tuple, TypeVar, Union)
 
-import anyio.to_thread
 import httpcore
 import httpx
 
@@ -328,7 +328,10 @@ def _missing(self: Any, name: str) -> Any:
         return call
     own = [n for n in dir(self) if not n.startswith("_")]
     # What a group of it has (`sandbox.files.upload_folder`), after its own.
-    groups = [(g, v) for g, v in vars(self).items() if getattr(type(v), "__getattr__", None) is _missing and not g.startswith("_")]
+    # A client of `Runtime` is made at its first read: here each is, in the order its class says them.
+    late = [g for g, d in vars(type(self)).items() if isinstance(d, functools.cached_property)]
+    groups = [(g, getattr(self, g)) for g in late] + [(g, v) for g, v in vars(self).items() if g not in late]
+    groups = [(g, v) for g, v in groups if getattr(type(v), "__getattr__", None) is _missing and not g.startswith("_")]
     meant = _meant(name, own + [f"{g}.{n}" for g, v in groups for n in dir(v) if not n.startswith("_")])
     raise AttributeError(f"{said}; {meant if meant.startswith('did') else 'it has ' + ', '.join(own)}")
 
@@ -349,6 +352,20 @@ def told(cls: C_) -> C_:
 
 def _no_call(self: Any, *_: Any, **__: Any) -> Any:
     raise TypeError("run is no call here: exec runs a command in it (a cron job's run starts now by trigger)")
+
+
+@reprlib.recursive_repr()
+def record_repr(self: Any) -> str:
+    """A record as `@dataclass` words it: its class, then each field and its value."""
+    return f"{type(self).__qualname__}({', '.join(f'{f.name}={getattr(self, f.name)!r}' for f in dataclasses.fields(self))})"
+
+
+def record_eq(self: Any, other: Any) -> Any:
+    """Two records as `@dataclass` compares them: of one class, every field equal."""
+    if other.__class__ is not self.__class__:
+        return NotImplemented
+    names = [f.name for f in dataclasses.fields(self)]
+    return tuple(getattr(self, n) for n in names) == tuple(getattr(other, n) for n in names)
 
 
 def unsaid() -> Any:
@@ -844,6 +861,7 @@ class _AsyncPieces:
         self.data = data
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
+        import anyio.to_thread
         pieces = iter(_Pieces(self.data))
         # A disk's read is no other call's wait.
         disk = isinstance(self.data, _File)
@@ -936,6 +954,7 @@ class _Addresses(_Path, httpcore.SyncBackend):
 class _AsyncAddresses(_Path, httpcore.AnyIOBackend):
     async def connect_tcp(self, host: str, port: int, timeout: Optional[float] = None,
                           local_address: Optional[str] = None, socket_options: Any = None) -> Any:
+        import anyio.to_thread
         async def again(left: List[str]) -> Any:
             while True:
                 ip = left.pop(0)
@@ -1136,6 +1155,7 @@ class _AsyncKept(httpx.AsyncBaseTransport):
         self.lent = _Lent(httpcore.AsyncHTTPConnection, _AsyncAddresses)
 
     async def _turn(self, origin: httpcore.Origin, timeout: Optional[float]) -> Any:
+        import asyncio
         turn = asyncio.get_running_loop().create_future()
         self.lent.waiting.append((origin, turn))
         try:
@@ -1157,6 +1177,7 @@ class _AsyncKept(httpx.AsyncBaseTransport):
         await self._close(over)
 
     async def _close(self, over: List[Any]) -> None:
+        import anyio.to_thread
         if over:
             with anyio.CancelScope(shield=True):
                 for c in over:
@@ -1271,6 +1292,7 @@ class AsyncTransport(_Base):
                       idempotency_key: Optional[str] = None, data: Union[bytes, _File, None] = None, raw: bool = False,
                       idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
                       events: bool = False) -> Any:
+        import asyncio
         if not self._held():
             url, headers = _token_ask()
             got = await self.http.get(url, headers=headers, timeout=CALL_TIMEOUT_MS / 1000)
@@ -1315,6 +1337,7 @@ class AsyncTransport(_Base):
 
     async def _card_added(self, error: RuntimeApiError) -> bool:
         """Whether the org's card was added while this waited (CARD_REQUIRED): a read that fails is read again."""
+        import asyncio
         until = _card_said(error)
         while time.monotonic() < until:
             await asyncio.sleep(CARD_POLL_MS / 1000)
@@ -1613,6 +1636,7 @@ class AsyncEventStream(_Folded, Generic[C, P]):
         self._send, self._event, self._decode = send, event, answer
 
     async def __aiter__(self) -> AsyncIterator[C]:
+        import asyncio
         while not self._ended:
             await asyncio.sleep(self._pause())
             got = await self._send(self._key)

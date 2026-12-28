@@ -10,12 +10,12 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class NetworkCreate:
     """A private network to make."""
 
@@ -23,6 +23,13 @@ class NetworkCreate:
     name: str
     #: What is in it, by ID; none when omitted. Each is in at most 8 networks.
     members: Optional[List[str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: str, members: Optional[List[str]] = None) -> None:
+        self.name = name
+        self.members = members
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "NetworkCreate":
@@ -39,12 +46,18 @@ class NetworkCreate:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class NetworkSettings:
     """A private network's settings, as it keeps them."""
 
     #: What is in it, by ID.
     members: Optional[List[str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, members: Optional[List[str]] = None) -> None:
+        self.members = members
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "NetworkSettings":
@@ -59,7 +72,7 @@ class NetworkSettings:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class Network:
     """A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP."""
 
@@ -77,6 +90,18 @@ class Network:
     members: Optional[List[str]] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["network", "unknown"], name: str, state: Literal["making", "ready", "deleted", "unknown"], created_at: str, members: Optional[List[str]] = None, deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.name = name
+        self.state = state
+        self.created_at = created_at
+        self.members = members
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Network":
@@ -103,7 +128,7 @@ class Network:
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class NetworkUpdate:
     """A change to a private network: each field left out stays as it is."""
 
@@ -111,6 +136,13 @@ class NetworkUpdate:
     name: Optional[str] = None
     #: What is in it, by ID, in place of what was.
     members: Optional[List[str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, name: Optional[str] = None, members: Optional[List[str]] = None) -> None:
+        self.name = name
+        self.members = members
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "NetworkUpdate":

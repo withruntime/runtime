@@ -10,13 +10,13 @@ from typing import Any, AsyncIterator, Dict, Iterator, List, Literal, Optional, 
 from urllib.parse import quote
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, theirs, to_send,
+                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .projects import Rename
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RoleInfo(Answer):
     """One of the organization's own roles: the actions a grant of it allows."""
 
@@ -34,6 +34,18 @@ class RoleInfo(Answer):
     state: Literal["active", "deleted", "unknown"]
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["role", "unknown"], name: str, actions: List[str], created_at: str, state: Literal["active", "deleted", "unknown"], deleted_at: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.name = name
+        self.actions = actions
+        self.created_at = created_at
+        self.state = state
+        self.deleted_at = deleted_at
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RoleInfo":
@@ -60,7 +72,7 @@ class RoleInfo(Answer):
 
 
 @told
-@dataclass
+@dataclass(init=False, repr=False, eq=False)
 class RoleActionsChange:
     """A change to a role's actions: the actions to add and the actions to remove, in one step. Each is `product:action`, `product:*` or `*`."""
 
@@ -68,6 +80,13 @@ class RoleActionsChange:
     add: Optional[List[str]] = None
     #: The actions to remove, each as the role holds it. One the role does not hold is ignored. At most 100 items.
     remove: Optional[List[str]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, add: Optional[List[str]] = None, remove: Optional[List[str]] = None) -> None:
+        self.add = add
+        self.remove = remove
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RoleActionsChange":
