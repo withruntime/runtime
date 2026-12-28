@@ -740,6 +740,57 @@ class _Several:
         return call
 
 
+# The client of each product a folder runs on (``npx withruntime up``), by its file.
+_RUNS_FOLDERS = {"webServices": "web_services", "containers": "containers", "workers": "workers", "sites": "sites"}
+
+
+def _up(t: Any, first: Any, given: Dict[str, Any]) -> Any:
+    """A folder of this computer put online by the CLI's ``up``, the one thing that reads any project, under this client's own
+    key. What its create is given goes on its standard input, as a command's line is anyone's to read on this computer."""
+    import shutil
+    import subprocess
+    by = "npx withruntime up"
+    at = next((v for v in [first, *(given.pop(k, None) for k in ("path", "dir", "directory", "folder", "source", "context"))] if v is not None), None)
+    if not isinstance(at, (str, os.PathLike)) or not os.path.isdir(at):
+        raise TypeError(f"deploy takes a folder of this computer{'' if at is None else f', and {at!r} is none'}: deploy('.') puts this one online, as {by} does. "
+                        "An image you have built: create(image=)")
+    npx = shutil.which("npx")
+    if npx is None:
+        raise RuntimeError(f"deploy runs {by}, which needs Node.js on this computer (its npx): with that installed, run this again, or {by} in the project's folder")
+    env = {**os.environ, "RUNTIME_API_URL": t.base_url}
+    env.update({k: v for k, v in (("RUNTIME_API_KEY", t.api_key), ("RUNTIME_PROJECT", t.project)) if v})
+    fields = {re.sub("_(.)", lambda m: m[1].upper(), k).replace("Gb", "GB"): v for k, v in given.items() if v is not None}
+    ran = subprocess.run([npx, "--yes", "withruntime@latest", "up", os.path.abspath(at), "--json", "--input", "-"],
+                         input=json.dumps(fields), stdout=subprocess.PIPE, encoding="utf-8", env=env)
+    if ran.returncode != 0:
+        raise RuntimeError(f"{at} is not online: what {by} said above says why")
+    return json.loads(ran.stdout)
+
+
+def _deployed(t: Any) -> Any:
+    """``deploy(".")``, ``deploy(path=, name=, env=)``: a folder of this computer put online, and what runs it."""
+    is_async = isinstance(t, AsyncTransport)
+
+    def client(ran: Dict[str, Any]) -> Any:
+        its = importlib.import_module(f".{_RUNS_FOLDERS[ran['product']]}", __package__)
+        return getattr(its, ("Async" if is_async else "") + ran["product"][0].upper() + ran["product"][1:])(t)
+
+    def at(it: Any, ran: Dict[str, Any]) -> Any:
+        if ran.get("url"):
+            it.info.url = ran["url"]
+        return it
+
+    async def later(first: Any = None, **given: Any) -> Any:
+        import asyncio
+        ran = await asyncio.get_running_loop().run_in_executor(None, _up, t, first, given)
+        return at(await client(ran).get(ran["id"]), ran)
+
+    def now(first: Any = None, **given: Any) -> Any:
+        ran = _up(t, first, given)
+        return at(client(ran).get(ran["id"]), ran)
+    return later if is_async else now
+
+
 def _known(self: Any, name: str, said: str) -> Any:
     """What ``name``, which ``self`` has not, is of what it has: the one thing of ours another cloud's word means, never
     one that deletes. None when it means none, or more than one."""
@@ -750,6 +801,9 @@ def _known(self: Any, name: str, said: str) -> Any:
             return "".join(c.text for c in self.chunks if not streams or c.stream in streams)
     if word in ("link", "links") and isinstance(vars(type(self)).get("previews"), functools.cached_property):
         return _LinksById(getattr(self, "previews"), said)
+    if word == "deploy" and (isinstance(vars(type(self)).get("web_services"), functools.cached_property)
+                             or type(self).__name__.replace("Async", "").lower() in map(str.lower, _RUNS_FOLDERS)):
+        return _deployed(vars(self).get("_transport") or self.transport)
     if word == "ci" and isinstance(vars(type(self)).get("ci_runners"), functools.cached_property):
         return getattr(self, "ci_runners")
     if isinstance(self, OfProcess) or type(self).__name__.endswith("MachineProcesses"):

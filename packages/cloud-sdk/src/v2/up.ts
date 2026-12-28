@@ -406,8 +406,9 @@ const quoted = (text: string) => (/^[\w./:#-]+$/.test(text) ? text : `'${text.re
 
 /** How a run was named: `as`, what `up` is given to run a folder of it, for every message; and for a project at an address,
  * `label`, what each folder of it is ([`FOLDER`]). Its code is another's: it is given no secret of the organization, and
- * no network but one of its own, unless the flags give it more. */
-type By = { as: (at: string) => string; label?: (at: string) => string };
+ * no network but one of its own, unless the flags give it more.
+ * `fields` are its create's beside its flags' (`--input -`), and `answer`, with `--json`, is filled with what runs in place of its address printed. */
+type By = { as: (at: string) => string; label?: (at: string) => string; fields: Thing; answer: Thing | undefined };
 
 /** Where the site keeps the open-source apps `up` knows by name: a page each, its Compose file the page's first YAML. */
 const APPS = "https://withruntime.com/deploy";
@@ -430,17 +431,29 @@ async function taken(baseUrl: string, name: string, runs: string): Promise<void>
   process.stderr.write(`${name}: its Compose file is yours now, ${name}/compose.yaml (what it is: ${APPS}/${name}). Change it as you like, then run this again.\n`);
 }
 
+/** `up` as `argv` asks for it. Its `--input -` reads the fields of its create as JSON from standard input, where no other program of this computer
+ * reads an environment; `--json` prints what runs as one line, `{"product","id","name","url","urls"}`, in place of its address. */
+export async function up(baseUrl: string, argv: string[]): Promise<number> {
+  const at = argv.indexOf("--input"), answer: Thing | undefined = argv.includes("--json") ? {} : undefined;
+  if (at >= 0 && argv[at + 1] !== "-") throw new Error("--input takes -, its fields as JSON on standard input.");
+  const fields = at < 0 ? {} : (JSON.parse(readFileSync(0, "utf8")) as Thing);
+  const code = await upAs(baseUrl, argv.filter((a, i) => a !== "--json" && (at < 0 || (i !== at && i !== at + 1))), { fields, answer });
+  if (code === 0 && answer) process.stdout.write(`${JSON.stringify(answer)}\n`);
+  return code;
+}
+
 /** `up` of the folder or the Git address `argv` begins with, of the app it names, or of this folder. A project fetched for it is
  * deleted again. */
-export async function up(baseUrl: string, argv: string[]): Promise<number> {
+async function upAs(baseUrl: string, argv: string[], told: Pick<By, "fields" | "answer">): Promise<number> {
   const first = argv[0] !== undefined && !argv[0].startsWith("--") ? argv[0] : undefined;
   const address = first === undefined || existsSync(first) ? undefined : addressOf(first);
   if (first !== undefined && !address && !existsSync(first) && /^[a-z0-9][a-z0-9-]*$/.test(first)) await taken(baseUrl, first, nameIn(argv) ?? first);
-  if (!address) return upOf(baseUrl, first ?? ".", first === undefined ? argv : argv.slice(1), { as: (at) => quoted(join(first ?? ".", at)) });
+  if (!address) return upOf(baseUrl, first ?? ".", first === undefined ? argv : argv.slice(1), { ...told, as: (at) => quoted(join(first ?? ".", at)) });
   const under = mkdtempSync(join(tmpdir(), "runtime-up-"));
   try {
     const within = (at: string) => posix.join(address.folder, at).replace(/^\.$/, "");
     const by: By = {
+      ...told,
       as: (at) => quoted([address.url, [address.ref, within(at)].join(":").replace(/:$/, "")].filter(Boolean).join("#")),
       label: (at) => `${address.url}#${within(at).replace(/(.)$/, "$1/")}`,
     };
@@ -460,13 +473,13 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => readFileSync(join(dir, f), "utf8")];
   // What no file of the folder says, whoever runs up may: `--start` is then its start, as a Procfile's `web:` would
   // say it, and no file is added to the project. Before (27 Dec), up ended here whatever it was told.
-  const flag = argv.indexOf("--start"), word = flag < 0 ? undefined : argv[flag + 1], start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
-  const given = argv.flatMap((a, i) => /^(\w+)=/.exec(argv[i - 1] === "--env" ? a : /^--env=(.*)$/.exec(a)?.[1] ?? "")?.[1] ?? []);
+  const flag = argv.indexOf("--start"), begins = by.fields["start"], word = flag >= 0 ? argv[flag + 1] : typeof begins === "object" ? JSON.stringify(begins) : (begins as string | undefined), start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
+  const given = argv.flatMap((a, i) => /^(\w+)=/.exec(argv[i - 1] === "--env" ? a : /^--env=(.*)$/.exec(a)?.[1] ?? "")?.[1] ?? []).concat(Object.keys((by.fields["env"] as Thing | undefined) ?? {}));
   const parts = waysOf(own, read, given), every = parts[0]?.at ? [...own, ...settingsOf(dir, all, parts.map((w) => w.at))] : own, whole = parts[0]?.at && !start ? wholeOf(parts, every, read, given) : undefined;
   const found = whole ? [whole, ...parts] : parts, ways: Way[] = found.length && (!found[0]!.at || !start) ? found : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
   if (!ways.length) throw new Error(`nothing in ${by.as("")} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for what answers no visitor), a package.json, a Python app or an index.html, at its top or in a folder of it. Or say its start, a web app's, which listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   const top = basename(realpathSync(dir));
-  const named = nameIn(argv), name = named ?? nameOf(top);
+  const name = nameIn(argv) ?? (by.fields["name"] as string | undefined) ?? nameOf(top);
   // What runs under this name already is one of these ways, by the folder it was made of: a deploy goes that way alone.
   const [t, routes] = [new Transport({ baseUrl }), routesOf(document())];
   const product = (w: Way) => productOf(w.project);
@@ -504,7 +517,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     if (both) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${both.front} and its ${both.back} together, at one address.`);
     else if (way.of) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${way.of}, which is built from there.`);
     if (way.at) say(`Nothing at the top of ${by.as("")} says how it runs: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
-    const code = await one(t, routes, join(dir, way.at), { as: by.as(way.at), label: by.label?.(way.at) }, way.project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), made, undo: n < tried.length - 1 }, say);
+    const code = await one(t, routes, join(dir, way.at), { as: by.as(way.at), label: by.label?.(way.at), fields: by.fields, answer: by.answer }, way.project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), made, undo: n < tried.length - 1 }, say);
     if (code === 0 && (way.at || way.of) && others.length) say(`Other folders of it run too, each by its own command:\n${others.join("\n")}`);
     if (code <= 0 || n === tried.length - 1) return Math.abs(code);
     say(`${way.of ?? way.at} did not run; its machine is deleted again.`);
@@ -532,13 +545,14 @@ export function mendOf(project: Project, as: string, fetched: boolean): string {
 
 /** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, named as [`By`] says, `made` what holds that name already. `undo`: what
  * it makes is deleted again where it does not answer. */
-async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label }: { as: string; label: string | undefined }, project: Project, argv: string[], name: string, { bidden, made, undo }: { bidden: boolean; made: Thing | undefined; undo: boolean }, say: (line: string) => void): Promise<number> {
+async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, fields, answer }: { as: string; label: string | undefined } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, made, undo }: { bidden: boolean; made: Thing | undefined; undo: boolean }, say: (line: string) => void): Promise<number> {
   const doc = document();
   const { sent: all, left } = filesOf(dir), both = project.kind === "compose" ? project.whole : undefined, settled = both ? settingsOf(dir, all, [both.front, both.back]) : [];
   const [own, read] = [[...readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), ...settled], (f: string) => readFileSync(join(dir, f), "utf8")];
   const { kind } = project;
   const product = productOf(project), worker = project.kind !== "site" && project.worker === true;
-  const asked = parse(commandsOf(doc).find((c) => c.name === `${product}.create`)!, argv);
+  const { name: named, ...flags } = parse(commandsOf(doc).find((c) => c.name === `${product}.create`)!, argv);
+  const { name: wished, ...more } = fields, asked: Thing = { ...flags, ...more };
   if (!name) throw new Error(`no name can be made of the folder ${basename(realpathSync(dir))}; give one with --name.`);
   const folder = label ?? folderOf(dir), alone = label === undefined ? {} : { networks: [], secrets: [] }, mine: [string, unknown][] = [];
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
@@ -557,7 +571,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
 
   // A start it was told in place of a file is the app's own, never its machine's.
   if (bidden) delete asked["start"];
-  const { name: named, ...settings } = asked;
+  const settings = asked;
   const labels = { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder, [PRODUCT]: product };
   if (!made) {
     const says = kind === "compose" && !project.text && !project.stores ? machineOf(sent.filter((f) => COMPOSE.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n")) : {};
@@ -573,10 +587,17 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const [of, is] = [(made["labels"] as Thing)?.[FOLDER], String((made["labels"] as Thing)?.[PRODUCT] ?? "containers")];
     if (of === undefined) throw new Error(`${name} was not made by up, which would replace what it holds; give this folder another name with --name.`);
     if (is !== product) throw new Error(`${name} is a ${NOUN[is] ?? is}, and this folder now runs as a ${NOUN[product]}: give this one a name of its own with --name, or delete that one, with all it holds: npx withruntime ${is.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} delete ${name}`);
-    if (named === undefined && of !== folder) throw new Error(`${name} is not this folder's; give this one a name of its own with --name.`);
+    // A name typed at a command replaces what it runs; one a program gives, as any script of another project may, names its own alone.
+    if (named === undefined && of !== folder) throw new Error(`${name} is not this folder's; ${wished === undefined ? "give this one a name of its own with --name." : `give this one a name of its own, or replace what ${name} runs: npx withruntime up ${quoted(realpathSync(dir))} --name ${name}`}`);
     if (Object.keys(settings).length) await call("update", { id: made["id"], ...settings, ...(settings["labels"] ? { labels } : {}) });
   }
   const id = made["id"], database = `${name}-db`;
+  if (answer) Object.assign(answer, { product, id, name, url: undefined, urls: undefined });
+  /** The address `url` of its `service` told to whoever ran this. */
+  const serves = (url: string, service?: string) => {
+    if (!answer) process.stdout.write(`${service === undefined ? "" : `${service} `}${url}\n`);
+    else Object.assign(answer, { url: answer["url"] ?? url, ...(service !== undefined && { urls: { ...(answer["urls"] as Thing | undefined), [service]: url } }) });
+  };
   /** The address of a container's `port`, made where it has none; none where this key may make no link. */
   const linkAt = async (port: number) => ((await callRoute(t, routes["previews.create"]!, { id, port }).catch((e: unknown) => { if (!/previews:create/.test(String(e))) throw e; })) as Thing | undefined)?.["url"];
   const stack = kind === "compose" && !project.text && !project.stores ? own.filter((f) => (project.in ? f.startsWith(`${project.in}/`) && COMPOSE.test(f.slice(project.in.length + 1)) : COMPOSE.test(f))).map(read).join("\n") : undefined;
@@ -802,7 +823,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
         if (p["token"]) closed.push(port);
         if (local) say(`${service} answers only as localhost:${port}, so its link tells it that name: every visitor is a local one to it.`);
         const url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
-        if (print) process.stdout.write(`${service} ${url}\n`);
+        if (print) serves(url, service);
         else slow[service] = `${slow[service] ?? ""} ${url}`;
       }
     };
@@ -881,7 +902,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const link = ((await callRoute(t, routes["previews.create"]!, { id, port: 8080 }).catch((e: Error) => void (refused = e))) ?? {}) as Thing;
   const url = link["visibility"] === "public" ? link["url"] : (now["url"] ?? (link["url"] && `${String(link["url"])}?runtime_preview_token=${String(link["token"])}`));
   if (url === undefined) return say(/previews:create/.test(String(refused)) ? UNTOLD(name) : `${name} serves, but its address could not be made: ${refused?.message}`), 0;
-  process.stdout.write(`${String(url)}\n`);
+  serves(String(url));
   const share = (to: string) => `npx withruntime previews create ${String(id)} --port 8080 --visibility ${to}`;
   if (link["visibility"] === "public") say(`Its address is open to everyone. To close it: ${share("private")}`);
   else say(`${refused ? "" : "The link is private and opens for a day. "}A new link: npx withruntime ${product} get ${name}. For everyone: ${share("public")}`);

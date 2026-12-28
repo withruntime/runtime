@@ -349,6 +349,24 @@ export async function hear<T extends object, C extends { stream?: string | undef
   return { ...(await follow.wait()), ...said, ...cut };
 }
 
+/** The client of each product a folder runs on (`npx withruntime up`). */
+const RUNS_FOLDERS: Record<string, () => Promise<new (t: Transport) => object>> = {
+  webServices: async () => (await import("./webServices.js")).WebServices,
+  containers: async () => (await import("./containers.js")).Containers,
+  workers: async () => (await import("./workers.js")).Workers,
+  sites: async () => (await import("./sites.js")).Sites,
+};
+
+/** `deploy(".")`, `deploy({ path, name, env })`: a folder of this computer put online by the one thing that reads any project, and what runs it. */
+async function deployed(t: Transport, first: unknown, more: object = {}): Promise<unknown> {
+  const { path, dir, directory, folder, source, context, ...fields } = { ...(typeof first === "string" ? { path: first } : (first as object)), ...more } as Record<string, unknown>;
+  const { product, id, url } = await t.up(path ?? dir ?? directory ?? folder ?? source ?? context, fields);
+  const client = new (await RUNS_FOLDERS[product]!())(t) as Record<string, (id: string) => Promise<{ info: object }>>;
+  const its = await client["get"]!(id);
+  if (url !== undefined) its.info = { ...its.info, url };
+  return its;
+}
+
 /** `input` without what hears it. */
 export const unheard = <T extends object>(input: T): T => ({ ...input, onStdout: undefined, onStderr: undefined });
 
@@ -365,6 +383,8 @@ const UNKNOWN: object = new Proxy({}, {
       if (typeof its === "object" && name !== "info") return under((id) => (o as Handles)[ONE](id)[name]!, `${who}; did you mean get(id).${name}`);
     }
     if ((name === "links" || name === "link") && calls(o, "previews") && calls(o, "sandboxes")) return linksById((o as { previews: Record<string, Call> }).previews, who);
+    if (name === "deploy" && (calls(o, "webServices") || (typeof one === "function" && Object.keys(RUNS_FOLDERS).some((p) => p.toLowerCase() === o.constructor.name.toLowerCase()))))
+      return (...args: [unknown?, object?]) => deployed((o as Handles).transport, ...args);
     if (name === "ci" && calls(o, "ciRunners")) return (o as { ciRunners: object }).ciRunners;
     // One of a machine's groups: its processes, its network, its files.
     const group = Array.isArray(one) && !("info" in o) ? one : undefined;
@@ -1210,6 +1230,31 @@ export class Transport {
     // the machine's server.
     this.#own = options.fetch;
     this.#fetch = this.#own ? web(this.#own) : (kept ?? web((url, init) => fetch(url, init)));
+  }
+
+  /** @internal The folder `at` put online by this package's own `up`, under this client's key. What its create is given goes on its standard
+   * input, as a command's line is anyone's to read on this computer. */
+  async up(at: unknown, fields: object): Promise<{ product: string; id: string; url?: string }> {
+    const by = "npx withruntime up", none = `deploy runs ${by}, which needs a computer with this package's own files: in the project's folder, run ${by}`;
+    const { existsSync, statSync } = native<typeof import("node:fs")>("node:fs", none);
+    const { resolve } = native<typeof import("node:path")>("node:path", none);
+    if (typeof at !== "string" || !statSync(at, { throwIfNoEntry: false })?.isDirectory())
+      throw new TypeError(`deploy takes a folder of this computer${typeof at === "string" ? `, and ${JSON.stringify(at)} is none` : ""}: deploy(".") puts this one online, as ${by} does. An image you have built: create({ image })`);
+    const { fileURLToPath } = native<typeof import("node:url")>("node:url", none);
+    // Beside this file, and nowhere once a bundler has moved it: never written as the address a bundler packs a file by.
+    const here = import.meta.url as string | undefined, bin = here?.startsWith("file:") ? fileURLToPath(new URL(`../v2/bin${here.slice(-3)}`, here)) : "";
+    if (!existsSync(bin)) throw new TypeError(none);
+    const env = { ...process.env, RUNTIME_API_URL: this.baseUrl, ...(this.#apiKey && { RUNTIME_API_KEY: this.#apiKey }), ...(this.#project && { RUNTIME_PROJECT: this.#project }) };
+    const { spawn } = native<typeof import("node:child_process")>("node:child_process", none);
+    const [code, said] = await new Promise<[number | null, string]>((done, failed) => {
+      const child = spawn(process.execPath, [bin, "up", resolve(at), "--json", "--input", "-"], { env, stdio: ["pipe", "pipe", "inherit"] });
+      let out = "";
+      child.stdout.setEncoding("utf8").on("data", (text: string) => void (out += text));
+      child.stdin.on("error", () => undefined).end(JSON.stringify(fields));
+      child.on("error", failed).on("close", (ended) => done([ended, out]));
+    });
+    if (code !== 0) throw new Error(`${at} is not online: what ${by} said above says why`);
+    return JSON.parse(said) as { product: string; id: string; url?: string };
   }
 
   async request<T>(
