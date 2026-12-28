@@ -34,6 +34,15 @@ const CONNECTION_WINDOW = 8 << 20;
 const BODIES_MB = 2 ** 30;
 /** The piece a body is handled in: an answer sent zstd (`zstdfiles`) decoded at least this at a time, a string sent this. */
 export const FRAME = 1 << 20;
+/** A packed body's whole size: a file's write as it is sent, and a read's answer. */
+export const DECODED_LENGTH = "runtime-decoded-length";
+/** A file's write from this size is sent zstd (`zstdwrites`), [`PACK_AHEAD`] frames packed at once ahead of the line: a
+ * smaller one leaves a gigabit no sooner packed (28 Dec). */
+const PACK_FROM = FRAME;
+/** Its first frame: each after it is as large as all before it, a [`FRAME`] at most, so the line never waits for one to be
+ * packed (28 Dec, 4 MiB of random bytes on a gigabit: 34.2 ms unpacked, 35.0 so, 39.1 in MiB frames). */
+const PACK_FIRST = 64 << 10;
+const PACK_AHEAD = 4;
 
 interface H2Stream {
   on(e: string, f: (...a: never[]) => void): void;
@@ -43,6 +52,7 @@ interface H2Stream {
   close(code?: number): void;
   pause(): void;
   resume(): void;
+  destroy(e?: Error): void;
   readonly id?: number;
   readonly rstCode?: number;
 }
@@ -72,6 +82,8 @@ interface Zlib {
     on(e: string, f: (...a: never[]) => void): void;
     once(e: string, f: (...a: never[]) => void): void;
   };
+  zstdCompress?(b: Uint8Array, o: { params: Record<number, number> }, done: (e: Error | null, b: Uint8Array) => void): void;
+  constants: Record<"ZSTD_c_compressionLevel" | "ZSTD_c_checksumFlag", number>;
 }
 interface Modules {
   /** Its zstd where this runtime has it (Node.js 22.15 and 23.8 on, Bun): a file read crossing a port comes zstd. */
@@ -112,6 +124,8 @@ export interface Sent {
   method: string;
   headers: Record<string, string>;
   body: string | Uint8Array | Blob | undefined;
+  /** Its body may be sent zstd: a write into a machine, which its server unpacks. */
+  packs?: boolean | undefined;
   signal: AbortSignal | undefined;
   quiet: { heard(): void; onEnd: ((e: Error) => void) | undefined; readonly silent: boolean; readonly signal: AbortSignal };
 }
@@ -120,7 +134,7 @@ export interface Sent {
 export type Kept = (url: URL, sent: Sent) => Promise<Answer>;
 
 /** `f`, a web `fetch`, as the transport calls it. */
-export const web = (f: (url: URL, init: RequestInit) => Promise<Response>): Kept => (url, { quiet, signal, ...sent }) =>
+export const web = (f: (url: URL, init: RequestInit) => Promise<Response>): Kept => (url, { quiet, signal, packs: _, ...sent }) =>
   f(url, { ...sent, signal: signal ? AbortSignal.any([signal, quiet.signal]) : quiet.signal } as RequestInit);
 
 /** What a kept connection is made of, loaded with this SDK and not in its first call, whose time it was (10 ms of a
@@ -277,7 +291,7 @@ function keptOn(m: Modules): Kept {
 
   /** One call on `h`: its answer once its head arrives, its body read as it comes. Rejects with `refused` when the
    * server took no part of it. */
-  function call(h: Held, url: URL, { method, headers, body, signal, quiet }: Sent): Promise<Answer | "refused"> {
+  function call(h: Held, url: URL, { method, headers, body, packs, signal, quiet }: Sent): Promise<Answer | "refused"> {
     return new Promise((ok, fail) => {
       if (signal?.aborted || quiet.silent) return fail((signal?.aborted ? signal : quiet.signal).reason);
       let stream: H2Stream;
@@ -288,12 +302,12 @@ function keptOn(m: Modules): Kept {
         return ok("refused");
       }
       if (h.calls++ === 0) (h.session.ref(), (h.watch = watch(h)));
-      const size = Number(headers["content-length"] ?? 0);
+      const size = Number(headers["content-length"] ?? headers[DECODED_LENGTH] ?? 0);
       h.bodies += size;
       h.last = Date.now();
       let answer: Coming | undefined;
       const end = (reason: Error) => {
-        stream.close(CANCEL);
+        drop(stream);
         if (answer) answer.fail(reason);
         else fail(reason);
       };
@@ -328,7 +342,8 @@ function keptOn(m: Modules): Kept {
         answer = new Coming(stream, zstd, get("content-length"));
         ok({ status, ok: status >= 200 && status < 300, statusText: "", headers: { get }, body: answer });
       });
-      if (body instanceof Blob) sendFile(stream, body, () => quiet.heard()).catch(end);
+      if (packs && body !== undefined) sendPacked(m.zlib as Zlib, stream, body, () => quiet.heard()).catch(end);
+      else if (body instanceof Blob) sendFile(stream, body, () => quiet.heard()).catch(end);
       else if (body !== undefined) send(stream, body, () => quiet.heard());
     });
   }
@@ -346,7 +361,10 @@ function keptOn(m: Modules): Kept {
     // A file read crossing a 1 Gbit port comes zstd when asked (`zstdfiles`): 0.75 of base64's bytes, 0.41-0.44 s less
     // per 128 MiB read across servers (19 Dec). Asked only where it decodes.
     if (m.zlib?.createZstdDecompress && !headers["accept-encoding"]) headers["accept-encoding"] = "zstd";
-    if (body !== undefined) headers["content-length"] = String(typeof body === "string" ? m.buffer.Buffer.byteLength(body, "utf8") : body instanceof Blob ? body.size : body.byteLength);
+    const size = body === undefined ? 0 : typeof body === "string" ? m.buffer.Buffer.byteLength(body, "utf8") : body instanceof Blob ? body.size : body.byteLength;
+    let packs = sent.packs && size >= PACK_FROM && m.zlib?.zstdCompress !== undefined;
+    if (packs) (headers["content-encoding"] = "zstd"), (headers[DECODED_LENGTH] = String(size));
+    else if (body !== undefined) headers["content-length"] = String(size);
     // A call the server took no part of (a closing connection's, or one it refused) is sent on a new connection.
     for (let tries = 0; ; tries++) {
       const h = await connection(url);
@@ -354,7 +372,17 @@ function keptOn(m: Modules): Kept {
         plain.add(key);
         return web(f)(url, inPieces(sent));
       }
-      const r = await call(h, url, { ...sent, headers });
+      const r = await call(h, url, { ...sent, headers, packs });
+      if (r !== "refused" && packs && r.status === 411) {
+        // Nothing of it was taken: its machine is on this one's own server, no line between them to save (`zstdfiles`).
+        void r.body?.getReader().cancel().catch(() => undefined);
+        packs = false;
+        delete headers["content-encoding"];
+        delete headers[DECODED_LENGTH];
+        headers["content-length"] = String(size);
+        tries--;
+        continue;
+      }
       if (r !== "refused") return r;
       h.gone = true;
       if (tries >= 2) throw new TypeError("fetch failed", { cause: new Error("the server refused the call on three connections") });
@@ -408,10 +436,47 @@ function send(stream: H2Stream, body: string | Uint8Array, heard: () => void): v
   if (at < body.length) fill(new Uint8Array(size));
 }
 
-/** The [`FRAME`] of `file` at `at`. */
-async function read(file: Blob, at: number): Promise<Uint8Array> {
-  const piece = new Uint8Array(await file.slice(at, at + FRAME).arrayBuffer());
-  if (piece.length < Math.min(FRAME, file.size - at)) throw new TypeError("the file became shorter as it was sent: write it again.");
+/** `body` written to `stream` as zstd, checksummed frames from [`PACK_FIRST`] to [`FRAME`], [`PACK_AHEAD`] packed at once on
+ * zlib's threads and two written ahead, `heard` as each is taken: a line carries text in a fifth of its bytes and base64
+ * in three quarters, and packing is faster than a gigabit. Rejects when a file cannot be read. */
+async function sendPacked(z: Zlib, stream: H2Stream, body: string | Uint8Array | Blob, heard: () => void): Promise<void> {
+  const c = z.constants;
+  const params = { [c.ZSTD_c_compressionLevel]: 1, [c.ZSTD_c_checksumFlag]: 1 };
+  const encoder = new TextEncoder();
+  const length = body instanceof Blob ? body.size : body.length;
+  let at = 0;
+  const next = (): Uint8Array | Promise<Uint8Array> => {
+    const from = at;
+    const step = Math.min(FRAME, Math.max(PACK_FIRST, from));
+    if (body instanceof Blob) return (at += step), read(body, from, step);
+    if (typeof body !== "string") return (at += step), body.subarray(from, at);
+    // Never a character split: a pair astride the piece's end goes whole into the next.
+    at = Math.min(from + step, length);
+    if (at < length && (body.charCodeAt(at - 1) & 0xfc00) === 0xd800) at--;
+    return encoder.encode(body.slice(from, at));
+  };
+  const pack = async (piece: Uint8Array | Promise<Uint8Array>): Promise<Uint8Array> => {
+    const plain = await piece;
+    return new Promise((ok, fail) => z.zstdCompress!(plain, { params }, (e, b) => (e ? fail(e) : ok(b))));
+  };
+  const packed: Promise<Uint8Array>[] = [];
+  const taken: Promise<boolean>[] = [];
+  const fill = () => {
+    for (let p; packed.length < PACK_AHEAD && at < length; packed.push(p)) (p = pack(next())).catch(() => {});
+  };
+  for (fill(); packed.length > 0; fill()) {
+    const piece = await packed.shift()!;
+    fill();
+    taken.push(new Promise((ok) => stream.write(piece, (e) => (e || heard(), ok(!e)))));
+    if (taken.length > 1 && !(await taken.shift())) return;
+  }
+  stream.end();
+}
+
+/** The `most` of `file` at `at`. */
+async function read(file: Blob, at: number, most = FRAME): Promise<Uint8Array> {
+  const piece = new Uint8Array(await file.slice(at, at + most).arrayBuffer());
+  if (piece.length < Math.min(most, file.size - at)) throw new TypeError("the file became shorter as it was sent: write it again.");
   return piece;
 }
 
@@ -426,6 +491,13 @@ async function sendFile(stream: H2Stream, file: Blob, heard: () => void): Promis
     heard();
     if (at >= file.size) return stream.end();
   }
+}
+
+/** `stream` ended at once: closed alone, one with a write its window holds back, or an answer nobody reads, never says it closed
+ * in Node.js, and its connection keeps the process running (28 Dec). */
+function drop(stream: H2Stream): void {
+  stream.close(CANCEL);
+  stream.destroy();
 }
 
 /** An answer's body on its stream: what came and was not read yet, by its one reader. A web stream is
@@ -486,7 +558,9 @@ class Coming implements Reader {
   }
 
   async cancel(): Promise<void> {
-    if (!this.#over) this.#stream.close(CANCEL);
+    // Though all of its answer came: an upload refused before its end would go on, on the window its connection's others need.
+    drop(this.#stream);
+    this.end();
   }
 }
 
@@ -507,7 +581,7 @@ function unzstd(z: Zlib, stream: H2Stream, c: Coming): void {
   };
   d.on("data", (x: Uint8Array) => c.push(x));
   d.once("end", () => c.end());
-  d.once("error", (e: Error) => (c.fail(e), stream.close(CANCEL)));
+  d.once("error", (e: Error) => (c.fail(e), drop(stream)));
   stream.on("data", (x: Uint8Array) => {
     held.push(x);
     if ((n += x.byteLength) >= FRAME) flush();

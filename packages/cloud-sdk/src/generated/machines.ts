@@ -747,7 +747,7 @@ export class Machines {
 
   /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
   write(id: string, data: Data, query: MachineWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
-    return this.transport.request<FileWritten>("PUT", `/v2/${this.at}/${encodeURIComponent(id)}/files`, { data, query: { ...query }, options, idempotent: true });
+    return this.transport.request<FileWritten>("PUT", `/v2/${this.at}/${encodeURIComponent(id)}/files`, { data, packs: true, query: { ...query }, options, idempotent: true });
   }
 
   /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind. */

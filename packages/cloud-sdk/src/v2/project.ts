@@ -114,17 +114,24 @@ const JAVA = "SERVER_PORT=$PORT QUARKUS_HTTP_PORT=$PORT MICRONAUT_SERVER_PORT=$P
  * guide); its sessions and cache are tables its own `migrate` makes. Any other's never reads them. */
 const GO = "/bin/app", LARAVEL = `if [ -n "$DATABASE_URL" ]; then /bin/app migrate --force || /bin/app migrate; fi; SERVER_HOST=0.0.0.0 SERVER_PORT=$PORT exec /bin/app`;
 
+/** What a build keeps on its machine for the next, so a change compiles what it changed: Go's and Java's caches go by content. */
+const KEEPS_FOR = (...folders: string[]) => folders.map((f) => `--mount=type=cache,target=${f} `).join("");
+/** Cargo builds again what is newer than its last build, by the files' times, which a computer whose clock is behind gets wrong: so each file is
+ * old but one whose content is not the last build's, and all are new where that one failed. One its machine's memory ends (several crates at once
+ * need more than one) is finished a crate at a time (28 Dec: of a stranger's project, 503 s and then nothing). */
+const CARGO = `RUN ${KEEPS_FOR("/usr/local/cargo/registry", "/usr/local/cargo/git", "/app/target")}all() { find . -path ./target -prune -o -type f -exec "$@" {} +; }; all sha256sum | sort > /tmp/now; if [ -f target/.built ]; then all touch -d @1; sort /tmp/now target/.built | uniq -u | cut -c67- | sort -u | while IFS= read -r f; do [ ! -e "$f" ] || touch "$f"; done; else all touch; fi; rm -f target/.built; find target -maxdepth 2 -path 'target/release/*' -type f -executable -delete; { cargo build --release || CARGO_BUILD_JOBS=1 cargo build --release; } && cp /tmp/now target/.built && cp $(find target/release -maxdepth 1 -type f -executable | head -1) /bin/app`;
+
 /** By the file that tells it: how its image is made (a Go module with no `package main` is a library: its build says so and ends,
  * where `go build` of a library wrote a file no machine runs, begun again ten times over 87 s: two of the fresh set, 27 Dec;
- * it names no variable of the shell's, which a failed build's report said Compose found unset), what goes before its Procfile's `web:` (none: that one names a
+ * sums its go.sum lacks are fetched, as `go mod tidy` does; it names no variable of the shell's, which a failed build's report said Compose found unset), what goes before its Procfile's `web:` (none: that one names a
  * path of its host's), and the start it has without. */
 const OTHERS: [string, string[], string | undefined, string][] = [
-  ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", "RUN go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
-  ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "RUN cargo build --release && cp $(find target/release -maxdepth 1 -type f -executable | head -1) /bin/app"], undefined, "/bin/app"],
+  ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/go/pkg/mod", "/root/.cache/go-build")}` + "[ -d vendor ] || export GOFLAGS=-mod=mod; go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
+  ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", CARGO], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile; fi"], "if [ -f bin/rails ] && [ -n \"$DATABASE_URL\" ]; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
   ["composer.json", ["FROM composer:2", "WORKDIR /app", "COPY . .", "RUN composer install --no-dev --ignore-platform-reqs", `RUN if grep -q '"build"' package.json 2> /dev/null; then apk add --no-cache nodejs npm && npm install && npm run build; fi`, HIDDEN], undefined, "if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; php -d auto_prepend_file=/https.php -S 0.0.0.0:$PORT -t $(for d in public web .; do [ ! -f $d/index.php ] || break; done; echo $d) /router.php"],
-  ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", "RUN mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
-  ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", "RUN if [ -f gradlew ]; then sh gradlew assemble -x test; else gradle assemble -x test; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
+  ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/root/.m2")}` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
+  ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}` + "if [ -f gradlew ]; then sh gradlew assemble -x test; else gradle assemble -x test; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
 
 /** The Java a build names, as the oldest official one that has it; 21 when it names none. */
@@ -299,8 +306,14 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const swap = kit
     ? `bun add -d @sveltejs/adapter-node@${{ 1: "1", 2: "5" }[major("@sveltejs/kit")] ?? "latest"} && sed -i -E 's#@sveltejs/adapter-(vercel|netlify|cloudflare(-workers)?)#@sveltejs/adapter-node#' $(ls svelte.config.* vite.config.* 2> /dev/null) && `
     : astro ? `bun add @astrojs/node@${{ 3: "6", 4: "8", 5: "9" }[major("astro")] ?? "latest"} && echo 'import node from "@astrojs/node"; export default () => node({ mode: "standalone" });' > runtime-adapter.mjs && sed -i -E 's#@astrojs/${astro}(/[a-z]+)?(["'"'"'])#./runtime-adapter.mjs\\2#' $(ls astro.config.*) && ` : "";
-  const build = !p.scripts?.["build"] ? newer : `${install} && ${OLD} && ${swap}${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
   const start = p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "";
+  // A tool its start runs (`tsx`, `dotenv/config`) that it names for its author alone: its machine installs what a program runs on, so it is
+  // named so there, in the machine's copy (28 Dec: "tsx: not found").
+  const lent = Object.keys(p.devDependencies ?? {}).filter((d) => /^(@[\w.-]+\/)?[\w.-]+$/.test(d) && !(d in (p.dependencies ?? {})) && new RegExp(`(^|[\\s/;&|(])${(({ "@nestjs/cli": "nest", "npm-run-all": "(npm-run-all|run-[sp])", "dotenv-cli": "dotenv", "env-cmd": "env-cmd" }) as Record<string, string>)[d] ?? d.replace(/[^\w/@-]/g, "\\$&")}(?=$|[\\s/;&|)])`).test(runs));
+  const named = lent.length && !shares ? `jq '${lent.map((d) => `.dependencies["${d}"] = .devDependencies["${d}"] | del(.devDependencies["${d}"])`).join(" | ")}' package.json > package.json.up && mv package.json.up package.json` : "";
+  // Astro writes the types of what it holds at its first start: a build that checks types before it has none in a folder just cloned.
+  const types = uses("astro") && /\btsc\b(?=.*\bastro build\b)/.test(p.scripts?.["build"] ?? "") ? "npx astro sync && " : "";
+  const build = !p.scripts?.["build"] ? [named, newer].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${install} && ${OLD} && ${swap}${types}${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
   // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
   const dev = DEV.test(start ?? "") || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   // One that applies what is written, never one that writes, resets or asks (`prisma migrate dev`).
@@ -336,11 +349,13 @@ const NAMED: Record<string, string> = { cv2: "opencv-python-headless", PIL: "pil
  * ([`importsOf`]). Before (28 Dec), each was lent as its newest over the one a project had pinned, and one with a pyproject.toml alone ran on guesses. */
 function lentTo(files: string[], read: (file: string) => string): { build?: string; more: string } {
   if (files.some((f) => /^(requirements\.txt|uv\.lock)$/.test(f))) return { more: "" };
-  if (files.includes("pyproject.toml") && /^\[project\](?:\n(?!\[).*)*\n\s*dependencies\s*=\s*\[\s*["']/m.test(read("pyproject.toml").replace(/^\s*#.*$/gm, ""))) return { build: LISTED, more: "" };
+  if (files.includes("pyproject.toml") && /^\[project\](?:\n(?!\[).*)*\n\s*dependencies\s*=\s*\[\s*["']/m.test(read("pyproject.toml").replace(/^\s*#.*$/gm, ""))) return { build: listed(importsOf(files, read)), more: "" };
   const named = files.find((f) => /^requirements([-_.](prod|production|base|app))?\.txt$|^requirements\/(prod|production|base|requirements|main)\.txt$/.test(f));
   return named ? { build: `echo '-r ${named}' > requirements.txt`, more: "" } : { more: importsOf(files, read).map((m) => `--with ${m} `).join("") };
 }
-const LISTED = `python3 -c 'import tomllib; print(*tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"], sep="\\n")' > requirements.txt`;
+/** The packages a pyproject.toml names, written as `requirements.txt`: with the smallest of its optional groups that holds one its code imports and
+ * the first list leaves out (28 Dec: `app = ["streamlit"]`, its page's own), and itself where it is compiled, which no import finds uncompiled. */
+const listed = (imports: string[]) => `python3 -c 'import re, sys, tomllib; its = tomllib.load(open("pyproject.toml", "rb")); p = its["project"]; of = lambda d: re.split(r"[^A-Za-z0-9._-]", d)[0].lower().replace("_", "-"); have = set(map(of, p["dependencies"])); more = [min(g, key=len) for m in sys.argv[1:] if m not in have for g in [[g for g in p.get("optional-dependencies", {}).values() if m in map(of, g)]] if g]; print(*dict.fromkeys(p["dependencies"] + sum(more, [])), *(["."] if re.match("scikit_build_core|maturin|mesonpy", its.get("build-system", {}).get("build-backend", "")) else []), sep="\\n")'${imports.map((m) => ` ${m}`).join("")} > requirements.txt`;
 
 /** The packages a Python project of `files` imports, as `uv run --with` takes them: each module of a well-known package ([`KNOWN`],
  * [`NAMED`]) that is no file or folder of the project (28 Dec: an app.py and its templates alone, Flask never installed). */

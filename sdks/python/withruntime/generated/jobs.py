@@ -101,7 +101,7 @@ class JobSettings:
     vcpu: Optional[int] = None
     #: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
     memory_gb: Optional[float] = None
-    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
+    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -175,7 +175,7 @@ class JobCreate:
     vcpu: Optional[int] = None
     #: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
     memory_gb: Optional[float] = None
-    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
+    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -271,7 +271,7 @@ class JobInfo(Answer):
     vcpu: Optional[int] = None
     #: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
     memory_gb: Optional[float] = None
-    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
+    #: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -414,7 +414,7 @@ class Job:
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
+        """Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
         return read(self, "disk_gb")
 
     @property
@@ -663,7 +663,7 @@ class AsyncJob:
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
+        """Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
         return read(self, "disk_gb")
 
     @property
