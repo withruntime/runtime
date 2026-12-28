@@ -12,8 +12,8 @@ import { Transport, callRoute, routesOf } from "../generated/runtime.js";
 import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { KEPT } from "./kept.js";
-import { envOf, exampleOf, insistsOf, needsOf, plainOf, ownOf } from "./needs.js";
-import { BUILT, DJANGO, profileOf, projectOf, sharesOf, waysOf, type Project, type Way } from "./project.js";
+import { configOf, envOf, exampleOf, insistsOf, needsOf, plainOf, ownOf, unbuiltOf } from "./needs.js";
+import { BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, waysOf, type Project, type Way } from "./project.js";
 import { commandsOf, document } from "./table.js";
 
 type Thing = Record<string, unknown>;
@@ -73,6 +73,27 @@ const git = (dir: string, ...args: string[]): string | undefined => {
     return undefined;
   }
 };
+
+/** A build that asks Git for itself, by a command or its own folder: its version is its newest commit's. */
+const ASKS_GIT = /(^|[\s"'\/=])\.git\b(?!\/hooks)|\bgit\b["'\s,\[]+(rev-parse|describe|log|rev-list|status|tag)\b|setuptools[-_.]scm|hatch-vcs|versioningit/m;
+/** The files that say so, at the top of a project. */
+const BUILDERS = /^(Dockerfile.*|(docker-)?compose.*\.ya?ml|pyproject\.toml|setup\.(py|cfg)|package\.json|Makefile|build\.rs|(vite|next|nuxt|astro|svelte|webpack|vue)\.config\.\w+)$/;
+
+/** The newest commit of `dir`, for a build to ask of as on its author's computer: `pack`, the commit and the names in it (no file's content and no
+ * commit before it), and `said`, what makes a repository of it, the same bytes each time, in the folder it runs in. Before (28 Dec), a build that
+ * stamps its version ended there: 1 of 34 strangers' projects. */
+export function commitOf(dir: string): { pack: Buffer; said: (pack: string) => string } | undefined {
+  const [head, objects] = [git(dir, "rev-parse", "--verify", "HEAD")?.trim(), git(dir, "rev-list", "--objects", "--no-object-names", "--filter=blob:none", "-1", "HEAD")];
+  if (!head || head.length !== 40 || !objects) return undefined;
+  const named = (list?: string) => (list ?? "").split("\n").filter((n) => /^[\w][\w./+-]*$/.test(n));
+  const [branch = "main"] = named(git(dir, "symbolic-ref", "--short", "HEAD")), tags = named(git(dir, "tag", "--points-at", "HEAD"));
+  try {
+    const pack = execFileSync("git", [...GIT, "-C", dir, "pack-objects", "--stdout", "-q", "--threads=1"], { input: objects, stdio: ["pipe", "pipe", "ignore"], maxBuffer: 2 ** 30 });
+    return { pack, said: (at) => `git index-pack --stdin < ${at} > /dev/null && echo ${head} > .git/shallow && git symbolic-ref HEAD refs/heads/${branch} && for r in ${[`heads/${branch}`, ...tags.map((t) => `tags/${t}`)].join(" ")}; do git update-ref "refs/$r" ${head}; done && git read-tree HEAD` };
+  } catch {
+    return undefined;
+  }
+}
 
 /** What `dir` is, for [`FOLDER`]: its repository's `origin` (no login in it) and its folder there; with none, its path. */
 export function folderOf(dir: string): string {
@@ -260,12 +281,6 @@ for n in {1..20}; do f=$(docker compose config -q 2>&1 | sed -n "s|^env file $d/
 
 /** How long a stack's service has to take its first connection: a web service's own, unless it says another. */
 const ANSWERS_WITHIN_S = 60;
-
-/** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
- * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides. Before
- * (28 Dec), such a page came and its scripts did not: 2 of 34 strangers' projects. */
-const ELSEWHERE = `x=; while IFS= read -r u; do u=\${u#*/}; [ ! -f "$d/$u" ] || break; r=$u; while [ -z "$x" ] && [ "$r" != "\${r#*/}" ]; do r=\${r#*/}; [ ! -f "$d/$r" ] || x=\${u%"/$r"}; done; [ -z "$x" ] || break; done < <(grep -oE "(src|href)=[\\"']?/[^/\\"'<> ?#][^\\"'<> ?#]*\\.(m?js|css)\\b" "$d/index.html")
-if [ -n "$x" ]; then t=$(mktemp -d); mkdir -p "$t/$x"; cp -a "$d/." "$t/$x/"; cp -al "$t/$x/." "$t/"; rm "$t/index.html"; echo "<!doctype html><script>location.replace('/$x/' + location.search + location.hash)</script><meta http-equiv=\\"refresh\\" content=\\"1; url=/$x/\\">" > "$t/index.html"; d=$t; fi`;
 
 /** What stands aside put in a folder with two writers: `up`, and the app or services run from it. `up` records what it
  * put (size, time, path), before its copy too. A file not as recorded, or a database in use (a -wal or -journal beside
@@ -531,11 +546,17 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // as its README says to. Before (28 Dec), up named the copy for its owner to do, and ended: 3 of 64 strangers' projects.
   const lacked = stack === undefined ? [] : insistsOf(stack).filter((k) => !(k in ((asked["env"] as Thing | undefined) ?? {})));
   const fits = plainOf(stack ?? "", lacked, [basename(realpathSync(dir)), ...(own.includes("package.json") ? [String((JSON.parse(read("package.json")) as Thing)["name"] ?? "").replace(/^@[^/]+\//, "")] : []), ...[...(stack ?? "").matchAll(/^(?:name|\s+container_name):\s*["']?([\w.-]+)/gm)].map(([, x]) => x!)]);
+  // An image its owner is to name, with the Dockerfile that makes it beside: built of that one.
+  const unbuilt = stack !== undefined && all.includes(`${pre}Dockerfile`) && !own.some((f) => /compose\.override\.ya?ml$/.test(f)) ? unbuiltOf(stack) : undefined;
+  if (unbuilt && lacked.includes(unbuilt.name)) {
+    aside[`${pre}compose.override.yaml`] = `services:\n  ${unbuilt.service}:\n    build: .\n`;
+    say(`Its Compose file leaves the image of ${unbuilt.service} to you: built of its own Dockerfile. To run another: npx withruntime up ${as} --name ${name} --env ${unbuilt.name}=...`);
+  }
   /** The plain values of those that `was`, the settings made before, does not hold. */
   const plain = async (was: string): Promise<Record<string, string>> => {
     const left = Object.entries(fits).filter(([k]) => !new RegExp(`^${k}=`, "m").test(was)), page = left.some(([, is]) => is !== "admin") ? pageOf(stack!) : undefined;
     const url = page && new URL(String((await linkAt(page)) ?? `http://localhost:${page}`));
-    return Object.fromEntries(left.flatMap(([k, is]) => (is === "admin" ? [[k, "admin"]] : url ? [[k, is === "host" ? url.hostname : url.origin]] : [])));
+    return Object.fromEntries([...(unbuilt && lacked.includes(unbuilt.name) ? [[unbuilt.name, `${unbuilt.service.toLowerCase()}:here`]] : []), ...left.flatMap(([k, is]) => (is === "admin" ? [[k, "admin"]] : url ? [[k, is === "host" ? url.hostname : url.origin]] : []))]);
   };
   const madeUp = (given: string[], told: string[] | undefined, values: Record<string, string>) => [given.length && `a random value for ${given.join(", ")}`, told && told.map((k) => `${k}=${values[k]}`).join(", ")].filter(Boolean).join(", and ");
   for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`].includes(exampleOf(f)!) || stack.includes(exampleOf(f)!)))) {
@@ -544,6 +565,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const values = top ? await plain(was) : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, () => randomBytes(32).toString("hex"), stack, values), up = madeUp(given, told, values);
     aside[to] = text;
     say(`${to} is not in your folder: made there of ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
+  }
+  // Its program's configuration that a service mounts, in the same way: as its example is, or as it was changed there.
+  for (const example of stack === undefined ? [] : own.filter((f) => { const to = configOf(f); return to && !all.includes(to) && !own.some((o) => o < f && configOf(o) === to) && new RegExp(`(^|[\\s"':/-])${to.slice(to.startsWith(pre) ? pre.length : 0).replace(/[^\w/]/g, "\\$&")}(?=[\\s"':}]|$)`, "m").test(stack); })) {
+    const to = configOf(example)!, was = mine.length ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]);
+    aside[to] = was || read(example);
+    say(`${to} is not in your folder: made there of ${example}. To set your own, write ${to} and run this again.`);
   }
   // With no example either, what its Compose file will not start without, but what names a place or a person (28 Dec: `${SECRET_KEY:?}` alone).
   if (stack !== undefined && !all.includes(`${pre}.env`) && !aside[`${pre}.env`] && lacked.length) {
@@ -570,6 +597,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(aside), ...(kind === "app" ? ["Procfile"] : [])])].join("\n")}\n`) });
   await call("uploadFolder", { id: name, path: at, ...user, data: tar });
   for (const [f, text] of Object.entries(aside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(text) });
+  // A web app's own build is always given its commit; an image's only where it asks, since each new commit makes such an image anew.
+  const commit = (kind === "compose" ? own.some((f) => BUILDERS.test(f) && ASKS_GIT.test(read(f))) : project.build) ? commitOf(dir) : undefined;
+  if (commit) await call("write", { id: name, path: `${at}.git`, data: commit.pack });
   say(`${name}: ${sent.length} files sent`);
 
   // The addresses alone go to standard output, so a build's lines go to the other.
@@ -588,7 +618,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     }
   }
   // A build that changes nothing makes the same image, so Compose leaves its container alone: BuildKit's own note of when it built is left out.
-  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  // A repository there already is its owner's, never touched.
+  const repository = commit && `[ -e ${srv}/.git ] || { trap 'rm -rf ${srv}/.git ${at}.git' EXIT; (cd ${srv} && git init -q && ${commit.said(`${at}.git`)}) || true; }; `;
+  const compose = `${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const of = kind === "site" && project.from ? `${project.from}/` : "";
@@ -598,8 +630,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const publish = kind === "app"
     ? putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")
     : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; ${ELSEWHERE}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
-  // An install that sets up Git's hooks ends where there is no repository; its build alone is given an empty one.
-  const build = kind !== "compose" && project.build && `(trap 'rm -rf .git' EXIT; git init -q; ${project.build})`;
+  // An install that sets up Git's hooks ends where there is no repository, and a build may ask it for its version: its build alone is given one.
+  const build = kind !== "compose" && project.build && `(trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
   // Settings the folder leaves out of git: what its start says it lacks.

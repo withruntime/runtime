@@ -24,6 +24,23 @@ export function exampleOf(file: string): string | undefined {
   return is ? `${at}${of}.env${rest}${more}` : /(^|\/)(example|sample)\.env$/.test(file) ? file.replace(/[^/]*$/, ".env") : undefined;
 }
 
+/** The file of a program's configuration that `file` is its project's example of (`config.example.toml`, `config.yaml.sample`), where it is one. */
+export function configOf(file: string): string | undefined {
+  const [is, at = "", first, name, middle, kind, last] = /^(.*\/)?((?:example|sample)[.-])?(\w[\w-]*?(?:\.[\w-]+)*?)([.-](?:example|sample|template|dist))?(\.(?:jsonc?|ya?ml|toml|conf|cfg|ini|xml))(\.(?:example|sample|template|dist))?$/.exec(file) ?? [];
+  return is && (first || middle || last) && !/^(docker-)?compose/.test(name!) ? `${at}${name}${kind}` : undefined;
+}
+
+/** The service of a Compose file, `text`, whose image is a name its owner is to give and nothing builds (`image: ${APP_IMAGE:?}`): the project's
+ * own, where it has a Dockerfile. */
+export function unbuiltOf(text: string): { service: string; name: string } | undefined {
+  const services = /^services:[ \t]*\n((?:[ \t]+.*\n?|\n)*)/m.exec(text.replace(/^\s*#.*\n/gm, ""))?.[1] ?? "";
+  const its = [...services.matchAll(/^  ([\w.-]+):[ \t]*\n((?:    .*\n?|\n)*)/gm)].flatMap(([, service, of]) => {
+    const name = /^    image:\s*["']?\$\{(\w+):?\?[^}]*\}["']?\s*$/m.exec(of!)?.[1];
+    return name && !/^    build:/m.test(of!) ? [{ service: service!, name }] : [];
+  });
+  return its.length === 1 ? its[0] : undefined;
+}
+
 /** The names and values an environment's file holds. */
 const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/gm)].map(([, k, v]) => [k!, v!.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2")] as const);
 

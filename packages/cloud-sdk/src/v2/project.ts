@@ -11,6 +11,12 @@ import { ASIDE } from "./needs.js";
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
 export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number } } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string };
 
+/** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
+ * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides. Before
+ * (28 Dec), such a page came and its scripts did not: 2 of 34 strangers' projects. */
+export const ELSEWHERE = `x=; while IFS= read -r u; do u=\${u#*/}; [ ! -f "$d/$u" ] || break; r=$u; while [ -z "$x" ] && [ "$r" != "\${r#*/}" ]; do r=\${r#*/}; [ ! -f "$d/$r" ] || x=\${u%"/$r"}; done; [ -z "$x" ] || break; done < <(grep -oE "(src|href)=[\\"']?/[^/\\"'<> ?#][^\\"'<> ?#]*\\.(m?js|css)\\b" "$d/index.html")
+if [ -n "$x" ]; then t=$(mktemp -d); mkdir -p "$t/$x"; cp -a "$d/." "$t/$x/"; cp -al "$t/$x/." "$t/"; rm "$t/index.html"; echo "<!doctype html><script>location.replace('/$x/' + location.search + location.hash)</script><meta http-equiv=\\"refresh\\" content=\\"1; url=/$x/\\">" > "$t/index.html"; d=$t; fi`;
+
 /** Where builds write a site, looked for in this order once one has run. */
 export const BUILT = ["dist", "build", "out", ".output/public", "public", "_site", "dist/*/browser", "dist/*"];
 
@@ -362,14 +368,15 @@ function memberOf(files: string[], read: (file: string) => string, top: { packag
     : [(top.workspaces as { packages?: string[] }).packages ?? top.workspaces].flat().filter((g): g is string => typeof g === "string");
   const matches = (g: string, at: string) => new RegExp(`^${g.replace(/^!?(\.\/)?|\/$/g, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*|\*/g, (w) => (w === "**" ? ".*" : "[^/]*"))}$`).test(at);
   const inIt = (at: string) => listed.some((g) => !g.startsWith("!") && matches(g, at)) && !listed.some((g) => g.startsWith("!") && matches(g, at));
-  const all = files.filter((f) => /^([^/]+\/){1,3}package\.json$/.test(f) && !ASIDE.test(f) && inIt(f.slice(0, -"/package.json".length))).map((f) => ({ at: f.slice(0, -"/package.json".length), p: JSON.parse(read(f)) as Package }));
+  const all = files.filter((f) => /^([^/]+\/){1,3}package\.json$/.test(f) && !ASIDE.test(f.replace(/(^|\/)docs\//, "$1")) && inIt(f.slice(0, -"/package.json".length))).map((f) => ({ at: f.slice(0, -"/package.json".length), p: JSON.parse(read(f)) as Package }));
   const uses = (p: Package) => Object.keys({ ...p.dependencies, ...p.devDependencies });
   const found = all.flatMap(({ at, p }) => {
     if (uses(p).some((d) => /^(electron|expo|react-native|@tauri-apps\/cli|@capacitor\/core|vscode)$/.test(d))) return [];
     const own = files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), its = nodeOf(own, (f) => read(`${at}/${f}`));
     const pages = its?.kind === "site" && its.build && (own.includes("index.html") || uses(p).some((d) => PAGES.includes(d)));
     return its?.kind === "app" || pages ? [{ at, its: its as { kind: "app" | "site"; build?: string; web?: string } }] : [];
-  }).sort((a, b) => rankOf(a.at) - rankOf(b.at) || Number(b.at.startsWith("apps/")) - Number(a.at.startsWith("apps/")) || a.at.localeCompare(b.at));
+    // Its documentation is what people open where nothing else is (28 Dec: a library's own site).
+  }).sort((a, b) => Number(/(^|\/)docs$/.test(a.at)) - Number(/(^|\/)docs$/.test(b.at)) || rankOf(a.at) - rankOf(b.at) || Number(b.at.startsWith("apps/")) - Number(a.at.startsWith("apps/")) || a.at.localeCompare(b.at));
   const [first] = found;
   if (!first) return undefined;
   const needed: string[] = [], visit = (at: string) => {
