@@ -273,6 +273,35 @@ module Withruntime
     end
   end
 
+  # A public Git repository to begin with.
+  # - +url+: Its `https://` address. `owner/name` is GitHub's.
+  # - +ref+: The branch, tag or whole commit hash it is at; its default branch when omitted.
+  # - +path+: The folder it goes in, made when missing: the one commands run in when omitted (`/workspace` in Runtime's own image), so the next command runs in the repository. A file there already, such as one of `files`, stays as it is.
+  # - +depth+: How many commits of its history come with it, 1 when omitted; 0 all. At least 0. At most 1000000.
+  GitClone = Struct.new(:url, :ref, :path, :depth, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        url: h["url"],
+        ref: h["ref"],
+        path: h["path"],
+        depth: h["depth"],
+      )
+    end
+
+    def to_wire
+      {
+        "url" => self.url,
+        "ref" => self.ref,
+        "path" => self.path,
+        "depth" => self.depth,
+      }.compact
+    end
+  end
+
   # Its settings: what a create sets on it.
   # - +vcpu+: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
   # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
@@ -356,9 +385,10 @@ module Withruntime
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
   # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
   # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+  # - +git+: A sandbox's or a dev environment's: a public Git repository it begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in, so the next command runs in it. The create answers once it is there, within 50 seconds. One that can't be brought is refused, and nothing is made. One `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`: they would begin before it is there.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
-  SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :make_password, :networks, :volumes, :run, :port, :public, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, keyword_init: true) do
+  SandboxCreate = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :make_password, :networks, :volumes, :run, :port, :public, :name, :labels, :get_or_create, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :git, :delete_protection, :restore_history_days, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -394,6 +424,7 @@ module Withruntime
         auto_wake: h["autoWake"],
         delete_after_seconds: h["deleteAfterSeconds"],
         files: h["files"],
+        git: GitClone.from(h["git"]),
         delete_protection: h["deleteProtection"],
         restore_history_days: h["restoreHistoryDays"],
       )
@@ -430,6 +461,7 @@ module Withruntime
         "autoWake" => self.auto_wake,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "files" => self.files,
+        "git" => self.git,
         "deleteProtection" => self.delete_protection,
         "restoreHistoryDays" => self.restore_history_days,
       }.compact
@@ -988,12 +1020,13 @@ module Withruntime
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
   # - +delete_after_seconds+: Seconds until Runtime deletes it, as its delete does: final at once, its memory and disk gone and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
   # - +files+: Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+  # - +git+: A sandbox's or a dev environment's: a public Git repository it begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in, so the next command runs in it. The create answers once it is there, within 50 seconds. One that can't be brought is refused, and nothing is made. One `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`: they would begin before it is there.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
   # - +restore_history_days+: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
   # - +steps+: The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
   # - +keep+: Keep it once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
   # - +preview+: Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false.
-  RunRequest = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :make_password, :networks, :volumes, :port, :public, :name, :labels, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :delete_protection, :restore_history_days, :steps, :keep, :preview, keyword_init: true) do
+  RunRequest = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :copies, :make_password, :networks, :volumes, :port, :public, :name, :labels, :max_cost, :idle_pause_seconds, :from, :snapshot, :network, :env, :auto_wake, :delete_after_seconds, :files, :git, :delete_protection, :restore_history_days, :steps, :keep, :preview, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -1027,6 +1060,7 @@ module Withruntime
         auto_wake: h["autoWake"],
         delete_after_seconds: h["deleteAfterSeconds"],
         files: h["files"],
+        git: GitClone.from(h["git"]),
         delete_protection: h["deleteProtection"],
         restore_history_days: h["restoreHistoryDays"],
         steps: h["steps"]&.map { |i| RunStep.from(i) },
@@ -1064,6 +1098,7 @@ module Withruntime
         "autoWake" => self.auto_wake,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "files" => self.files,
+        "git" => self.git,
         "deleteProtection" => self.delete_protection,
         "restoreHistoryDays" => self.restore_history_days,
         "steps" => self.steps,
@@ -3385,20 +3420,20 @@ module Withruntime
     end
 
     # Creates a machine, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, run: nil, port: nil, public: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil, **given)
-      self.class::ONE.new(self, SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "port" => port, "public" => public, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }, given), idempotency_key: idempotency_key, idempotent: true)))
+    def create(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, run: nil, port: nil, public: nil, name: nil, labels: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil, **given)
+      self.class::ONE.new(self, SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "port" => port, "public" => public, "name" => name, "labels" => labels, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
-    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
+    def run(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, steps: steps)
-      Run.from(@transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: idempotency_key, idempotent: true, runs: true))
+      Run.from(@transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: idempotency_key, idempotent: true, runs: true))
     end
 
     # Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
-    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
+    def run_stream(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, files: nil, git: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, steps: steps)
-      sent = ->(key, events) { @transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: key, idempotent: true, events: events) }
+      sent = ->(key, events) { @transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "files" => files, "git" => git, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: key, idempotent: true, events: events) }
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
     end
 

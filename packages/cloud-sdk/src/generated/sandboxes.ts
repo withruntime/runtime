@@ -118,6 +118,18 @@ export interface NetworkRules {
   headers?: HostHeaders[];
 }
 
+/** A public Git repository to begin with. */
+export interface GitClone {
+  /** Its `https://` address. `owner/name` is GitHub's. */
+  url: string;
+  /** The branch, tag or whole commit hash it is at; its default branch when omitted. */
+  ref?: string;
+  /** The folder it goes in, made when missing: the one commands run in when omitted (`/workspace` in Runtime's own image), so the next command runs in the repository. A file there already, such as one of `files`, stays as it is. */
+  path?: string;
+  /** How many commits of its history come with it, 1 when omitted; 0 all. At least 0. At most 1000000. */
+  depth?: number;
+}
+
 /** Its settings: what a create sets on it. */
 export interface SandboxSettings {
   /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
@@ -182,6 +194,8 @@ export interface SandboxCreate extends SandboxSettings {
   deleteAfterSeconds?: number;
   /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
   files?: Record<string, string>;
+  /** A sandbox's or a dev environment's: a public Git repository it begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in, so the next command runs in it. The create answers once it is there, within 50 seconds. One that can't be brought is refused, and nothing is made. One `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`: they would begin before it is there. */
+  git?: GitClone | string;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
   deleteProtection?: boolean;
   /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */

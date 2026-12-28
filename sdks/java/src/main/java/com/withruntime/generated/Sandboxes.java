@@ -521,6 +521,60 @@ public final class Sandboxes {
     }
   }
 
+  /** A public Git repository to begin with. */
+  public static final class GitClone {
+    /** Its `https://` address. `owner/name` is GitHub's. */
+    public String url;
+
+    /** The branch, tag or whole commit hash it is at; its default branch when omitted. */
+    public String ref;
+
+    /** The folder it goes in, made when missing: the one commands run in when omitted (`/workspace` in Runtime's own image), so the next command runs in the repository. A file there already, such as one of `files`, stays as it is. */
+    public String path;
+
+    /** How many commits of its history come with it, 1 when omitted; 0 all. At least 0. At most 1000000. */
+    public Long depth;
+
+    public GitClone url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    public GitClone ref(String v) {
+      this.ref = v;
+      return this;
+    }
+
+    public GitClone path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    public GitClone depth(Long v) {
+      this.depth = v;
+      return this;
+    }
+
+    static GitClone of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      GitClone o = new GitClone();
+      o.url = KitJson.asString(m.get("url"));
+      o.ref = KitJson.asString(m.get("ref"));
+      o.path = KitJson.asString(m.get("path"));
+      o.depth = KitJson.asLong(m.get("depth"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (url != null) m.put("url", url);
+      if (ref != null) m.put("ref", ref);
+      if (path != null) m.put("path", path);
+      if (depth != null) m.put("depth", depth);
+      return m;
+    }
+  }
+
   /** Its settings: what a create sets on it. */
   public static final class SandboxSettings {
     /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
@@ -744,6 +798,9 @@ public final class Sandboxes {
     /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
+    /** A sandbox's or a dev environment's: a public Git repository it begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in, so the next command runs in it. The create answers once it is there, within 50 seconds. One that can't be brought is refused, and nothing is made. One `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`: they would begin before it is there. */
+    public GitClone git;
+
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
     public Boolean deleteProtection;
 
@@ -895,6 +952,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate git(GitClone v) {
+      this.git = v;
+      return this;
+    }
+
     public SandboxCreate deleteProtection(Boolean v) {
       this.deleteProtection = v;
       return this;
@@ -937,6 +999,7 @@ public final class Sandboxes {
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
+      o.git = (m.get("git") == null ? null : GitClone.of(m.get("git")));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
       return o;
@@ -973,6 +1036,7 @@ public final class Sandboxes {
       if (autoWake != null) m.put("autoWake", autoWake);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (files != null) m.put("files", files);
+      if (git != null) m.put("git", git.toMap());
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
       if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
       return m;
@@ -2254,6 +2318,9 @@ public final class Sandboxes {
     /** Text files to write in it before its first call reaches it, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
+    /** A sandbox's or a dev environment's: a public Git repository it begins with, by its address (`https://github.com/octocat/Hello-World`, or `octocat/Hello-World`), in the folder commands run in, so the next command runs in it. The create answers once it is there, within 50 seconds. One that can't be brought is refused, and nothing is made. One `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`: they would begin before it is there. */
+    public GitClone git;
+
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
     public Boolean deleteProtection;
 
@@ -2404,6 +2471,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public RunRequest git(GitClone v) {
+      this.git = v;
+      return this;
+    }
+
     public RunRequest deleteProtection(Boolean v) {
       this.deleteProtection = v;
       return this;
@@ -2459,6 +2531,7 @@ public final class Sandboxes {
       o.autoWake = (m.get("autoWake") instanceof Boolean b ? b : null);
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
+      o.git = (m.get("git") == null ? null : GitClone.of(m.get("git")));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
       o.steps = (m.get("steps") == null ? null : KitJson.array(m.get("steps")).stream().map(RunStep::of).toList());
@@ -2496,6 +2569,7 @@ public final class Sandboxes {
       if (autoWake != null) m.put("autoWake", autoWake);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (files != null) m.put("files", files);
+      if (git != null) m.put("git", git.toMap());
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
       if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
       if (steps != null) m.put("steps", steps.stream().map(i -> i.toMap()).toList());
