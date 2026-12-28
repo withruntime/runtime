@@ -65,7 +65,7 @@ module Withruntime
       JobRunInfo.from(@transport.request("GET", "/v2/cron-jobs/#{Withruntime.quoted(id)}/runs/#{Withruntime.quoted(run)}", query: Withruntime.fields({  }, given), idempotent: true))
     end
 
-    # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+    # Returns a run's output (the newest run's, by `latest` in place of its ID) after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
     def get_job_run_output(id, run, cursor: nil, tail: nil, max_bytes: nil, **given)
       JobRunOutput.from(@transport.request("GET", "/v2/cron-jobs/#{Withruntime.quoted(id)}/runs/#{Withruntime.quoted(run)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "maxBytes" => max_bytes }, given), idempotent: true))
     end

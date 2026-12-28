@@ -54,6 +54,8 @@ type JobRunOutput struct {
 	Truncated bool `json:"truncated"`
 	// Complete The run ended and nothing is left past the next cursor.
 	Complete bool `json:"complete"`
+	// Run The run it is of, by ID: a cursor is that run's alone.
+	Run *string `json:"run,omitzero"`
 }
 
 // JobRunListQuery is what List takes in its query.

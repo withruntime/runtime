@@ -274,6 +274,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("commands", "exec", ""),
     ("readtext", "read", ", which answers its bytes"),
     ("resize", "update", ""),
+    ("scale", "update", ""),
     ("backup", "snapshot", ""),
     ("backups", "snapshot", ""),
     ("stats", "metrics", ""),
@@ -298,6 +299,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("redis", "key_value_stores", ""),
     ("cron", "cron_jobs", ""),
     ("links", "previews", ""),
+    ("whoami", "me", ""),
     ("runners", "ci_runners", ""),
     ("runner", "ci_runners", ""),
     ("api-keys", "keys", ""),
@@ -422,6 +424,10 @@ def _then(answer: Any, does: Any) -> Any:
     return later()
 
 
+async def _now(answer: Any) -> Any:
+    return answer
+
+
 def _each(does: Any, over: Sequence[Any]) -> Any:
     """What ``does`` answers of each of ``over``, one after another, now or once it is awaited."""
     if not over:
@@ -469,9 +475,6 @@ class _Links:
     def create(self, port: Optional[int] = None, *, public: Optional[bool] = None, **given: Any) -> Any:
         if public is not None:
             given.setdefault("visibility", "public" if public else "private")
-        # Open to anyone is what asks nothing of who opens it.
-        if given.get("visibility") == "public" and given.get("auth", given) in (None, False, "none"):
-            del given["auth"]
         return self._previews().create(self._id, port=port, **given)
 
     expose = open = share = publish = add = create
@@ -482,6 +485,151 @@ class _Links:
             token = getattr(link, "token", None)
             return f"{link.url}{'&' if '?' in link.url else '?'}runtime_preview_token={quoted(token)}" if token else link.url
         return _then(self.create(port, **given), opens)
+
+
+def connects(create: Any, answer: str = "CiConnection") -> Any:
+    """``create`` of a CI runner: one asked of a GitHub ``repository`` alone answers the connect that runs its jobs here,
+    whose ``next.url`` a person opens."""
+    @functools.wraps(create)
+    def made(self: Any, *args: Any, **asked: Any) -> Any:
+        if not {"repository", "repo", "repository_url", "repo_url", "github_repo"} & asked.keys():
+            return create(self, *args, **asked)
+        said = self._transport.request("POST", "/v2/ci-runners", body=asked, idempotent=True)
+        return _then(said, getattr(sys.modules[type(self).__module__], answer).from_dict)
+    return made
+
+
+def _acts(client: Any, id: str, act: str, body: Dict[str, Any]) -> Any:
+    """``act`` done in one machine by its server, answered as the process that did it: one that did not do it is an error."""
+    process = sys.modules[type(client).__module__].Process
+    asked = client._transport.request("POST", f"/v2/{client._at}/{quoted(id)}/{act}", body={k: v for k, v in body.items() if v is not None}, idempotent=True, runs=True)
+    return _then(asked, process.from_dict)
+
+
+class _Git:
+    """git in one machine: ``clone`` brings a public repository into a folder of its own. Any other of its commands is an exec."""
+
+    __slots__ = ("_c", "_id")
+
+    def __init__(self, client: Any, id: str) -> None:
+        self._c, self._id = client, id
+
+    def clone(self, url: str, path: Optional[str] = None, **given: Any) -> Any:
+        return _acts(self._c, self._id, "git/clone", {"url": url, "path": path, **given})
+
+    def __getattr__(self, name: str) -> Any:
+        raise AttributeError(f"git has no {name} here: exec([\"git\", \"{name}\"], cwd=...) runs it in the repository's folder")
+
+
+def _chmod(client: Any, id: str) -> Any:
+    def chmod(path: str, mode: Union[int, str], **given: Any) -> Any:
+        """A file's mode, ``"755"``; a number is its bits, ``0o755``."""
+        if isinstance(mode, int):
+            if not 0 <= mode <= 0o777:
+                raise TypeError(f"mode {mode} is more than a file's bits: 0o755, or \"755\"")
+            mode = f"{mode:03o}"
+        return _acts(client, id, "files/chmod", {"path": path, "mode": mode, **given})
+    return chmod
+
+
+def _unpacked(files: Any, path: str, here: Any, **given: Any) -> Any:
+    """The folder at ``path`` written at ``here`` on this computer: into a new folder or an empty one alone, as what runs in a
+    machine may be anyone's, and a link left by one copy would carry the next one's files out of the folder."""
+    import subprocess
+    at = os.fspath(here)
+    if os.path.lexists(at) and not (os.path.isdir(at) and not os.listdir(at)):
+        raise FileExistsError(f"{at} is there already: a folder is copied into a new one or an empty one")
+
+    def write(data: bytes) -> str:
+        os.makedirs(at, exist_ok=True)
+        subprocess.run(["tar", "-xzf", "-", "-C", at, "--no-same-owner", "--no-same-permissions"], input=data, check=True)
+        return at
+    return _then(files.download_folder(path, **{**given, "gzip": True}), write)
+
+
+# What a job's run wrote, by the words other clouds read it with.
+_RAN = ("logs", "log", "output", "latestoutput", "lastoutput", "latestlogs", "lastlogs", "getlogs", "getoutput", "readlogs")
+_TOGETHER = "a run's stdout and stderr are kept together, in the order written: stdout has both"
+
+
+def _said(output: Any) -> str:
+    return "".join(c.text for c in output.chunks)
+
+
+def _steps(all: Any, later: bool) -> Any:
+    """What ``all``, a generator of calls each sent its answer, returns: now, or once it is awaited."""
+    async def awaited() -> Any:
+        got = None
+        while True:
+            try:
+                asked = all.send(got)
+            except StopIteration as ended:
+                return ended.value
+            got = await asked if inspect.isawaitable(asked) else asked
+    if later:
+        return awaited()
+    got = None
+    while True:
+        try:
+            got = all.send(got)
+        except StopIteration as ended:
+            return ended.value
+
+
+def _job(client: Any, word: str, job: Any = None) -> Any:
+    """What ``word`` does on a job, or on a client of them, by its runs: what its newest one wrote, and a wait for one that
+    runs once. None for any other word."""
+    if word not in _RAN and word != "wait":
+        return None
+    later = isinstance(client._transport, AsyncTransport)
+
+    def runs() -> Any:
+        from . import cron_jobs
+        return (cron_jobs.AsyncCronJobs if later else cron_jobs.CronJobs)(client._transport)
+
+    def output(id: str, run: Any = None, *, lines: Optional[int] = None, **given: Any) -> Any:
+        if lines is not None:
+            given.setdefault("tail", lines)
+        return runs().get_job_run_output(id, "latest" if run is None else getattr(run, "id", run), **{"max_bytes": 262144, **given})
+
+    def wait(id: str, *, timeout: Optional[float] = None) -> Any:
+        """Waits until the job ran, its retries too, and answers its last run, with what it wrote in ``stdout``."""
+        def steps() -> Any:
+            end = None if timeout is None else time.monotonic() + timeout
+            now = yield client.get(id)
+            while now.state != "finished":
+                if now.schedule is None or getattr(now.schedule, "cron", None):
+                    raise TypeError("it runs on a schedule, so it has no end to wait for: cron_jobs.trigger(id) makes a run now, and output() is what its newest run wrote")
+                if now.state != "scheduled":
+                    raise RuntimeError(f"the job is {now.state}: it does not run")
+                began = time.monotonic()
+                left = 50.0 if end is None else end - began
+                if left <= 0:
+                    raise TimeoutError(f"the job had not ended after {timeout} s, and runs on")
+                now = yield client.get(id, wait=max(1, min(50, int(left))), if_state="scheduled")
+                if now.state == "scheduled" and time.monotonic() - began < 1:
+                    yield _asleep(1, later)
+            last = (yield runs().list_runs(id, order="newest", limit=1)).items
+            if not last:
+                raise RuntimeError("the job ended with no run kept: a run's record is kept 7 days")
+            wrote = yield output(id, last[0].id)
+            vars(last[0]).update(stdout=_said(wrote), output=_said(wrote), truncated=wrote.truncated)
+            return last[0]
+        return _steps(steps(), later)
+    if job is None:
+        return wait if word == "wait" else output
+    if word == "output" and _reads() == "field":
+        # Read as a field, it is the text of the run that ends it, or of the newest where a schedule makes them.
+        its = getattr(job.schedule, "cron", None)
+        return _then(output(job.id), _said) if its else _then(wait(job.id), lambda run: run.output)
+    return functools.partial(wait if word == "wait" else output, job.id)
+
+
+def _asleep(seconds: float, later: bool) -> Any:
+    if later:
+        import asyncio
+        return asyncio.sleep(seconds)
+    return time.sleep(seconds)
 
 
 # What a process reads, by the words other clouds write it with.
@@ -524,7 +672,7 @@ def _process(of: Any, word: str) -> Any:
     if word in ("stop", "terminate"):
         return of.signal
     if one:
-        return None
+        return of.info.state == "running" if word in ("running", "isrunning") else None
     if word == "wait":
         return lambda process, **given: of.follow(process, **given).wait()
     if word == "get":
@@ -581,6 +729,8 @@ def _file(files: Any, word: str) -> Any:
     whether one is there, a delete of the one named."""
     if word in ("writefiles", "writemany", "writeall"):
         return functools.partial(_write_each, files)
+    if word in ("chmod", "setpermissions"):
+        return _chmod(files._c, files._id)
     if word in ("watch", "watchdir", "watchfiles"):
         return files._c._one(files._c, types.SimpleNamespace(id=files._id)).watch_files
     if word in ("search", "grep", "find"):
@@ -695,6 +845,16 @@ def _does(one: Any, word: str) -> Any:
         return _Links(client, id).create
     if word in ("geturl", "previewurl", "getpreviewurl") or word == "url" and client._at not in ("browsers", "desktops"):
         return _Links(client, id).url
+    if word == "ssh":
+        # Its shell is our own command's, under the caller's own key: nothing is opened, so nothing is there to end.
+        said = types.SimpleNamespace(command=f"npx withruntime ssh {id}")
+        return lambda **given: _now(said) if isinstance(client._transport, AsyncTransport) else said
+    if word == "git":
+        return _Git(client, id)
+    if word in ("gitclone", "clonerepo", "clonerepository"):
+        return _Git(client, id).clone
+    if word == "chmod":
+        return _chmod(client, id)
     if word == "watch":
         return one.watch_files
     if word in ("search", "grep"):
@@ -791,10 +951,28 @@ def _deployed(t: Any) -> Any:
     return later if is_async else now
 
 
+# What a name that is known, and has nothing to say, is.
+_NONE: Any = object()
+
+
 def _known(self: Any, name: str, said: str) -> Any:
     """What ``name``, which ``self`` has not, is of what it has: the one thing of ours another cloud's word means, never
     one that deletes. None when it means none, or more than one."""
-    word = _plain(name)
+    word, kind = _plain(name), type(self).__name__.replace("Async", "")
+    if kind in ("JobRunOutput", "JobRunInfo") and word == "stderr":
+        raise AttributeError(_TOGETHER)
+    if kind == "JobRunOutput" and word in ("stdout", "text", "output"):
+        return _said(self)
+    if kind in ("Jobs", "Job", "CronJobs", "CronJob"):
+        its = _job(self, word) if "info" not in vars(self) else _job(self._c, word, self)
+        if its is not None:
+            return its
+    # A reading by its short name is the latest one: none where it has none, never an old point.
+    if kind.endswith("Metrics") and hasattr(self, "latest"):
+        field = {"cpu": "cpu_percent", "cpupercent": "cpu_percent", "cpuusage": "cpu_percent", "memory": "memory_bytes", "memorybytes": "memory_bytes",
+                 "memoryused": "memory_bytes", "memoryusedbytes": "memory_bytes"}.get(word)
+        if field:
+            return _NONE if self.latest is None else getattr(self.latest, field)
     if type(self).__name__ == "ProcessOutput" or type(self).__name__.endswith("ProcessOutputItem"):
         streams = {"stdout": ("stdout",), "stderr": ("stderr",)}.get(word)
         if streams or word in ("text", "output"):
@@ -853,8 +1031,8 @@ def _known(self: Any, name: str, said: str) -> Any:
         if name in vars(one(self, types.SimpleNamespace(id=""))):
             return _Under(lambda id: getattr(one(self, types.SimpleNamespace(id=id)), name), f"{said}; did you mean get(id).{name}")
         does = _does(one(self, types.SimpleNamespace(id="")), word)
-        if isinstance(does, _Links):
-            return _Under(lambda id: _Links(self, id), said)
+        if isinstance(does, (_Links, _Git)):
+            return _Under(lambda id: type(does)(self, id), said)
         if does is not None:
             return lambda id, *args, **given: _does(one(self, types.SimpleNamespace(id=id)), word)(*args, **given)
     elif word == "domains" and getattr(client, "_one", None) is not None and "info" in vars(self):
@@ -917,7 +1095,10 @@ def _creates(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     """The ``create`` that ``jobs.run(image=, command=)`` asks for, naming no job and saying what to run: a job with no
     schedule runs once, now. None for any other call."""
     ours = f.__name__ == "run" and _own(f)[1:2] == ("id",) and len(args) == 1 and "id" not in given
-    return getattr(args[0], "create", None) if ours and not {"command", "cmd", "run"}.isdisjoint(given) else None
+    create = getattr(args[0], "create", None) if ours and not {"command", "cmd", "run"}.isdisjoint(given) else None
+    if create is None or "wait" not in given:
+        return create
+    return lambda *, wait, **rest: _then(create(**rest), lambda job: job.wait()) if wait else create(**rest)
 
 
 def _heard(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
@@ -969,6 +1150,8 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
         return functools.partial(_write_each, client, args[1])
     if type(client).__name__.endswith("Images") and f.__name__ == "create" and len(args) == 2 and _BY_ID.get(str(args[1]).partition("_")[0]):
         return functools.partial(client.create, sandbox_id=args[1])
+    if f.__name__ == "download_folder" and len(args) == most + 1 == 3 and hasattr(type(client), "stat"):
+        return functools.partial(_unpacked, client, args[1], args[2])
     if kind is None or most != 2 or len(args) <= most or not isinstance(args[1], str):
         return None
     one = kind(client, types.SimpleNamespace(id=args[1]))
@@ -1028,14 +1211,25 @@ def quoted(part: Any) -> str:
     return urllib.parse.quote(part, safe="")
 
 
+def _reads(at: Any = None) -> str:
+    """How the line that asks for a name asks it: as a ``call``, as a ``field``, or neither (``hasattr``, ``getattr``). ``at`` is its
+    frame; none, the first outside this file."""
+    if at is None:
+        at = sys._getframe(1)
+        while at and at.f_code.co_filename == __file__:
+            at = at.f_back
+    op, arg = at.f_code.co_code[at.f_lasti:at.f_lasti + 2] if at else (-1, 0)
+    # A word of its own before 3.12, since then its low bit.
+    if op == _METHOD or op == _ATTRIBUTE and arg & 1:
+        return "call"
+    return "field" if op == opcode.opmap["LOAD_ATTR"] else ""
+
+
 def read(handle: Any, name: str) -> Any:
     """A handle's field as it was last read. One that is called with nothing is the field too (``db.connection_string()``),
     but for a name that reads as an act (``sandbox.start()``), which would do nothing and say so to no one: that, and one
     called with something, is told it is a value; ``sandbox.start("npm start")`` starts that command."""
-    at = sys._getframe(1).f_back
-    op, arg = at.f_code.co_code[at.f_lasti:at.f_lasti + 2] if at else (-1, 0)
-    # The caller's own read of it says whether it is to be called: a word of its own before 3.12, since then its low bit.
-    if op == _METHOD or op == _ATTRIBUTE and arg & 1:
+    if _reads(sys._getframe(1).f_back) == "call":
         def called(*args: Any, **given: Any) -> Any:
             if name == "start" and len(args) == 1 and "wait" not in given and hasattr(type(handle), "exec"):
                 return handle.exec(*args, wait=not given.pop("background", True), **given)
@@ -1115,7 +1309,7 @@ def _missing(self: Any, name: str) -> Any:
         raise AttributeError(said)
     known = _known(self, name, said)
     if known is not None:
-        return known
+        return None if known is _NONE else known
     if isinstance(self, Answer):
         if not hasattr(self, "_make"):
             raise AttributeError(said + "; this copy of an answer holds no client: what a get of its id answers has its calls")
@@ -1144,6 +1338,13 @@ def told(cls: C_) -> C_:
         elif inspect.isfunction(f) and (f.__code__.co_kwonlyargcount or f.__code__.co_flags & inspect.CO_VARKEYWORDS):
             setattr(cls, name, _worded(f))
     setattr(cls, "__getattr__", _missing)
+    # A client of one answer, called, is that answer; an answer that is one list is looped over as it is.
+    if cls.__name__.endswith("Client") and "get" in vars(cls) and _own(inspect.unwrap(vars(cls)["get"]))[1:2] != ("id",):
+        setattr(cls, "__call__", lambda self, **given: self.get(**given))
+    if cls.__name__ == "Forked":
+        setattr(cls, "__iter__", lambda self: iter(self.sandboxes))
+        setattr(cls, "__len__", lambda self: len(self.sandboxes))
+        setattr(cls, "__getitem__", lambda self, at: self.sandboxes[at])
     if cls.__name__.endswith(("RunCalls", "MachineRun")):
         setattr(cls, "__call__", _no_call)
     return cls

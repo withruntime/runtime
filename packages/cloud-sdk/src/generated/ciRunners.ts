@@ -153,7 +153,9 @@ export class CiRunners extends Machines {
 
   /** Creates a CI runner, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<CiRunner> {
-    return new CiRunner(this, await this.transport.request<SandboxInfo>("POST", `/v2/ci-runners`, { body: input, options, idempotent: true }));
+    const made = await this.transport.request<SandboxInfo>("POST", `/v2/ci-runners`, { body: input, options, idempotent: true });
+    if ((made.object as string) === "ci_connection") return made as never;
+    return new CiRunner(this, made);
   }
 
   /** Returns a CI runner. */

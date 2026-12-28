@@ -914,7 +914,7 @@ public final class CronJobs {
     return JobRun.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs/" + Transport.path(run), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  /** Returns a run's output (the newest run's, by `latest` in place of its ID) after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
   public JobRunOutput getJobRunOutput(String id, String run, CronJobGetJobRunOutputQuery query, Transport.RequestOptions opts) {
     return JobRunOutput.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs/" + Transport.path(run) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }

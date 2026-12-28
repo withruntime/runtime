@@ -49,6 +49,8 @@ export interface JobRunOutput {
   truncated: boolean;
   /** The run ended and nothing is left past the next cursor. */
   complete: boolean;
+  /** The run it is of, by ID: a cursor is that run's alone. */
+  run?: string;
 }
 
 /** What list takes in its query. */

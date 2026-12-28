@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed } from "./runtime.js";
-import { Paginated, told, Transport } from "./runtime.js";
+import { Paginated, told, OF, ranOnce, Transport } from "./runtime.js";
 import type { JobRetry } from "./sandboxes.js";
 import type { VolumeMount } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
@@ -116,6 +116,11 @@ export class Job {
   constructor(client: Jobs, info: JobInfo) {
     this.#c = client;
     this.info = info;
+  }
+
+  /** @internal */
+  get [OF](): Transport {
+    return this.#c.transport;
   }
 
   /** Its id. */
@@ -356,6 +361,7 @@ export class Jobs {
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   run(id: string, options?: RequestOptions): Promise<JobInfo> {
+    if (typeof id === "object") return ranOnce(this, id, options);
     return this.transport.request<JobInfo>("POST", `/v2/jobs/${encodeURIComponent(id)}:run`, { options, idempotent: true });
   }
 }

@@ -6,6 +6,7 @@ method Runtime does not serve raises, and the few helpers a rival's table may na
 written once for each client, the blocking one and the async one."""
 
 import base64
+import os
 import math  # noqa: F401  (the drop-ins' conversions use it)
 import types
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -13,21 +14,25 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from withruntime.generated import AsyncRuntime, NotFoundError, Runtime
 from withruntime.generated._runtime import _ELSEWHERE
 
-_clients: Dict[str, Any] = {}
+_clients: Dict[Any, Any] = {}
+
+
+def _client(made: Any) -> Any:
+    """The process's one client of class `made` for the environment as it is now: another key there is another client."""
+    at = (made, *map(os.environ.get, ("RUNTIME_API_KEY", "RUNTIME_API_URL", "RUNTIME_PROJECT", "RUNTIME_KEY_ID")))
+    if at not in _clients:
+        _clients[at] = made()
+    return _clients[at]
 
 
 def rt() -> Runtime:
     """The blocking client, from RUNTIME_API_KEY and RUNTIME_API_URL."""
-    if "sync" not in _clients:
-        _clients["sync"] = Runtime()
-    return _clients["sync"]
+    return _client(Runtime)
 
 
 def art() -> AsyncRuntime:
     """The async client, from RUNTIME_API_KEY and RUNTIME_API_URL."""
-    if "async" not in _clients:
-        _clients["async"] = AsyncRuntime()
-    return _clients["async"]
+    return _client(AsyncRuntime)
 
 
 class Refused(Exception):
@@ -36,6 +41,21 @@ class Refused(Exception):
     def __init__(self, rival: str, method: str, why: str) -> None:
         super().__init__(f"{rival}'s {method} is not served on Runtime: {why}")
         self.rival, self.method, self.why = rival, method, why
+
+
+def _one_key(rival: str, client: str, *given: Any) -> None:
+    """Refuses a Runtime key in what a rival's client is `given` that is not RUNTIME_API_KEY's, by which every call here
+    goes: one customer's key there, and its calls would be made as another. A rival's own key is never read."""
+    for v in given:
+        if isinstance(v, str):
+            if v.startswith("rtkey_") and v != os.environ.get("RUNTIME_API_KEY"):
+                why = ("every call of this drop-in goes by RUNTIME_API_KEY, which is another key. For a key of each "
+                       "customer's, use Runtime(api_key=...) of withruntime: https://withruntime.com/docs/sdks")
+                raise Refused(rival, f"{client} with a Runtime key of its own", why)
+        elif isinstance(v, (list, tuple)):
+            _one_key(rival, client, *v)
+        elif v is not None:
+            _one_key(rival, client, *(v if isinstance(v, dict) else getattr(v, "__dict__", {})).values())
 
 
 def refuse_others(rival: str, method: str, bag: Any, known: List[str]) -> None:

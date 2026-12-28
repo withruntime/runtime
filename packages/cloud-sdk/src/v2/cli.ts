@@ -224,7 +224,8 @@ function productOf(commands: Command[], word: string): string | undefined {
 
 /** The verb `logs` reads, and whether `c` is `logs` of it. */
 const LOGS = "processOutput";
-const isLogs = (c: Command) => c.verb === "logs" && c.name.endsWith(`.${LOGS}`);
+const RAN = "cronJobs.getJobRunOutput";
+const isLogs = (c: Command) => c.verb === "logs" && (c.name.endsWith(`.${LOGS}`) || c.name === RAN);
 
 /** The verb of `product` that `second` and `third` say, and how many words it took: its own name; another cloud's word
  * that is it alone (`secret create` is `set`); a thing of it and what to do with it (`files list`, `process list`, and
@@ -236,7 +237,7 @@ function verbOf(commands: Command[], product: string, second = "", third = ""): 
   const own = named(a);
   if (own) return [own, 1];
   // What a machine says: its start command's output, or a process's of it, as text ([`logs`]).
-  const output = a === "logs" ? commands.find((x) => x.name === `${product}.${LOGS}`) : undefined;
+  const output = a === "logs" ? commands.find((x) => x.name === (product === "cronJobs" ? RAN : `${product}.${LOGS}`)) : undefined;
   if (output) return [{ ...output, verb: "logs" }, 1];
   // A database's string by any name another cloud gives it.
   const string = /^(url|uri|dsn|credentials|connection-(string|url|uri))$/.test(a) ? named("connection") : undefined;
@@ -381,8 +382,11 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       const rest = argv.slice(i + 1);
       // A job runs a command; what else is made may run one or serve, which it is told apart by its own flag.
       const runs = !command && c.flags.some((f) => f.field === "run") && !c.flags.some((f) => f.field === "start");
-      if (!command && !runs) throw new Error(`${c.name} takes nothing after --.`);
+      // Made with a port to reach it at, it is a server, kept running.
+      const serves = !command && !runs && args["port"] !== undefined && c.flags.some((f) => f.field === "start");
+      if (!command && !runs && !serves) throw new Error(`${c.name} takes nothing after --.`);
       if (command) args[command.field] = rest;
+      else if (serves) args["start"] = { cmd: rest };
       else args["run"] = { cmd: rest };
       break;
     }
@@ -500,7 +504,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     const reaches = args["visible"] === true ? " --visible" : c.flags.some((f) => f.field === "hosts") && (hosts || !OWN_HOSTS.includes(name!)) ? ` --hosts ${hosts ?? "api.example.com"}` : "";
     throw new Error(`${c.name} takes its ${secret.field} from standard input, never on its line, where shell history and ps keep it: printf %s "$VALUE" | runtime ${kebab(c.product)} ${c.verb} ${name}${reaches}`);
   }
-  if (isLogs(c) && positional.length === 1) positional.push("start");
+  if (isLogs(c) && positional.length === 1) positional.push(c.name === RAN ? "latest" : "start");
   // An empty word is an unset variable's: nothing of its line is deleted.
   if (c.deletes && positional.includes("")) throw new Error(`${c.name}: one of its names is empty.`);
   if (c.deletes && positional.length > 1 && c.args.length === 1) args[GIVEN] = { each: positional.splice(1) };
@@ -827,9 +831,12 @@ export async function logs(t: Transport, read: Route, given: Record<string, unkn
   let tail = args["tail"];
   delete args["tail"];
   const write = (c: Chunk) => (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
+  const ofRun = read.params.includes("run");
   let [cursor, of] = [Number(args["cursor"] ?? 0), undefined as unknown];
   for (;;) {
-    const a = (await callRoute(t, read, { maxBytes: 196_608, ...args, ...(tail === undefined ? {} : { tail }), cursor, ...(on ? { waitSeconds: 8 } : {}) })) as Thing;
+    const a = (await callRoute(t, read, { maxBytes: 196_608, ...args, ...(tail === undefined ? {} : { tail }), cursor, ...(on && !ofRun ? { waitSeconds: 8 } : {}) })) as Thing;
+    // A cursor is of the one run it came with.
+    if (a["run"]) args["run"] = a["run"];
     // Said once: what is read next goes on from there.
     tail = undefined;
     const its = a["process"] as Thing | undefined;
@@ -843,6 +850,10 @@ export async function logs(t: Transport, read: Route, given: Record<string, unkn
     const more = next > cursor;
     cursor = next;
     if (more) continue;
+    if (on && a["complete"] === false && ofRun) {
+      await new Promise((again) => setTimeout(again, 1000));
+      continue;
+    }
     if (!on || its?.["state"] !== "running") return;
   }
 }
@@ -993,6 +1004,11 @@ function worded(commands: Command[], argv: string[]): string[] {
   // Gone once it ended is what a run is.
   const end = argv.indexOf("--") < 0 ? argv.length : argv.indexOf("--"), once = argv.findIndex((a, i) => a === "--rm" && i < end);
   if (once > 0 && (first === "run" || second === "run")) return worded(commands, argv.filter((_, i) => i !== once));
+  // A run is waited for to its end.
+  const waits = argv.findIndex((a, i) => a === "--wait" && i < end);
+  if (waits > 0 && end < argv.length && (first === "run" || (second === "run" && /^(jobs|cronJobs)$/.test(productOf(commands, first) ?? "")))) return worded(commands, argv.filter((_, i) => i !== waits));
+  // Kept of a machine there is, named by its id (`snapshot create ID --name ready`).
+  if (/^(snapshots?|backups?)$/.test(first) && /^(create|new|take)$/.test(verb) && /^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "")) return ["sandboxes", "snapshot", ...rest];
   // The links to a machine's ports, and what happened to it: each of its own product's.
   if (/^(ports?|previews?|links?|events?)$/.test(first) && /^[a-z]+_\w+$/.test(second)) return worded(commands, ["sandboxes", first, second, ...rest]);
   // `ports` alone is its own product's: the public TCP ones.
@@ -1045,6 +1061,11 @@ function worded(commands: Command[], argv: string[]): string[] {
   // An image made of a sandbox: its disk, by that name.
   if (product === "images" && verb === "create" && /^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "")) return ["sandboxes", "snapshot", rest[0]!, ...rest.slice(1).map((a) => a.replace(/^--name(?==|$)/, "--image"))];
   const bare = rest.length > 1 && !rest.slice(0, 2).some((a) => a.startsWith("-"));
+  // What a job's newest run wrote, or the one named.
+  if (/^(jobs|cronJobs)$/.test(product) && /^(logs?|(last-|latest-)?output)$/.test(verb) && rest[0] && !rest[0].startsWith("-")) {
+    if (product === "cronJobs" && verb === "logs" && !rest.some((a) => /^--(latest|last)$/.test(a))) return argv;
+    return ["cron-jobs", "logs", ...rest.filter((a) => !/^--(latest|last)$/.test(a))];
+  }
   if (/^(jobs|cronJobs)$/.test(product) && verb === "runs") return ["cron-jobs", "list-runs", ...rest.slice(/^(list|ls)$/.test(rest[0] ?? "") ? 1 : 0)];
   if (/^backups?$/.test(verb) && rest[0] === "create") return [first, "snapshot", ...rest.slice(1)];
   // A process of it, named after it: a machine alone is deleted by that word, and is told so.

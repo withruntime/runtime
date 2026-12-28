@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, doing, rulesOf, writeEach, text } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, unpacked, doing, rulesOf, writeEach, text } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
@@ -251,6 +251,7 @@ export class MachineFiles {
 
   /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a machine. A paused one is woken first. */
   downloadFolder(path: string, query: Omit<MachineDownloadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+    if (typeof query === "string") return unpacked(this, path, query, options);
     return this.#c.downloadFolder(this.#id, { ...query, path: path } as MachineDownloadFolderQuery, options);
   }
 

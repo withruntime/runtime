@@ -5,18 +5,17 @@
 
 A trial's sandbox boots the task's own image with the CPUs, memory and disk the task asks for, and is deleted when the
 trial ends, or within ten minutes of the process that made it dying. A task with a Dockerfile and no published image is
-built once, its image kept a week for the runs after it. ``--ek create='{"cpu": "max"}'`` adds any field of
-``sandboxes.create``, and ``--ek pull_secret=NAME`` pulls each task's image by the registry login that secret holds.
+built once for every task that has the same one, its image kept a week for the runs after it. ``--ek create='{"cpu": "max"}'`` adds any field of
+``sandboxes.create``, and ``--ek pull_secret=NAME`` pulls each task's image, and what its Dockerfile starts from, by the registry login that secret holds.
 """
 import asyncio
+import base64
 import hashlib
 import math
-import re
 import shlex
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
-from urllib.parse import parse_qs, urlsplit
 
 from harbor.environments.base import BaseEnvironment, ExecResult
 from harbor.environments.capabilities import EnvironmentCapabilities, EnvironmentResourceCapabilities
@@ -28,38 +27,29 @@ from harbor.environments.tar_transfer import (
 )
 from harbor.models.task.config import NetworkMode, NetworkPolicy
 
-from withruntime import AsyncRuntime, NetworkRules, NotFoundError
-from withruntime.adapters import AsyncLease, adelete, create_fields
+from withruntime import AsyncRuntime, ImageFile, NetworkRules
+from withruntime.adapters import GB_PER_GIB, MEMORY_GB_PER_VCPU, AsyncLease, adelete, create_fields, kept_image
 
 COPY_SECONDS = 600
-MEMORY_GB_PER_VCPU = 8
-"""The most memory a sandbox may have for each of its vCPUs."""
-IMAGE_SECONDS = 7 * 24 * 3600
+INLINE_FILES, INLINE_BYTES = 256, 1 << 20
+"""The most files, and bytes of them, an image's create takes in the call itself."""
 _building: Dict[str, "asyncio.Task[str]"] = {}
 """The images this process builds or found, by name: a task's trials start together and share one build."""
 
 
-async def _built(name: str, again: bool, folder: Optional[Path] = None, **pulled: Any) -> str:
-    """The id of the image kept under ``name``, else of one made now: of ``folder``'s Dockerfile, or as ``pulled`` says."""
-    runtime = AsyncRuntime()
-    image = None
-    if not again:
-        try:
-            image = await runtime.images.get(name)
-        except NotFoundError:
-            pass
-    if image is None or image.state in ("failed", "deleted"):
-        packed = await asyncio.to_thread(pack_dir_to_bytes, folder, compress=True) if folder else None
-        source = {"context": "upload"} if packed else pulled
-        image = await runtime.images.create(name=name, delete_after_seconds=IMAGE_SECONDS, labels={"created_by": "harbor"}, **source)
-        if packed:
-            to = urlsplit(image.upload_to)
-            await runtime.builds.write(to.path.split("/")[3], packed.getvalue(), path=parse_qs(to.query)["path"][0])
-    while image.state == "making":
-        image = await runtime.images.get(image.id, wait=50, if_state="making")
-    if image.state != "ready":
-        raise RuntimeError(f"The task's image was not made: {image.error}")
-    return image.id
+def _built_from(folder: Path) -> Dict[str, Any]:
+    """What ``images.create`` builds ``folder``'s Dockerfile from: its files in the call itself where they fit it, else
+    the folder uploaded."""
+    held = sorted(folder.rglob("*"))
+    files = [f for f in held if f.is_file() and f != folder / "Dockerfile"]
+    whole = not any(f.is_symlink() or f.name == ".dockerignore" or f.is_dir() and not any(f.iterdir()) for f in held)
+    if not whole or len(files) > INLINE_FILES or sum(f.stat().st_size for f in files) > INLINE_BYTES:
+        return {"pack": lambda: pack_dir_to_bytes(folder, compress=True).getvalue()}
+    given = [
+        ImageFile(path=f.relative_to(folder).as_posix(), content=base64.b64encode(f.read_bytes()).decode(), encoding="base64", mode=f.stat().st_mode & 0o777)
+        for f in files
+    ]
+    return {"dockerfile": (folder / "Dockerfile").read_text(encoding="utf-8"), **({"files": given} if given else {})}
 
 
 class RuntimeEnvironment(BaseEnvironment):
@@ -96,13 +86,16 @@ class RuntimeEnvironment(BaseEnvironment):
             source: Dict[str, Any] = {"image": pulls, "pull_secret": self._pull_secret}
             held = hashlib.sha256(pulls.encode())
         else:
-            source, held = {"folder": folder}, hashlib.sha256()
+            source, held = _built_from(folder), hashlib.sha256()
+            if self._pull_secret:
+                source["pull_secret"] = self._pull_secret
             for file in sorted(f for f in folder.rglob("*") if f.is_file()):
                 held.update(f"{file.relative_to(folder)} {file.stat().st_mode & 0o111} {file.stat().st_size}\n".encode() + file.read_bytes())
-        name = f"harbor-{re.sub(r'[^a-z0-9]+', '-', self.environment_name.lower())[:80]}-{held.hexdigest()[:16]}"
+        # By what it holds, never by its task: the 9,644 tasks of code-contests share one environment, so one build.
+        name = f"harbor-{held.hexdigest()[:32]}"
         making = _building.get(name)
         if making is None or making.done() and (making.cancelled() or making.exception()):  # a failed one is made again
-            _building[name] = asyncio.ensure_future(_built(name, force_build, **source))
+            _building[name] = asyncio.ensure_future(kept_image(AsyncRuntime(), name, "harbor", force_build, **source))
         return await asyncio.shield(_building[name])
 
     @staticmethod
@@ -115,11 +108,11 @@ class RuntimeEnvironment(BaseEnvironment):
 
     async def start(self, force_build: bool) -> None:
         asked = self.task_env_config
-        memory = max(1, (asked.memory_mb or 2048) / 1024)
+        memory = max(1, (asked.memory_mb or 2048) / 1024 * GB_PER_GIB)
         size: Dict[str, Any] = {
             "vcpu": max(1, int(asked.cpus or 1), math.ceil(memory / MEMORY_GB_PER_VCPU)),
             "memory_gb": memory,
-            "disk_gb": max(10, (asked.storage_mb or 10240) / 1024),
+            "disk_gb": max(10, (asked.storage_mb or 10240) / 1024 * GB_PER_GIB),
         }
         reach = self._reach(self.network_policy)
         if reach is not None:

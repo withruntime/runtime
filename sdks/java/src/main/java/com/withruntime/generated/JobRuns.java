@@ -194,6 +194,9 @@ public final class JobRuns {
     /** The run ended and nothing is left past the next cursor. */
     public Boolean complete;
 
+    /** The run it is of, by ID: a cursor is that run's alone. */
+    public String run;
+
     public JobRunOutput chunks(List<OutputChunk> v) {
       this.chunks = v;
       return this;
@@ -214,6 +217,11 @@ public final class JobRuns {
       return this;
     }
 
+    public JobRunOutput run(String v) {
+      this.run = v;
+      return this;
+    }
+
     static JobRunOutput of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       JobRunOutput o = new JobRunOutput();
@@ -221,6 +229,7 @@ public final class JobRuns {
       o.nextCursor = KitJson.asLong(m.get("nextCursor"));
       o.truncated = (m.get("truncated") instanceof Boolean b ? b : null);
       o.complete = (m.get("complete") instanceof Boolean b ? b : null);
+      o.run = KitJson.asString(m.get("run"));
       return o;
     }
 
@@ -230,6 +239,7 @@ public final class JobRuns {
       if (nextCursor != null) m.put("nextCursor", nextCursor);
       if (truncated != null) m.put("truncated", truncated);
       if (complete != null) m.put("complete", complete);
+      if (run != null) m.put("run", run);
       return m;
     }
   }

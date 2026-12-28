@@ -92,8 +92,8 @@ export class MorphCloudClient {
   readonly #k: Runtime;
   readonly snapshots: MorphCloudClientSnapshots;
   readonly instances: MorphCloudClientInstances;
-  constructor(..._: unknown[]) {
-    this.#k = client();
+  constructor(...given: unknown[]) {
+    this.#k = client({}, given);
     this.snapshots = new MorphCloudClientSnapshots(this.#k);
     this.instances = new MorphCloudClientInstances(this.#k);
   }

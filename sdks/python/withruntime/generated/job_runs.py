@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import OutputChunk
 
@@ -123,15 +123,18 @@ class JobRunOutput:
     truncated: bool
     #: The run ended and nothing is left past the next cursor.
     complete: bool
+    #: The run it is of, by ID: a cursor is that run's alone.
+    run: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, chunks: List["OutputChunk"], next_cursor: int, truncated: bool, complete: bool) -> None:
+    def __init__(self, chunks: List["OutputChunk"], next_cursor: int, truncated: bool, complete: bool, run: Optional[str] = None) -> None:
         self.chunks = chunks
         self.next_cursor = next_cursor
         self.truncated = truncated
         self.complete = complete
+        self.run = run
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobRunOutput":
@@ -140,6 +143,7 @@ class JobRunOutput:
             next_cursor=d["nextCursor"] if "nextCursor" in d else unsaid(),
             truncated=d["truncated"] if "truncated" in d else unsaid(),
             complete=d["complete"] if "complete" in d else unsaid(),
+            run=d.get("run"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -148,6 +152,7 @@ class JobRunOutput:
             "nextCursor": self.next_cursor,
             "truncated": self.truncated,
             "complete": self.complete,
+            "run": self.run,
         })
 
 

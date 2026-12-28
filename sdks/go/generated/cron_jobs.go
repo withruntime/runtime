@@ -820,7 +820,7 @@ func (c *CronJobs) GetJobRun(ctx context.Context, id string, run string, opts *R
 	return out, nil
 }
 
-// GetJobRunOutput Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+// GetJobRunOutput Returns a run's output (the newest run's, by `latest` in place of its ID) after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 func (c *CronJobs) GetJobRunOutput(ctx context.Context, id string, run string, q CronJobGetJobRunOutputQuery, opts *RequestOptions) (*JobRunOutput, error) {
 	out := new(JobRunOutput)
 	if err := c.t.Do(ctx, "GET", "/v2/cron-jobs/"+url.PathEscape(id)+"/runs/"+url.PathEscape(run)+"/output", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

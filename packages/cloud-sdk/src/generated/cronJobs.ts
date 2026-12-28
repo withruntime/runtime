@@ -103,7 +103,7 @@ export class CronJobs extends Machines {
     return this.transport.request<JobRunInfo>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}`, { options, idempotent: true });
   }
 
-  /** Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  /** Returns a run's output (the newest run's, by `latest` in place of its ID) after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
   getJobRunOutput(id: string, run: string, query: CronJobGetJobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
     return this.transport.request<JobRunOutput>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}/output`, { query: { ...query }, options, idempotent: true });
   }

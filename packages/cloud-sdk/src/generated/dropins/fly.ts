@@ -109,8 +109,8 @@ export class Sprite {
 
 export class SpritesClient {
   readonly #k: Runtime;
-  constructor(..._: unknown[]) {
-    this.#k = client();
+  constructor(...given: unknown[]) {
+    this.#k = client({}, given);
   }
   sprite(name: string): Sprite {
     return new Sprite(this.#k, {

@@ -11,6 +11,7 @@ import logging
 import posixpath
 import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import parse_qs, urlsplit
 
 from withruntime import NotFoundError, RuntimeApiError
 
@@ -22,6 +23,11 @@ LEASE_SECONDS = 600
 process that made it holds it, so one whose process dies is gone within ten minutes."""
 RENEW_SECONDS = 120
 DELETE_WAIT_SECONDS = 30
+GB_PER_GIB = 1.073741824
+"""Runtime's GB is 10^9 bytes; docker's and Harbor's are 2^30, so a task is given what it asked for in theirs."""
+MEMORY_GB_PER_VCPU = 8
+"""The most memory a sandbox may have for each of its vCPUs."""
+IMAGE_SECONDS = 7 * 24 * 3600
 
 logger = logging.getLogger("withruntime.adapters")
 
@@ -114,6 +120,31 @@ async def adelete(sandbox: Any) -> None:
         await asyncio.wait_for(asyncio.shield(task), DELETE_WAIT_SECONDS)
     except asyncio.TimeoutError:
         logger.warning("Runtime: sandbox %s's delete did not answer in %s s; its lease deletes it", sandbox.id, DELETE_WAIT_SECONDS)
+
+
+async def kept_image(
+    runtime: Any, name: str, created_by: str, again: bool = False, pack: Optional[Callable[[], bytes]] = None, **pulled: Any
+) -> str:
+    """The id of the image kept under ``name``, else of one made now and kept a week: of the Dockerfile's folder
+    ``pack`` packs, or as ``pulled`` says (``images.create``'s own fields). ``runtime`` is an ``AsyncRuntime``."""
+    image = None
+    if not again:
+        try:
+            image = await runtime.images.get(name)
+        except NotFoundError:
+            pass
+    if image is None or image.state in ("failed", "deleted"):
+        packed = await asyncio.to_thread(pack) if pack else None
+        source = {**pulled, "context": "upload"} if pack else pulled
+        image = await runtime.images.create(name=name, delete_after_seconds=IMAGE_SECONDS, labels={"created_by": created_by}, **source)
+        if pack:
+            to = urlsplit(image.upload_to)
+            await runtime.builds.write(to.path.split("/")[3], packed, path=parse_qs(to.query)["path"][0])
+    while image.state == "making":
+        image = await runtime.images.get(image.id, wait=50, if_state="making")
+    if image.state != "ready":
+        raise RuntimeError(f"The image was not made: {image.error}")
+    return image.id
 
 
 EXEC_DOC = """Run a shell command (bash) in the sandbox and return its exit code, stdout and stderr.

@@ -73,7 +73,8 @@ module Withruntime
   # - +next_cursor+: The cursor to read on from.
   # - +truncated+: Output before what is kept was dropped, past the cursor.
   # - +complete+: The run ended and nothing is left past the next cursor.
-  JobRunOutput = Struct.new(:chunks, :next_cursor, :truncated, :complete, keyword_init: true) do
+  # - +run+: The run it is of, by ID: a cursor is that run's alone.
+  JobRunOutput = Struct.new(:chunks, :next_cursor, :truncated, :complete, :run, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -84,6 +85,7 @@ module Withruntime
         next_cursor: h["nextCursor"],
         truncated: h["truncated"],
         complete: h["complete"],
+        run: h["run"],
       )
     end
 
@@ -93,6 +95,7 @@ module Withruntime
         "nextCursor" => self.next_cursor,
         "truncated" => self.truncated,
         "complete" => self.complete,
+        "run" => self.run,
       }.compact
     end
   end
