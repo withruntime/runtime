@@ -22,13 +22,13 @@ class DomainCreate:
     hostname: str
     #: What to serve.
     sandbox_id: str
-    #: The port to serve, 1 to 65535.
-    port: int
+    #: The port to serve, 1 to 65535; the one its `url` opens when omitted.
+    port: Optional[int] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, hostname: str, sandbox_id: str, port: int) -> None:
+    def __init__(self, hostname: str, sandbox_id: str, port: Optional[int] = None) -> None:
         self.hostname = hostname
         self.sandbox_id = sandbox_id
         self.port = port
@@ -38,7 +38,7 @@ class DomainCreate:
         return cls(
             hostname=d["hostname"] if "hostname" in d else unsaid(),
             sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
-            port=d["port"] if "port" in d else unsaid(),
+            port=d.get("port"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -270,7 +270,7 @@ class Domain:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, hostname: str, sandbox_id: str, port: int, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Domain":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, hostname: str, sandbox_id: str, port: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Domain":
         """Makes one and returns it, as ``Runtime().domains.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
         return Domains(Transport(api_key=api_key, base_url=base_url, project=project)).create(hostname=hostname, sandbox_id=sandbox_id, port=port, idempotency_key=idempotency_key, **given)
@@ -304,7 +304,7 @@ class Domains:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, hostname: str, sandbox_id: str, port: int, idempotency_key: Optional[str] = None, **given: NoReturn) -> Domain:
+    def create(self, *, hostname: str, sandbox_id: str, port: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Domain:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
         return Domain(self, DomainInfo.from_dict(self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}, given), idempotency_key=idempotency_key, idempotent=True)))
 
@@ -409,7 +409,7 @@ class AsyncDomain:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, hostname: str, sandbox_id: str, port: int, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncDomain":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, hostname: str, sandbox_id: str, port: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncDomain":
         """Makes one and returns it, as ``Runtime().domains.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
         return await AsyncDomains(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(hostname=hostname, sandbox_id=sandbox_id, port=port, idempotency_key=idempotency_key, **given)
@@ -443,7 +443,7 @@ class AsyncDomains:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, hostname: str, sandbox_id: str, port: int, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncDomain:
+    async def create(self, *, hostname: str, sandbox_id: str, port: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncDomain:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
         return AsyncDomain(self, DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}, given), idempotency_key=idempotency_key, idempotent=True)))
 

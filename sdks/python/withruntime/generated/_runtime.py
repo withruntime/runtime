@@ -206,8 +206,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("environmentvariables", "env", ""),
     ("envs", "env", ""),
     ("port", "ready_port", ""),
-    ("port", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"),
-    ("ports", "start", " with its ready_port (previews.create shares a port at an HTTPS address)"),
+    ("ports", "port", ", the one its link opens (previews.create shares any other)"),
     ("snapshotid", "from_", ""),
     ("snapshotid", "snapshot", ""),
     ("fromsnapshot", "from_", ""),
@@ -216,6 +215,17 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("templateid", "from_", ""),
     ("network", "networks", ""),
     ("networkpolicy", "network", ""),
+    ("allow", "allow_outbound", ", the only places it may reach"),
+    ("allowedhosts", "allow_outbound", ", the only places it may reach"),
+    ("alloweddomains", "allow_outbound", ", the only places it may reach"),
+    ("allow", "network", " with its allow_outbound"),
+    ("allowhost", "network", " with its allow_outbound"),
+    ("allowedhosts", "network", " with its allow_outbound, for where it may connect out"),
+    ("alloweddomains", "network", " with its allow_outbound, for where it may connect out"),
+    ("domain", "hostname", ""),
+    ("recursive", "parents", ""),
+    ("deletionprotection", "delete_protection", " (true turns it on)"),
+    ("terminationprotection", "delete_protection", " (true turns it on)"),
     ("cron", "schedule", ""),
     ("cronexpression", "schedule", ""),
     ("cronexpression", "cron", ""),
@@ -224,6 +234,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("tags", "labels", ""),
     ("metadata", "labels", ""),
     ("labels", "label", ", each key:value"),
+    ("label", "labels", ""),
     ("status", "state", ""),
     ("wsendpoint", "cdp_url", ""),
     ("deploy", "up", ""),
@@ -245,12 +256,22 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("connectionstring", "connection", ", whose answer has it where its clients take one and its door is open, and its password always"),
     ("commands", "exec", ""),
     ("readtext", "read", ", which answers its bytes"),
+    ("resize", "update", ""),
+    ("backup", "snapshot", ""),
+    ("backups", "snapshot", ""),
+    ("stats", "metrics", ""),
+    ("code", "run_code", ""),
+    ("kill", "signal", ""),
+    ("runs", "list_runs", ""),
     ("ps", "list_processes", ""),
     ("ls", "list_files", " (list names the machines)"),
     ("rm", "delete", ""),
+    ("upload", "write", ", its data the file's bytes, never its path"),
     ("cp", "write", " and read, one file each (upload_folder and download_folder take a folder)"),
     ("build", "images", " create, its context a folder with a Dockerfile (--context . in the CLI)"),
     ("services", "web_services", ""),
+    ("webs", "web_services", ""),
+    ("web", "web_services", ""),
     ("databases", "postgres", " (or mysql, document_databases, key_value_stores)"),
     ("database", "postgres", " (or mysql, document_databases, key_value_stores)"),
     ("db", "postgres", " (or mysql, document_databases, key_value_stores)"),
@@ -297,7 +318,51 @@ class _Ours:
         return self._call(*args, **given)
 
     def __getattr__(self, name: str) -> Any:
+        # What it does, said again of it: `backups.create()` is the snapshot, `runs.list(id)` the list of them.
+        its = self._call.__name__
+        if its.startswith(f"{name}_") or (its, name) == ("snapshot", "create"):
+            return self._call
         raise AttributeError(self._said)
+
+
+class _Under:
+    """A group of what is under a machine, asked of its product (``sandboxes.files``): each call takes the machine's id
+    first. What deletes is one's own to say."""
+
+    __slots__ = ("_of", "_said")
+
+    def __init__(self, of: Any, said: str) -> None:
+        self._of, self._said = of, said
+
+    def __getattr__(self, verb: str) -> Any:
+        if verb.startswith("_") or verb in _ENDS:
+            raise AttributeError(self._said)
+        return lambda id, *args, **given: getattr(self._of(id), verb)(*args, **given)
+
+    def __call__(self, id: str, **given: Any) -> Any:
+        return self._of(id).list(**given)
+
+
+class _Domains:
+    """The domains of one machine. ``add`` is a create at the machine's own path, which moves no name that serves another."""
+
+    __slots__ = ("_t", "_at", "_id")
+
+    def __init__(self, client: Any, id: str) -> None:
+        self._t, self._at, self._id = client._transport, f"/v2/{client._at}/{quoted(id)}/domains", id
+
+    def request(self, method: str, path: str, *args: Any, **given: Any) -> Any:
+        return self._t.request(method, self._at if (method, path) == ("POST", "/v2/domains") else path, *args, **given)
+
+    def add(self, hostname: Optional[str] = None, **given: Any) -> Any:
+        from . import domains
+        client: Any = domains.AsyncDomains if isinstance(self._t, AsyncTransport) else domains.Domains
+        return client(self).create(hostname=hostname, sandbox_id=self._id, **given)
+
+    create = add
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._t, name)
 
 
 class _Several:
@@ -336,6 +401,26 @@ def _known(self: Any, name: str, said: str) -> Any:
         if client is self:
             return lambda id, **given: client.process_output(id, "start", **given)
         return lambda **given: client.process_output(self.id, "start", **given)
+    # A file's bytes, never the path of one here, which would be written as its text.
+    if word == "upload" and hasattr(type(self), "write"):
+        def upload(*args: Any, **given: Any) -> Any:
+            if isinstance(given.get("data", args[-1] if args else ""), str):
+                raise TypeError(f"{said}; did you mean write: its data is the file's bytes, or the file opened with open(path, \"rb\")")
+            return getattr(self, "write")(*args, **given)
+        return upload
+    # What is under a machine: its groups by the machine's id, its domains, and the runs of the deprecated `jobs`, which are the cron jobs'.
+    one = getattr(type(self), "_one", None)
+    if one is not None and word != "info":
+        if word == "domains":
+            return _Under(lambda id: _Domains(self, id), said)
+        if name in vars(one(self, types.SimpleNamespace(id=""))):
+            return _Under(lambda id: getattr(one(self, types.SimpleNamespace(id=id)), name), f"{said}; did you mean get(id).{name}")
+    elif word == "domains" and getattr(client, "_one", None) is not None and "info" in vars(self):
+        return _Domains(client, self.id)
+    if word == "runs" and type(self).__name__ in ("Jobs", "AsyncJobs"):
+        from . import cron_jobs
+        its: Any = cron_jobs.AsyncCronJobs if type(self).__name__ == "AsyncJobs" else cron_jobs.CronJobs
+        return _known(its(self._transport), name, said)
     # What a client of one answer is named for is that answer: `runtime.usage.usage()`.
     if _plain(type(self).__name__) == word + "client" and _own(getattr(type(self), "get", _own))[1:2] != ("id",):
         return getattr(self, "get", None)
@@ -381,13 +466,46 @@ def _creates(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     return getattr(args[0], "create", None) if ours and not {"command", "cmd", "run"}.isdisjoint(given) else None
 
 
+def _heard(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
+    """What ``exec`` answers when it is given ``on_stdout`` or ``on_stderr``: each is called with its stream's text as it is
+    written, and the answer is the exec's own, once it ends. None for any other call."""
+    if f.__name__ != "exec" or not any(callable(given.get(k)) for k in ("on_stdout", "on_stderr")):
+        return None
+    to = {k: given.pop(f"on_{k}", None) for k in ("stdout", "stderr")}
+    run = args[0].exec_stream(**dict(zip(_own(f)[1:], args[1:])), **given)
+    said: Dict[str, List[str]] = {"stdout": [], "stderr": []}
+
+    def hear(c: Any) -> Any:
+        stream = "stderr" if c.stream == "stderr" else "stdout"
+        said[stream].append(c.text)
+        return to[stream](c.text) if to[stream] else None
+
+    def ended(p: Any) -> Any:
+        p.stdout, p.stderr = "".join(said["stdout"]), "".join(said["stderr"])
+        p.stdout_truncated = p.stderr_truncated = run.truncated or None
+        return p
+
+    async def later() -> Any:
+        async for c in run:
+            back = hear(c)
+            if inspect.isawaitable(back):
+                await back
+        return ended(await run.started())
+
+    if isinstance(run, AsyncStream):
+        return later()
+    for c in run:
+        hear(c)
+    return ended(run.started())
+
+
 def _worded(f: Any) -> Any:
     # Asked only of a call that failed: a call that works pays nothing for it, nor does the import.
     if f.__code__.co_flags & inspect.CO_COROUTINE:
         async def call(*args: Any, **given: Any) -> Any:
-            create = _creates(f, args, given)
-            if create:
-                return await create(**given)
+            create, heard = _creates(f, args, given), _heard(f, args, given)
+            if create or heard:
+                return await (heard or create(**given))
             try:
                 return await f(*args, **given)
             except TypeError:
@@ -398,9 +516,9 @@ def _worded(f: Any) -> Any:
                 raise _refused(f, args, other) from e
     else:
         def call(*args: Any, **given: Any) -> Any:
-            create = _creates(f, args, given)
-            if create:
-                return create(**given)
+            create, heard = _creates(f, args, given), _heard(f, args, given)
+            if create or heard:
+                return heard or create(**given)
             try:
                 return f(*args, **given)
             except TypeError:
@@ -939,7 +1057,8 @@ class _Request:
         self.timeout = runs_seconds + WAIT_MARGIN_MS / 1000 if (runs or events) and runs_seconds else CALL_TIMEOUT_MS / 1000
         if events:
             self.timeout = max(self.timeout, CALL_TIMEOUT_MS / 1000)
-        q = {k: (str(v).lower() if isinstance(v, bool) else v) for k, v in (query or {}).items() if v is not None}
+        q = {k: str(v).lower() if isinstance(v, bool) else [f"{its}:{x}" for its, x in v.items()] if isinstance(v, dict) else v
+             for k, v in (query or {}).items() if v is not None}
         # A list's parameter, once for each item.
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",

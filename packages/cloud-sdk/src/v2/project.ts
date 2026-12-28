@@ -1,15 +1,16 @@
 /* What a folder is, read from its own files ([`projectOf`]). Its packages and the start it names are runtime-app's, in
    the machine; only a start it does not name is told here, as the `web:` line its author would write. */
 
-import { ASIDE } from "./needs.js";
+import { ASIDE, storesFor } from "./needs.js";
 
 /** A folder as `up` runs it. `compose`: Docker's Compose (`text` for one that has none, only a Dockerfile). `site`: its
  * files served as they are, or the folder its `build` (its packages, dev ones too, then its own script) writes, `from` where a
  * workspace holds the one that writes it. `beside`: a Compose file that holds only the databases of the program next to it, which
  * runs beside them on the machine's own network, as on its author's computer: `localhost` is each of theirs. `in`: the folder of
- * deployment its Compose file is in, which runs the whole project from there. `app`:
+ * deployment its Compose file is in, which runs the whole project from there. `stores`: the Compose file `up` itself writes for the databases a
+ * program needs and nothing runs, `needs` the names that hold their addresses, by database. `app`:
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
-export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number } } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string };
+export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]> } | { kind: "site"; build?: string; from?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string };
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides. Before
@@ -241,8 +242,22 @@ function programOf(files: string[], read: (file: string) => string): Project | u
   if (its?.kind === "compose") return its.text ? besides(its.text) : undefined;
   if (its?.kind !== "app" || its.django) return undefined;
   const node = files.includes("package.json"), start = its.web ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
-  const lines = node ? ["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${its.build ?? "bun install"}`] : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), "RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then uv pip install --python .venv/bin/python -r requirements.txt; fi", "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin"];
+  const lines = node ? ["FROM node:22", "RUN npm i -g bun", "WORKDIR /app", "COPY . .", `RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`] : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), "RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then uv pip install --python .venv/bin/python -r requirements.txt; fi", "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin"];
   return besides((image([...lines, `CMD ${its.migrate ? `${its.migrate} && ` : ""}${start}`]) as { text: string }).text);
+}
+
+/** `project` beside the databases its files read the address of and nothing runs ([`storesFor`]): a program alone, never pages or its own Compose
+ * file. `there`: the two files an `up` before wrote for it, which say every database and address they said, so no change of its code ever leaves
+ * one's rows behind. */
+export function storedOf(project: Project, files: string[], read: (file: string) => string, given: string[] = [], there?: [stores: string, program: string]): { stored?: Project } {
+  if (project.kind === "site" || (project.kind === "compose" && !project.text)) return {};
+  const needs = storesFor(files, read, given), its = (needs || there) && programOf(files, read);
+  if (its?.kind !== "compose" || !its.beside) return {};
+  const was = Object.fromEntries([...(there?.[0] ?? "").matchAll(/^  (\w+):\n((?:    .*\n)+)/gm)].map(([, name, text]) => [name!, text!]));
+  const services = { ...needs?.services, ...was }, held = new Map([...Object.entries(needs?.env ?? {}).map(([k, v]) => [k, JSON.stringify(`\${${k}:-${v}}`)] as const), ...[...(there?.[1] ?? "").matchAll(/^      (\w+): ("\$\{\1:-.*\}")$/gm)].map(([, k, v]) => [k!, v!] as const)]);
+  const after = Object.keys(services), lines = [`    depends_on: {${after.map((s) => `${s}: {condition: service_healthy}`).join(", ")}}\n    environment:\n`, ...[...held].map(([k, v]) => `      ${k}: ${v}\n`)].join("");
+  return { stored: { kind: "compose", beside: { text: its.beside.text.replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs!.names,
+    stores: `services:\n${after.map((s) => `  ${s}:\n${services[s]}`).join("")}volumes: {${after.map((s) => `${s}: {}`).join(", ")}}\n` } };
 }
 
 /** The image of `dockerfile`, built from the top of its folder. */
@@ -266,20 +281,24 @@ const FRONT = /(^|\/)(web|www|site|website|frontend|front|client|ui|app|dashboar
 /** The folder people open before the others: one named for its pages first, one for another screen last. */
 const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
 
-/** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. */
-export type Way = { at: string; project: Project; of?: string };
+/** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. `stored`:
+ * the same beside the databases it needs and has no Compose file for, as one never put online runs. */
+export type Way = { at: string; project: Project; of?: string; stored?: Project };
 
 /** Each way the folder of `files` runs, the likeliest first. Its top where that says how. Where it says nothing: each folder
  * in it that runs by itself ([`inside`]), one that holds its pages before one that serves them and one for another screen
  * last; then the one folder that holds a page as it stands, as GitHub Pages serves a `docs` (28 Dec: of a fresh set of 64
- * strangers' projects, 30 were refused here, 20 of them holding such a page and 4 a folder that runs). */
-export function waysOf(files: string[], read: (file: string) => string): Way[] {
+ * strangers' projects, 30 were refused here, 20 of them holding such a page and 4 a folder that runs). `given`: the names the command gives a value. */
+export function waysOf(files: string[], read: (file: string) => string, given: string[] = []): Way[] {
   const top = projectOf(files, read);
-  if (top) return [{ at: "", project: top }];
+  if (top) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
   // An image that is built from the top runs from there, never its folder alone.
   const rooted = rootedOf(files, read), images = rooted.map((f): Way => ({ at: "", project: rootedService(f, read), of: f }));
   const deploy = deployOf(files, read), whole: Way[] = deploy ? [{ at: "", project: { kind: "compose", in: deploy }, of: `${deploy}'s Compose file` }] : [];
-  const runs = inside(files, read).filter((d) => !rooted.some((f) => f.startsWith(`${d}/`))).sort((a, b) => rankOf(a) - rankOf(b)).map((at) => ({ at, project: projectOf(files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), (f) => read(`${at}/${f}`))! }));
+  const runs = inside(files, read).filter((d) => !rooted.some((f) => f.startsWith(`${d}/`))).sort((a, b) => rankOf(a) - rankOf(b)).map((at): Way => {
+    const [own, its] = [files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), (f: string) => read(`${at}/${f}`)], project = projectOf(own, its)!;
+    return { at, project, ...storedOf(project, own, its, given) };
+  });
   const order = ["docs", "public", "site", "www", "web", "html", "dist", "build"];
   const place = (d: string) => (order.indexOf(d.replace(/^.*\//, "")) + order.length + 1) % (order.length + 1);
   const pages = files.filter((f) => /^([^/]+\/){1,3}index\.html$/.test(f) && !/(^|\/)(node_modules|tests?|e2e|__tests__|templates?|examples?|fixtures?)\//.test(f) && stands(read(f))).map((f) => f.slice(0, -"/index.html".length))
@@ -310,7 +329,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   // A tool its start runs (`tsx`, `dotenv/config`) that it names for its author alone: its machine installs what a program runs on, so it is
   // named so there, in the machine's copy (28 Dec: "tsx: not found").
   const lent = Object.keys(p.devDependencies ?? {}).filter((d) => /^(@[\w.-]+\/)?[\w.-]+$/.test(d) && !(d in (p.dependencies ?? {})) && new RegExp(`(^|[\\s/;&|(])${(({ "@nestjs/cli": "nest", "npm-run-all": "(npm-run-all|run-[sp])", "dotenv-cli": "dotenv", "env-cmd": "env-cmd" }) as Record<string, string>)[d] ?? d.replace(/[^\w/@-]/g, "\\$&")}(?=$|[\\s/;&|)])`).test(runs));
-  const named = lent.length && !shares ? `jq '${lent.map((d) => `.dependencies["${d}"] = .devDependencies["${d}"] | del(.devDependencies["${d}"])`).join(" | ")}' package.json > package.json.up && mv package.json.up package.json` : "";
+  const named = lent.length && !shares ? `node -e 'const f = require("fs"), p = JSON.parse(f.readFileSync("package.json")); for (const d of process.argv.slice(1)) { (p.dependencies ??= {})[d] = p.devDependencies[d]; delete p.devDependencies[d]; } f.writeFileSync("package.json", JSON.stringify(p, null, 2));' ${lent.join(" ")}` : "";
   // Astro writes the types of what it holds at its first start: a build that checks types before it has none in a folder just cloned.
   const types = uses("astro") && /\btsc\b(?=.*\bastro build\b)/.test(p.scripts?.["build"] ?? "") ? "npx astro sync && " : "";
   const build = !p.scripts?.["build"] ? [named, newer].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${install} && ${OLD} && ${swap}${types}${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;

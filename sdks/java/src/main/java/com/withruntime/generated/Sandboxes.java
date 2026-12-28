@@ -769,6 +769,12 @@ public final class Sandboxes {
     /** A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. */
     public SandboxRun run;
 
+    /** The port it serves, on a product whose answer has a `url`: that opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535. */
+    public Long port;
+
+    /** Whether anyone who has its `url` opens it, with no token, from its first moment: an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`. */
+    public Boolean public_;
+
     /** Its name, unique in its project. */
     public String name;
 
@@ -891,6 +897,16 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate port(Long v) {
+      this.port = v;
+      return this;
+    }
+
+    public SandboxCreate public_(Boolean v) {
+      this.public_ = v;
+      return this;
+    }
+
     public SandboxCreate name(String v) {
       this.name = v;
       return this;
@@ -980,6 +996,8 @@ public final class Sandboxes {
       o.networks = KitJson.asStringList(m.get("networks"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
+      o.port = KitJson.asLong(m.get("port"));
+      o.public_ = (m.get("public") instanceof Boolean b ? b : null);
       o.name = KitJson.asString(m.get("name"));
       o.labels = KitJson.asStringMap(m.get("labels"));
       o.getOrCreate = (m.get("getOrCreate") instanceof Boolean b ? b : null);
@@ -1015,6 +1033,8 @@ public final class Sandboxes {
       if (networks != null) m.put("networks", networks);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       if (run != null) m.put("run", run.toMap());
+      if (port != null) m.put("port", port);
+      if (public_ != null) m.put("public", public_);
       if (name != null) m.put("name", name);
       if (labels != null) m.put("labels", labels);
       if (getOrCreate != null) m.put("getOrCreate", getOrCreate);
@@ -1325,7 +1345,7 @@ public final class Sandboxes {
     /** Beside `password`, for a Postgres or a document database with its door open: the one string its clients connect with from the internet, its password in it. */
     public String connectionString;
 
-    /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. Another port is shared with previews.create. */
+    /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create. */
     public String url;
 
     /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
@@ -2262,6 +2282,12 @@ public final class Sandboxes {
     /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
     public List<VolumeMount> volumes;
 
+    /** The port it serves, on a product whose answer has a `url`: that opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535. */
+    public Long port;
+
+    /** Whether anyone who has its `url` opens it, with no token, from its first moment: an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`. */
+    public Boolean public_;
+
     /** Its name, unique in its project. */
     public String name;
 
@@ -2385,6 +2411,16 @@ public final class Sandboxes {
       return this;
     }
 
+    public RunRequest port(Long v) {
+      this.port = v;
+      return this;
+    }
+
+    public RunRequest public_(Boolean v) {
+      this.public_ = v;
+      return this;
+    }
+
     public RunRequest name(String v) {
       this.name = v;
       return this;
@@ -2483,6 +2519,8 @@ public final class Sandboxes {
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.networks = KitJson.asStringList(m.get("networks"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
+      o.port = KitJson.asLong(m.get("port"));
+      o.public_ = (m.get("public") instanceof Boolean b ? b : null);
       o.name = KitJson.asString(m.get("name"));
       o.labels = KitJson.asStringMap(m.get("labels"));
       o.maxCost = KitJson.asString(m.get("maxCost"));
@@ -2519,6 +2557,8 @@ public final class Sandboxes {
       if (makePassword != null) m.put("makePassword", makePassword);
       if (networks != null) m.put("networks", networks);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
+      if (port != null) m.put("port", port);
+      if (public_ != null) m.put("public", public_);
       if (name != null) m.put("name", name);
       if (labels != null) m.put("labels", labels);
       if (maxCost != null) m.put("maxCost", maxCost);

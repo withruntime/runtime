@@ -123,6 +123,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !(URL_OF.test(name!) && /sqlite/i.test(after!))).map(([, name]) => name!));
   // What the script that starts its image will not go on without (`: "${SITE_URL:?}"`).
   const insisted = new Set(insistsOf(files.filter((f) => !ASIDE.test(f) && /(^|\/)(start|entry-?point|docker-entrypoint|run|init)[\w-]*\.sh$/.test(f)).map(read).join("\n")));
+  // And what Spring's settings say with no default (`${JWT_SECRET}`), which it does not start without.
+  for (const [, k] of its(/^(?!(.*\/)?tests?\/)(.*\/)?application(-prod(uction)?)?\.(properties|ya?ml)$/).matchAll(/\$\{([A-Z][A-Z0-9_]*)\}/g)) insisted.add(k!);
   for (const k of insisted) reads.add(k);
   // And each value it has Render make for it.
   const makes = [...its(/^render\.yaml$/).matchAll(/-\s*key:\s*["']?(\w+)["']?\s*\n\s*generateValue:\s*true/g)].map(([, k]) => k!);
@@ -156,4 +158,75 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   }
   needs.others = wants.filter((k) => reads.has(k) && !(k in needs.addresses) && (example.has(k) || insisted.has(k) || (tls && URL_OF.test(k))) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k));
   return needs;
+}
+
+/** A store on the machine a program runs on, `address` and `value` as its author's computer has it. */
+const HERE = /^(localhost|127\.0\.0\.1|\[?::1\]?|0\.0\.0\.0)$/;
+/** One that is ready before the program beside it starts, asked each second until it is and hardly ever after. */
+const READY = (test: string) => `    healthcheck: {test: ${JSON.stringify(["CMD-SHELL", test])}, interval: 1h, start_period: 120s, start_interval: 1s}\n`;
+
+/** The MongoDB, Redis and MySQL, and a Spring program's own Postgres, that the program of `files` reads the address of, with no Compose file that runs one: the Compose text of
+ * them, each on its machine's own `localhost` alone, `env` the names that hold an address and what they are where their owner says none, and
+ * `names` what each is for. A name its own settings, or `given` at the command, say is that one's, and nothing runs for it. None for Laravel, Rails or
+ * Django, which have a database by their own rules. Before (28 Dec), such a program ended at ECONNREFUSED 127.0.0.1:27017. */
+export function storesFor(files: string[], read: (file: string) => string, given: string[] = []): { services: Record<string, string>; env: Record<string, string>; names: Record<string, string[]> } | undefined {
+  const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
+  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|go|rs|prisma|java|kt)$|(^|\/)application[\w-]*\.(properties|ya?ml)$/.test(f)).map(read).join("\n");
+  const packages = `\n${its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?)$/)}\n`;
+  if (files.some((f) => /^(artisan|manage\.py|config\.ru)$/.test(f)) || /laravel/.test(packages)) return undefined;
+  const own = new Map(pairs(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f)).map(read).join("\n")).filter(([, v]) => v)), example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
+  const names = [...new Set([...[...code.matchAll(READ)].map(([, k]) => k!), ...[...code.matchAll(/\$\{((?:MYSQL|DB|DATABASE|MONGO\w*|REDIS)_[A-Z0-9_]+)(?=[:}])/g)].map(([, k]) => k!), ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])])], said = (k: string) => own.get(k) ?? example.get(k) ?? "";
+  const plain = (v: string) => /^[\w:/.@?=&%+~-]+$/.test(v), has = (r: RegExp) => r.test(packages);
+  const [mongo, redis, mysql] = [/["'\s:>](mongoose|mongodb|pymongo|motor|mongoengine|beanie|spring-boot-starter-data-mongodb)["'\s\[=~<>@,]|go\.mongodb\.org\/mongo-driver/, /["'\s:>](redis|ioredis|bullmq|bull|aioredis|celery|rq)["'\s\[=~<>@,]|\/go-redis\//, /["'\s:>](mysql2?|pymysql|mysqlclient|aiomysql|mysql-connector-(python|java|j))["'\s\[=~<>@,]|go-sql-driver\/mysql/i].map(has);
+  const [env, by, services]: [Record<string, string>, Record<string, string[]>, Record<string, string>] = [{}, {}, {}];
+  const add = (service: string, label: string, held: Record<string, string>, text: string) => (Object.assign(env, held), (by[label] = Object.keys(held)), (services[service] = text));
+  /** The address of a store at `scheme` a name or the code itself says is on this machine: its user, password, port and what follows. */
+  const local = (scheme: string, text: string) => new RegExp(`${scheme}://(?:([^\\s:@/"'\`]*):([^\\s@/"'\`]*)@)?(?:localhost|127\\.0\\.0\\.1)(?::(\\d+))?(/[\\w./?=&%-]*)?`).exec(text);
+  const elsewhere = (k: string) => given.includes(k) || own.has(k) && !LOCAL.test(own.get(k)!) && !HERE.test(own.get(k)!);
+
+  const sql = mysql || CLIENT.test(packages) || /provider\s*=\s*"(mysql|postgres)/.test(code);
+  const urls = names.filter((k) => (/MONGO/.test(k) && /(UR[LI]|DSN|CONN(ECTION)?(_STR(ING)?)?)$/.test(k)) || (!sql && /^(DB|DATABASE)_(UR[LI]|CONNECTION(_STRING)?|CONN_STR)$/.test(k)));
+  if (mongo && !urls.some(elsewhere)) {
+    const at = urls.map((k) => local("mongodb", said(k))).find(Boolean) ?? local("mongodb", code), [, user, password, port = "27017", path] = at ?? [];
+    if (at || urls.length) add("mongo", "MongoDB", Object.fromEntries(urls.map((k) => [k, `mongodb://${user ? `${user}:${password}@` : ""}127.0.0.1:${port}${path && path !== "/" ? path : `/app${user ? "?authSource=admin" : ""}`}`]).filter(([, v]) => plain(v!))),
+      `    image: mongo:8\n    restart: unless-stopped\n${user ? `    environment: {MONGO_INITDB_ROOT_USERNAME: ${JSON.stringify(user)}, MONGO_INITDB_ROOT_PASSWORD: ${JSON.stringify(password)}}\n` : ""}    ports: ["127.0.0.1:${port}:27017"]\n    volumes: ["mongo:/data/db"]\n${READY("mongosh --quiet --eval 1")}`);
+  }
+
+  // A cache a program runs without is no reason for one: only where its own files say one is on this machine.
+  const caches = names.filter((k) => (/REDIS/.test(k) && /UR[LI]$/.test(k)) || /^(CELERY_)?(BROKER_URL|RESULT_BACKEND)$/.test(k)), hosts = files.includes("package.json") ? names.filter((k) => /^REDIS_HOST(NAME)?$/.test(k)) : [];
+  if (redis && ![...caches, ...hosts].some(elsewhere)) {
+    const at = caches.map((k) => local("redis", said(k))).find(Boolean) ?? local("redis", code), here = hosts.some((k) => HERE.test(said(k)) || new RegExp(`${k}["'\\])]*\\s*(\\|\\||\\?\\?)\\s*["'\`](localhost|127\\.0\\.0\\.1)`).test(code));
+    const [, , password, port = names.includes("REDIS_PORT") && /^\d+$/.test(said("REDIS_PORT")) ? said("REDIS_PORT") : "6379"] = at ?? [];
+    if (at || here) add("redis", "Redis", { ...Object.fromEntries(caches.map((k) => [k, `redis://${password ? `:${password}@` : ""}127.0.0.1:${port}${local("redis", said(k))?.[4] ?? ""}`]).filter(([, v]) => plain(v!))), ...Object.fromEntries(hosts.map((k) => [k, "127.0.0.1"])) },
+      `    image: redis:8-alpine\n    restart: unless-stopped\n    command: ${JSON.stringify(["redis-server", "--appendonly", "yes", ...(password ? ["--requirepass", password] : [])])}\n    ports: ["127.0.0.1:${port}:6379"]\n    volumes: ["redis:/data"]\n${READY(`redis-cli${password ? ` -a '${password}'` : ""} ping | grep -q PONG`)}`);
+  }
+
+  const part = (k: string) => /^(?:MYSQL|DB|DATABASE)_?(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?)|(PASS(?:WORD)?|PWD)|(DATABASE|NAME|DB))$/.exec(k), parts = names.filter(part), servers = parts.filter((k) => part(k)![1]);
+  // Its address in the code itself, which is then what a name of it is in place of, as `createConnection({ host: "localhost", ... })` or Spring's own settings say it.
+  const written = /\bhost["']?\s*[:=]\s*["'](?:localhost|127\.0\.0\.1)["'][^}]{0,300}/.exec(code)?.[0] ?? "", jdbc = /jdbc:(mysql|mariadb|postgresql):\/\/(?:\$\{\w+:)?(?:localhost|127\.0\.0\.1)\}?(?::(?:\$\{\w+:)?(\d+)\}?)?\/(?:\$\{\w+:)?([\w-]+)/.exec(code);
+  const addresses = [...names, ...given].filter((k) => /^(MYSQL|DB|DATABASE|SPRING_DATASOURCE)_UR[LI]$/.test(k)), links = jdbc ? [] : addresses;
+  const hosted = [...servers, ...addresses].some((k) => elsewhere(k) && !/^jdbc:\w+:\/\/(localhost|127\.0\.0\.1)\b/.test(own.get(k) ?? ""));
+  const near = jdbc ? code.slice(Math.max(0, jdbc.index - 400), jdbc.index + 400) : "";
+  const inCode = (name: string) => {
+    if (!jdbc) return new RegExp(`\\b${name}["']?\\s*[:=]\\s*["']([^"']*)["']`).exec(written)?.[1];
+    // Spring's own way to say a name and its default: `${DB_PASSWORD:1234}`. One with none is a name to give.
+    const v = new RegExp(`\\b${name}[ \\t]*[:=][ \\t]*(\\S*)`).exec(near)?.[1], [is, or] = /^\$\{\w+(?::([^}]*))?\}$/.exec(v ?? "") ?? [];
+    return is ? or : v;
+  };
+  // The tables its one file of them makes are there at its first start, as its README has them made.
+  const mine = jdbc?.[1] === "postgresql" ? /\bAUTO_INCREMENT\b|ENGINE\s*=/i : /\b(BIG)?SERIAL\b|gen_random_uuid|::text/i;
+  const schemas = files.filter((f) => /^([^/]+\/){0,5}[^/]+\.sql$/.test(f) && !ASIDE.test(f) && !/(^|\/)(migrations?|resources)\//.test(f) && plain(f) && /\bCREATE TABLE\b/i.test(read(f)) && !mine.test(read(f))), schema = schemas.length === 1 ? schemas[0] : undefined;
+  const first = schema ? `, "./${schema}:/docker-entrypoint-initdb.d/schema.sql:ro"` : "";
+  if (jdbc?.[1] === "postgresql" && !hosted) {
+    const [user, password, port, db] = [inCode("username") || "postgres", inCode("password") || "runtime", jdbc[2] ?? "5432", jdbc[3]!];
+    add("postgres", "PostgreSQL", Object.fromEntries(parts.map((k) => [k, ((m) => (m[1] ? "127.0.0.1" : m[2] ? port : m[3] ? user : m[4] ? password : db))(part(k)!)])),
+      `    image: postgres:17-alpine\n    restart: unless-stopped\n    environment: ${JSON.stringify({ POSTGRES_USER: user, POSTGRES_PASSWORD: password, POSTGRES_DB: db })}\n    ports: ["127.0.0.1:${port}:5432"]\n    volumes: ["postgres:/var/lib/postgresql/data"${first}]\n${READY("pg_isready -h 127.0.0.1")}`);
+  } else if (mysql && !CLIENT.test(packages) && (servers.length || links.length || jdbc || inCode("user")) && !hosted) {
+    const at = links.map((k) => local("mysql", said(k))).find(Boolean), of = (n: number) => { const v = parts.filter((k) => part(k)![n]).map(said).find(Boolean); return v && plain(v) ? v : undefined; };
+    const user = at?.[1] || of(3) || inCode(jdbc ? "username" : "user") || "root", password = at?.[2] || of(4) || (inCode("password") ?? "runtime"), port = at?.[3] ?? of(2) ?? jdbc?.[2] ?? "3306";
+    const db = at?.[4]?.replace(/^\/|\?.*$/g, "") || of(5) || jdbc?.[3] || inCode("database") || (schema && /\bCREATE DATABASE\s+(?:IF NOT EXISTS\s+)?`?([\w-]+)/i.exec(read(schema))?.[1]) || "app";
+    add("mysql", "MySQL", { ...Object.fromEntries(links.map((k) => [k, `mysql://${user}:${password}@127.0.0.1:${port}/${db}`])), ...Object.fromEntries(parts.map((k) => [k, ((m) => (m[1] ? "127.0.0.1" : m[2] ? port : m[3] ? user : m[4] ? password : db))(part(k)!)])) },
+      `    image: mysql:8\n    restart: unless-stopped\n    environment: ${JSON.stringify({ ...(password ? { MYSQL_ROOT_PASSWORD: password } : { MYSQL_ALLOW_EMPTY_PASSWORD: "yes" }), MYSQL_DATABASE: db, ...(user === "root" ? {} : { MYSQL_USER: user, MYSQL_PASSWORD: password }) })}\n    ports: ["127.0.0.1:${port}:3306"]\n    volumes: ["mysql:/var/lib/mysql"${first}]\n${READY("mysqladmin ping -h 127.0.0.1 --silent")}`);
+  }
+  return Object.keys(services).length ? { services, env, names: by } : undefined;
 }

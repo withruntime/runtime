@@ -47,6 +47,8 @@ export interface Command {
   /** It deletes what it names. */
   deletes?: boolean;
   shortcut?: Shortcut;
+  /** The path it is called at in place of its own: a domain added at its service's (`service domain add ID HOST`). */
+  at?: string;
 }
 
 export interface Step {

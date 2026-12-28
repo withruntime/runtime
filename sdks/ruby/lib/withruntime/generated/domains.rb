@@ -8,7 +8,7 @@ module Withruntime
   # A custom domain to add, or to point at something else you run or another port.
   # - +hostname+: The hostname, at most 253 characters.
   # - +sandbox_id+: What to serve.
-  # - +port+: The port to serve, 1 to 65535.
+  # - +port+: The port to serve, 1 to 65535; the one its `url` opens when omitted.
   DomainCreate = Struct.new(:hostname, :sandbox_id, :port, keyword_init: true) do
     include Told
 
@@ -239,7 +239,7 @@ module Withruntime
 
     # Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there.
     def create(hostname: nil, sandbox_id: nil, port: nil, idempotency_key: nil, **given)
-      Withruntime.needs(given, hostname: hostname, sandbox_id: sandbox_id, port: port)
+      Withruntime.needs(given, hostname: hostname, sandbox_id: sandbox_id)
       Domain.new(self, DomainInfo.from(@transport.request("POST", "/v2/domains", body: Withruntime.fields({ "hostname" => hostname, "sandboxId" => sandbox_id, "port" => port }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 

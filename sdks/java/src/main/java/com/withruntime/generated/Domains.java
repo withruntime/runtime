@@ -23,7 +23,7 @@ public final class Domains {
     /** What to serve. */
     public String sandboxId;
 
-    /** The port to serve, 1 to 65535. */
+    /** The port to serve, 1 to 65535; the one its `url` opens when omitted. */
     public Long port;
 
     public DomainCreate hostname(String v) {

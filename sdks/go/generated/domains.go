@@ -16,8 +16,8 @@ type DomainCreate struct {
 	Hostname string `json:"hostname"`
 	// SandboxID What to serve.
 	SandboxID string `json:"sandboxId"`
-	// Port The port to serve, 1 to 65535.
-	Port int64 `json:"port"`
+	// Port The port to serve, 1 to 65535; the one its `url` opens when omitted.
+	Port *int64 `json:"port,omitzero"`
 }
 
 // DomainSettings A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts.

@@ -894,12 +894,39 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
 };
 own["--version"] = own["version"]!;
 
+/** `argv` as our own line for it, where another cloud's says it in other words than ours or in another order; none deletes. */
+function worded(commands: Command[], argv: string[]): string[] {
+  const [first = "", second = "", ...rest] = argv;
+  const [said, verb] = [ELSEWHERE.find(([its, , also]) => its === kebab(first) && also), kebab(second)];
+  // A database by its engine (`db create --engine mysql shop`): one of those the word may be.
+  const at = verb === "create" && said ? rest.findIndex((a) => /^--(engine|type)(=|$)/.test(a)) : -1;
+  if (said && at >= 0) {
+    const [, inline] = rest[at]!.split(/=(.*)/s);
+    const engine = productOf(commands, inline ?? rest[at + 1] ?? "");
+    if (engine && [said[1], ...(said[2].match(/\w+/g) ?? [])].includes(engine)) return [kebab(engine), "create", ...rest.slice(0, at), ...rest.slice(at + (inline === undefined ? 2 : 1))];
+  }
+  const product = productOf(commands, first);
+  if (!product) return argv;
+  const bare = rest.length > 1 && !rest.slice(0, 2).some((a) => a.startsWith("-"));
+  if (/^(jobs|cronJobs)$/.test(product) && verb === "runs") return ["cron-jobs", "list-runs", ...rest.slice(/^(list|ls)$/.test(rest[0] ?? "") ? 1 : 0)];
+  if (/^backups?$/.test(verb) && rest[0] === "create") return [first, "snapshot", ...rest.slice(1)];
+  // A process of it, named after it: a machine alone is deleted by that word, and is told so.
+  if (verb === "kill" && bare) return [first, "signal-process", ...rest];
+  // What it is called; `rename` with two paths is a file's.
+  if (verb === "rename" && bare && !rest[1]!.includes("/")) return [first, "update", rest[0]!, "--name", ...rest.slice(1)];
+  return argv;
+}
+
 /** The API's command argv names (a shortcut by its name, a verb by its product and verb), and what follows it; an
  * argv that names none is refused, with the verbs its product has. */
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
   if (argv[0] === "ls") argv = ["sandboxes", ...argv];
+  argv = worded(commands, argv);
   const [first, second] = argv;
   const product = first === undefined ? undefined : productOf(commands, first);
+  // A domain of a service, added at the service's own path, which moves no name that serves another.
+  const domain = /^domains?$/.test(second ?? "") && /^(add|create)$/.test(argv[2] ?? "") && commands.some((x) => x.name === `${product}.${LOGS}`) ? commands.find((x) => x.name === "domains.create") : undefined;
+  if (domain) return { c: { ...domain, args: ["id"], bare: "hostname", flags: domain.flags.filter((f) => f.field !== "sandboxId"), at: `/v2/${kebab(product!)}/{id}/domains` }, rest: argv.slice(3) };
   const is = (x: Command) => !x.shortcut && x.product === product;
   const brief = commands.find((x) => x.shortcut && x.name === first);
   const [c, words] = brief ? [brief, 0] : ((product && verbOf(commands, product, second, argv[2])) || [undefined, 0]);
@@ -941,6 +968,9 @@ export async function main(argv: string[]): Promise<number> {
   if (mine && !asks) return Promise.resolve(mine(baseUrl, argv.slice(1))).catch(failed);
   const doc = document();
   const commands = commandsOf(doc);
+  // `sandbox cp a ID:/b` is this file's own.
+  if (argv[1] === "cp" && productOf(commands, first ?? "")) return main(argv.slice(1));
+  argv = worded(commands, argv);
   if (asks) {
     process.stdout.write(`${ownHelp(first!, commands)}\n`);
     return 0;
@@ -972,6 +1002,7 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const routes = routesOf(doc);
+  if (c.at) routes[c.name] = { ...routes[c.name]!, path: c.at, params: c.args };
   let args: Record<string, unknown>;
   let here: Here = {};
   try {

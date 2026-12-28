@@ -10,8 +10,8 @@ export interface DomainCreate {
   hostname: string;
   /** What to serve. */
   sandboxId: string;
-  /** The port to serve, 1 to 65535. */
-  port: number;
+  /** The port to serve, 1 to 65535; the one its `url` opens when omitted. */
+  port?: number;
 }
 
 /** A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts. */
