@@ -202,7 +202,7 @@ function shortcutOf(s: Json): Shortcut | undefined {
   return { name, description: str(s["description"]) ?? "", steps, answer };
 }
 
-/** `doc` with each call it says once for every product you run (`/v2/{product}/...`) as each of theirs. */
+/** `doc` with each call it says once for the products you run (`/v2/{product}/...`) as each of theirs that has it. */
 export function whole(doc: Json): Json {
   const paths: Json = {};
   for (const [path, methods] of Object.entries(obj(doc["paths"]))) {
@@ -210,19 +210,18 @@ export function whole(doc: Json): Json {
       paths[path] = { ...obj(paths[path]), ...obj(methods) };
       continue;
     }
-    for (const p of arr(doc["x-products"]).map(obj)) {
-      const its = path.replace("{product}", str(p["path"]) ?? "");
-      paths[its] = { ...obj(paths[its]), ...Object.fromEntries(
-        Object.entries(obj(methods)).map(([method, v]) => {
-          const op = obj(v);
-          return [method, {
-            ...op,
-            operationId: str(op["operationId"])?.replace(/^product\./, `${str(p["name"])}.`),
-            summary: str(op["summary"])?.replaceAll("a `product`", str(p["a"]) ?? ""),
-            parameters: arr(op["parameters"]).filter((x) => obj(x)["name"] !== "product"),
-          }];
-        }),
-      ) };
+    for (const [method, op] of Object.entries(obj(methods)).map(([m, v]) => [m, obj(v)] as const)) {
+      const which = arr(op["parameters"]).map(obj).find((x) => x["name"] === "product");
+      const have = arr(obj(which?.["schema"])["enum"]);
+      for (const p of arr(doc["x-products"]).map(obj).filter((x) => have.includes(x["path"]))) {
+        const its = path.replace("{product}", str(p["path"]) ?? "");
+        paths[its] = { ...obj(paths[its]), [method]: {
+          ...op,
+          operationId: str(op["operationId"])?.replace(/^product\./, `${str(p["name"])}.`),
+          summary: str(op["summary"])?.replaceAll("a `product`", str(p["a"]) ?? ""),
+          parameters: arr(op["parameters"]).filter((x) => obj(x)["name"] !== "product"),
+        } };
+      }
     }
   }
   return { ...doc, paths };
