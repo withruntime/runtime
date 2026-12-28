@@ -56,7 +56,7 @@ export interface SecretPolicies {
 export interface SecretSettings {
   /** What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted. */
   visible?: boolean;
-  /** The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible. */
+  /** The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible. */
   hosts?: string[];
   /** The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only. */
   header?: string;
@@ -136,7 +136,7 @@ export class Secret {
     return this.info.visible;
   }
 
-  /** The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible. */
+  /** The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible. */
   get hosts(): string[] | undefined {
     return this.info.hosts;
   }

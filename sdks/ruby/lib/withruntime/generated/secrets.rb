@@ -145,7 +145,7 @@ module Withruntime
 
   # A secret's settings: what it keeps beside its sealed value.
   # - +visible+: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
-  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
   # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
   # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
   # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
@@ -183,7 +183,7 @@ module Withruntime
 
   # A secret, without its value.
   # - +visible+: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
-  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
   # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
   # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
   # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
@@ -245,7 +245,7 @@ module Withruntime
 
   # A secret to store or replace, or, without its value, to change.
   # - +visible+: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
-  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
   # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
   # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
   # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
@@ -310,7 +310,7 @@ module Withruntime
       @info.visible
     end
 
-    # The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+    # The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
     def hosts
       @info.hosts
     end
