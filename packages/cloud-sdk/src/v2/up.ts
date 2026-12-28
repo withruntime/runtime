@@ -339,16 +339,24 @@ const KEEPS = (srv: string) => `rm /run/up 2> /dev/null || exec python3 -I ${srv
 /** Before a stack's first start: each folder of its own that its services mount and it does not have, made one that any user of
  * theirs writes in. Docker would make it root's alone, and a service that runs as another could not write (25 Dec: a SQLite
  * database, 500 on every page). A file it lacks is named and nothing starts: Docker would put an
- * empty folder there, which a container keeps for good once the file is sent. Nothing that is there, or past a link, is touched.
+ * empty folder there, which a container keeps for good once the file is sent. A folder that is there and is mounted to be written in, and that anyone may
+ * read, any of them writes in too, as on its author's Mac (28 Dec: 13 of 1286 strangers' projects run a service as a user of its own over such a one). No
+ * private one, no file, and nothing past a link is touched.
  * Then an image that several services build under one name is built by the first alone, once: built by all at once, each but one ended at
  * "already exists" (28 Dec). */
 const MOUNTS = String.raw`import json, os, re, subprocess, sys
 try: named = json.load(sys.stdin)["services"]
 except (ValueError, KeyError): sys.exit()
 its = named.values()
-lacks = 0
+lacks, writes = 0, {v["source"] for s in its for v in s.get("volumes") or [] if v.get("type") == "bind" and not v.get("read_only")}
 for at in sorted({v["source"] for s in its for v in s.get("volumes") or [] if v.get("type") == "bind"}):
-    if not at.startswith(os.getcwd() + "/") or os.path.lexists(at) or os.path.realpath(at) != at: continue
+    if not at.startswith(os.getcwd() + "/") or os.path.realpath(at) != at: continue
+    if os.path.lexists(at):
+        if os.path.isdir(at) and at in writes and "/." not in at[len(os.getcwd()):]:
+            for d, ds, _ in os.walk(at):
+                ds[:] = [x for x in ds if not x.startswith(".") and x != "node_modules"]
+                if os.stat(d).st_mode & 0o005 == 0o005: os.chmod(d, os.stat(d).st_mode | 0o022)
+        continue
     if re.search(r"(\.(json|ya?ml|toml|conf|cfg|ini|xml|txt|pem|key|crt|sh|sql|js|py|db|sqlite3?)|/\.env[\w.]*)$", at): lacks = print(f"Its Compose file mounts the file {os.path.relpath(at)}, which is not in your folder: write it, and run this again.") or 1
     else: os.makedirs(at); os.chmod(at, 0o777)
 if lacks: sys.exit(1)
