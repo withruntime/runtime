@@ -363,6 +363,21 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   return 1;
 }
 
+/** What a run that did not serve ends with: what `up` took the folder to be, and the one file that says it otherwise. Whoever runs `up`, an agent
+ * most of the time, has the whole project to read, and no rule here does: with this it writes that file, and runs `up` again. */
+export function mendOf(project: Project, as: string, fetched: boolean): string {
+  const text = project.kind === "compose" ? project.beside?.text ?? project.text : undefined;
+  const ran = text ? `this Compose file, made of what your files say:\n${text.trimEnd().replace(/^/gm, "  ")}`
+    : project.kind === "compose" ? "its own Compose file, as it is"
+    : [["build", project.build], ["start", project.kind === "app" ? project.web ?? "what its Procfile, package.json or app.py says" : undefined]].filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join("\n  ").replace(/^/, "\n  ") || "the pages it holds";
+  return `What up ran: ${ran}\nIf that is not how it runs, say how in one file at the top of ${fetched ? "a copy of it" : as}, and run up ${fetched ? "there" : "again"}. It comes before everything else up reads:\n`
+    + "  compose.yaml  where it needs a database or another service beside it; publish the port its page is at (ports: [\"8080:8080\"])\n"
+    // Its own Compose file goes before a Dockerfile or a Procfile.
+    + (project.kind === "compose" && !text ? "" : "  Dockerfile    any language: its program listens at 0.0.0.0 on the port it EXPOSEs\n"
+    + "  Procfile      web: <command>, for Node.js or Python: it listens at 0.0.0.0 on $PORT\n")
+    + "An agent can write it from these lines and the project's README.";
+}
+
 /** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, named as [`By`] says, `made` what holds that name already. `undo`: what
  * it makes is deleted again where it does not answer. */
 async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label }: { as: string; label: string | undefined }, project: Project, argv: string[], name: string, { bidden, made, undo }: { bidden: boolean; made: Thing | undefined; undo: boolean }, say: (line: string) => void): Promise<number> {
@@ -377,6 +392,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
   const failed = async (code: number) => {
     if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id });
+    else say(mendOf(project, as, label !== undefined));
     return code;
   };
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
@@ -401,7 +417,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     // Refused before anything is sent: one not made here, one of another product, and one of another folder not named.
     const [of, is] = [(made["labels"] as Thing)?.[FOLDER], String((made["labels"] as Thing)?.[PRODUCT] ?? "containers")];
     if (of === undefined) throw new Error(`${name} was not made by up, which would replace what it holds; give this folder another name with --name.`);
-    if (is !== product) throw new Error(`${name} is a ${NOUN[is] ?? is}, and this folder now runs as a ${NOUN[product]}; give it another name with --name.`);
+    if (is !== product) throw new Error(`${name} is a ${NOUN[is] ?? is}, and this folder now runs as a ${NOUN[product]}: give this one a name of its own with --name, or delete that one, with all it holds: npx withruntime ${is.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} delete ${name}`);
     if (named === undefined && of !== folder) throw new Error(`${name} is not this folder's; give this one a name of its own with --name.`);
     if (Object.keys(settings).length) await call("update", { id: made["id"], ...settings, ...(settings["labels"] ? { labels } : {}) });
   }
