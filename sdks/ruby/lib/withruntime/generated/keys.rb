@@ -303,8 +303,7 @@ module Withruntime
   # A key to make.
   # - +name+: Its name. At least 1 character. At most 64 characters.
   # - +project_id+: Held to this one project; every project its holder reaches when omitted.
-  # - +agent_id+: One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted.
-  # - +actions+: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId.
+  # - +actions+: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions.
   # - +expires_in_seconds+: Seconds until it stops working; never when omitted. At least 60. At most 31536000.
   # - +max_cost+: The most one request made with it may commit, in US dollars (`"5.00"`): one asking more is refused 403, and a create that names no maxCost gets this one. Made with a key that has one, at most that key's.
   # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, everything it counts that runs is paused within 2 seconds, and a create or resume is refused 403 until the window has room again. Made with a key that has one, at most that key's, and counted in it too.
@@ -312,7 +311,7 @@ module Withruntime
   # - +user_code+: The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer.
   # - +authorization+: An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
   # - +github+: The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
-  KeyCreate = Struct.new(:name, :project_id, :agent_id, :actions, :expires_in_seconds, :max_cost, :spend_cap, :spend_cap_window_seconds, :user_code, :authorization, :github, keyword_init: true) do
+  KeyCreate = Struct.new(:name, :project_id, :actions, :expires_in_seconds, :max_cost, :spend_cap, :spend_cap_window_seconds, :user_code, :authorization, :github, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -321,7 +320,6 @@ module Withruntime
       new(
         name: h["name"],
         project_id: h["projectId"],
-        agent_id: h["agentId"],
         actions: h["actions"],
         expires_in_seconds: h["expiresInSeconds"],
         max_cost: h["maxCost"],
@@ -337,7 +335,6 @@ module Withruntime
       {
         "name" => self.name,
         "projectId" => self.project_id,
-        "agentId" => self.agent_id,
         "actions" => self.actions,
         "expiresInSeconds" => self.expires_in_seconds,
         "maxCost" => self.max_cost,
@@ -490,9 +487,9 @@ module Withruntime
     end
 
     # Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret.
-    def create(name: nil, project_id: nil, agent_id: nil, actions: nil, expires_in_seconds: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, user_code: nil, authorization: nil, github: nil, idempotency_key: nil, **given)
+    def create(name: nil, project_id: nil, actions: nil, expires_in_seconds: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, user_code: nil, authorization: nil, github: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, name: name)
-      KeyCreated.from(@transport.request("POST", "/v2/keys", body: Withruntime.fields({ "name" => name, "projectId" => project_id, "agentId" => agent_id, "actions" => actions, "expiresInSeconds" => expires_in_seconds, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "userCode" => user_code, "authorization" => authorization, "github" => github }, given), idempotency_key: idempotency_key, idempotent: true))
+      KeyCreated.from(@transport.request("POST", "/v2/keys", body: Withruntime.fields({ "name" => name, "projectId" => project_id, "actions" => actions, "expiresInSeconds" => expires_in_seconds, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "userCode" => user_code, "authorization" => authorization, "github" => github }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.

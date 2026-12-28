@@ -299,7 +299,7 @@ class AgentSessions:
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/network", query=compact({}, given), idempotent=True))
 
-    def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
+    def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.
@@ -636,7 +636,7 @@ class AsyncAgentSessions:
         deprecated("Agents are not offered. Returns an ended conversation with no messages.")
         return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/network", query=compact({}, given), idempotent=True))
 
-    async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
+    async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
         """Deprecated: agents are not offered. Returns an ended conversation with no messages.
 
         Deprecated: Agents are not offered. Returns an ended conversation with no messages.

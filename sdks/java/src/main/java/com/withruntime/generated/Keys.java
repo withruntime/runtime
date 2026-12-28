@@ -665,10 +665,7 @@ public final class Keys {
     /** Held to this one project; every project its holder reaches when omitted. */
     public String projectId;
 
-    /** One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted. */
-    public String agentId;
-
-    /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId. */
+    /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. */
     public List<String> actions;
 
     /** Seconds until it stops working; never when omitted. At least 60. At most 31536000. */
@@ -699,11 +696,6 @@ public final class Keys {
 
     public KeyCreate projectId(String v) {
       this.projectId = v;
-      return this;
-    }
-
-    public KeyCreate agentId(String v) {
-      this.agentId = v;
       return this;
     }
 
@@ -752,7 +744,6 @@ public final class Keys {
       KeyCreate o = new KeyCreate();
       o.name = KitJson.asString(m.get("name"));
       o.projectId = KitJson.asString(m.get("projectId"));
-      o.agentId = KitJson.asString(m.get("agentId"));
       o.actions = KitJson.asStringList(m.get("actions"));
       o.expiresInSeconds = KitJson.asLong(m.get("expiresInSeconds"));
       o.maxCost = KitJson.asString(m.get("maxCost"));
@@ -768,7 +759,6 @@ public final class Keys {
       Map<String, Object> m = new LinkedHashMap<>();
       if (name != null) m.put("name", name);
       if (projectId != null) m.put("projectId", projectId);
-      if (agentId != null) m.put("agentId", agentId);
       if (actions != null) m.put("actions", actions);
       if (expiresInSeconds != null) m.put("expiresInSeconds", expiresInSeconds);
       if (maxCost != null) m.put("maxCost", maxCost);

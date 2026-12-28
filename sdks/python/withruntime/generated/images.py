@@ -168,8 +168,6 @@ class ImageCreate:
     name: Optional[str] = None
     #: Labels to find it by.
     labels: Optional[Dict[str, str]] = None
-    #: Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items.
-    tags: Optional[List[str]] = None
     #: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
     image: Optional[str] = None
     #: The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
@@ -202,10 +200,9 @@ class ImageCreate:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None) -> None:
+    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None) -> None:
         self.name = name
         self.labels = labels
-        self.tags = tags
         self.image = image
         self.pull_secret = pull_secret
         self.dockerfile = dockerfile
@@ -226,7 +223,6 @@ class ImageCreate:
         return cls(
             name=d.get("name"),
             labels=d.get("labels"),
-            tags=d["tags"] if d.get("tags") is not None else None,
             image=d.get("image"),
             pull_secret=d.get("pullSecret"),
             dockerfile=d.get("dockerfile"),
@@ -247,7 +243,6 @@ class ImageCreate:
         return compact({
             "name": self.name,
             "labels": self.labels,
-            "tags": self.tags,
             "image": self.image,
             "pullSecret": self.pull_secret,
             "dockerfile": self.dockerfile,
@@ -461,10 +456,10 @@ class Image:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Image":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Image":
         """Makes one and returns it, as ``Runtime().images.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return Images(Transport(api_key=api_key, base_url=base_url, project=project)).create(name=name, labels=labels, tags=tags, image=image, pull_secret=pull_secret, dockerfile=dockerfile, recipe=recipe, files=files, context=context, dockerfile_path=dockerfile_path, target=target, build_args=build_args, env=env, start=start, build=build, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
+        return Images(Transport(api_key=api_key, base_url=base_url, project=project)).create(name=name, labels=labels, image=image, pull_secret=pull_secret, dockerfile=dockerfile, recipe=recipe, files=files, context=context, dockerfile_path=dockerfile_path, target=target, build_args=build_args, env=env, start=start, build=build, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Image":
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
@@ -475,9 +470,9 @@ class Image:
         """Deletes an image version, for good. Everything already started from it keeps running."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    def logs(self, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ImageLogs:
+    def logs(self, *, after: Optional[int] = None, limit: Optional[int] = None, **given: NoReturn) -> ImageLogs:
         """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
-        return self._c.logs(self.id, after=after, limit=limit, follow=follow, **given)
+        return self._c.logs(self.id, after=after, limit=limit, **given)
 
     def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Image":
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
@@ -511,13 +506,13 @@ class Images:
         """Deletes an image version, for good. Everything already started from it keeps running."""
         return made(Stored.from_dict(self._transport.request("DELETE", f"/v2/images/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Image, self))
 
-    def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Image:
+    def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Image:
         """Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one."""
-        return Image(self, Stored.from_dict(self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "tags": tags, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerfilePath": dockerfile_path, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)))
+        return Image(self, Stored.from_dict(self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerfilePath": dockerfile_path, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def logs(self, id: str, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ImageLogs:
+    def logs(self, id: str, *, after: Optional[int] = None, limit: Optional[int] = None, **given: NoReturn) -> ImageLogs:
         """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
-        return ImageLogs.from_dict(self._transport.request("GET", f"/v2/images/{quoted(id)}/logs", query=compact({"after": after, "limit": limit, "follow": follow}, given), idempotent=True))
+        return ImageLogs.from_dict(self._transport.request("GET", f"/v2/images/{quoted(id)}/logs", query=compact({"after": after, "limit": limit}, given), idempotent=True))
 
     def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ImageItem:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
@@ -633,10 +628,10 @@ class AsyncImage:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncImage":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncImage":
         """Makes one and returns it, as ``Runtime().images.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return await AsyncImages(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(name=name, labels=labels, tags=tags, image=image, pull_secret=pull_secret, dockerfile=dockerfile, recipe=recipe, files=files, context=context, dockerfile_path=dockerfile_path, target=target, build_args=build_args, env=env, start=start, build=build, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
+        return await AsyncImages(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(name=name, labels=labels, image=image, pull_secret=pull_secret, dockerfile=dockerfile, recipe=recipe, files=files, context=context, dockerfile_path=dockerfile_path, target=target, build_args=build_args, env=env, start=start, build=build, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncImage":
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
@@ -647,9 +642,9 @@ class AsyncImage:
         """Deletes an image version, for good. Everything already started from it keeps running."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
-    async def logs(self, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ImageLogs:
+    async def logs(self, *, after: Optional[int] = None, limit: Optional[int] = None, **given: NoReturn) -> ImageLogs:
         """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
-        return await self._c.logs(self.id, after=after, limit=limit, follow=follow, **given)
+        return await self._c.logs(self.id, after=after, limit=limit, **given)
 
     async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncImage":
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""
@@ -683,13 +678,13 @@ class AsyncImages:
         """Deletes an image version, for good. Everything already started from it keeps running."""
         return made(Stored.from_dict(await self._transport.request("DELETE", f"/v2/images/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncImage, self))
 
-    async def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, tags: Optional[List[str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncImage:
+    async def create(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, dockerfile: Optional[str] = None, recipe: Optional["ImageRecipe"] = None, files: Optional[List["ImageFile"]] = None, context: Optional[str] = None, dockerfile_path: Optional[str] = None, target: Optional[str] = None, build_args: Optional[Dict[str, str]] = None, env: Optional[Dict[str, str]] = None, start: Optional[Union["MachineStart", str]] = None, build: Optional["ImageBuild"] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncImage:
         """Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one."""
-        return AsyncImage(self, Stored.from_dict(await self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "tags": tags, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerfilePath": dockerfile_path, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncImage(self, Stored.from_dict(await self._transport.request("POST", f"/v2/images", body=compact({"name": name, "labels": labels, "image": image, "pullSecret": pull_secret, "dockerfile": dockerfile, "recipe": recipe, "files": files, "context": context, "dockerfilePath": dockerfile_path, "target": target, "buildArgs": build_args, "env": env, "start": start, "build": build, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    async def logs(self, id: str, *, after: Optional[int] = None, limit: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ImageLogs:
+    async def logs(self, id: str, *, after: Optional[int] = None, limit: Optional[int] = None, **given: NoReturn) -> ImageLogs:
         """Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB."""
-        return ImageLogs.from_dict(await self._transport.request("GET", f"/v2/images/{quoted(id)}/logs", query=compact({"after": after, "limit": limit, "follow": follow}, given), idempotent=True))
+        return ImageLogs.from_dict(await self._transport.request("GET", f"/v2/images/{quoted(id)}/logs", query=compact({"after": after, "limit": limit}, given), idempotent=True))
 
     async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncImageItem:
         """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is."""

@@ -12,7 +12,6 @@ module Withruntime
   autoload :VolumeMount, File.expand_path("sandboxes", __dir__)
   autoload :JobError, File.expand_path("sandboxes", __dir__)
   autoload :Schedule, File.expand_path("sandboxes", __dir__)
-  autoload :RepoSource, File.expand_path("sandboxes", __dir__)
   autoload :SandboxRun, File.expand_path("sandboxes", __dir__)
   autoload :HostHeaders, File.expand_path("sandboxes", __dir__)
   autoload :NetworkRules, File.expand_path("sandboxes", __dir__)
@@ -314,8 +313,6 @@ module Withruntime
   autoload :RoleActionsChange, File.expand_path("roles", __dir__)
   autoload :Role, File.expand_path("roles", __dir__)
   autoload :Roles, File.expand_path("roles", __dir__)
-  autoload :AuditLine, File.expand_path("audit", __dir__)
-  autoload :Audit, File.expand_path("audit", __dir__)
   autoload :KeySpendCap, File.expand_path("me", __dir__)
   autoload :Start, File.expand_path("me", __dir__)
   autoload :Me, File.expand_path("me", __dir__)
@@ -541,10 +538,6 @@ module Withruntime
 
     def roles
       @roles ||= Roles.new(@transport)
-    end
-
-    def audit
-      @audit ||= Audit.new(@transport)
     end
 
     def me

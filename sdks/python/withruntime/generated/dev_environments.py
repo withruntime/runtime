@@ -12,7 +12,6 @@ from ._runtime import (Answer, async_chunks, AsyncEventStream, AsyncPages, Async
                        Transport, async_page, chunks, compact, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import Door
-from .sandboxes import RepoSource
 from .sandboxes import Schedule
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady
@@ -320,13 +319,8 @@ class DevEnvironment:
 
     @property
     def copies(self) -> Optional[int]:
-        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet."""
+        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
         return read(self, "copies")
-
-    @property
-    def source(self) -> Optional["RepoSource"]:
-        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
-        return read(self, "source")
 
     @property
     def make_password(self) -> Optional[bool]:
@@ -537,7 +531,7 @@ class DevEnvironment:
         """
         return self._c.exec(self.id, idempotency_key=idempotency_key, **given)
 
-    def metrics(self, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
+    def metrics(self, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -869,7 +863,7 @@ class DevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/network", query=compact({}, given), idempotent=True))
 
-    def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
+    def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1222,13 +1216,8 @@ class AsyncDevEnvironment:
 
     @property
     def copies(self) -> Optional[int]:
-        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet."""
+        """How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted."""
         return read(self, "copies")
-
-    @property
-    def source(self) -> Optional["RepoSource"]:
-        """The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted."""
-        return read(self, "source")
 
     @property
     def make_password(self) -> Optional[bool]:
@@ -1439,7 +1428,7 @@ class AsyncDevEnvironment:
         """
         return await self._c.exec(self.id, idempotency_key=idempotency_key, **given)
 
-    async def metrics(self, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
+    async def metrics(self, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1771,7 +1760,7 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/network", query=compact({}, given), idempotent=True))
 
-    async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "6h", "24h", "7d", "30d", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
+    async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.

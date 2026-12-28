@@ -389,60 +389,6 @@ public final class Sandboxes {
     }
   }
 
-  /** The repository it is built from. */
-  public static final class RepoSource {
-    /** The GitHub repository, `owner/name`, connected through Runtime's GitHub App. At least 3 characters. At most 200 characters. */
-    public String repository;
-
-    /** The branch whose pushes it follows; the repository's default branch when omitted. */
-    public String branch;
-
-    /** The folder it is built from, relative to the repository's root; the root when omitted. */
-    public String path;
-
-    /** When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted. */
-    public String deployOn;
-
-    public RepoSource repository(String v) {
-      this.repository = v;
-      return this;
-    }
-
-    public RepoSource branch(String v) {
-      this.branch = v;
-      return this;
-    }
-
-    public RepoSource path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public RepoSource deployOn(String v) {
-      this.deployOn = v;
-      return this;
-    }
-
-    static RepoSource of(Object raw) {
-      Map<String, Object> m = KitJson.object(raw);
-      RepoSource o = new RepoSource();
-      o.repository = KitJson.asString(m.get("repository"));
-      o.branch = KitJson.asString(m.get("branch"));
-      o.path = KitJson.asString(m.get("path"));
-      o.deployOn = KitJson.asString(m.get("deployOn"));
-      return o;
-    }
-
-    Map<String, Object> toMap() {
-      Map<String, Object> m = new LinkedHashMap<>();
-      if (repository != null) m.put("repository", repository);
-      if (branch != null) m.put("branch", branch);
-      if (path != null) m.put("path", path);
-      if (deployOn != null) m.put("deployOn", deployOn);
-      return m;
-    }
-  }
-
   /** A command it runs once it starts: when the command ends, it stops. */
   public static final class SandboxRun {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
@@ -607,11 +553,8 @@ public final class Sandboxes {
     /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
     public Schedule schedule;
 
-    /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
+    /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
     public Long copies;
-
-    /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
-    public RepoSource source;
 
     /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
     public Boolean makePassword;
@@ -671,11 +614,6 @@ public final class Sandboxes {
       return this;
     }
 
-    public SandboxSettings source(RepoSource v) {
-      this.source = v;
-      return this;
-    }
-
     public SandboxSettings makePassword(Boolean v) {
       this.makePassword = v;
       return this;
@@ -695,7 +633,6 @@ public final class Sandboxes {
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.copies = KitJson.asLong(m.get("copies"));
-      o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       return o;
     }
@@ -713,7 +650,6 @@ public final class Sandboxes {
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
       if (schedule != null) m.put("schedule", schedule.toMap());
       if (copies != null) m.put("copies", copies);
-      if (source != null) m.put("source", source.toMap());
       if (makePassword != null) m.put("makePassword", makePassword);
       return m;
     }
@@ -751,11 +687,8 @@ public final class Sandboxes {
     /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
     public Schedule schedule;
 
-    /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
+    /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
     public Long copies;
-
-    /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
-    public RepoSource source;
 
     /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
     public Boolean makePassword;
@@ -869,11 +802,6 @@ public final class Sandboxes {
 
     public SandboxCreate copies(Long v) {
       this.copies = v;
-      return this;
-    }
-
-    public SandboxCreate source(RepoSource v) {
-      this.source = v;
       return this;
     }
 
@@ -991,7 +919,6 @@ public final class Sandboxes {
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.copies = KitJson.asLong(m.get("copies"));
-      o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.networks = KitJson.asStringList(m.get("networks"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
@@ -1028,7 +955,6 @@ public final class Sandboxes {
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
       if (schedule != null) m.put("schedule", schedule.toMap());
       if (copies != null) m.put("copies", copies);
-      if (source != null) m.put("source", source.toMap());
       if (makePassword != null) m.put("makePassword", makePassword);
       if (networks != null) m.put("networks", networks);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
@@ -1261,11 +1187,8 @@ public final class Sandboxes {
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
-    /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
+    /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
     public Long copies;
-
-    /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
-    public RepoSource source;
 
     /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
     public Boolean makePassword;
@@ -1405,11 +1328,6 @@ public final class Sandboxes {
 
     public Sandbox copies(Long v) {
       this.copies = v;
-      return this;
-    }
-
-    public Sandbox source(RepoSource v) {
-      this.source = v;
       return this;
     }
 
@@ -1585,7 +1503,6 @@ public final class Sandboxes {
       o.user = KitJson.asString(m.get("user"));
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
       o.copies = KitJson.asLong(m.get("copies"));
-      o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.id = KitJson.asString(m.get("id"));
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
@@ -1632,7 +1549,6 @@ public final class Sandboxes {
       if (user != null) m.put("user", user);
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
       if (copies != null) m.put("copies", copies);
-      if (source != null) m.put("source", source.toMap());
       if (makePassword != null) m.put("makePassword", makePassword);
       if (id != null) m.put("id", id);
       if (schedule != null) m.put("schedule", schedule.toMap());
@@ -2267,11 +2183,8 @@ public final class Sandboxes {
     /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
     public Schedule schedule;
 
-    /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
+    /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
     public Long copies;
-
-    /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
-    public RepoSource source;
 
     /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
     public Boolean makePassword;
@@ -2388,11 +2301,6 @@ public final class Sandboxes {
 
     public RunRequest copies(Long v) {
       this.copies = v;
-      return this;
-    }
-
-    public RunRequest source(RepoSource v) {
-      this.source = v;
       return this;
     }
 
@@ -2515,7 +2423,6 @@ public final class Sandboxes {
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.copies = KitJson.asLong(m.get("copies"));
-      o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.networks = KitJson.asStringList(m.get("networks"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
@@ -2553,7 +2460,6 @@ public final class Sandboxes {
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
       if (schedule != null) m.put("schedule", schedule.toMap());
       if (copies != null) m.put("copies", copies);
-      if (source != null) m.put("source", source.toMap());
       if (makePassword != null) m.put("makePassword", makePassword);
       if (networks != null) m.put("networks", networks);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
@@ -5708,9 +5614,6 @@ public final class Sandboxes {
     /** Keeps its disk alone, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. Its memory is not kept; name is ignored. */
     public String image;
 
-    /** With image: the command each one created from the image starts at every fresh boot; its own when omitted. */
-    public MachineStart start;
-
     /** Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
@@ -5732,11 +5635,6 @@ public final class Sandboxes {
       return this;
     }
 
-    public SnapshotRequest start(MachineStart v) {
-      this.start = v;
-      return this;
-    }
-
     public SnapshotRequest deleteAfterSeconds(Long v) {
       this.deleteAfterSeconds = v;
       return this;
@@ -5753,7 +5651,6 @@ public final class Sandboxes {
       o.name = KitJson.asString(m.get("name"));
       o.labels = KitJson.asStringMap(m.get("labels"));
       o.image = KitJson.asString(m.get("image"));
-      o.start = (m.get("start") == null ? null : MachineStart.of(m.get("start")));
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       return o;
@@ -5764,7 +5661,6 @@ public final class Sandboxes {
       if (name != null) m.put("name", name);
       if (labels != null) m.put("labels", labels);
       if (image != null) m.put("image", image);
-      if (start != null) m.put("start", start.toMap());
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
       return m;
@@ -6065,9 +5961,6 @@ public final class Sandboxes {
     /** Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items. */
     public List<Door> doors;
 
-    /** The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds. */
-    public RepoSource source;
-
     /** Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
     public Long restoreHistoryDays;
 
@@ -6173,11 +6066,6 @@ public final class Sandboxes {
       return this;
     }
 
-    public MachineUpdate source(RepoSource v) {
-      this.source = v;
-      return this;
-    }
-
     public MachineUpdate restoreHistoryDays(Long v) {
       this.restoreHistoryDays = v;
       return this;
@@ -6224,7 +6112,6 @@ public final class Sandboxes {
       o.start = (m.get("start") == null ? null : MachineStart.of(m.get("start")));
       o.secrets = KitJson.asStringList(m.get("secrets"));
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
-      o.source = (m.get("source") == null ? null : RepoSource.of(m.get("source")));
       o.restoreHistoryDays = KitJson.asLong(m.get("restoreHistoryDays"));
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
@@ -6253,7 +6140,6 @@ public final class Sandboxes {
       if (start != null) m.put("start", start.toMap());
       if (secrets != null) m.put("secrets", secrets);
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
-      if (source != null) m.put("source", source.toMap());
       if (restoreHistoryDays != null) m.put("restoreHistoryDays", restoreHistoryDays);
       if (schedule != null) m.put("schedule", schedule.toMap());
       if (run != null) m.put("run", run.toMap());

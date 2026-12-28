@@ -149,7 +149,7 @@ export type AgentSessionWriteFolderUploadQuery = {
 /** What metrics takes in its query. */
 export type AgentSessionMetricsQuery = {
   /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
-  range?: "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | (string & {});
+  range?: "15m" | "1h" | (string & {});
 };
 
 /** What screenshot takes in its query. */

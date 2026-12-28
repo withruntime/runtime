@@ -88,18 +88,6 @@ export interface Schedule {
   lastError?: JobError;
 }
 
-/** The repository it is built from. */
-export interface RepoSource {
-  /** The GitHub repository, `owner/name`, connected through Runtime's GitHub App. At least 3 characters. At most 200 characters. */
-  repository: string;
-  /** The branch whose pushes it follows; the repository's default branch when omitted. */
-  branch?: string;
-  /** The folder it is built from, relative to the repository's root; the root when omitted. */
-  path?: string;
-  /** When a push to its branch becomes its next version: `push`, each push; `checks`, once GitHub's checks on the pushed commit pass; `api`, only when `ciRunners:pushed` names the commit (from your own CI, after its tests). `push` when omitted. */
-  deployOn?: "push" | "checks" | "api" | (string & {});
-}
-
 /** A command it runs once it starts: when the command ends, it stops. */
 export interface SandboxRun {
   /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
@@ -152,10 +140,8 @@ export interface SandboxSettings {
   doors?: Door[];
   /** When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
   schedule?: Schedule | string;
-  /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
+  /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
   copies?: number;
-  /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
-  source?: RepoSource;
   /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
   makePassword?: boolean;
 }
@@ -1002,7 +988,7 @@ export interface MetricsBase {
   /** Its state. */
   state: "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {});
   /** The window asked for. */
-  range: "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | (string & {});
+  range: "15m" | "1h" | (string & {});
   /** The window's step, in seconds. */
   stepSeconds: number;
   /** Where the window starts: the start of the step that holds the range's start. */
@@ -1071,8 +1057,6 @@ export interface SnapshotRequest {
   labels?: Record<string, string>;
   /** Keeps its disk alone, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. Its memory is not kept; name is ignored. */
   image?: string;
-  /** With image: the command each one created from the image starts at every fresh boot; its own when omitted. */
-  start?: MachineStart | string;
   /** Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
@@ -1167,8 +1151,6 @@ export interface MachineUpdate {
   secrets?: string[];
   /** Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items. */
   doors?: Door[];
-  /** The repository it is built from, in place of its own: each push to its branch is built inside it, beside the version it serves, and moves to it. Following the same repository, branch and folder keeps its builds. */
-  source?: RepoSource;
   /** Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
   restoreHistoryDays?: number;
   /** Its schedule: the times it names (`cron`, in the `timezone` it has unless another is named, or `at`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now. */

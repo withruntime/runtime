@@ -58,8 +58,6 @@ export interface ImageCreate {
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
-  /** Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items. */
-  tags?: string[];
   /** An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it. */
   image?: string;
   /** The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission. */
@@ -142,8 +140,6 @@ export type ImageLogsQuery = {
   after?: number;
   /** At most this many lines. At least 1. At most 1000. Default: 1000. */
   limit?: number;
-  /** Answer as NDJSON events until the build ends: `line` for each, then `done` with the image, or `continue` with the `after` to follow on from; as `Accept: application/x-ndjson` does. */
-  follow?: boolean;
 };
 
 /** One of images: What anything you run boots: a root filesystem, its environment and its start. */

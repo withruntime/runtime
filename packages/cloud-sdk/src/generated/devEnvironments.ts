@@ -4,7 +4,6 @@
 import type { Page, RequestOptions, ClientOptions } from "./runtime.js";
 import { Paginated, told, EventStream, Transport } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
-import type { RepoSource } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
@@ -154,7 +153,7 @@ export type DevEnvironmentWriteFolderUploadQuery = {
 /** What metrics takes in its query. */
 export type DevEnvironmentMetricsQuery = {
   /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
-  range?: "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | (string & {});
+  range?: "15m" | "1h" | (string & {});
 };
 
 /** What screenshot takes in its query. */
@@ -491,14 +490,9 @@ export class DevEnvironment {
     return this.info.doors;
   }
 
-  /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted; more than 1 is not on Runtime yet. At least 1. At most 16. */
+  /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
-  }
-
-  /** The repository it is built from: each push to its branch is built inside it, beside the version it serves, and it moves to the new version with no request refused, its URL unchanged. Built from nothing when omitted. */
-  get source(): RepoSource | undefined {
-    return this.info.source;
   }
 
   /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */

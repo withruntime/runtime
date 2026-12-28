@@ -229,9 +229,6 @@ public final class Images {
     /** Labels to find it by. */
     public Map<String, String> labels;
 
-    /** Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items. */
-    public List<String> tags;
-
     /** An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo&#64;sha256:&lt;64 hex digits&gt;`, pins it. */
     public String image;
 
@@ -281,11 +278,6 @@ public final class Images {
 
     public ImageCreate labels(Map<String, String> v) {
       this.labels = v;
-      return this;
-    }
-
-    public ImageCreate tags(List<String> v) {
-      this.tags = v;
       return this;
     }
 
@@ -364,7 +356,6 @@ public final class Images {
       ImageCreate o = new ImageCreate();
       o.name = KitJson.asString(m.get("name"));
       o.labels = KitJson.asStringMap(m.get("labels"));
-      o.tags = KitJson.asStringList(m.get("tags"));
       o.image = KitJson.asString(m.get("image"));
       o.pullSecret = KitJson.asString(m.get("pullSecret"));
       o.dockerfile = KitJson.asString(m.get("dockerfile"));
@@ -386,7 +377,6 @@ public final class Images {
       Map<String, Object> m = new LinkedHashMap<>();
       if (name != null) m.put("name", name);
       if (labels != null) m.put("labels", labels);
-      if (tags != null) m.put("tags", tags);
       if (image != null) m.put("image", image);
       if (pullSecret != null) m.put("pullSecret", pullSecret);
       if (dockerfile != null) m.put("dockerfile", dockerfile);
@@ -610,9 +600,6 @@ public final class Images {
     /** At most this many lines. At least 1. At most 1000. Default: 1000. */
     public Long limit;
 
-    /** Answer as NDJSON events until the build ends: `line` for each, then `done` with the image, or `continue` with the `after` to follow on from; as `Accept: application/x-ndjson` does. */
-    public Boolean follow;
-
     public ImageLogsQuery after(Long v) {
       this.after = v;
       return this;
@@ -623,16 +610,10 @@ public final class Images {
       return this;
     }
 
-    public ImageLogsQuery follow(Boolean v) {
-      this.follow = v;
-      return this;
-    }
-
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (after != null) q.put("after", String.valueOf(after));
       if (limit != null) q.put("limit", String.valueOf(limit));
-      if (follow != null) q.put("follow", String.valueOf(follow));
       return q;
     }
   }

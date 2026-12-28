@@ -60,8 +60,6 @@ type ImageCreate struct {
 	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
 	Labels map[string]string `json:"labels,omitzero"`
-	// Tags Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items.
-	Tags []string `json:"tags,omitzero"`
 	// Image An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
 	Image *string `json:"image,omitzero"`
 	// PullSecret The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
@@ -177,8 +175,6 @@ type ImageLogsQuery struct {
 	After *int64
 	// Limit At most this many lines. At least 1. At most 1000. Default: 1000.
 	Limit *int64
-	// Follow Answer as NDJSON events until the build ends: `line` for each, then `done` with the image, or `continue` with the `after` to follow on from; as `Accept: application/x-ndjson` does.
-	Follow *bool
 }
 
 func (q ImageLogsQuery) values() url.Values {
@@ -188,9 +184,6 @@ func (q ImageLogsQuery) values() url.Values {
 	}
 	if q.Limit != nil {
 		v.Set("limit", strconv.FormatInt(*q.Limit, 10))
-	}
-	if q.Follow != nil {
-		v.Set("follow", strconv.FormatBool(*q.Follow))
 	}
 	return v
 }

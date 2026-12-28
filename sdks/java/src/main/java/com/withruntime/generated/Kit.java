@@ -43,7 +43,6 @@ public final class Kit {
   public final Projects projects;
   public final Identities identities;
   public final Roles roles;
-  public final Audit audit;
   public final MeClient me;
   public final Members members;
   public final Invitations invitations;
@@ -103,7 +102,6 @@ public final class Kit {
     this.projects = new Projects(transport);
     this.identities = new Identities(transport);
     this.roles = new Roles(transport);
-    this.audit = new Audit(transport);
     this.me = new MeClient(transport);
     this.members = new Members(transport);
     this.invitations = new Invitations(transport);

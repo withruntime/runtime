@@ -455,9 +455,7 @@ class KeyCreate:
     name: str
     #: Held to this one project; every project its holder reaches when omitted.
     project_id: Optional[str] = None
-    #: One of the organization's agents or CI pipelines it acts as, for the caller; the caller itself when omitted.
-    agent_id: Optional[str] = None
-    #: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. Not with agentId.
+    #: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions.
     actions: Optional[List[str]] = None
     #: Seconds until it stops working; never when omitted. At least 60. At most 31536000.
     expires_in_seconds: Optional[int] = None
@@ -477,10 +475,9 @@ class KeyCreate:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None) -> None:
+    def __init__(self, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None) -> None:
         self.name = name
         self.project_id = project_id
-        self.agent_id = agent_id
         self.actions = actions
         self.expires_in_seconds = expires_in_seconds
         self.max_cost = max_cost
@@ -495,7 +492,6 @@ class KeyCreate:
         return cls(
             name=d["name"] if "name" in d else unsaid(),
             project_id=d.get("projectId"),
-            agent_id=d.get("agentId"),
             actions=d["actions"] if d.get("actions") is not None else None,
             expires_in_seconds=d.get("expiresInSeconds"),
             max_cost=d.get("maxCost"),
@@ -510,7 +506,6 @@ class KeyCreate:
         return compact({
             "name": self.name,
             "projectId": self.project_id,
-            "agentId": self.agent_id,
             "actions": self.actions,
             "expiresInSeconds": self.expires_in_seconds,
             "maxCost": self.max_cost,
@@ -725,9 +720,9 @@ class Keys:
         """Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise."""
         return page(self._transport.request("GET", f"/v2/keys", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Key.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
+    def create(self, *, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret."""
-        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
+        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def assume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
@@ -757,9 +752,9 @@ class AsyncKeys:
         """Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise."""
         return async_page(self._transport.request("GET", f"/v2/keys", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Key.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    async def create(self, *, name: str, project_id: Optional[str] = None, agent_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
+    async def create(self, *, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret."""
-        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "agentId": agent_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
+        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def assume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""

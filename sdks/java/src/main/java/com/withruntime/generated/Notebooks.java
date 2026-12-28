@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import com.withruntime.generated.Sandboxes.Door;
-import com.withruntime.generated.Sandboxes.RepoSource;
 import com.withruntime.generated.Sandboxes.JobRetry;
 import com.withruntime.generated.Sandboxes.VolumeMount;
 import com.withruntime.generated.Sandboxes.JobError;

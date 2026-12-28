@@ -109,7 +109,6 @@ module Withruntime
   # An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
   # - +name+: Its name, 1 to 128 letters, digits, `.`, `_` and `-`: each build of a name is its next version.
   # - +labels+: Labels to find it by.
-  # - +tags+: Tags its name takes for it once it is ready; `latest` when it has a name and none is given. At most 16 items.
   # - +image+: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
   # - +pull_secret+: The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
   # - +dockerfile+: A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
@@ -124,7 +123,7 @@ module Withruntime
   # - +build+: What its build runs on.
   # - +delete_after_seconds+: Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-  ImageCreate = Struct.new(:name, :labels, :tags, :image, :pull_secret, :dockerfile, :recipe, :files, :context, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
+  ImageCreate = Struct.new(:name, :labels, :image, :pull_secret, :dockerfile, :recipe, :files, :context, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -133,7 +132,6 @@ module Withruntime
       new(
         name: h["name"],
         labels: h["labels"],
-        tags: h["tags"],
         image: h["image"],
         pull_secret: h["pullSecret"],
         dockerfile: h["dockerfile"],
@@ -155,7 +153,6 @@ module Withruntime
       {
         "name" => self.name,
         "labels" => self.labels,
-        "tags" => self.tags,
         "image" => self.image,
         "pullSecret" => self.pull_secret,
         "dockerfile" => self.dockerfile,
@@ -359,8 +356,8 @@ module Withruntime
     end
 
     # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
-    def logs(after: nil, limit: nil, follow: nil, **given)
-      @c.logs(@info.id, after: after, limit: limit, follow: follow, **given)
+    def logs(after: nil, limit: nil, **given)
+      @c.logs(@info.id, after: after, limit: limit, **given)
     end
 
     # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.
@@ -396,13 +393,13 @@ module Withruntime
     end
 
     # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(name: nil, labels: nil, tags: nil, image: nil, pull_secret: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
-      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "tags" => tags, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
+    def create(name: nil, labels: nil, image: nil, pull_secret: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
-    def logs(id, after: nil, limit: nil, follow: nil, **given)
-      ImageLogs.from(@transport.request("GET", "/v2/images/#{Withruntime.quoted(id)}/logs", query: Withruntime.fields({ "after" => after, "limit" => limit, "follow" => follow }, given), idempotent: true))
+    def logs(id, after: nil, limit: nil, **given)
+      ImageLogs.from(@transport.request("GET", "/v2/images/#{Withruntime.quoted(id)}/logs", query: Withruntime.fields({ "after" => after, "limit" => limit }, given), idempotent: true))
     end
 
     # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is.

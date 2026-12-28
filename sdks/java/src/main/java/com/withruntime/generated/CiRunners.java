@@ -12,7 +12,6 @@ import com.withruntime.generated.Sandboxes.JobRetry;
 import com.withruntime.generated.Sandboxes.VolumeMount;
 import com.withruntime.generated.Sandboxes.JobError;
 import com.withruntime.generated.Sandboxes.Schedule;
-import com.withruntime.generated.Sandboxes.RepoSource;
 import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.HostHeaders;
 import com.withruntime.generated.Sandboxes.NetworkRules;
