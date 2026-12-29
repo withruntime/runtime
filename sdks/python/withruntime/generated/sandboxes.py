@@ -1242,7 +1242,7 @@ class ExecRequest:
     stdin_text: Optional[str] = None
     #: Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0.
     timeout_seconds: Optional[float] = None
-    #: Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. Deprecated: true is refused: exec answers once it ends: for its output as it comes, use exec_stream.
+    #: Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does.
     stream: Optional[bool] = None
     #: Wait for it to end and return it with its output. False returns it at once, running: then processOutput, writeProcess and signalProcess. Default: true.
     wait: Optional[bool] = None

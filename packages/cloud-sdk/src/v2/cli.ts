@@ -1033,9 +1033,20 @@ const closed = ([id, port, ...more]: string[]) => ["previews", "delete", `${port
 /** A step's `name` typed as `raw`: a place on the screen is a number. */
 const guessed = (name: string, raw: string): unknown => (/^(x|y|toX|toY)$/.test(name) ? guess(raw) : raw);
 
-/** Redis's own client beside its server, and the words of its commands a store is asked by name: none empties it. */
+/** Redis's own client beside its server. */
 const VALKEY = ["valkey-cli", "-s", "/run/valkey/valkey.sock", "-e"];
-const REDIS = /^(get|set|del|unlink|exists|expire|persist|ttl|type|incr|incrby|decr|decrby|append|mget|mset|keys|scan|ping|dbsize|hget|hset|hdel|hgetall|lpush|rpush|lpop|rpop|lrange|llen|sadd|srem|smembers|zadd|zrange)$/;
+
+/** `verb` of a store as the command of Redis's own client with its words, `a=1` being a name and its value; nothing for a word that is not Redis's. */
+function redis(verb: string, given: string[]): string[] | undefined {
+  const [, , , path = "", , names = []] = CARRIED.find(([at, words]) => at.includes("key-value-stores") && words.includes(verb.replace(/[-_]/g, ""))) ?? [];
+  const command = /^(get|set|del|incr|incrby|decr|decrby|keys|scan)$/.test(verb) ? verb : path.startsWith("redis/") ? path.slice(6).toLowerCase() : undefined;
+  if (!command || (!given.length && names.length && !/^(keys|scan)$/.test(command))) return undefined;
+  const first = names[0] === "key" && !given[0]?.includes("=") ? 1 : 0, set = given.slice(first), named = set.length > 0 && set.every((a) => /^[^-=][^=]*=/.test(a));
+  // Several set at once by their names, whichever word asks it.
+  if (named && (names.includes("pairs") || (command === "set" && !first))) return [command === "set" ? "mset" : command, ...given.slice(0, first), ...set.flatMap((a) => a.split(/=(.*)/s).slice(0, 2))];
+  if (!given.length) return command === "keys" ? [command, "*"] : command === "scan" ? [command, "0"] : [command];
+  return [command, ...given.flatMap((a) => { const [, inline] = /^--(?:ttl|ex|expires-in|ttl-seconds)(?:=(.*))?$/.exec(a) ?? [a]; return inline !== undefined && inline !== a ? ["EX", inline] : /^--(ttl|ex|expires-in|ttl-seconds)$/.test(a) ? ["EX"] : [a]; })];
+}
 
 /** Whether `given` begins with `n` words, none a flag. */
 const bareWords = (given: string[], n: number) => given.length >= n && given.slice(0, n).every((a) => a !== "" && !a.startsWith("-"));
@@ -1101,11 +1112,12 @@ function worded(commands: Command[], argv: string[]): string[] {
   }
   // The key a store's delete names is that key, and its store stays.
   if (product === "keyValueStores" && /^(delete|rm|remove)$/.test(verb) && rest.length === 2 && bareWords(rest, 2)) return [first, "exec", rest[0]!, "--", ...VALKEY, "del", rest[1]!];
+  // Its variables, by a list's word (`service env list web`).
+  if (verb === "env" && /^(list|ls|get|show)$/.test(rest[0] ?? "") && bareWords(rest, 2) && rest.length === 2) return [first, "env", rest[1]!];
+  if (verb === "env" && /^(set|add)$/.test(rest[0] ?? "") && rest.length > 2) return [first, "update", rest[1]!, ...rest.slice(2).flatMap((a) => (/^\w+=/.test(a) ? ["--env", a] : [a]))];
   // A key of a store, by Redis's own words: the store is named first, and its client run beside it.
-  if (product === "keyValueStores" && REDIS.test(verb) && bareWords(rest, verb === "keys" || verb === "ping" || verb === "dbsize" || verb === "scan" ? 1 : 2)) {
-    const [id = "", ...given] = rest, more = given.length ? given : verb === "keys" ? ["*"] : verb === "scan" ? ["0"] : [];
-    return [first, "exec", id, "--", ...VALKEY, verb, ...more.flatMap((a) => { const [, inline] = /^--(?:ttl|ex|expires-in|ttl-seconds)(?:=(.*))?$/.exec(a) ?? [a]; return inline !== undefined && inline !== a ? ["EX", inline] : /^--(ttl|ex|expires-in|ttl-seconds)$/.test(a) ? ["EX"] : [a]; })];
-  }
+  const asked = product === "keyValueStores" && bareWords(rest, 1) ? redis(verb, rest.slice(1)) : undefined;
+  if (asked) return [first, "exec", rest[0]!, "--", ...VALKEY, ...asked];
   // A schedule's job run now (`cron run nightly`): a run of steps on a new one names them.
   if (product === "cronJobs" && verb === "run" && bareWords(rest, 1) && !rest.includes("--") && !/^\s*[[{]/.test(rest[0]!) && !rest.some((a) => /^--(steps|image)(=|$)/.test(a))) return [first, "trigger", ...rest];
   // A verb of ours is ours, whatever another cloud means by it (`sandboxes link ID --path FILE`).
@@ -1152,7 +1164,6 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (/^wait(-until-(running|ready))?$/.test(verb) && id && more.every((a, i) => /^(--(state|for|until)(=running)?|running)$/.test(a) && (a !== "running" || i > 0))) return [first, "get", id, "--wait", "50", "--if-state", "starting"];
     // What it runs with: said beside what it has.
     if (verb === "set" && more.some((a) => /^(--env|-e)(=|$)/.test(a))) return [first, "update", ...rest];
-    if (verb === "env" && /^(set|add)$/.test(id) && more.length > 1) return [first, "update", more[0]!, ...more.slice(1).flatMap((a) => (/^\w+=/.test(a) ? ["--env", a] : [a]))];
     // A folder or a file of code put up as this product.
     if (verb === "deploy" || (verb === "publish" && product === "sites")) {
       const at = rest.findIndex((a) => /\.[mc]?[jt]s$/.test(a) && existsSync(a));
@@ -1165,7 +1176,8 @@ function worded(commands: Command[], argv: string[]): string[] {
   // Its row's verb of ours, with what that is always given and the word's arguments by their fields.
   if (path.startsWith(":")) {
     const [id = "", ...more] = rest, flags = more.findIndex((a) => a.startsWith("-")), said = flags < 0 ? more : more.slice(0, flags);
-    const its = Object.fromEntries(said.map((a, i) => [names[i], guessed(names[i] ?? "", a)]));
+    const asks = names.filter((n) => !n.endsWith("?") || said.length >= names.length).map((n) => n.replace("?", ""));
+    const its = Object.fromEntries(said.map((a, i) => [asks[i], guessed(asks[i] ?? "", a)]));
     // What a step takes beside its place, by its fields' names (`click br --text "More information"`).
     if (path === ":act" && flags >= 0 && !more.some((a) => /^--(actions|help)(=|$)/.test(a)) && more.slice(flags).every((a, i, all) => /^--\w[\w-]*(=|$)/.test(a) || (i > 0 && all[i - 1]!.startsWith("--") && !all[i - 1]!.includes("=")))) {
       for (let i = flags; i < more.length; i++) {
@@ -1175,7 +1187,7 @@ function worded(commands: Command[], argv: string[]): string[] {
       }
       return [first, "act", id, "--actions", JSON.stringify([{ ...always, ...its }])];
     }
-    if (path === ":act" && flags < 0 && said.length === names.length) return [first, "act", id, "--actions", JSON.stringify([{ ...always, ...its }])];
+    if (path === ":act" && flags < 0 && said.length === asks.length) return [first, "act", id, "--actions", JSON.stringify([{ ...always, ...its }])];
     if (path !== ":act" && said.length <= names.length && more.length >= names.length) return [first, path.slice(1), id, ...Object.entries({ ...always, ...its }).map(([k, v]) => `--${kebab(k)}=${String(v)}`), ...more.slice(said.length)];
   }
   // Several messages, each a word of the line.
@@ -1247,6 +1259,12 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
     const flags: Flag[] = given.map((field) => ({ flag: kebab(field), field, type: field === "limit" ? "integer" : field === "messages" ? "json" : "string", list: field === "messages", required: false, doc: "" }));
     const route: Route = { method, path: `/v2/${at}/{id}/${path}`, params, query: method === "GET" ? given : [], body: method === "GET" ? "none" : "json", raw: false, idempotent: true, runs: null };
     return { c: { name: `${product}.${second}`, product: product!, verb: second!, doc: `${method} ${route.path}`, args: params, flags, stdin: false, ...(given[0] ? { bare: given[0] } : {}), at: route }, rest: argv.slice(2) };
+  }
+  // A function's own answer to the JSON it is sent (`function invoke hello --data '{"name": "Ada"}'`).
+  if (product === "functions" && meaning("machine", second ?? "") === "invoke") {
+    const at: Route = { method: "POST", path: "/v2/functions/{id}/invoke", params: ["id"], query: [], body: "json", whole: "data", raw: true, idempotent: false, runs: null };
+    const flag = (name: string): Flag => ({ flag: name, field: "data", type: "json", list: false, required: false, doc: "The JSON it is sent" });
+    return { c: { name: "functions.invoke", product, verb: "invoke", doc: "Sends a function JSON and prints its answer.", args: ["id"], flags: [flag("data")], stdin: false, bare: "data", at }, rest: argv.slice(2).map((a) => a.replace(/^(--(payload|body|json|input)|-d)(?==|$)/, "--data")) };
   }
   const brief = commands.find((x) => x.shortcut && x.name === first);
   const [c, words] = brief ? [brief, 0] : ((product && verbOf(commands, product, second, argv[2])) || [undefined, 0]);

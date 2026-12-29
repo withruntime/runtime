@@ -291,6 +291,8 @@ export interface Runtime {
   readonly valkey: KeyValueStores;
   readonly redis: KeyValueStores;
   readonly kv: KeyValueStores;
+  readonly keyValue: KeyValueStores;
+  readonly keyValues: KeyValueStores;
   readonly mongodb: DocumentDatabases;
   readonly apiKeys: Keys;
   readonly whoami: MeClient;

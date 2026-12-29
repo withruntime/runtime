@@ -647,8 +647,11 @@ export class Machine {
     return this;
   }
 
+  /** With `stream: true`, its output as it comes, as `execStream` answers it. */
+  exec(cmd: string | string[], input: Omit<ExecRequest, "cmd"> & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Process>;
+  exec(cmd: string | string[], input?: Omit<ExecRequest, "cmd"> & Hears, options?: RequestOptions): Promise<Process>;
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`. */
-  exec(cmd: string | string[], input: Omit<ExecRequest, "cmd"> & Hears = {}, options?: RequestOptions): Promise<Process> {
+  exec(cmd: string | string[], input: Omit<ExecRequest, "cmd"> & Hears = {}, options?: RequestOptions): any {
     return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
   }
 
@@ -832,8 +835,15 @@ export class Machines {
   }
 
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`. */
-  exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): Promise<Process> {
-    if (input.stream) return Promise.reject(new TypeError("exec answers once it ends: for its output as it comes, use execStream"));
+  /** With `stream: true`, its output as it comes, as `execStream` answers it. */
+  exec(id: string, input: ExecRequest & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Process>;
+  exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): Promise<Process>;
+  exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): any {
+    if (input.stream) {
+      const { stream: _, ...its } = input;
+      if (input.onStdout || input.onStderr) return this.exec(id, its as never, options);
+      return this.execStream(id, its as never, options) as never;
+    }
     if (typeof input === "string" || Array.isArray(input)) return byOne(this, "exec", arguments);
     if (input.onStdout || input.onStderr) return hear(input, this.execStream(id, unheard(input), options));
     return this.transport.request<Process>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds }).then((it) => doing(this, id, it));
