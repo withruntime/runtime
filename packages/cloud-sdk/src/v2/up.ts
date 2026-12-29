@@ -536,6 +536,20 @@ subprocess.run(["bash", "-o", "pipefail", "-c", 'tar --format=posix -cf - . | ta
 keep(new.items())
 if os.path.exists(sent): os.remove(sent)`;
 
+/** Takes out of the app's folder $2 the pages a Next.js server before this one kept beside its build (`server/route-cache`, a page made as it was first
+ * asked for), which name no build: the next version answered with them, for up to a year. What the new build, in $1, holds itself stays, and so do the data
+ * Next.js kept, what older browsers still ask for, and all the app wrote elsewhere. */
+export const FRESH = String.raw`import os, sys
+at, to = sys.argv[1:]
+for d, ds, fs in os.walk(at):
+    ds[:] = [x for x in ds if x not in ("node_modules", ".git", "cache", "static")]
+    if "BUILD_ID" not in fs or "server" not in ds: continue
+    for e, _, gs in os.walk(os.path.join(to, os.path.relpath(d, at), "server")):
+        for p in (os.path.join(e, f) for f in gs):
+            if not os.path.lexists(os.path.join(at, os.path.relpath(p, to))):
+                try: os.remove(p)
+                except FileNotFoundError: pass`;
+
 /** What no visitor is meant to read of a project: its settings and keys, then its databases. */
 const PRIVATE: [settings: RegExp, databases: RegExp] = [
   /(^|\/)(\.env(\.(?!example|sample|template|dist)[\w.-]+)?|\.npmrc|\.netrc|\.pypirc|id_(rsa|ecdsa|ed25519)|[^/]*service[-_]?account[^/]*\.json|(credentials|secrets?|client_secret[^/]*)\.(json|ya?ml|toml)|[^/]+\.(pem|key|p12|pfx))$/i,
@@ -1241,8 +1255,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const from = kind === "compose" || !project.build ? "." : kind === "site" && project.out ? project.out : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
   // Else the page nearest the top that the build itself wrote, wherever its settings say.
   const wrote = kind === "site" && project.build ? `find . \\( -name node_modules -o -name '.*' ! -name . \\) -prune -o -name index.html -newer ${at}.sent -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-` : "true";
+  const fresh = kind === "app" && project.build && own.some((f) => /(^|\/)package\.json$/.test(f) && /"next"\s*:/.test(read(f))) ? `python3 -I -c ${quoted(FRESH)} ${at} /app` : undefined;
   const publish = kind === "app"
-    ? putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")
+    ? `${putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")}${fresh ? ` && ${fresh}` : ""}`
     : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; ${ELSEWHERE}; python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
   // An install that sets up Git's hooks ends where there is no repository, and a build may ask it for its version: its build alone is given one.
   const build = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
@@ -1407,6 +1422,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     say(`${why}. ${start?.["lastLines"] ? `Its last lines:\n${String(start["lastLines"])}` : ended ? "It printed nothing." : `What it printed: npx withruntime ${product} list-processes ${name} names each process, newest first, and npx withruntime ${product} process-output ${name} <its id> reads one`}`);
     return failed(1);
   }
+  // Again now that the version before is asked for nothing: what it kept while this one began.
+  if (fresh && !unmet()) await call("exec", { id, cwd: "/", cmd: ["bash", "-c", fresh] }).catch(() => ({}));
   if (kind === "app" && (await erred(8080, "true"))) return MENDED;
   const seen = kind === "app" ? String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", STRICT, "8080"] }).catch(() => ({}) as Thing))["stdout"]).trim() : "";
   if (seen === "sample" && !own.some((f) => /\.(py|[cm]?[jt]s|rb|go|html)$/.test(f) && read(f).includes(SAMPLE))) {
