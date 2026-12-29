@@ -18,6 +18,7 @@ import { keyFile, savedKey } from "./login.js";
 import { type Mend, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
 import { firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
+import { RULES, TOLD } from "./rules.js";
 import { commandsOf, document } from "./table.js";
 import { wholeOf } from "./whole.js";
 
@@ -1242,7 +1243,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const wrote = kind === "site" && project.build ? `find . \\( -name node_modules -o -name '.*' ! -name . \\) -prune -o -name index.html -newer ${at}.sent -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-` : "true";
   const publish = kind === "app"
     ? putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")
-    : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; ${ELSEWHERE}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
+    : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; ${ELSEWHERE}; python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
   // An install that sets up Git's hooks ends where there is no repository, and a build may ask it for its version: its build alone is given one.
   const build = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);

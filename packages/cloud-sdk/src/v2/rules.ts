@@ -1,0 +1,79 @@
+/* What another cloud's file says of a site's addresses: vercel.json's and netlify.toml's redirects, rewrites and headers, written after the site's own
+   `_redirects` and `_headers`, which its server reads. */
+
+/** Run on the site's machine, where Python reads TOML, in the project's folder: `python3 -I -c "$RULES" FOLDER-TO-PUBLISH FOLDER-OF-THE-SITE`. Prints each it
+ * cannot say. A rule that asks for a cookie, a country or a header is one; so is one that goes to a function of that cloud's. */
+export const RULES = `import json, os, re, sys, tomllib
+out, its = sys.argv[1], [*dict.fromkeys([sys.argv[2] or ".", "."])]
+MARK = "# From here, what this project's other files say of its addresses, written by up."
+goes, heads, named = [], [], None
+def no(what, why): print(f"{named}: {json.dumps(what)[:200]} is not applied: {why}.", flush=True)
+def file(name, reads):
+    global named
+    at = next((f"{d}/{name}" for d in its if os.path.isfile(f"{d}/{name}")), None)
+    if not at: return None, None
+    named = name
+    try:
+        with open(at, encoding="utf-8-sig") as f: said = reads(f.read())
+        return (said if isinstance(said, dict) else {}), os.path.dirname(at)
+    except (ValueError, OSError) as e: print(f"{name} is not read: {e}", flush=True)
+    return None, None
+word = lambda s: re.sub(r"\\s", "%20", str(s).strip())
+rules = lambda x: [r for r in x if isinstance(r, dict)] if isinstance(x, list) else []
+v, at = file("vercel.json", json.loads)
+if v is not None:
+    def host(r):
+        """The address a rule's one condition on its host puts before its path; None where it asks for more."""
+        asks = [*rules(r.get("has")), *rules(r.get("missing"))]
+        if not asks: return ""
+        its = asks[0]
+        if len(asks) == 1 and not r.get("missing") and its.get("type") == "host" and re.fullmatch(r"[\\w-]+(\\.[\\w-]+)+", str(its.get("value"))): return f"https://{its['value']}"
+        return None
+    to = lambda s: re.sub(r"\\$(\\d)", r":_\\1", re.sub(r":(\\w+)(?:[*+]|\\?(?=/|$))", r":\\1", word(s)))
+    for r in rules(v.get("redirects")):
+        code = r.get("statusCode") or (307 if r.get("permanent") is False else 308)
+        if host(r) is None: no(r.get("source"), "it asks for a header, a cookie or a query")
+        else: goes.append(f"{host(r)}{word(r.get('source'))} {to(r.get('destination'))} {code}!")
+    for r in rules(v.get("rewrites")):
+        d = r.get("destination")
+        if not isinstance(d, str) or (re.match(r"/api(/|$)", d) and os.path.isdir(f"{at}/api")): no(r.get("source"), "it goes to a function or a service of Vercel's, and a site runs none")
+        elif host(r) is None: no(r.get("source"), "it asks for a header, a cookie or a query")
+        else: goes.append(f"{host(r)}{word(r.get('source'))} {to(d)} 200")
+    if v.get("cleanUrls") is True: goes += ["/index.html / 308!", "/(.*)/index.html /:_1 308!", "/(.*).html /:_1 308!"]
+    for r in rules(v.get("headers")):
+        if host(r) is None: no(r.get("source"), "it asks for a header, a cookie or a query")
+        else: heads.append((f"{host(r)}{word(r.get('source'))}", [(h.get("key"), h.get("value")) for h in rules(r.get("headers"))]))
+    if rules(v.get("routes")): no("routes", "say them as redirects, rewrites and headers")
+n, at = file("netlify.toml", tomllib.loads)
+if n is not None:
+    for r in rules(n.get("redirects")):
+        d, asked = str(r.get("to", "")), {**(r.get("query") if isinstance(r.get("query"), dict) else {}), **(r.get("params") if isinstance(r.get("params"), dict) else {})}
+        if d.startswith("/.netlify/"): no(r.get("from"), "it goes to a function of Netlify's, and a site runs none"); continue
+        if r.get("headers") or r.get("signed"): no(r.get("from"), "it is signed, or sends headers of its own, to where it goes"); continue
+        asks = [f"{k}={','.join(map(str, x)) if isinstance(x, list) else x}" for k, x in (r.get("conditions") if isinstance(r.get("conditions"), dict) else {}).items()]
+        goes.append(" ".join([word(r.get("from")), *(f"{k}={word(x)}" for k, x in asked.items()), word(d), f"{r.get('status', 301)}{'!' if r.get('force') is True else ''}", *map(word, asks)]))
+    for r in rules(n.get("headers")):
+        heads.append((word(r.get("for")), [(k, x) for k, xs in (r.get("values") if isinstance(r.get("values"), dict) else {}).items() for x in (xs if isinstance(xs, list) else [xs])]))
+# A redirect of Cloudflare's comes before a file of the same address, and is a 302 unless it says.
+first = not os.path.isfile("netlify.toml") and any(os.path.isfile(f"{d}/wrangler.{x}") for d in its for x in ("toml", "json", "jsonc"))
+def cloudflares(line):
+    if not first or not line.strip() or line.lstrip().startswith("#"): return line
+    m = re.fullmatch(r"\\s*(\\S+\\s+\\S+)(?:\\s+(30[12378]))?\\s*", line)
+    return f"{m[1]} {m[2] or 302}!" if m else line
+def write(name, more, line=lambda x: x):
+    path = f"{out}/{name}"
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f: was = f.read()
+    except OSError: was = ""
+    own, new = was.split(MARK)[0], "\\n".join(more)
+    now = "\\n".join(map(line, own.split("\\n"))) + (("" if not own or own.endswith("\\n") else "\\n") + MARK + "\\n" + new + "\\n" if more else "")
+    if now == was: return
+    if os.path.lexists(path): os.unlink(path)
+    if now.strip():
+        with open(path, "w", encoding="utf-8", errors="surrogateescape") as f: f.write(now)
+write("_redirects", goes, cloudflares)
+write("_headers", [x for path, its in heads for x in [path, *(f"  {k}: {' '.join(str(v).split())}" for k, v in its)]])
+`;
+
+/** The same rules told to its server before its pages are there, so none that they keep closed is open for a moment. */
+export const TOLD = `for f in _redirects _headers; do if [ -f "$d/$f" ]; then cp --remove-destination "$d/$f" "/site/$f"; else rm -f "/site/$f"; fi; done; if [ -x /usr/local/bin/runtime-site-rules ]; then sudo -n /usr/local/bin/runtime-site-rules || true; elif [ -e /site/_redirects ] || [ -e /site/_headers ]; then echo "Its rules (redirects and headers) are not applied: this site was made before sites honoured them. A new one does: npx withruntime up --name NEW-NAME"; fi`;
