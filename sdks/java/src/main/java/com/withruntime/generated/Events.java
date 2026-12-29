@@ -172,7 +172,7 @@ public final class Events {
     }
   }
 
-  /** Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. */
+  /** Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's. */
   public Page<Event> list(EventListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/events", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Event::of);
   }

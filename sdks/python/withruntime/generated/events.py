@@ -87,7 +87,7 @@ class Events:
         self._transport = transport
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, type: Optional[str] = None, resource_id: Optional[str] = None, order: Optional[Literal["oldest", "newest", "unknown"]] = None, **given: NoReturn) -> Page[Event]:
-        """Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`."""
+        """Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's."""
         return page(self._transport.request("GET", f"/v2/events", query=compact({"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id, "order": order}, given), idempotent=True), lambda d: Event.from_dict(d), lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id, order=order, **given), limit)
 
 
@@ -99,7 +99,7 @@ class AsyncEvents:
         self._transport = transport
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, type: Optional[str] = None, resource_id: Optional[str] = None, order: Optional[Literal["oldest", "newest", "unknown"]] = None, **given: NoReturn) -> AsyncPages[Event]:
-        """Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`."""
+        """Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's."""
         return async_page(self._transport.request("GET", f"/v2/events", query=compact({"cursor": cursor, "limit": limit, "type": type, "resourceId": resource_id, "order": order}, given), idempotent=True), lambda d: Event.from_dict(d), lambda c: self.list(cursor=c, limit=limit, type=type, resource_id=resource_id, order=order, **given), limit)
 
 

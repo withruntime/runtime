@@ -8,7 +8,6 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 cd sdks/java
 
-# Harm: Compile with no class path or annotation processor, so nothing in the tree runs beside the Maven signing secrets.
 odd=$(find src/main/java \( -name '*[!A-Za-z0-9_.-]*' -o -name '-*' \) -print | head -1)
 [ -z "$odd" ] || { echo "maven.sh: refused: a source name that is not plain under src/main/java" >&2; exit 1; }
 find src/main/java -type f -name '*.java' | sort > "$out/sources"
@@ -40,7 +39,6 @@ done
 (cd "$out/bundle" && zip -qr "$out/bundle.zip" .)
 
 auth=$(printf '%s:%s' "$CENTRAL_TOKEN_USER" "$CENTRAL_TOKEN_PASS" | base64 -w0)
-# Harm: The token's header goes in a file, never on a command line, where any process listing shows it.
 printf 'Authorization: Bearer %s\n' "$auth" > "$out/auth"
 id=$(curl --fail-with-body --silent --show-error --request POST --header "@$out/auth" \
   --form "bundle=@$out/bundle.zip" \

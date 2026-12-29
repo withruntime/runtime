@@ -59,7 +59,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`.
+    # Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's.
     def list(cursor: nil, limit: nil, type: nil, resource_id: nil, order: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/events", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit, "type" => type, "resourceId" => resource_id, "order" => order }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, type: type, resource_id: resource_id, order: order, **given) }) { |i| Event.from(i) }
     end

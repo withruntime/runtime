@@ -57,7 +57,6 @@ function reader(url: string, as: "json" | "text", parse: (body: any) => unknown)
   };
 }
 
-// Outside: The Go proxy lists a tag only after someone asks for it, so read published Go versions from git's refs.
 const goVersions = reader("https://github.com/withruntime/go.git/info/refs?service=git-upload-pack", "text", (b) =>
   [...String(b).matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)$/gm)].map((m) => m[1]),
 );

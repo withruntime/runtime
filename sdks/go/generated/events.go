@@ -71,7 +71,7 @@ type Events struct {
 	t *Transport
 }
 
-// List Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`.
+// List Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's.
 func (c *Events) List(ctx context.Context, q EventListQuery, opts *RequestOptions) (*Page[Event], error) {
 	out := new(Page[Event])
 	if err := c.t.Do(ctx, "GET", "/v2/events", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

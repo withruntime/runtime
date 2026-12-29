@@ -1,4 +1,3 @@
-// Harm: Anyone able to push a mirror tag can start publishing; trust only the line-signed record, or customers install foreign code.
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 
 export const SDKS_TARGET = "sdks";
