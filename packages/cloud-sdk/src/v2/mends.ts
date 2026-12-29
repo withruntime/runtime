@@ -80,6 +80,9 @@ const MOVED_ON = /ImportError: cannot import name|ModuleNotFoundError: No module
 /** The newest Python that every package it names is made for, where the one here is not, by uv's own words. */
 export function pythonFor(said: string): string | undefined {
   // Packages of an older day build by what Python itself held until 3.12, and by its insides until 3.11.
+  // Those built from C read inside Python's own numbers, which 3.11 and then 3.12 moved.
+  if (/longintrepr\.h: No such file/.test(said)) return "3.10";
+  if (/has no member named .?(ob_digit|curexc_\w+|use_tracing)\b/.test(said)) return "3.11";
   if (/No module named '?(distutils|imp)\b|`distutils` was removed/.test(said)) return "3.11";
   const tags = /only found wheels for `[^`]+` [^\n]*Python ABI tags?: ([`cp\d, ]+)/.exec(said)?.[1], [, least] = /does not satisfy Python>=3\.(\d+)/.exec(said) ?? [], [, under] = /does not satisfy Python(?:>=[\d.]+,)?<3\.(\d+)/.exec(said) ?? [];
   const minor = tags ? Math.max(...[...tags.matchAll(/cp3(\d+)/g)].map(([, m]) => Number(m)), 0) : under ? Number(under) - 1 : Number(least ?? 0);

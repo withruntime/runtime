@@ -304,7 +304,8 @@ def takes(port):
     # A proxy that stands before a program answers for it until it is there, and for ever where it never is.
     fronts.pop(port, None)
     is_ = answer(port, f"localhost:{port}", 2)
-    if is_ in (502, 504): fronts[port] = is_
+    # Or it hangs, for longer than any look: nobody is at the address of a container that ended.
+    if is_ in (502, 504) or is_ == 0 and any(map(bad, sum(map(held, services()), []))): fronts[port] = is_ or "nothing"
     else: served.add(port)
     return port in served
 def answer(port, host, wait, path="/", **more):
@@ -312,6 +313,7 @@ def answer(port, host, wait, path="/", **more):
     try:
         c.request("GET", path, headers={"Host": host, "Accept": "text/html,*/*", "X-Forwarded-For": "192.0.2.1", **more})
         return c.getresponse().status
+    except TimeoutError: return 0
     except (OSError, http.client.HTTPException): return None
     finally: c.close()
 def refusal(*a, **more): return is_ if 400 <= (is_ := answer(*a, **more) or 0) < 500 else None
@@ -324,15 +326,17 @@ def ask(port):
 def held(s):
     its = run("docker", "compose", "ps", "-aq", s).split()
     return json.loads(run("docker", "inspect", *its)) if its else []
+services = lambda: run("docker", "compose", "config", "--services").split()
 runs = lambda c: c["State"]["Status"] not in ("exited", "dead")
+bad = lambda c: c["State"].get("Health", {}).get("Status") == "unhealthy" or c["RestartCount"] or not runs(c) and c["State"]["ExitCode"]
 def why(s, cs):
     if not cs: return ["off", "", ""]
     c = next((c for c in cs if c["State"]["Status"] != "running"), cs[0])
     is_, logs = c["State"], run("docker", "compose", "logs", "--no-log-prefix", "--tail", "20", s, err=subprocess.STDOUT)
     code = f"code {is_['ExitCode']}{', out of memory' if is_['OOMKilled'] else ''}"
     if not any(map(runs, cs)): return ["ended", f"its container ended with {code}", logs]
-    if c["RestartCount"] > (2 if want else 0): return ["loops", f"its container has ended and begun again {c['RestartCount']} times ({code})", logs]
-    if not want: return ["starts", "its container is unhealthy", logs]
+    if c["RestartCount"] > (2 if s in want else 0): return ["loops", f"its container has ended and begun again {c['RestartCount']} times ({code})", logs]
+    if s not in want: return ["starts", "its container is unhealthy", logs]
     behind = [fronts[p] for p in want[s] if p in fronts]
     if behind: return ["starts", f"it answers {behind[0]}, as a proxy does whose program behind it is not there", logs]
     # One on its machine's own network has every service's listeners in sight: its own are those of its programs.
@@ -351,8 +355,8 @@ while True:
     left = {s: held(s) for s, q in quiet.items() if len(q) == len(want[s])}
     if not any(runs(c) for cs in left.values() for c in cs) or time.monotonic() > end: break
     time.sleep(0.2)
-bad = lambda c: c["State"].get("Health", {}).get("Status") == "unhealthy" or c["RestartCount"] or not runs(c) and c["State"]["ExitCode"]
-if not want: left = {s: cs for s in run("docker", "compose", "config", "--services").split() if any(map(bad, cs := held(s)))}
+# Behind a proxy with nothing there, what ended says why.
+if fronts or not want: left = {**{s: cs for s in services() if any(map(bad, cs := held(s)))}, **left}
 local, asks = [], [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
 for t in asks: t.start()
 for t in asks: t.join()
@@ -1348,7 +1352,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       if (!waits.length) break;
       left -= 5;
       // One that ends each time it begins says why at once.
-      if (unmet() && Object.values(look.left).some(([state, , logs]) => state === "loops" && mends(logs))) break;
+      if (unmet() && Object.values(look.left).some(([state, , logs]) => /^(loops|ended)$/.test(state) && mends(logs))) break;
       const over = waits.map((s) => { const [state, why, logs] = look.left[s]!, was = words[s]; words[s] = logs; return state === "loops" && endsForGood(Number(/again (\d+) times/.exec(why)?.[1]), was, logs); });
       if (unmet() && over.every(Boolean)) break;
       // A program that never read the port it is told listens at its own: where `up` wrote its service, that one is published instead, as a web
