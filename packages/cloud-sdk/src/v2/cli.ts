@@ -19,6 +19,7 @@ import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
 import { cp, folder, tarOf } from "./cp.js";
 import { privateOf, up } from "./up.js";
+import { ended } from "./copies.js";
 import { switched } from "./switch.js";
 import { login, logout, openBrowser, savedKey, sitePage, waitsForCard } from "./login.js";
 
@@ -745,6 +746,7 @@ export async function called(t: Transport, routes: Record<string, Route>, name: 
   // It streams whenever it may: `--stream` asks for what it does.
   const { stream: _, ...rest } = args;
   const [product, verb] = name.split(".");
+  if (verb === "delete" && (product === "webServices" || product === "containers")) return ended(t, routes, await callRoute(t, routes[name]!, args));
   if (!STREAMS.some((s) => s.start === verb)) return callRoute(t, routes[name]!, args);
   const tty = Boolean(here.input && here.tty && process.stdin.isTTY);
   if (here.stops && !here.halt) return halting(tty, (halt) => called(t, routes, name, args, { ...here, halt }));

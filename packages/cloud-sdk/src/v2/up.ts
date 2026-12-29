@@ -11,6 +11,7 @@ import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:
 import { Transport, apiUrl, callRoute, routesOf } from "../generated/runtime.js";
 import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
+import { MACHINES, copied, copyOf } from "./copies.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
 import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
@@ -70,8 +71,6 @@ const MACHINES_OWN = /(^|\/)(node_modules|\.venv|venv|__pycache__|\.next)\//;
 
 /** What a project that reads nothing it lacks is given: no variable, and no database. */
 const NONE: { asks?: string | undefined; env?: Record<string, string> | undefined; given: boolean; inside: string[] } = { given: false, inside: [] };
-/** A machine's own variables, beside those its `/etc/environment` holds: none of what it was given. */
-const MACHINES = /^(PATH|HOME|USER|LOGNAME|SHELL|SHLVL|PWD|OLDPWD|LANG|LC_\w+|TERM|HOSTNAME|_|RUNTIME_(ADDR|ID|MEMBERS|ID_TOKEN_REQUEST_(TOKEN|URL)))$/;
 
 /** The settings `up` gives a Django project, beside its own. */
 const SETTINGS = "runtime_settings.py";
@@ -694,6 +693,9 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   const same = argv.includes("--same"), { sent: all } = filesOf(dir);
   const { rest, plain } = plainIn(argv.filter((a) => a !== "--same"));
   argv = rest;
+  const asks = argv.findIndex((a) => /^--copy-of(=|$)/.test(a)), source = asks < 0 ? (by.fields["copyOf"] as string | undefined) : argv[asks]!.split("=")[1] ?? argv[asks + 1];
+  if (asks >= 0) argv = argv.filter((_, i) => i !== asks && !(i === asks + 1 && !argv[asks]!.includes("=")));
+  if (source !== undefined) { const { copyOf: _, ...others } = by.fields; by = { ...by, fields: others }; }
   const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => readFileSync(join(dir, f), "utf8")];
   // What no file of the folder says, whoever runs up may: `--start` is then its start, as a Procfile's `web:` would
   // say it, and no file is added to the project.
@@ -711,6 +713,13 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     if (e.status !== 404) throw e;
     return undefined;
   })) as Thing | undefined);
+  // A copy cut short is finished first, by whichever command comes next: it still runs what it woke with, and reaches nothing.
+  const cut = copyOf(made?.["labels"]), from = cut?.closed ? cut.of : made ? undefined : source;
+  if (from !== undefined) {
+    if (!name) throw new Error("a copy needs a name of its own: --name");
+    const at = ways[0]!.at, under = at ? `${at}/` : "";
+    made = await copied(t, routes, { product: product(ways[0]!), source: from, name, made, labels: { folder: FOLDER, product: PRODUCT, keys: KEYS }, folder: by.label?.(at) ?? folderOf(join(dir, at)), files: own.filter((f) => f.startsWith(under)).map((f) => f.slice(under.length)), read: (f) => read(under + f), say });
+  }
   // One online by a start that its author's page said goes on by that one, whatever the page says since.
   if (made && keysOf(made).includes("author") && !start) {
     const wrote = String(((await callRoute(t, routes["webServices.exec"]!, { id: made["id"], cwd: "/", cmd: ["cat", "/app/Procfile"] }).catch(() => ({}))) as Thing)["stdout"] ?? "");
@@ -724,7 +733,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   if (same && !its && !by.label && typeof is === "string") keep(join(dir, ways[0]!.at), is);
   // A Node project that runs in a container of its own already goes on in it, at the port it shares: its links and its domains are there.
   if (its && its.project.kind !== "compose" && own.includes(posix.join(its.at, "package.json")) && ((made!["labels"] as Thing)[PRODUCT] ?? "containers") === "containers") {
-    const wrote = (await callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `/srv/${name}/compose.yaml`] })) as Thing;
+    const wrote = (await callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${homeOf(made, name)}/compose.yaml`] })) as Thing;
     const shares = sharesOf(String(wrote["stdout"])), top = its.at && `${its.at}/`;
     its.project = (shares && projectOf(own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), shares)) || its.project;
   }
@@ -737,7 +746,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   // Beside the databases it needs, where it was never put online. One that is so there goes on so, whatever its code says since; any other goes on as it is.
   if (!made) for (const w of tried) w.project = w.stored ?? w.project;
   else if (((made["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") === "containers" && /\.up$/.test((made["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] ?? "") && its && !own.some((f) => posix.dirname(f) === (its.at || ".") && COMPOSE.test(posix.basename(f)))) {
-    const at = (f: string) => callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `/srv/${name}/${f}`] }).then((r) => String((r as Thing)["stdout"]));
+    const at = (f: string) => callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${homeOf(made, name)}/${f}`] }).then((r) => String((r as Thing)["stdout"]));
     const program = await at("compose.override.yaml"), top = its.at && `${its.at}/`;
     if (its === whole) its.project = wholeOf(parts, every, read, given, [await at("compose.yaml"), program])?.project ?? its.project;
     else if (/^  runtime-app:$/m.test(program)) its.project = storedOf(its.project, own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), given, [await at("compose.yaml"), program]).stored ?? its.project;
@@ -786,6 +795,8 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
 
 /** Files that open what is the owner's: settings, and keys of other services. */
 const KEYS_OF_OWNER = /(^|\/)\.(envrc|env|dev\.vars)(\.[\w-]+)*$|(^|\/)[^/]*(service[-_]?account|credential|secret|firebase-adminsdk)[^/]*\.(json|ya?ml|toml|ini|txt)$|\.(pem|key|p12|pfx|jks|keystore)$|(^|\/)\.(aws|gcloud|kube|ssh)\//i;
+/** The folder a stack runs from: where its machine says it begins, as a copy's is its source's; else by its name. */
+const homeOf = (made: Thing | undefined, name: string) => /^\/srv\/[\w.-]+$/.exec(String((made?.["start"] as Thing | undefined)?.["cwd"]))?.[0] ?? `/srv/${name}`;
 /** The keys by which a machine keeps which of a folder's ways it was made by. */
 const HOW = ["cloud", "author", "source", "deploy"] as const;
 /** What `one` ends with where a rule mends it; how much of its words is read. */
@@ -1107,7 +1118,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
   const user = kind === "compose" ? { user: "root" } : {};
   // Sent and built aside: a build in the folder being served takes away what still answers from it.
-  const [at, srv] = ["/var/tmp/up", `/srv/${name}`];
+  const [at, srv] = ["/var/tmp/up", homeOf(made, name)];
   // A Compose file in a folder of deployment (`in`) runs from there, as its author types it, over the whole of its project.
   const pre = project.kind === "compose" && project.in ? `${project.in}/` : "", its = `${srv}/${pre}`.replace(/\/$/, "");
   // What is written there beside the folder's own files: the Compose file it does not have, a Django project's settings
